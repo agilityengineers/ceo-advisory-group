@@ -144,6 +144,13 @@ describe("working out the address a visitor used", () => {
     expect(classifyHost("jane.platform.test", ["app.platform.test"])).toBe("site");
     expect(classifyHost("", ["app.platform.test"])).toBe("site");
   });
+
+  it("always treats the hosting service's own addresses as the app", () => {
+    expect(classifyHost("my-app.replit.app", [])).toBe("app");
+    expect(classifyHost("abc-00-xyz.worf.replit.dev", [])).toBe("app");
+    expect(classifyHost("replit.app.evil.com", [])).toBe("site");
+    expect(classifyHost("notreplit.app", [])).toBe("site");
+  });
 });
 
 describe("starter address names", () => {

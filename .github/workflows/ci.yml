@@ -1,0 +1,46 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: cag
+          POSTGRES_PASSWORD: cag_local_dev
+          POSTGRES_DB: cag_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U cag" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://cag:cag_local_dev@127.0.0.1:5432/cag_test
+      E2E_DATABASE_URL: postgres://cag:cag_local_dev@127.0.0.1:5432/cag_e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Create the browser-test database
+        run: PGPASSWORD=cag_local_dev createdb -h 127.0.0.1 -U cag cag_e2e
+      - run: npx next typegen
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: Unit and integration tests
+        run: npm test
+      - name: Production build
+        run: npm run build
+        env:
+          DATABASE_URL: postgres://cag:cag_local_dev@127.0.0.1:5432/cag_test
+      - name: Install the test browser
+        run: npx playwright install --with-deps chromium
+      - name: Browser tests
+        run: npm run test:e2e

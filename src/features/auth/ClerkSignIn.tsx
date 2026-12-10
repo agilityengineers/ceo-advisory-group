@@ -75,7 +75,7 @@ export function ClerkSignIn() {
     const { error } = await signIn.resetPasswordEmailCode.verifyCode({ code });
     if (error) return explain("That code was not right. Check the email and try again.");
     const { error: passwordError } = await signIn.resetPasswordEmailCode.submitPassword({ password });
-    if (passwordError) return explain("Choose a longer or less common password.");
+    if (passwordError) return explain("Choose a longer or less common password: 15 characters or more.");
     if (signIn.status === "complete") return finish();
     setMessage("Your password was changed. Sign in with it now.");
     setStep("password");
@@ -148,7 +148,17 @@ export function ClerkSignIn() {
           </div>
           <div>
             <label htmlFor="si-new">New password</label>
-            <input id="si-new" name="password" type="password" autoComplete="new-password" required minLength={8} />
+            <input
+              id="si-new"
+              name="password"
+              type="password"
+              autoComplete="new-password"
+              required
+              aria-describedby="si-new-help"
+            />
+            <p className="auth-note" id="si-new-help" style={{ margin: "6px 0 0" }}>
+              Use 15 characters or more. A few words you will remember works well.
+            </p>
           </div>
           <button type="submit" className="auth-submit" disabled={busy}>
             Save and sign in <Arrow />

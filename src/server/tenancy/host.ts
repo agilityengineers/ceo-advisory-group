@@ -61,9 +61,20 @@ export function effectiveHost(
 
 export type HostKind = "app" | "site";
 
+/**
+ * Replit's own addresses for the app (its preview and its published
+ * address). They are never a chair's site, so they always count as the
+ * app. This also keeps Replit's health check, which calls the published
+ * address directly, on a page that answers.
+ */
+export function isHostingAddress(host: string): boolean {
+  const bare = stripPort(host);
+  return /\.(replit\.app|replit\.dev|repl\.co)$/.test(bare);
+}
+
 /** App hosts serve sign-in and dashboards. Every other host is a chair site. */
 export function classifyHost(host: string, appHosts: readonly string[]): HostKind {
-  return appHosts.includes(host) ? "app" : "site";
+  return appHosts.includes(host) || isHostingAddress(host) ? "app" : "site";
 }
 
 /**

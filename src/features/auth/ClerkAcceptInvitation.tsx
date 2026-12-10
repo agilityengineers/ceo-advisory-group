@@ -57,7 +57,17 @@ export function ClerkAcceptInvitation({ ticket }: { ticket: string }) {
         </div>
         <div>
           <label htmlFor="ai-pass">Password</label>
-          <input id="ai-pass" name="password" type="password" autoComplete="new-password" required minLength={8} />
+          <input
+            id="ai-pass"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            required
+            aria-describedby="ai-pass-help"
+          />
+          <p className="auth-note" id="ai-pass-help" style={{ margin: "6px 0 0" }}>
+            Use 15 characters or more. A few words you will remember works well.
+          </p>
         </div>
         <button type="submit" className="auth-submit" disabled={busy}>
           Continue <Arrow />
