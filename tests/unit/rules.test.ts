@@ -1,0 +1,193 @@
+import { describe, expect, it } from "vitest";
+import { CAPABILITIES, roleCan } from "@/server/auth/permissions";
+import { decryptSecret, encryptSecret, lastFour } from "@/server/crypto";
+import {
+  classifyHost,
+  EDGE_HOST_HEADER,
+  EDGE_SECRET_HEADER,
+  effectiveHost,
+  normalizeHost,
+  starterSlugFromHost,
+} from "@/server/tenancy/host";
+import { checkSlug, slugify } from "@/server/tenancy/slugs";
+import { buildNav } from "@/ui/nav";
+
+describe("roles", () => {
+  it("gives a chair and a co-chair exactly the same permissions", () => {
+    for (const capability of CAPABILITIES) {
+      expect(roleCan("co_chair", capability), capability).toBe(roleCan("chair", capability));
+    }
+  });
+
+  it("limits an assistant to group meeting pages and the Guests & leads board", () => {
+    const allowed = CAPABILITIES.filter((c) => roleCan("assistant", c));
+    expect(allowed).toEqual(["meetings.edit", "leads.work"]);
+  });
+
+  it("limits a Trusted Advisor to their own page", () => {
+    const allowed = CAPABILITIES.filter((c) => roleCan("advisor", c));
+    expect(allowed).toEqual(["advisor.self"]);
+  });
+});
+
+describe("sidebar", () => {
+  const all = () => true;
+
+  it("shows the four groups in the order drawn", () => {
+    const nav = buildNav({
+      siteSlug: "alpha",
+      can: all,
+      isChair: true,
+      trustedAdvisorsOn: true,
+      taVerified: true,
+      isSuperAdmin: true,
+    });
+    expect(nav.map((g) => g.label)).toEqual([
+      "Set up your site",
+      "Meetings & events",
+      "Grow your group",
+      "Super admin only",
+    ]);
+    expect(nav.flatMap((g) => g.links.map((l) => l.label))).toEqual([
+      "Profile & integrations",
+      "Front page",
+      "Chair page",
+      "Team & access",
+      "Group meeting pages",
+      "Events",
+      "Speakers",
+      "Guests & leads",
+      "Landing pages",
+      "Trusted Advisors",
+      "Add-ons",
+      "All chair sites",
+      "Chair outreach",
+    ]);
+  });
+
+  it("never shows the super admin group to anyone else", () => {
+    const nav = buildNav({
+      siteSlug: "alpha",
+      can: all,
+      isChair: true,
+      trustedAdvisorsOn: false,
+      taVerified: false,
+      isSuperAdmin: false,
+    });
+    expect(nav.some((g) => g.admin)).toBe(false);
+  });
+
+  it("drops a link when its feature is off, and a group when it has no links", () => {
+    const nav = buildNav({
+      siteSlug: "alpha",
+      can: (c) => c === "leads.work",
+      isChair: false,
+      trustedAdvisorsOn: false,
+      taVerified: false,
+      isSuperAdmin: false,
+    });
+    expect(nav).toEqual([
+      { label: "Grow your group", links: [{ href: "/dashboard/alpha/leads", label: "Guests & leads" }] },
+    ]);
+  });
+});
+
+describe("working out the address a visitor used", () => {
+  const request = (values: Record<string, string>) => ({
+    get: (name: string) => values[name.toLowerCase()] ?? null,
+  });
+
+  it("trusts the Worker's host only with the right secret", () => {
+    const viaWorker = request({
+      host: "app-internal.replit.app",
+      [EDGE_HOST_HEADER]: "Jane.Example.com",
+      [EDGE_SECRET_HEADER]: "s3cret",
+    });
+    expect(effectiveHost(viaWorker, "s3cret")).toEqual({ host: "jane.example.com", viaEdge: true });
+  });
+
+  it("ignores a claimed host when the secret is wrong, missing or not configured", () => {
+    const spoof = request({
+      host: "app-internal.replit.app",
+      [EDGE_HOST_HEADER]: "victim.example.com",
+      [EDGE_SECRET_HEADER]: "guess",
+    });
+    const direct = { host: "app-internal.replit.app", viaEdge: false };
+    expect(effectiveHost(spoof, "s3cret")).toEqual(direct);
+    expect(effectiveHost(spoof, undefined)).toEqual(direct);
+    expect(
+      effectiveHost(request({ host: "app-internal.replit.app", [EDGE_HOST_HEADER]: "victim.example.com" }), "s3cret"),
+    ).toEqual(direct);
+  });
+
+  it("tidies host names and refuses anything that is not one", () => {
+    expect(normalizeHost("Example.COM:443")).toBe("example.com");
+    expect(normalizeHost("example.com.")).toBe("example.com");
+    expect(normalizeHost("localhost:3000")).toBe("localhost:3000");
+    expect(normalizeHost("a.com, b.com")).toBe("a.com");
+    expect(normalizeHost("evil.com/path")).toBe("");
+    expect(normalizeHost("evil.com@good.com")).toBe("");
+    expect(normalizeHost(null)).toBe("");
+  });
+
+  it("reads a starter address, and only a direct subdomain of the root", () => {
+    expect(starterSlugFromHost("jane.platform.test", "platform.test")).toBe("jane");
+    expect(starterSlugFromHost("jane.platform.test:3000", "platform.test")).toBe("jane");
+    expect(starterSlugFromHost("platform.test", "platform.test")).toBeNull();
+    expect(starterSlugFromHost("a.b.platform.test", "platform.test")).toBeNull();
+    expect(starterSlugFromHost("jane.platform.test.evil.com", "platform.test")).toBeNull();
+    expect(starterSlugFromHost("notplatform.test", "platform.test")).toBeNull();
+  });
+
+  it("treats only the listed hosts as the app", () => {
+    expect(classifyHost("app.platform.test", ["app.platform.test"])).toBe("app");
+    expect(classifyHost("jane.platform.test", ["app.platform.test"])).toBe("site");
+    expect(classifyHost("", ["app.platform.test"])).toBe("site");
+  });
+});
+
+describe("starter address names", () => {
+  it("refuses names the platform or the main domain already uses", () => {
+    for (const name of ["www", "app", "admin", "api", "mail", "email", "agreements", "ga", "va-training", "em3508", "url8786", "s1", "22907245", "vistage"]) {
+      expect(checkSlug(name), name).toBe("reserved");
+    }
+  });
+
+  it("accepts an ordinary name and refuses a malformed one", () => {
+    expect(checkSlug("jane-doe")).toBeNull();
+    expect(checkSlug("northside2")).toBeNull();
+    expect(checkSlug("")).toBe("empty");
+    expect(checkSlug("-jane")).toBe("bad_characters");
+    expect(checkSlug("jane.doe")).toBe("bad_characters");
+    expect(checkSlug("Jane")).toBe("bad_characters");
+    expect(checkSlug("a".repeat(41))).toBe("too_long");
+  });
+
+  it("suggests a name from the site name", () => {
+    expect(slugify("Northside CEO Group")).toBe("northside-ceo-group");
+    expect(slugify("  Café & Co.  ")).toBe("cafe-co");
+  });
+});
+
+describe("stored keys", () => {
+  it("come back unchanged, and never look the same twice", () => {
+    const key = "SG.exampleexampleexample-1234";
+    const first = encryptSecret(key);
+    const second = encryptSecret(key);
+    expect(first).not.toBe(second);
+    expect(first).not.toContain("example");
+    expect(decryptSecret(first)).toBe(key);
+    expect(decryptSecret(second)).toBe(key);
+    expect(lastFour(key)).toBe("1234");
+  });
+
+  it("refuse to open if the stored value was altered", () => {
+    const stored = encryptSecret("token-abcdef");
+    const parts = stored.split(".");
+    const body = Buffer.from(parts[2], "base64url");
+    body[0] ^= 1;
+    parts[2] = body.toString("base64url");
+    expect(() => decryptSecret(parts.join("."))).toThrow();
+    expect(() => decryptSecret("not-a-stored-secret")).toThrow();
+  });
+});

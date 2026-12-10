@@ -1,0 +1,65 @@
+/*
+ * Shared ground rules for every page. Colours, type and spacing are the
+ * values drawn in the design files; nothing here restyles them.
+ */
+:root {
+  --ink: #12283a;
+  --body: #3b4d5c;
+  --mute: #5a6a77;
+  --line: #dde6ec;
+  --line-soft: #e6edf2;
+  --field-line: #c5d2db;
+  --page: #f1f5f8;
+  --card: #ffffff;
+  --brand: #003f5e;
+  --brand-deep: #022a40;
+  --link: #0a679e;
+  --link-hover: #074a73;
+  --accent: #ffb400;
+  --accent-ink: #10202d;
+  --ok-bg: #e4f3ea;
+  --ok-fg: #1c6b3c;
+  --warn-bg: #fdf1d6;
+  --warn-fg: #6b4a00;
+  --idle-bg: #e9eef2;
+  --idle-fg: #3b4d5c;
+  --switch-off: #7c8b97;
+  --danger: #a3261b;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-open-sans), "Open Sans", sans-serif;
+}
+
+/* Keyboard users must always see where they are. */
+:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

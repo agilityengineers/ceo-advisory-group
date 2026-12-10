@@ -1,0 +1,42 @@
+/**
+ * Brings the database up to date. Run on every publish, before the app
+ * starts: `npm run db:migrate`.
+ *
+ *  1. Applies the SQL migrations in ./drizzle.
+ *  2. Adds the reference data the platform needs (programs, integrations).
+ *  3. Creates the first site if there is none yet.
+ */
+import "dotenv/config";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { Pool } from "pg";
+
+async function main() {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL is not set.");
+
+  const pool = new Pool({ connectionString: url, max: 1 });
+  try {
+    await migrate(drizzle(pool), { migrationsFolder: "./drizzle" });
+  } finally {
+    await pool.end();
+  }
+
+  const { ensureFirstSite, ensureReferenceData } = await import("../src/server/bootstrap");
+  const { closeDb } = await import("../src/server/db/client");
+  try {
+    await ensureReferenceData();
+    await ensureFirstSite({
+      slug: process.env.FIRST_SITE_SLUG ?? "clarence",
+      name: process.env.FIRST_SITE_NAME ?? "CEO Advisory Group",
+    });
+  } finally {
+    await closeDb();
+  }
+  console.log("Database is up to date.");
+}
+
+main().catch((error) => {
+  console.error("Migration failed:", error);
+  process.exit(1);
+});

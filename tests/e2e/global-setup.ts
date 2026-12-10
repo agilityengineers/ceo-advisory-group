@@ -1,0 +1,66 @@
+import { drizzle } from "drizzle-orm/node-postgres";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { Pool } from "pg";
+import { E2E_DATABASE_URL } from "../../playwright.config";
+
+/**
+ * Starts every run from the same small world:
+ *
+ *   alpha   chair alice, assistant amy
+ *   bravo   chair bob; has asked for Trusted Advisor verification
+ *   owner   the super admin, with no site of their own
+ *
+ * People are recorded as invitations; each becomes a member the first
+ * time they sign in, exactly as in real use.
+ */
+export default async function globalSetup() {
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    await migrate(drizzle(pool), { migrationsFolder: "./drizzle" });
+    await pool.query(`
+      truncate table
+        audit_log, email_log, site_program_pdfs, programs, site_integrations, integrations,
+        site_email_settings, site_domains, chair_profiles, files, ta_verifications,
+        site_features, invitations, site_members, users, sites
+      restart identity cascade
+    `);
+    const programs = [
+      ["ce", "Chief Executive Program", "Chief Executive", true],
+      ["sb", "Small Business Program", "Small Business", true],
+    ];
+    for (const [index, [id, name, short, hasProgram]] of programs.entries()) {
+      await pool.query(
+        `insert into programs (id, name, short, label, headline, lead, who, format, blurb, explore_url, has_program, ask_revenue, sort)
+         values ($1, $2, $3, '', '', '', '', '', '', '', $4, true, $5)`,
+        [id, name, short, hasProgram, index],
+      );
+    }
+    await pool.query(`
+      insert into integrations (key, name, switch_name, switch_description, chair_description, availability, is_addon, sort) values
+        ('sendgrid', 'SendGrid', 'Connect SendGrid', 'Integration. The chair can connect their own SendGrid account and send email from their own domain.', 'Sends your email from your own domain.', 'available', false, 10),
+        ('cloudflare', 'Cloudflare', 'Connect Cloudflare', 'Integration. The chair can connect their own Cloudflare account so their domain records are added for them.', 'Adds the records your domain needs, so you do not have to.', 'available', false, 20),
+        ('call_flow_tracker', 'Call Flow Tracker', 'Connect Call Flow Tracker', 'Add-on integration. The chair can connect a Call Flow Tracker account to their site.', 'Add-on. Tracks the phone calls your site brings in.', 'coming_soon', true, 30)
+    `);
+    const site = async (slug: string, name: string) => {
+      const created = await pool.query(`insert into sites (slug, name) values ($1, $2) returning id`, [slug, name]);
+      const id = created.rows[0].id as string;
+      await pool.query(`insert into site_email_settings (site_id) values ($1)`, [id]);
+      await pool.query(`insert into ta_verifications (site_id) values ($1)`, [id]);
+      return id;
+    };
+    const invite = (siteId: string, email: string, role: string, name: string) =>
+      pool.query(`insert into invitations (site_id, email, role, name) values ($1, $2, $3, $4)`, [siteId, email, role, name]);
+
+    const alpha = await site("alpha", "Alpha CEO Group");
+    const bravo = await site("bravo", "Bravo Leaders");
+    await invite(alpha, "alice@e2e.test", "chair", "Alice Chair");
+    await invite(alpha, "amy@e2e.test", "assistant", "Amy Assistant");
+    await invite(bravo, "bob@e2e.test", "chair", "Bob Chair");
+    await pool.query(
+      `update ta_verifications set status = 'requested', group_name = 'Bravo Trusted Advisors', requested_at = now() where site_id = $1`,
+      [bravo],
+    );
+  } finally {
+    await pool.end();
+  }
+}

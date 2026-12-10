@@ -1,0 +1,148 @@
+import { sql } from "drizzle-orm";
+import {
+  bigserial,
+  boolean,
+  check,
+  index,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+/**
+ * Platform and access.
+ *
+ * `sites` is one chair site. Every site-owned table elsewhere carries a
+ * `site_id` that points here, and row-level security keys on it.
+ */
+
+export const SITE_ROLES = ["chair", "co_chair", "assistant", "advisor"] as const;
+export type SiteRole = (typeof SITE_ROLES)[number];
+
+export const sites = pgTable(
+  "sites",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** The label in the starter address: `<slug>.<platform root domain>`. */
+    slug: text("slug").notNull(),
+    name: text("name").notNull(),
+    status: text("status").$type<"active" | "suspended">().notNull().default("active"),
+    /** Front page setting: one chair, or chair and co-chair shown together. */
+    chairsMode: text("chairs_mode").$type<"single" | "co">().notNull().default("single"),
+    createdByUserId: uuid("created_by_user_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("sites_slug_key").on(t.slug),
+    check("sites_slug_format", sql`${t.slug} ~ '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'`),
+    check("sites_status_valid", sql`${t.status} in ('active','suspended')`),
+    check("sites_chairs_mode_valid", sql`${t.chairsMode} in ('single','co')`),
+  ],
+);
+
+export const users = pgTable(
+  "users",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Set the first time the person signs in through Clerk. */
+    clerkUserId: text("clerk_user_id"),
+    email: text("email").notNull(),
+    firstName: text("first_name"),
+    lastName: text("last_name"),
+    isSuperAdmin: boolean("is_super_admin").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("users_email_key").on(t.email),
+    uniqueIndex("users_clerk_user_id_key").on(t.clerkUserId),
+    check("users_email_lowercase", sql`${t.email} = lower(${t.email})`),
+  ],
+);
+
+export const siteMembers = pgTable(
+  "site_members",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Chair and co-chair are two labels for one set of permissions. */
+    role: text("role").$type<SiteRole>().notNull(),
+    status: text("status").$type<"active" | "removed">().notNull().default("active"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("site_members_site_user_key").on(t.siteId, t.userId),
+    index("site_members_user_idx").on(t.userId),
+    check("site_members_role_valid", sql`${t.role} in ('chair','co_chair','assistant','advisor')`),
+    check("site_members_status_valid", sql`${t.status} in ('active','removed')`),
+  ],
+);
+
+export const invitations = pgTable(
+  "invitations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    name: text("name"),
+    role: text("role").$type<SiteRole>().notNull(),
+    status: text("status")
+      .$type<"pending" | "accepted" | "revoked" | "expired">()
+      .notNull()
+      .default("pending"),
+    /** Clerk's id for the sign-up invitation behind this one, when there is one. */
+    clerkInvitationId: text("clerk_invitation_id"),
+    invitedByUserId: uuid("invited_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    /** Role-specific extras, such as an advisor's profession. */
+    meta: jsonb("meta").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("invitations_site_idx").on(t.siteId),
+    index("invitations_email_idx").on(t.email),
+    check("invitations_email_lowercase", sql`${t.email} = lower(${t.email})`),
+    check("invitations_role_valid", sql`${t.role} in ('chair','co_chair','assistant','advisor')`),
+    check(
+      "invitations_status_valid",
+      sql`${t.status} in ('pending','accepted','revoked','expired')`,
+    ),
+  ],
+);
+
+/**
+ * Who did what, and when. Keys and tokens are never written here; the
+ * `metadata` column is for names, ids and before/after switch values only.
+ */
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    siteId: uuid("site_id").references(() => sites.id, { onDelete: "cascade" }),
+    actorUserId: uuid("actor_user_id").references(() => users.id, { onDelete: "set null" }),
+    action: text("action").notNull(),
+    targetType: text("target_type"),
+    targetId: text("target_id"),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("audit_log_site_idx").on(t.siteId, t.createdAt),
+    index("audit_log_action_idx").on(t.action),
+  ],
+);

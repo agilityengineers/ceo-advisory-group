@@ -1,0 +1,152 @@
+/**
+ * The feature list and what a new site starts with.
+ *
+ * Names and descriptions are the wording drawn on the super admin's
+ * Feature access table. Defaults are the launch-default table in the brief.
+ * Integrations are not listed here: they come from the `integrations`
+ * table so the super admin can add one without a code change, and each
+ * uses the switch key `integration:<key>`.
+ */
+
+export type FeatureDefault = "always_on" | "on" | "off";
+
+export type FeatureDef = {
+  key: string;
+  name: string;
+  description: string;
+  startsWith: FeatureDefault;
+  /** The switch stays locked until the Trusted Advisor group is verified. */
+  needsVerifiedTaGroup?: boolean;
+};
+
+export const FEATURES = [
+  {
+    key: "front_page",
+    name: "Front page and templates",
+    description: "The site itself: front page, templates, logo, videos and articles.",
+    startsWith: "always_on",
+  },
+  {
+    key: "meetings",
+    name: "Group meeting pages",
+    description: "A page for each upcoming meeting, with the guest request form.",
+    startsWith: "on",
+  },
+  {
+    key: "leads",
+    name: "Guests & leads",
+    description: "The board where guest and CEO interview requests land.",
+    startsWith: "on",
+  },
+  {
+    key: "chair_page",
+    name: "Chair page",
+    description: "A chair page on the site, or a link to the Vistage page.",
+    startsWith: "on",
+  },
+  {
+    key: "speakers",
+    name: "Speaker pages",
+    description: "A page for each speaker, attached to meetings and events.",
+    startsWith: "on",
+  },
+  {
+    key: "co_chairs",
+    name: "Co-chairs",
+    description: "A second chair across the whole site, with their own sign-in.",
+    startsWith: "on",
+  },
+  {
+    key: "events",
+    name: "Events",
+    description: "Event pages with sign-up, seats and a waitlist.",
+    startsWith: "off",
+  },
+  {
+    key: "event_partners",
+    name: "Event partners and sponsors",
+    description:
+      "Lists partners or sponsors on an event. Promotion only: nothing is sold through the platform.",
+    startsWith: "off",
+  },
+  {
+    key: "speaker_prework",
+    name: "Speaker pre-work",
+    description: "A Before the meeting section on speaker pages.",
+    startsWith: "off",
+  },
+  {
+    key: "ai_landing_pages",
+    name: "AI landing pages",
+    description: "Industry landing pages written with the chair's own AI key.",
+    startsWith: "off",
+  },
+  {
+    key: "trusted_advisors",
+    name: "Trusted Advisors page",
+    description: "The /trusted-advisors page and advisor sign-ins. Needs a verified group, below.",
+    startsWith: "off",
+    needsVerifiedTaGroup: true,
+  },
+] as const satisfies readonly FeatureDef[];
+
+export type FeatureKey = (typeof FEATURES)[number]["key"];
+
+export const INTEGRATION_PREFIX = "integration:";
+
+export function integrationFeatureKey(integrationKey: string): string {
+  return `${INTEGRATION_PREFIX}${integrationKey}`;
+}
+
+export function isIntegrationFeatureKey(key: string): boolean {
+  return key.startsWith(INTEGRATION_PREFIX);
+}
+
+export function findFeature(key: string): FeatureDef | undefined {
+  return FEATURES.find((f) => f.key === key);
+}
+
+/** The three integrations the platform launches with. All start off. */
+export const LAUNCH_INTEGRATIONS = [
+  {
+    key: "sendgrid",
+    name: "SendGrid",
+    switchName: "Connect SendGrid",
+    switchDescription:
+      "Integration. The chair can connect their own SendGrid account and send email from their own domain.",
+    chairDescription: "Sends your email from your own domain.",
+    credentialLabel: "SendGrid API key",
+    credentialHelp: "Create a key in your own SendGrid account and paste it here.",
+    availability: "available",
+    isAddon: false,
+    sort: 10,
+  },
+  {
+    key: "cloudflare",
+    name: "Cloudflare",
+    switchName: "Connect Cloudflare",
+    switchDescription:
+      "Integration. The chair can connect their own Cloudflare account so their domain records are added for them.",
+    chairDescription: "Adds the records your domain needs, so you do not have to.",
+    credentialLabel: "Cloudflare API token",
+    credentialHelp:
+      "Create a token in your own Cloudflare account that covers your domain and paste it here.",
+    availability: "available",
+    isAddon: false,
+    sort: 20,
+  },
+  {
+    key: "call_flow_tracker",
+    name: "Call Flow Tracker",
+    switchName: "Connect Call Flow Tracker",
+    switchDescription:
+      "Add-on integration. The chair can connect a Call Flow Tracker account to their site.",
+    chairDescription: "Add-on. Tracks the phone calls your site brings in.",
+    credentialLabel: null,
+    credentialHelp: null,
+    // Wired up later: the switch and the two states exist, the connection does not.
+    availability: "coming_soon",
+    isAddon: true,
+    sort: 30,
+  },
+] as const;

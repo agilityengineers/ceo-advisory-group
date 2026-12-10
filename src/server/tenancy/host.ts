@@ -1,0 +1,81 @@
+/**
+ * Working out which address a request was made to.
+ *
+ * Every chair domain reaches the one app through the Cloudflare Worker,
+ * which passes the address the visitor typed in `x-site-host` together
+ * with a shared secret. Without the right secret the header is ignored,
+ * so nobody can reach the app directly and pretend to be another site.
+ *
+ * This file has no imports on purpose: the request proxy uses it too.
+ */
+
+export const EDGE_HOST_HEADER = "x-site-host";
+export const EDGE_SECRET_HEADER = "x-edge-secret";
+/** Set by the proxy for the rest of the app to read. */
+export const RESOLVED_HOST_HEADER = "x-cag-host";
+
+export function normalizeHost(raw: string | null | undefined): string {
+  if (!raw) return "";
+  let host = raw.trim().toLowerCase();
+  // A list ("a, b") means the first hop.
+  const comma = host.indexOf(",");
+  if (comma >= 0) host = host.slice(0, comma).trim();
+  if (host.endsWith(".")) host = host.slice(0, -1);
+  // Default ports say nothing.
+  host = host.replace(/:(80|443)$/, "");
+  // Refuse anything that is not a plain host[:port].
+  if (!/^[a-z0-9.-]+(:\d{1,5})?$/.test(host)) return "";
+  return host;
+}
+
+export function stripPort(host: string): string {
+  return host.replace(/:\d{1,5}$/, "");
+}
+
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+export type EffectiveHost = {
+  /** The address the visitor used, lowercased. */
+  host: string;
+  /** True when it came from the Worker with the right secret. */
+  viaEdge: boolean;
+};
+
+export function effectiveHost(
+  headers: { get(name: string): string | null },
+  edgeSecret: string | undefined,
+): EffectiveHost {
+  const direct = normalizeHost(headers.get("host"));
+  const claimed = normalizeHost(headers.get(EDGE_HOST_HEADER));
+  const presented = headers.get(EDGE_SECRET_HEADER) ?? "";
+  if (edgeSecret && claimed && presented && constantTimeEqual(presented, edgeSecret)) {
+    return { host: claimed, viaEdge: true };
+  }
+  return { host: direct, viaEdge: false };
+}
+
+export type HostKind = "app" | "site";
+
+/** App hosts serve sign-in and dashboards. Every other host is a chair site. */
+export function classifyHost(host: string, appHosts: readonly string[]): HostKind {
+  return appHosts.includes(host) ? "app" : "site";
+}
+
+/**
+ * The starter address label for a host under the platform root, or null.
+ * `jane.example.com` under `example.com` gives `jane`; deeper names and the
+ * root itself give null.
+ */
+export function starterSlugFromHost(host: string, rootDomain: string): string | null {
+  const bare = stripPort(host);
+  const root = stripPort(rootDomain.toLowerCase());
+  if (!bare.endsWith(`.${root}`)) return null;
+  const label = bare.slice(0, -(root.length + 1));
+  if (!label || label.includes(".")) return null;
+  return label;
+}
