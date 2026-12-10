@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dashboard, new event (example)</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Open Sans',sans-serif}
+a{color:#0a679e}a:hover{color:#074a73}
+.card{box-sizing:border-box;background:#fff;border:1px solid #dde6ec;border-radius:14px;padding:22px 24px 24px;box-shadow:0 6px 18px rgba(0,20,40,.05)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;min-height:44px;padding:10px 18px;border-radius:10px;border:1px solid #c5d2db;background:#fff;color:#12283a;font:inherit;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;text-decoration:none}
+.btn:hover{background:#f1f5f8}
+.iconbtn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:10px;background:none;color:#5a6a77;cursor:pointer}
+.iconbtn:hover{background:#f1f5f8;color:#12283a}
+.sw{display:inline-flex;align-items:center;justify-content:center;width:56px;height:44px;padding:0;border:0;background:none;cursor:pointer;flex:0 0 auto}
+.field{box-sizing:border-box;width:100%;min-height:44px;padding:10px 12px;border:1px solid #c5d2db;border-radius:10px;background:#fff;font:inherit;font-size:14px;color:#12283a}
+.field::placeholder{color:#5a6a77}
+.nav a{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;font-size:15px;font-weight:600;color:#d7e3eb;text-decoration:none}
+.nav a:hover{background:rgba(255,255,255,.08);color:#fff}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid #dde6ec;border-radius:10px}
+.t th,.t td{padding:10px 12px;vertical-align:middle;border-bottom:1px solid #e6edf2}
+.t thead th{background:#f1f5f8;text-align:left;font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#3b4d5c}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+.h2{margin:0;font-size:19px;line-height:1.3;font-weight:800;color:#12283a}
+.help{margin:6px 0 0;font-size:13px;line-height:1.5;color:#5a6a77}
+.lbl{display:block;margin:0 0 6px;font-size:13px;font-weight:700;color:#12283a}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;width:100%;min-height:100vh;background:#f1f5f8;font-family:'Open Sans',sans-serif;color:#3b4d5c">
+
+<aside style="flex:1 1 248px;max-width:100%;box-sizing:border-box;background:#022a40;color:#fff;padding:22px 16px 24px;display:flex;flex-direction:column;gap:22px">
+<div style="display:flex;align-items:center;gap:10px;padding:0 6px">
+<span style="display:flex;flex:0 0 auto;padding:0;background:transparent;border-radius:8px"><img src="./assets/70e8f902c0f2700d4e25cf7545849e91.png" alt="" style="display:block;height:38px;width:auto;max-width:120px;filter:none"></span>
+<span style="font-size:16px;line-height:1.2;font-weight:700;color:#fff">CEO Advisory Group</span>
+</div>
+<nav class="nav" aria-label="Dashboard" style="display:flex;flex-direction:column;gap:2px">
+<div style="margin:0 14px 4px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#a9bccb">Set up your site</div>
+<a href="ChairAdmin.dc.html">Profile &amp; integrations</a>
+<a href="Dashboard.dc.html">Front page</a>
+<a href="ChairPageSetup.dc.html">Chair page</a>
+<a href="TeamAccess.dc.html">Team &amp; access</a>
+<div style="margin:18px 14px 4px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#a9bccb">Meetings &amp; events</div>
+<a href="MeetingSetup.dc.html">Group meeting pages</a>
+<a href="EventSetup.dc.html" aria-current="page" style="background:#ffb400;color:#10202d">Events</a>
+<a href="SpeakerSetup.dc.html">Speakers</a>
+<div style="margin:18px 14px 4px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#a9bccb">Grow your group</div>
+<a href="GuestsLeads.dc.html">Guests &amp; leads</a>
+<a href="LandingSetup.dc.html">Landing pages</a>
+<a href="AdvisorsSetup.dc.html">Trusted Advisors</a>
+<a href="AddOns.dc.html">Add-ons</a>
+<div style="margin:16px 14px 4px;padding-top:14px;border-top:1px solid rgba(255,255,255,.16);font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#a9bccb">Super admin only</div>
+<a href="SuperAdmin.dc.html">All chair sites</a>
+<a href="ChairOutreach.dc.html">Chair outreach</a>
+</nav>
+<div style="margin-top:auto;padding:12px 6px 0;border-top:1px solid rgba(255,255,255,.16);font-size:13px;line-height:1.5;color:#b9cad5">Signed in as<br><span style="font-weight:700;color:#fff">Clarence Williams</span> · Super admin</div>
+</aside>
+
+<main style="flex:999 1 560px;min-width:0;box-sizing:border-box;padding:24px 28px 36px">
+<header style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+<div style="min-width:0">
+<div style="font-size:13px;font-weight:600;color:#5a6a77">Events</div>
+<h1 style="margin:2px 0 0;font-size:28px;line-height:1.2;font-weight:800;color:#12283a">New event</h1>
+</div>
+<div style="display:flex;gap:10px;flex-wrap:wrap">
+<a class="btn" href="EventPage.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg> Preview page</a>
+<button type="button" class="btn" style="background:#ffb400;border-color:#ffb400;color:#10202d">Publish event</button>
+</div>
+</header>
+
+<div style="margin-top:22px;display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start">
+<div style="flex:3 1 560px;min-width:0;display:flex;flex-direction:column;gap:24px">
+
+<section class="card" aria-labelledby="b-h">
+<h2 class="h2" id="b-h">1. Event details</h2>
+<p class="help">An event can run for one day or several.</p>
+<div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:14px">
+<div style="flex:1 1 100%;min-width:0"><label class="lbl" for="ev-name">Event name</label><input id="ev-name" class="field" type="text" placeholder=""></div>
+<div style="flex:1 1 100%;min-width:0"><label class="lbl" for="ev-desc">Short description</label><textarea id="ev-desc" class="field" rows="2" style="resize:vertical"></textarea></div>
+<div style="flex:1 1 170px;min-width:0"><label class="lbl" for="ev-start">Start date</label><input id="ev-start" class="field" type="date" placeholder=""></div>
+<div style="flex:1 1 170px;min-width:0"><label class="lbl" for="ev-end">End date</label><input id="ev-end" class="field" type="date" placeholder=""></div>
+<div style="flex:1 1 130px;min-width:0"><label class="lbl" for="ev-t1">Start time</label><input id="ev-t1" class="field" type="time" placeholder=""></div>
+<div style="flex:1 1 130px;min-width:0"><label class="lbl" for="ev-t2">End time</label><input id="ev-t2" class="field" type="time" placeholder=""></div>
+<div style="flex:1 1 180px;min-width:0"><label class="lbl" for="ev-how">How people attend</label><select id="ev-how" class="field"><option>In person</option><option>Zoom</option><option>In person and Zoom</option></select></div>
+<div style="flex:2 1 300px;min-width:0"><label class="lbl" for="ev-where">Venue address or Zoom link</label><input id="ev-where" class="field" type="text" placeholder=""></div>
+</div>
+</section>
+
+<section class="card" aria-labelledby="w-h">
+<h2 class="h2" id="w-h">2. Who it is for</h2>
+<p class="help">Choose every audience this event is open to. The page shows these under "Open to".</p>
+<div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px 32px">
+<fieldset style="flex:1 1 260px;min-width:0;margin:0;padding:0;border:0">
+<legend class="lbl" style="padding:0">My groups</legend>
+<label style="display:flex;align-items:flex-start;gap:10px;min-height:44px;box-sizing:border-box;padding:10px 0;font-size:14px;line-height:1.4;color:#12283a"><input type="checkbox" checked style="width:18px;height:18px;margin:1px 0 0;flex:0 0 auto"> <span><span style="font-weight:700">All my groups</span></span></label>
+<label style="display:flex;align-items:flex-start;gap:10px;min-height:44px;box-sizing:border-box;padding:10px 0;font-size:14px;line-height:1.4;color:#12283a"><input type="checkbox" checked style="width:18px;height:18px;margin:1px 0 0;flex:0 0 auto"> <span><span style="font-weight:700">CEO Advisory Group</span> <span style="color:#3b4d5c">· Chief Executive</span></span></label>
+<label style="display:flex;align-items:flex-start;gap:10px;min-height:44px;box-sizing:border-box;padding:10px 0;font-size:14px;line-height:1.4;color:#12283a"><input type="checkbox" checked style="width:18px;height:18px;margin:1px 0 0;flex:0 0 auto"> <span><span style="font-weight:700">[Group name]</span> <span style="color:#3b4d5c">· Trusted Advisor</span></span></label>
+</fieldset>
+<fieldset style="flex:1 1 260px;min-width:0;margin:0;padding:0;border:0">
+<legend class="lbl" style="padding:0">Beyond my groups</legend>
+<label style="display:flex;align-items:flex-start;gap:10px;min-height:44px;box-sizing:border-box;padding:10px 0;font-size:14px;line-height:1.4;color:#12283a"><input type="checkbox" checked style="width:18px;height:18px;margin:1px 0 0;flex:0 0 auto"> <span><span style="font-weight:700">Other chairs&#39; groups</span> <span style="color:#3b4d5c">· members of the co-hosting chairs</span></span></label>
+<label style="display:flex;align-items:flex-start;gap:10px;min-height:44px;box-sizing:border-box;padding:10px 0;font-size:14px;line-height:1.4;color:#12283a"><input type="checkbox" checked style="width:18px;height:18px;margin:1px 0 0;flex:0 0 auto"> <span><span style="font-weight:700">Guests and prospects</span> <span style="color:#3b4d5c">· people who are not members yet</span></span></label>
+<label style="display:flex;align-items:flex-start;gap:10px;min-height:44px;box-sizing:border-box;padding:10px 0;font-size:14px;line-height:1.4;color:#12283a"><input type="checkbox" checked style="width:18px;height:18px;margin:1px 0 0;flex:0 0 auto"> <span><span style="font-weight:700">Partner invitees</span> <span style="color:#3b4d5c">· people a partner invites</span></span></label>
+</fieldset>
+</div>
+</section>
+
+<section class="card" aria-labelledby="se-h">
+<h2 class="h2" id="se-h">3. Sessions and speakers</h2>
+<p class="help">Add as many sessions as you need, across one or more days. A speaker who has a page under Speakers gets a Meet the speaker link.</p>
+<div style="margin-top:14px;overflow-x:auto">
+<table class="t" style="min-width:680px">
+<thead>
+<tr>
+<th scope="col" style="width:34%">Session</th>
+<th scope="col" style="width:16%">Day</th>
+<th scope="col" style="width:16%">Time</th>
+<th scope="col" style="width:26%">Speaker</th>
+<th scope="col" style="width:8%;text-align:right">Remove</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div style="font-size:14px;font-weight:700;color:#12283a">Welcome and opening</div></th>
+<td><select aria-label="Day for Welcome and opening" style="width:100%;min-height:40px;padding:6px 8px;border:1px solid #c5d2db;border-radius:8px;background:#fff;font:inherit;font-size:13px;color:#12283a"><option selected>Day 1</option><option>Day 2</option></select></td>
+<td><div style="font-size:13px;line-height:1.45;color:#3b4d5c">[Time]</div></td>
+<td><div style="font-size:13px;line-height:1.45;color:#3b4d5c">Clarence Williams</div></td>
+<td><div style="display:flex;justify-content:flex-end"><button type="button" class="iconbtn" aria-label="Remove Welcome and opening"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div style="font-size:14px;font-weight:700;color:#12283a">[Session title]</div></th>
+<td><select aria-label="Day for [Session title]" style="width:100%;min-height:40px;padding:6px 8px;border:1px solid #c5d2db;border-radius:8px;background:#fff;font:inherit;font-size:13px;color:#12283a"><option selected>Day 1</option><option>Day 2</option></select></td>
+<td><div style="font-size:13px;line-height:1.45;color:#3b4d5c">[Time]</div></td>
+<td><div style="font-size:13px;line-height:1.45;color:#3b4d5c">[Speaker name]</div></td>
+<td><div style="display:flex;justify-content:flex-end"><button type="button" class="iconbtn" aria-label="Remove [Session title]"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div style="font-size:14px;font-weight:700;color:#12283a">[Workshop or panel title]</div></th>
+<td><select aria-label="Day for [Workshop or panel title]" style="width:100%;min-height:40px;padding:6px 8px;border:1px solid #c5d2db;border-radius:8px;background:#fff;font:inherit;font-size:13px;color:#12283a"><option>Day 1</option><option selected>Day 2</option></select></td>
+<td><div style="font-size:13px;line-height:1.45;color:#3b4d5c">[Time]</div></td>
+<td><div style="font-size:13px;line-height:1.45;color:#3b4d5c">[Speaker names]</div></td>
+<td><div style="display:flex;justify-content:flex-end"><button type="button" class="iconbtn" aria-label="Remove [Workshop or panel title]"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div style="font-size:14px;font-weight:700;color:#12283a">Closing and next steps</div></th>
+<td><select aria-label="Day for Closing and next steps" style="width:100%;min-height:40px;padding:6px 8px;border:1px solid #c5d2db;border-radius:8px;background:#fff;font:inherit;font-size:13px;color:#12283a"><option>Day 1</option><option selected>Day 2</option></select></td>
+<td><div style="font-size:13px;line-height:1.45;color:#3b4d5c">[Time]</div></td>
+<td><div style="font-size:13px;line-height:1.45;color:#3b4d5c">Hosts</div></td>
+<td><div style="display:flex;justify-content:flex-end"><button type="button" class="iconbtn" aria-label="Remove Closing and next steps"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<button type="button" class="btn" style="margin-top:14px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add a session</button>
+</section>
+
+<section class="card" aria-labelledby="pa-h">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+<h2 class="h2" id="pa-h">4. Partners</h2>
+<span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#e4f3ea;font-size:12px;font-weight:700;color:#1c6b3c">Turned on for your site</span>
+</div>
+<p class="help">Partners appear on the event page with their logo, a short description and a link. A partner can also speak or co-host. Your super admin decides whether this feature is available.</p>
+<div style="margin-top:14px;overflow-x:auto">
+<table class="t" style="min-width:620px">
+<thead>
+<tr>
+<th scope="col" style="width:42%">Partner</th>
+<th scope="col" style="width:25%">Level</th>
+<th scope="col" style="width:25%">Role</th>
+<th scope="col" style="width:8%;text-align:right">Remove</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div><div style="font-size:14px;font-weight:700;color:#12283a">[Partner name 1]</div><div style="font-size:13px;color:#3b4d5c">[Website link]</div></div></th>
+<td><select aria-label="Level for partner 1" style="width:100%;min-height:40px;padding:6px 8px;border:1px solid #c5d2db;border-radius:8px;background:#fff;font:inherit;font-size:13px;color:#12283a"><option selected>Presenting</option><option>Supporting</option></select></td>
+<td><select aria-label="Role for partner 1" style="width:100%;min-height:40px;padding:6px 8px;border:1px solid #c5d2db;border-radius:8px;background:#fff;font:inherit;font-size:13px;color:#12283a"><option>Sponsor</option><option selected>Speaker</option><option>Co-host</option></select></td>
+<td><div style="display:flex;justify-content:flex-end"><button type="button" class="iconbtn" aria-label="Remove partner 1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div><div style="font-size:14px;font-weight:700;color:#12283a">[Partner name 2]</div><div style="font-size:13px;color:#3b4d5c">[Website link]</div></div></th>
+<td><select aria-label="Level for partner 2" style="width:100%;min-height:40px;padding:6px 8px;border:1px solid #c5d2db;border-radius:8px;background:#fff;font:inherit;font-size:13px;color:#12283a"><option>Presenting</option><option selected>Supporting</option></select></td>
+<td><select aria-label="Role for partner 2" style="width:100%;min-height:40px;padding:6px 8px;border:1px solid #c5d2db;border-radius:8px;background:#fff;font:inherit;font-size:13px;color:#12283a"><option selected>Sponsor</option><option>Speaker</option><option>Co-host</option></select></td>
+<td><div style="display:flex;justify-content:flex-end"><button type="button" class="iconbtn" aria-label="Remove partner 2"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div><div style="font-size:14px;font-weight:700;color:#12283a">[Partner name 3]</div><div style="font-size:13px;color:#3b4d5c">[Website link]</div></div></th>
+<td><select aria-label="Level for partner 3" style="width:100%;min-height:40px;padding:6px 8px;border:1px solid #c5d2db;border-radius:8px;background:#fff;font:inherit;font-size:13px;color:#12283a"><option>Presenting</option><option selected>Supporting</option></select></td>
+<td><select aria-label="Role for partner 3" style="width:100%;min-height:40px;padding:6px 8px;border:1px solid #c5d2db;border-radius:8px;background:#fff;font:inherit;font-size:13px;color:#12283a"><option selected>Sponsor</option><option>Speaker</option><option>Co-host</option></select></td>
+<td><div style="display:flex;justify-content:flex-end"><button type="button" class="iconbtn" aria-label="Remove partner 3"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<button type="button" class="btn" style="margin-top:14px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add a partner</button>
+</section>
+
+</div>
+<div style="flex:2 1 380px;min-width:0;display:flex;flex-direction:column;gap:24px">
+
+<section class="card" aria-labelledby="ho-h">
+<h2 class="h2" id="ho-h">Hosts</h2>
+<p class="help">Everyone checked appears under "Hosted by", gets sign-up emails and can manage this event.</p>
+<div style="margin-top:8px">
+<label style="display:flex;align-items:flex-start;gap:10px;min-height:44px;box-sizing:border-box;padding:10px 0;font-size:14px;line-height:1.4;color:#12283a"><input type="checkbox" checked style="width:18px;height:18px;margin:1px 0 0;flex:0 0 auto"> <span><span style="font-weight:700">Clarence Williams</span> <span style="color:#3b4d5c">· Chair</span></span></label>
+<label style="display:flex;align-items:flex-start;gap:10px;min-height:44px;box-sizing:border-box;padding:10px 0;font-size:14px;line-height:1.4;color:#12283a"><input type="checkbox" checked style="width:18px;height:18px;margin:1px 0 0;flex:0 0 auto"> <span><span style="font-weight:700">[Co-Chair Name]</span> <span style="color:#3b4d5c">· Co-chair</span></span></label>
+<label style="display:flex;align-items:flex-start;gap:10px;min-height:44px;box-sizing:border-box;padding:10px 0;font-size:14px;line-height:1.4;color:#12283a"><input type="checkbox" checked style="width:18px;height:18px;margin:1px 0 0;flex:0 0 auto"> <span><span style="font-weight:700">[Chair name]</span> <span style="color:#3b4d5c">· Chair of another group, invite sent</span></span></label>
+</div>
+<label class="lbl" for="ho-add" style="margin-top:10px">Invite another chair to co-host</label>
+<div style="display:flex;gap:10px;flex-wrap:wrap">
+<input id="ho-add" class="field" type="email" placeholder="chair@email.com" style="flex:1 1 200px;width:auto">
+<button type="button" class="btn">Send invite</button>
+</div>
+</section>
+
+<section class="card" aria-labelledby="su-h">
+<h2 class="h2" id="su-h">Sign-up</h2>
+<fieldset style="margin:12px 0 0;padding:0;border:0;display:flex;flex-direction:column;gap:8px">
+<legend class="lbl" style="padding:0">How people sign up</legend>
+<label style="display:flex;align-items:flex-start;gap:12px;box-sizing:border-box;min-height:56px;padding:10px 14px;border:1px solid #dde6ec;border-radius:10px;font-size:14px;line-height:1.4;color:#12283a"><input type="radio" name="signup" checked style="width:18px;height:18px;margin:2px 0 0;flex:0 0 auto"> <span><span style="display:block;font-size:15px;font-weight:700">Instant confirmation</span><span style="color:#3b4d5c">People register and get a confirmation email right away.</span></span></label>
+<label style="display:flex;align-items:flex-start;gap:12px;box-sizing:border-box;min-height:56px;padding:10px 14px;border:1px solid #dde6ec;border-radius:10px;font-size:14px;line-height:1.4;color:#12283a"><input type="radio" name="signup" style="width:18px;height:18px;margin:2px 0 0;flex:0 0 auto"> <span><span style="display:block;font-size:15px;font-weight:700">Request, host approves</span><span style="color:#3b4d5c">Each request goes to the hosts, who confirm the seat.</span></span></label>
+</fieldset>
+<div style="margin-top:14px;display:flex;align-items:center;justify-content:space-between;gap:12px">
+<div style="min-width:0"><div style="font-size:15px;font-weight:700;color:#12283a">Limit seats</div><div style="font-size:13px;color:#5a6a77">Stop sign-ups when the event is full</div></div>
+<button type="button" role="switch" aria-checked="{{limit.checked}}" aria-label="Limit seats" onClick="{{limit.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{limit.track}}"><span style="position:absolute;top:3px;left:{{limit.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button>
+</div>
+<div style="display:{{limit.fieldsD}};margin-top:10px">
+<label class="lbl" for="su-seats">Number of seats</label>
+<input id="su-seats" class="field" type="number">
+<div style="margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:12px">
+<div style="min-width:0"><div style="font-size:15px;font-weight:700;color:#12283a">Waitlist</div><div style="font-size:13px;color:#5a6a77">Let people join a list when seats run out</div></div>
+<button type="button" role="switch" aria-checked="{{wait.checked}}" aria-label="Waitlist" onClick="{{wait.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{wait.track}}"><span style="position:absolute;top:3px;left:{{wait.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button>
+</div>
+</div>
+<p class="help" style="margin-top:12px">Events are free. Paid tickets are not part of this version.</p>
+</section>
+
+<section class="card" aria-labelledby="ps-h">
+<h2 class="h2" id="ps-h">Page sections</h2>
+<div style="margin-top:12px;border:1px solid #dde6ec;border-radius:10px;overflow:hidden">
+<sc-for list="{{sections}}" as="s" hint-placeholder-count="5">
+<div style="display:flex;align-items:center;gap:12px;padding:8px 10px 8px 16px;border-bottom:1px solid #e6edf2;background:#fff">
+<div style="flex:1;min-width:0">
+<div style="font-size:15px;line-height:1.35;font-weight:700;color:#12283a">{{s.name}}</div>
+<div style="font-size:13px;line-height:1.4;color:#5a6a77">{{s.desc}}</div>
+</div>
+<button type="button" role="switch" aria-checked="{{s.checked}}" aria-label="{{s.label}}" onClick="{{s.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{s.track}}"><span style="position:absolute;top:3px;left:{{s.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section class="card" aria-labelledby="ua-h">
+<h2 class="h2" id="ua-h">Page address</h2>
+<label class="lbl" for="ua-slug" style="margin-top:12px">ceo-advisory-group.com/events/</label>
+<input id="ua-slug" class="field" type="text" placeholder="[short-event-name]">
+</section>
+
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2000}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { limit: true, wait: true, on: { schedule: true, speakers: true, partners: true, recap: true } }; }
+renderVals() {
+const st = this.state;
+const sw = (on) => ({ checked: on ? 'true' : 'false', track: on ? '#0a679e' : '#7c8b97', knob: on ? '21px' : '3px' });
+const defs = [
+{ id: 'schedule', name: 'Schedule', desc: 'Sessions grouped by day' },
+{ id: 'speakers', name: 'Speakers', desc: 'Photo, name and topic for each speaker' },
+{ id: 'partners', name: 'Partners and sponsors', desc: 'Presenting and supporting partners' },
+{ id: 'recap', name: 'Recap and photos', desc: 'Shown after the event ends, in place of the sign-up form' }
+];
+return {
+limit: { ...sw(st.limit), toggle: () => this.setState({ limit: !st.limit }), fieldsD: st.limit ? 'block' : 'none' },
+wait: { ...sw(st.wait), toggle: () => this.setState({ wait: !st.wait }) },
+sections: defs.map((x) => ({ ...x, ...sw(st.on[x.id]), label: 'Show ' + x.name, toggle: () => this.setState({ on: { ...st.on, [x.id]: !st.on[x.id] } }) }))
+};
+}
+}
+</script>
+</body>
+</html>

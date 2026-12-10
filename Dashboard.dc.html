@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dashboard, front page settings (example)</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Open Sans',sans-serif}
+a{color:#0a679e}a:hover{color:#074a73}
+.card{box-sizing:border-box;background:#fff;border:1px solid #dde6ec;border-radius:14px;padding:22px 24px 24px;box-shadow:0 6px 18px rgba(0,20,40,.05)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;min-height:44px;padding:10px 18px;border-radius:10px;border:1px solid #c5d2db;background:#fff;color:#12283a;font:inherit;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;text-decoration:none}
+.btn:hover{background:#f1f5f8}
+.iconbtn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:10px;background:none;color:#5a6a77;cursor:pointer}
+.iconbtn:hover{background:#f1f5f8;color:#12283a}
+.sw{display:inline-flex;align-items:center;justify-content:center;width:56px;height:44px;padding:0;border:0;background:none;cursor:pointer;flex:0 0 auto}
+.field{box-sizing:border-box;width:100%;min-height:44px;padding:10px 12px;border:1px solid #c5d2db;border-radius:10px;background:#fff;font:inherit;font-size:14px;color:#12283a}
+.field::placeholder{color:#5a6a77}
+.nav a{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;font-size:15px;font-weight:600;color:#d7e3eb;text-decoration:none}
+.nav a:hover{background:rgba(255,255,255,.08);color:#fff}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid #dde6ec;border-radius:10px}
+.t th,.t td{padding:10px 12px;vertical-align:middle;border-bottom:1px solid #e6edf2}
+.t thead th{background:#f1f5f8;text-align:left;font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#3b4d5c}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+.h2{margin:0;font-size:19px;line-height:1.3;font-weight:800;color:#12283a}
+.help{margin:6px 0 0;font-size:13px;line-height:1.5;color:#5a6a77}
+.lbl{display:block;margin:0 0 6px;font-size:13px;font-weight:700;color:#12283a}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;width:100%;min-height:100vh;background:#f1f5f8;font-family:'Open Sans',sans-serif;color:#3b4d5c">
+
+<aside style="flex:1 1 248px;max-width:100%;box-sizing:border-box;background:#022a40;color:#fff;padding:22px 16px 24px;display:flex;flex-direction:column;gap:22px">
+<div style="display:flex;align-items:center;gap:10px;padding:0 6px">
+<span style="display:{{logo.display}};flex:0 0 auto;padding:{{logo.padSm}};background:{{logo.plate}};border-radius:8px"><img src="./assets/70e8f902c0f2700d4e25cf7545849e91.png" alt="" style="display:block;height:38px;width:auto;max-width:120px;filter:{{logo.filter}}"></span>
+<span style="font-size:16px;line-height:1.2;font-weight:700;color:#fff">CEO Advisory Group</span>
+</div>
+<nav class="nav" aria-label="Dashboard" style="display:flex;flex-direction:column;gap:2px">
+<div style="margin:0 14px 4px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#a9bccb">Set up your site</div>
+<a href="ChairAdmin.dc.html">Profile &amp; integrations</a>
+<a href="Dashboard.dc.html" aria-current="page" style="background:#ffb400;color:#10202d">Front page</a>
+<a href="#templates" style="min-height:36px;margin-left:16px;padding:0 12px;border-left:2px solid rgba(255,255,255,.2);border-radius:0 8px 8px 0;font-size:14px;color:#c3d3de">Template</a>
+<a href="#logo" style="min-height:36px;margin-left:16px;padding:0 12px;border-left:2px solid rgba(255,255,255,.2);border-radius:0 8px 8px 0;font-size:14px;color:#c3d3de">Logo</a>
+<a href="#videos" style="min-height:36px;margin-left:16px;padding:0 12px;border-left:2px solid rgba(255,255,255,.2);border-radius:0 8px 8px 0;font-size:14px;color:#c3d3de">Videos</a>
+<a href="#feeds" style="min-height:36px;margin-left:16px;padding:0 12px;border-left:2px solid rgba(255,255,255,.2);border-radius:0 8px 8px 0;font-size:14px;color:#c3d3de">Articles &amp; RSS feeds</a>
+<a href="#banner" style="min-height:36px;margin-left:16px;padding:0 12px;border-left:2px solid rgba(255,255,255,.2);border-radius:0 8px 8px 0;font-size:14px;color:#c3d3de">Promo banner</a>
+<a href="ChairPageSetup.dc.html">Chair page</a>
+<a href="TeamAccess.dc.html">Team &amp; access</a>
+<div style="margin:18px 14px 4px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#a9bccb">Meetings &amp; events</div>
+<a href="MeetingSetup.dc.html">Group meeting pages</a>
+<a href="EventSetup.dc.html">Events</a>
+<a href="SpeakerSetup.dc.html">Speakers</a>
+<div style="margin:18px 14px 4px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#a9bccb">Grow your group</div>
+<a href="GuestsLeads.dc.html">Guests &amp; leads</a>
+<a href="LandingSetup.dc.html">Landing pages</a>
+<a href="AdvisorsSetup.dc.html">Trusted Advisors</a>
+<a href="AddOns.dc.html">Add-ons</a>
+<div style="margin:16px 14px 4px;padding-top:14px;border-top:1px solid rgba(255,255,255,.16);font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#a9bccb">Super admin only</div>
+<a href="SuperAdmin.dc.html">All chair sites</a>
+<a href="ChairOutreach.dc.html">Chair outreach</a>
+</nav>
+<div style="margin-top:auto;padding:12px 6px 0;border-top:1px solid rgba(255,255,255,.16);font-size:13px;line-height:1.5;color:#b9cad5">Signed in as<br><span style="font-weight:700;color:#fff">Clarence Williams</span> · Super admin</div>
+</aside>
+
+<main style="flex:999 1 560px;min-width:0;box-sizing:border-box;padding:24px 28px 36px">
+<header style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+<div style="min-width:0">
+<div style="font-size:13px;font-weight:600;color:#5a6a77">ceo-advisory-group.com</div>
+<h1 style="margin:2px 0 0;font-size:28px;line-height:1.2;font-weight:800;color:#12283a">Front page</h1>
+</div>
+<div style="display:flex;gap:10px;flex-wrap:wrap">
+<button type="button" class="btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg> Preview</button>
+<button type="button" class="btn" style="background:#ffb400;border-color:#ffb400;color:#10202d">Publish changes</button>
+</div>
+</header>
+
+<div style="margin-top:22px;display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start">
+
+<div style="flex:3 1 560px;min-width:0;display:flex;flex-direction:column;gap:24px">
+
+<section class="card" aria-labelledby="sec-h">
+<h2 class="h2" id="sec-h">Sections</h2>
+<p class="help">Choose which sections appear on the front page. Drag to change the order.</p>
+<div style="margin-top:14px;border:1px solid #dde6ec;border-radius:10px;overflow:hidden">
+<sc-for list="{{sections}}" as="s" hint-placeholder-count="9">
+<div style="display:flex;align-items:center;gap:12px;padding:8px 10px 8px 12px;border-bottom:1px solid #e6edf2;background:#fff">
+<span style="display:flex;color:#7c8b97"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span>
+<div style="flex:1;min-width:0">
+<div style="font-size:15px;line-height:1.35;font-weight:700;color:#12283a">{{s.name}}</div>
+<div style="font-size:13px;line-height:1.4;color:#5a6a77">{{s.desc}}</div>
+</div>
+<span style="font-size:13px;font-weight:600;color:#3b4d5c">{{s.status}}</span>
+<sc-if value="{{s.locked}}" hint-placeholder-val="{{ false }}"><span style="display:inline-block;width:56px;height:44px"></span></sc-if>
+<sc-if value="{{s.free}}" hint-placeholder-val="{{ true }}"><button type="button" role="switch" aria-checked="{{s.checked}}" aria-label="{{s.label}}" onClick="{{s.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{s.track}}"><span style="position:absolute;top:3px;left:{{s.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></sc-if>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section class="card" id="logo" aria-labelledby="logo-h">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+<h2 class="h2" id="logo-h">Logo</h2>
+<div style="display:flex;align-items:center;gap:4px"><span style="font-size:13px;font-weight:600;color:#3b4d5c">{{logo.status}}</span><button type="button" role="switch" aria-checked="{{logo.checked}}" aria-label="Show the logo on the site" onClick="{{logo.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{logo.track}}"><span style="position:absolute;top:3px;left:{{logo.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div>
+</div>
+<p class="help">Shown in the page header and in the closing band. The CEO Advisory Group logo is the default.</p>
+<div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:20px 28px">
+<div style="flex:1 1 280px;min-width:0">
+<div class="lbl">Preview</div>
+<div style="display:flex;align-items:center;gap:12px;min-height:60px;padding:16px 18px;border-radius:10px;background:#003f5e">
+<span style="display:{{logo.display}};flex:0 0 auto;padding:{{logo.pad}};background:{{logo.plate}};border-radius:8px"><img src="./assets/70e8f902c0f2700d4e25cf7545849e91.png" alt="Current logo" style="display:block;height:48px;width:auto;max-width:200px;filter:{{logo.filter}}"></span>
+<span style="font-size:20px;font-weight:700;color:#fff">CEO Advisory Group</span>
+</div>
+<div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap">
+<button type="button" class="btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg> Upload logo (.png)</button>
+<button type="button" class="btn">Use default logo</button>
+</div>
+<div class="lbl" style="margin-top:16px">Logo background</div>
+<div role="group" aria-label="Logo background" style="display:flex;border:1px solid #c5d2db;border-radius:10px;overflow:hidden">
+<button type="button" aria-pressed="{{lbNone.pressed}}" onClick="{{setLbNone}}" style="flex:1;min-height:44px;border:0;font:inherit;font-size:14px;font-weight:700;cursor:pointer;background:{{lbNone.bg}};color:{{lbNone.fg}}">None</button>
+<button type="button" aria-pressed="{{lbWhite.pressed}}" onClick="{{setLbWhite}}" style="flex:1;min-height:44px;border:0;border-left:1px solid #c5d2db;font:inherit;font-size:14px;font-weight:700;cursor:pointer;background:{{lbWhite.bg}};color:{{lbWhite.fg}}">White</button>
+</div>
+<p class="help">Choose White if your logo is dark or in color. It applies everywhere the logo appears.</p>
+</div>
+<div style="flex:1 1 260px;min-width:0">
+<div class="lbl">What makes a logo look right</div>
+<ul style="margin:0;padding:0 0 0 18px;font-size:14px;line-height:1.55;color:#3b4d5c;display:flex;flex-direction:column;gap:8px">
+<li>Upload a PNG file with a transparent background.</li>
+<li>White or light artwork works best, because the header is dark. For a dark or color logo, set Logo background to White.</li>
+<li>Square to wide shapes fit: up to 4 times wider than tall.</li>
+<li>Make it at least 200 px tall so it stays sharp. It displays 48 px tall in the header.</li>
+<li>Trim empty space around the artwork, and keep the file under 1 MB.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section class="card" id="videos" aria-labelledby="vid-h">
+<h2 class="h2" id="vid-h">Videos</h2>
+<p class="help">Add a video by link or embed code. YouTube and Vimeo are both supported.</p>
+<label class="lbl" for="vid-url" style="margin-top:16px">Add a video</label>
+<div style="display:flex;gap:10px;flex-wrap:wrap">
+<input id="vid-url" class="field" type="text" placeholder="Paste a YouTube or Vimeo link, or an embed code" style="flex:1 1 320px;width:auto">
+<button type="button" class="btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add video</button>
+</div>
+<div style="margin-top:16px;overflow-x:auto">
+<table class="t" style="min-width:720px">
+<thead>
+<tr>
+<th scope="col" style="width:35%">Video</th>
+<th scope="col" style="width:12%">Source</th>
+<th scope="col" style="width:22%">Link</th>
+<th scope="col" style="width:23%">Shown in</th>
+<th scope="col" style="width:8%;text-align:right">Remove</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div style="display:flex;align-items:center;gap:12px"><img src="./assets/30036a2caf0d02eac8b73a3571d1d3ac.jpg" alt="" style="display:block;width:96px;height:54px;object-fit:cover;border-radius:6px;flex:0 0 auto"><span style="font-size:14px;line-height:1.35;font-weight:700;color:#12283a">Hero video</span></div></th>
+<td><span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#e8eff4;font-size:12px;font-weight:700;color:#12283a">YouTube</span></td>
+<td><div style="font-size:13px;color:#3b4d5c;word-break:break-all">youtube.com/watch?v=-aHPCXLaE-c</div></td>
+<td><select aria-label="Where Hero video is shown" style="width:100%;min-height:40px;padding:6px 8px;border:1px solid #c5d2db;border-radius:8px;background:#fff;font:inherit;font-size:13px;color:#12283a"><option selected>Hero</option><option>Platform section</option><option>Testimonials</option><option>Group meeting</option></select></td>
+<td><div style="display:flex;justify-content:flex-end"><button type="button" class="iconbtn" aria-label="Remove Hero video"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div style="display:flex;align-items:center;gap:12px"><img src="./assets/83f43fb70934003f83c164d2a2b447e2.jpg" alt="" style="display:block;width:96px;height:54px;object-fit:cover;border-radius:6px;flex:0 0 auto"><span style="font-size:14px;line-height:1.35;font-weight:700;color:#12283a">How the Vistage Platform Works</span></div></th>
+<td><span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#e8eff4;font-size:12px;font-weight:700;color:#12283a">YouTube</span></td>
+<td><div style="font-size:13px;color:#3b4d5c;word-break:break-all">youtube.com/watch?v=Meps5POt3Fk</div></td>
+<td><select aria-label="Where How the Vistage Platform Works is shown" style="width:100%;min-height:40px;padding:6px 8px;border:1px solid #c5d2db;border-radius:8px;background:#fff;font:inherit;font-size:13px;color:#12283a"><option>Hero</option><option selected>Platform section</option><option>Testimonials</option><option>Group meeting</option></select></td>
+<td><div style="display:flex;justify-content:flex-end"><button type="button" class="iconbtn" aria-label="Remove How the Vistage Platform Works"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div style="display:flex;align-items:center;gap:12px"><img src="./assets/baa0f346e16dc9059d858f0ad7b1c470.jpg" alt="" style="display:block;width:96px;height:54px;object-fit:cover;border-radius:6px;flex:0 0 auto"><span style="font-size:14px;line-height:1.35;font-weight:700;color:#12283a">Rose Paving CEO Ed Campbell</span></div></th>
+<td><span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#e8eff4;font-size:12px;font-weight:700;color:#12283a">YouTube</span></td>
+<td><div style="font-size:13px;color:#3b4d5c;word-break:break-all">youtube.com/watch?v=CtKW6apsGS4</div></td>
+<td><select aria-label="Where Rose Paving CEO Ed Campbell is shown" style="width:100%;min-height:40px;padding:6px 8px;border:1px solid #c5d2db;border-radius:8px;background:#fff;font:inherit;font-size:13px;color:#12283a"><option>Hero</option><option>Platform section</option><option selected>Testimonials</option><option>Group meeting</option></select></td>
+<td><div style="display:flex;justify-content:flex-end"><button type="button" class="iconbtn" aria-label="Remove Rose Paving CEO Ed Campbell"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div style="display:flex;align-items:center;gap:12px"><img src="./assets/fbd3345a4ca51cfa44a829023b428184.jpg" alt="" style="display:block;width:96px;height:54px;object-fit:cover;border-radius:6px;flex:0 0 auto"><span style="font-size:14px;line-height:1.35;font-weight:700;color:#12283a">Vistage Member Story: PMMC</span></div></th>
+<td><span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#e8eff4;font-size:12px;font-weight:700;color:#12283a">YouTube</span></td>
+<td><div style="font-size:13px;color:#3b4d5c;word-break:break-all">youtube.com/watch?v=_s6LU4f7iCo</div></td>
+<td><select aria-label="Where Vistage Member Story: PMMC is shown" style="width:100%;min-height:40px;padding:6px 8px;border:1px solid #c5d2db;border-radius:8px;background:#fff;font:inherit;font-size:13px;color:#12283a"><option>Hero</option><option>Platform section</option><option selected>Testimonials</option><option>Group meeting</option></select></td>
+<td><div style="display:flex;justify-content:flex-end"><button type="button" class="iconbtn" aria-label="Remove Vistage Member Story: PMMC"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div style="display:flex;align-items:center;gap:12px"><img src="./assets/9042a47567bb2551305c84da15d4c1d4.jpg" alt="" style="display:block;width:96px;height:54px;object-fit:cover;border-radius:6px;flex:0 0 auto"><span style="font-size:14px;line-height:1.35;font-weight:700;color:#12283a">CEO success story: Vistage member</span></div></th>
+<td><span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#e8eff4;font-size:12px;font-weight:700;color:#12283a">YouTube</span></td>
+<td><div style="font-size:13px;color:#3b4d5c;word-break:break-all">youtube.com/watch?v=qnm40Eai5AA</div></td>
+<td><select aria-label="Where CEO success story: Vistage member is shown" style="width:100%;min-height:40px;padding:6px 8px;border:1px solid #c5d2db;border-radius:8px;background:#fff;font:inherit;font-size:13px;color:#12283a"><option>Hero</option><option>Platform section</option><option selected>Testimonials</option><option>Group meeting</option></select></td>
+<td><div style="display:flex;justify-content:flex-end"><button type="button" class="iconbtn" aria-label="Remove CEO success story: Vistage member"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div style="display:flex;align-items:center;gap:12px"><img src="./assets/1358dc7b9d0a8c1558046430541e49e6.jpg" alt="" style="display:block;width:96px;height:54px;object-fit:cover;border-radius:6px;flex:0 0 auto"><span style="font-size:14px;line-height:1.35;font-weight:700;color:#12283a">Inside Vistage Peer Advisory Group Experience</span></div></th>
+<td><span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#e8eff4;font-size:12px;font-weight:700;color:#12283a">YouTube</span></td>
+<td><div style="font-size:13px;color:#3b4d5c;word-break:break-all">youtube.com/watch?v=wVnd0OF2FMM</div></td>
+<td><select aria-label="Where Inside Vistage Peer Advisory Group Experience is shown" style="width:100%;min-height:40px;padding:6px 8px;border:1px solid #c5d2db;border-radius:8px;background:#fff;font:inherit;font-size:13px;color:#12283a"><option>Hero</option><option>Platform section</option><option>Testimonials</option><option selected>Group meeting</option></select></td>
+<td><div style="display:flex;justify-content:flex-end"><button type="button" class="iconbtn" aria-label="Remove Inside Vistage Peer Advisory Group Experience"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div style="display:flex;align-items:center;gap:12px"><span style="display:flex;align-items:center;justify-content:center;width:96px;height:54px;border-radius:6px;background:#dfe7ec;color:#3b4d5c;font-size:11px;font-weight:600;flex:0 0 auto">No preview</span><span style="font-size:14px;line-height:1.35;font-weight:700;color:#12283a">[Your Vimeo video]</span></div></th>
+<td><span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#e8eff4;font-size:12px;font-weight:700;color:#12283a">Vimeo</span></td>
+<td><div style="font-size:13px;color:#3b4d5c;word-break:break-all">vimeo.com/[video-id]</div></td>
+<td><select aria-label="Where [Your Vimeo video] is shown" style="width:100%;min-height:40px;padding:6px 8px;border:1px solid #c5d2db;border-radius:8px;background:#fff;font:inherit;font-size:13px;color:#12283a"><option>Hero</option><option>Platform section</option><option selected>Testimonials</option><option>Group meeting</option></select></td>
+<td><div style="display:flex;justify-content:flex-end"><button type="button" class="iconbtn" aria-label="Remove [Your Vimeo video]"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+
+</div>
+
+<div style="flex:2 1 380px;min-width:0;display:flex;flex-direction:column;gap:24px">
+
+<section class="card" id="templates" aria-labelledby="tpl-h">
+<h2 class="h2" id="tpl-h">Template</h2>
+<fieldset style="margin:12px 0 0;padding:0;border:0;display:flex;flex-direction:column;gap:8px">
+<legend class="lbl" style="padding:0">Front page design</legend>
+<label style="display:flex;align-items:center;gap:12px;min-height:48px;padding:4px 12px;border:1px solid #dde6ec;border-radius:10px;font-size:15px;font-weight:600;color:#12283a"><input type="radio" name="tpl" style="width:18px;height:18px"> Classic (original)</label>
+<label style="display:flex;align-items:center;gap:12px;min-height:48px;padding:4px 12px;border:2px solid #0a679e;border-radius:10px;font-size:15px;font-weight:600;color:#12283a"><input type="radio" name="tpl" checked style="width:18px;height:18px"> Modern</label>
+<label style="display:flex;align-items:center;gap:12px;min-height:48px;padding:4px 12px;border:1px solid #dde6ec;border-radius:10px;font-size:15px;font-weight:600;color:#12283a"><input type="radio" name="tpl" style="width:18px;height:18px"> Midnight</label>
+</fieldset>
+<div class="lbl" style="margin-top:16px">Chairs</div>
+<div role="group" aria-label="Chairs" style="display:flex;border:1px solid #c5d2db;border-radius:10px;overflow:hidden">
+<button type="button" aria-pressed="{{single.pressed}}" onClick="{{setSingle}}" style="flex:1;min-height:44px;border:0;font:inherit;font-size:14px;font-weight:700;cursor:pointer;background:{{single.bg}};color:{{single.fg}}">Single chair</button>
+<button type="button" aria-pressed="{{coch.pressed}}" onClick="{{setCo}}" style="flex:1;min-height:44px;border:0;border-left:1px solid #c5d2db;font:inherit;font-size:14px;font-weight:700;cursor:pointer;background:{{coch.bg}};color:{{coch.fg}}">Co-chairs</button>
+</div>
+<a href="#chairs" style="display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-top:4px;font-size:14px;font-weight:700;text-decoration:none">Edit chair profiles and photos <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+</section>
+
+<section class="card" id="feeds" aria-labelledby="feed-h">
+<h2 class="h2" id="feed-h">Articles &amp; RSS feeds</h2>
+<p class="help">Articles on the front page come from the feeds below.</p>
+<table class="t" style="margin-top:14px">
+<thead>
+<tr>
+<th scope="col" style="width:62%">Feed</th>
+<th scope="col" style="width:22%">Posts</th>
+<th scope="col" style="width:16%;text-align:right">Remove</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div><div style="font-size:14px;font-weight:700;color:#12283a">Articles &amp; News</div><div style="font-size:13px;color:#3b4d5c;word-break:break-all">ceo-advisory-group.com/newsletter</div></div></th>
+<td><div style="font-size:13px;color:#3b4d5c">6 latest</div></td>
+<td><div style="display:flex;justify-content:flex-end"><button type="button" class="iconbtn" aria-label="Remove feed Articles &amp; News"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></td>
+</tr>
+</tbody>
+</table>
+<label class="lbl" for="feed-url" style="margin-top:16px">Add an RSS feed</label>
+<div style="display:flex;gap:10px;flex-wrap:wrap">
+<input id="feed-url" class="field" type="url" placeholder="https://example.com/feed.xml" style="flex:1 1 200px;width:auto">
+<button type="button" class="btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add feed</button>
+</div>
+<div class="lbl" style="margin-top:18px">Layout</div>
+<div role="group" aria-label="Article layout" style="display:flex;border:1px solid #c5d2db;border-radius:10px;overflow:hidden">
+<button type="button" aria-pressed="{{c3.pressed}}" onClick="{{set3}}" style="flex:1;min-height:44px;border:0;font:inherit;font-size:14px;font-weight:700;cursor:pointer;background:{{c3.bg}};color:{{c3.fg}}">3 columns (default)</button>
+<button type="button" aria-pressed="{{c2.pressed}}" onClick="{{set2}}" style="flex:1;min-height:44px;border:0;border-left:1px solid #c5d2db;font:inherit;font-size:14px;font-weight:700;cursor:pointer;background:{{c2.bg}};color:{{c2.fg}}">2 columns</button>
+</div>
+<label class="lbl" for="feed-count" style="margin-top:16px">Posts to show</label>
+<select id="feed-count" class="field"><option>3</option><option selected>6</option><option>9</option></select>
+</section>
+
+<section class="card" id="banner" aria-labelledby="ban-h">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+<h2 class="h2" id="ban-h">Promo banner (ad)</h2>
+<div style="display:flex;align-items:center;gap:4px"><span style="font-size:13px;font-weight:600;color:#3b4d5c">{{banner.status}}</span><button type="button" role="switch" aria-checked="{{banner.checked}}" aria-label="Show promo banner on the front page" onClick="{{banner.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{banner.track}}"><span style="position:absolute;top:3px;left:{{banner.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div>
+</div>
+<p class="help">An optional ad image shown under the member videos. Upload your own to replace it.</p>
+<img src="./assets/35ce41955c8013119f4a9cc8f3e9d4b8.jpg" alt="Current promo banner: Vistage, get real results from a CEO peer group you can trust." style="display:block;width:100%;height:auto;margin-top:14px;border-radius:10px;border:1px solid #dde6ec;opacity:{{banner.opacity}}">
+<div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap">
+<button type="button" class="btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg> Replace image</button>
+<button type="button" class="btn">Remove image</button>
+</div>
+<p class="help">JPG or PNG. 1114 × 627 px works best.</p>
+<label class="lbl" for="ban-link" style="margin-top:14px">Link when clicked</label>
+<input id="ban-link" class="field" type="url" placeholder="https://">
+</section>
+
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2010}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { on: { vistage: true, cochairs: true, platform: true, testimonials: true, banner: true, meeting: true, articles: true, closing: true }, cols: 3, chairs: 'single', logoBg: 'none', logoOn: true };
+}
+renderVals() {
+const st = this.state;
+const flip = (id) => () => this.setState({ on: { ...st.on, [id]: !st.on[id] } });
+const sw = (on) => ({ checked: on ? 'true' : 'false', track: on ? '#0a679e' : '#7c8b97', knob: on ? '21px' : '3px', status: on ? 'Showing' : 'Hidden' });
+const seg = (active) => ({ pressed: active ? 'true' : 'false', bg: active ? '#12283a' : '#ffffff', fg: active ? '#ffffff' : '#3b4d5c' });
+const defs = [
+{ id: 'hero', name: 'Header and hero', desc: 'Logo, menu, chair photo, headline and main video', locked: true },
+{ id: 'vistage', name: 'Vistage bar', desc: 'Vistage logo, information link and LinkedIn button' },
+{ id: 'cochairs', name: 'Meet your co-chairs', desc: 'Profile cards. Appears when Chairs is set to Co-chairs' },
+{ id: 'platform', name: 'How the Vistage platform works', desc: 'Video with heading and text' },
+{ id: 'testimonials', name: 'Member testimonials', desc: 'Video cards from your Videos list' },
+{ id: 'banner', name: 'Promo banner (ad)', desc: 'Optional ad image with a link' },
+{ id: 'meeting', name: 'What happens at a group meeting', desc: 'Video, summary and booking button' },
+{ id: 'articles', name: 'Articles & News', desc: 'Latest posts from your RSS feeds' },
+{ id: 'closing', name: 'Closing call to action', desc: 'Phone number and booking button above the footer' }
+];
+return {
+sections: defs.map((d) => {
+const on = d.locked ? true : st.on[d.id];
+return { ...d, ...sw(on), status: d.locked ? 'Always on' : (on ? 'Showing' : 'Hidden'), locked: !!d.locked, free: !d.locked, label: 'Show ' + d.name, toggle: d.locked ? null : flip(d.id) };
+}),
+logo: { ...sw(st.logoOn), toggle: () => this.setState({ logoOn: !st.logoOn }), display: st.logoOn ? 'flex' : 'none', plate: st.logoBg === 'white' ? '#ffffff' : 'transparent', pad: st.logoBg === 'white' ? '6px 10px' : '0', padSm: st.logoBg === 'white' ? '4px 6px' : '0', filter: st.logoBg === 'white' ? 'brightness(0)' : 'none' },
+lbNone: seg(st.logoBg === 'none'), lbWhite: seg(st.logoBg === 'white'),
+setLbNone: () => this.setState({ logoBg: 'none' }), setLbWhite: () => this.setState({ logoBg: 'white' }),
+banner: { ...sw(st.on.banner), toggle: flip('banner'), opacity: st.on.banner ? '1' : '.45' },
+c3: seg(st.cols === 3), c2: seg(st.cols === 2),
+set3: () => this.setState({ cols: 3 }), set2: () => this.setState({ cols: 2 }),
+single: seg(st.chairs === 'single'), coch: seg(st.chairs === 'co'),
+setSingle: () => this.setState({ chairs: 'single' }), setCo: () => this.setState({ chairs: 'co' })
+};
+}
+}
+</script>
+</body>
+</html>

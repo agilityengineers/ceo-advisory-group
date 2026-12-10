@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dashboard, Guests and leads (example)</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Open Sans',sans-serif}
+a{color:#0a679e}a:hover{color:#074a73}
+.card{box-sizing:border-box;background:#fff;border:1px solid #dde6ec;border-radius:14px;padding:22px 24px 24px;box-shadow:0 6px 18px rgba(0,20,40,.05)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;min-height:44px;padding:10px 18px;border-radius:10px;border:1px solid #c5d2db;background:#fff;color:#12283a;font:inherit;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;text-decoration:none}
+.btn:hover{background:#f1f5f8}
+.iconbtn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:10px;background:none;color:#5a6a77;cursor:pointer}
+.iconbtn:hover{background:#f1f5f8;color:#12283a}
+.sw{display:inline-flex;align-items:center;justify-content:center;width:56px;height:44px;padding:0;border:0;background:none;cursor:pointer;flex:0 0 auto}
+.field{box-sizing:border-box;width:100%;min-height:44px;padding:10px 12px;border:1px solid #c5d2db;border-radius:10px;background:#fff;font:inherit;font-size:14px;color:#12283a}
+.field::placeholder{color:#5a6a77}
+.nav a{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;font-size:15px;font-weight:600;color:#d7e3eb;text-decoration:none}
+.nav a:hover{background:rgba(255,255,255,.08);color:#fff}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid #dde6ec;border-radius:10px}
+.t th,.t td{padding:10px 12px;vertical-align:middle;border-bottom:1px solid #e6edf2}
+.t thead th{background:#f1f5f8;text-align:left;font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#3b4d5c}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+.h2{margin:0;font-size:19px;line-height:1.3;font-weight:800;color:#12283a}
+.help{margin:6px 0 0;font-size:13px;line-height:1.5;color:#5a6a77}
+.lbl{display:block;margin:0 0 6px;font-size:13px;font-weight:700;color:#12283a}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;width:100%;min-height:100vh;background:#f1f5f8;font-family:'Open Sans',sans-serif;color:#3b4d5c">
+
+<aside style="flex:1 1 248px;max-width:100%;box-sizing:border-box;background:#022a40;color:#fff;padding:22px 16px 24px;display:flex;flex-direction:column;gap:22px">
+<div style="display:flex;align-items:center;gap:10px;padding:0 6px">
+<span style="display:flex;flex:0 0 auto;padding:0;background:transparent;border-radius:8px"><img src="./assets/70e8f902c0f2700d4e25cf7545849e91.png" alt="" style="display:block;height:38px;width:auto;max-width:120px;filter:none"></span>
+<span style="font-size:16px;line-height:1.2;font-weight:700;color:#fff">CEO Advisory Group</span>
+</div>
+<nav class="nav" aria-label="Dashboard" style="display:flex;flex-direction:column;gap:2px">
+<div style="margin:0 14px 4px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#a9bccb">Set up your site</div>
+<a href="ChairAdmin.dc.html">Profile &amp; integrations</a>
+<a href="Dashboard.dc.html">Front page</a>
+<a href="ChairPageSetup.dc.html">Chair page</a>
+<a href="TeamAccess.dc.html">Team &amp; access</a>
+<div style="margin:18px 14px 4px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#a9bccb">Meetings &amp; events</div>
+<a href="MeetingSetup.dc.html">Group meeting pages</a>
+<a href="EventSetup.dc.html">Events</a>
+<a href="SpeakerSetup.dc.html">Speakers</a>
+<div style="margin:18px 14px 4px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#a9bccb">Grow your group</div>
+<a href="GuestsLeads.dc.html" aria-current="page" style="background:#ffb400;color:#10202d">Guests &amp; leads</a>
+<a href="LandingSetup.dc.html">Landing pages</a>
+<a href="AdvisorsSetup.dc.html">Trusted Advisors</a>
+<a href="AddOns.dc.html">Add-ons</a>
+<div style="margin:16px 14px 4px;padding-top:14px;border-top:1px solid rgba(255,255,255,.16);font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#a9bccb">Super admin only</div>
+<a href="SuperAdmin.dc.html">All chair sites</a>
+<a href="ChairOutreach.dc.html">Chair outreach</a>
+</nav>
+<div style="margin-top:auto;padding:12px 6px 0;border-top:1px solid rgba(255,255,255,.16);font-size:13px;line-height:1.5;color:#b9cad5">Signed in as<br><span style="font-weight:700;color:#fff">Clarence Williams</span> · Super admin</div>
+</aside>
+
+<main style="flex:999 1 560px;min-width:0;box-sizing:border-box;padding:24px 28px 36px">
+<header style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+<div style="min-width:0">
+<div style="font-size:13px;font-weight:600;color:#5a6a77">ceo-advisory-group.com</div>
+<h1 style="margin:2px 0 0;font-size:28px;line-height:1.2;font-weight:800;color:#12283a">Guests &amp; leads</h1>
+</div>
+<div style="display:flex;gap:10px;flex-wrap:wrap">
+<a href="#stages" class="btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.3l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2.2-1.3L14 3h-4l-.4 2.4a7 7 0 0 0-2.2 1.3l-2.3-.9-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .9.1 1.3l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2.2 1.3L10 21h4l.4-2.4a7 7 0 0 0 2.2-1.3l2.3.9 2-3.4-2-1.5c.1-.4.1-.9.1-1.3z"/></svg> Edit stages</a>
+<button type="button" class="btn" style="background:#ffb400;border-color:#ffb400;color:#10202d"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add a person</button>
+</div>
+</header>
+<p style="margin:8px 0 0;max-width:860px;font-size:15px;line-height:1.6;color:#3b4d5c">Everyone who asks for a guest seat, a CEO interview, an event place or an introduction lands here, whichever page they came from. Drag a card from stage to stage as you work with them.</p>
+
+<div style="margin-top:16px;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
+<div style="flex:1 1 220px;min-width:0"><label class="lbl" for="gl-find">Find a person</label><input id="gl-find" class="field" type="search" placeholder="Name or company"></div>
+<div style="flex:0 1 220px;min-width:0"><label class="lbl" for="gl-src">Came from</label><select id="gl-src" style="box-sizing:border-box;width:100%;min-height:44px;padding:10px 12px;border:1px solid #c5d2db;border-radius:10px;background:#fff;font:inherit;font-size:14px;color:#12283a"><option>Every page</option><option>Group meeting pages</option><option>Landing pages</option><option>Speaker pages</option><option>Event pages</option><option>Trusted Advisors page</option><option>Chair page</option><option>Front page</option></select></div>
+<div style="flex:0 1 220px;min-width:0"><label class="lbl" for="gl-grp">Group</label><select id="gl-grp" style="box-sizing:border-box;width:100%;min-height:44px;padding:10px 12px;border:1px solid #c5d2db;border-radius:10px;background:#fff;font:inherit;font-size:14px;color:#12283a"><option>Every group</option><option>Chief Executive</option><option>Small Business</option><option>Trusted Advisor</option><option>Key Executive</option></select></div>
+</div>
+
+<!-- SECTION: the board. One column per stage; the chair sets the stages below -->
+<div style="margin-top:18px">
+<div style="display:flex;flex-wrap:wrap;gap:14px;align-items:stretch">
+<section data-stage="0" aria-labelledby="st0-h" style="flex:1 1 22%;min-width:220px;box-sizing:border-box;padding:12px;background:{{n.bg0}};border-radius:14px;outline:{{n.ol0}};outline-offset:-2px">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px 10px"><h2 id="st0-h" style="margin:0;font-size:14px;line-height:1.3;font-weight:800;color:#12283a">New request</h2><span style="flex:0 0 auto;min-width:26px;box-sizing:border-box;padding:2px 8px;border-radius:999px;background:#fff;text-align:center;font-size:12px;font-weight:700;color:#3b4d5c">{{n.n0}}</span></div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<sc-for list="{{col0}}" as="c" hint-placeholder-count="2">
+<div onPointerDown="{{c.down}}" onPointerMove="{{c.move}}" onPointerUp="{{c.up}}" onPointerCancel="{{c.cancel}}" style="position:relative;z-index:{{c.z}};box-sizing:border-box;padding:12px 12px 10px;background:#fff;border:1px solid {{c.bd}};border-radius:12px;box-shadow:{{c.sh}};transform:{{c.tf}};cursor:{{c.cur}};user-select:none;-webkit-user-select:none">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="padding:2px 9px;border-radius:999px;background:{{c.kbg}};font-size:11px;font-weight:700;color:{{c.kfg}}">{{c.kind}}</span><span title="Drag to move" style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;margin:-6px -6px -6px 0;color:#7c8b97;touch-action:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></svg></span></div>
+<div style="margin-top:8px;font-size:14px;font-weight:700;color:#12283a">{{c.name}}</div>
+<div style="font-size:13px;color:#3b4d5c">{{c.co}}</div>
+<div style="margin-top:6px;font-size:12px;line-height:1.45;color:#5a6a77">{{c.source}}</div>
+<div style="font-size:12px;line-height:1.45;color:#5a6a77">{{c.size}}</div>
+<div style="display:{{c.noteD}};margin-top:6px;font-size:12px;font-weight:700;color:#6b4a00">{{c.note}}</div>
+<div style="margin-top:6px"><a href="#person" style="display:inline-flex;align-items:center;min-height:40px;font-size:13px;font-weight:700">Open</a></div>
+</div>
+</sc-for>
+<div style="display:{{n.e0}};padding:16px 10px;border:1px dashed #b9c8d3;border-radius:12px;text-align:center;font-size:13px;color:#3b4d5c">No one at this stage. Drag a card here.</div>
+</div>
+</section>
+<section data-stage="1" aria-labelledby="st1-h" style="flex:1 1 22%;min-width:220px;box-sizing:border-box;padding:12px;background:{{n.bg1}};border-radius:14px;outline:{{n.ol1}};outline-offset:-2px">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px 10px"><h2 id="st1-h" style="margin:0;font-size:14px;line-height:1.3;font-weight:800;color:#12283a">Initial call</h2><span style="flex:0 0 auto;min-width:26px;box-sizing:border-box;padding:2px 8px;border-radius:999px;background:#fff;text-align:center;font-size:12px;font-weight:700;color:#3b4d5c">{{n.n1}}</span></div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<sc-for list="{{col1}}" as="c" hint-placeholder-count="2">
+<div onPointerDown="{{c.down}}" onPointerMove="{{c.move}}" onPointerUp="{{c.up}}" onPointerCancel="{{c.cancel}}" style="position:relative;z-index:{{c.z}};box-sizing:border-box;padding:12px 12px 10px;background:#fff;border:1px solid {{c.bd}};border-radius:12px;box-shadow:{{c.sh}};transform:{{c.tf}};cursor:{{c.cur}};user-select:none;-webkit-user-select:none">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="padding:2px 9px;border-radius:999px;background:{{c.kbg}};font-size:11px;font-weight:700;color:{{c.kfg}}">{{c.kind}}</span><span title="Drag to move" style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;margin:-6px -6px -6px 0;color:#7c8b97;touch-action:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></svg></span></div>
+<div style="margin-top:8px;font-size:14px;font-weight:700;color:#12283a">{{c.name}}</div>
+<div style="font-size:13px;color:#3b4d5c">{{c.co}}</div>
+<div style="margin-top:6px;font-size:12px;line-height:1.45;color:#5a6a77">{{c.source}}</div>
+<div style="font-size:12px;line-height:1.45;color:#5a6a77">{{c.size}}</div>
+<div style="display:{{c.noteD}};margin-top:6px;font-size:12px;font-weight:700;color:#6b4a00">{{c.note}}</div>
+<div style="margin-top:6px"><a href="#person" style="display:inline-flex;align-items:center;min-height:40px;font-size:13px;font-weight:700">Open</a></div>
+</div>
+</sc-for>
+<div style="display:{{n.e1}};padding:16px 10px;border:1px dashed #b9c8d3;border-radius:12px;text-align:center;font-size:13px;color:#3b4d5c">No one at this stage. Drag a card here.</div>
+</div>
+</section>
+<section data-stage="2" aria-labelledby="st2-h" style="flex:1 1 22%;min-width:220px;box-sizing:border-box;padding:12px;background:{{n.bg2}};border-radius:14px;outline:{{n.ol2}};outline-offset:-2px">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px 10px"><h2 id="st2-h" style="margin:0;font-size:14px;line-height:1.3;font-weight:800;color:#12283a">Information exchange</h2><span style="flex:0 0 auto;min-width:26px;box-sizing:border-box;padding:2px 8px;border-radius:999px;background:#fff;text-align:center;font-size:12px;font-weight:700;color:#3b4d5c">{{n.n2}}</span></div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<sc-for list="{{col2}}" as="c" hint-placeholder-count="2">
+<div onPointerDown="{{c.down}}" onPointerMove="{{c.move}}" onPointerUp="{{c.up}}" onPointerCancel="{{c.cancel}}" style="position:relative;z-index:{{c.z}};box-sizing:border-box;padding:12px 12px 10px;background:#fff;border:1px solid {{c.bd}};border-radius:12px;box-shadow:{{c.sh}};transform:{{c.tf}};cursor:{{c.cur}};user-select:none;-webkit-user-select:none">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="padding:2px 9px;border-radius:999px;background:{{c.kbg}};font-size:11px;font-weight:700;color:{{c.kfg}}">{{c.kind}}</span><span title="Drag to move" style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;margin:-6px -6px -6px 0;color:#7c8b97;touch-action:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></svg></span></div>
+<div style="margin-top:8px;font-size:14px;font-weight:700;color:#12283a">{{c.name}}</div>
+<div style="font-size:13px;color:#3b4d5c">{{c.co}}</div>
+<div style="margin-top:6px;font-size:12px;line-height:1.45;color:#5a6a77">{{c.source}}</div>
+<div style="font-size:12px;line-height:1.45;color:#5a6a77">{{c.size}}</div>
+<div style="display:{{c.noteD}};margin-top:6px;font-size:12px;font-weight:700;color:#6b4a00">{{c.note}}</div>
+<div style="margin-top:6px"><a href="#person" style="display:inline-flex;align-items:center;min-height:40px;font-size:13px;font-weight:700">Open</a></div>
+</div>
+</sc-for>
+<div style="display:{{n.e2}};padding:16px 10px;border:1px dashed #b9c8d3;border-radius:12px;text-align:center;font-size:13px;color:#3b4d5c">No one at this stage. Drag a card here.</div>
+</div>
+</section>
+<section data-stage="3" aria-labelledby="st3-h" style="flex:1 1 22%;min-width:220px;box-sizing:border-box;padding:12px;background:{{n.bg3}};border-radius:14px;outline:{{n.ol3}};outline-offset:-2px">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px 10px"><h2 id="st3-h" style="margin:0;font-size:14px;line-height:1.3;font-weight:800;color:#12283a">Invited to a meeting</h2><span style="flex:0 0 auto;min-width:26px;box-sizing:border-box;padding:2px 8px;border-radius:999px;background:#fff;text-align:center;font-size:12px;font-weight:700;color:#3b4d5c">{{n.n3}}</span></div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<sc-for list="{{col3}}" as="c" hint-placeholder-count="2">
+<div onPointerDown="{{c.down}}" onPointerMove="{{c.move}}" onPointerUp="{{c.up}}" onPointerCancel="{{c.cancel}}" style="position:relative;z-index:{{c.z}};box-sizing:border-box;padding:12px 12px 10px;background:#fff;border:1px solid {{c.bd}};border-radius:12px;box-shadow:{{c.sh}};transform:{{c.tf}};cursor:{{c.cur}};user-select:none;-webkit-user-select:none">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="padding:2px 9px;border-radius:999px;background:{{c.kbg}};font-size:11px;font-weight:700;color:{{c.kfg}}">{{c.kind}}</span><span title="Drag to move" style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;margin:-6px -6px -6px 0;color:#7c8b97;touch-action:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></svg></span></div>
+<div style="margin-top:8px;font-size:14px;font-weight:700;color:#12283a">{{c.name}}</div>
+<div style="font-size:13px;color:#3b4d5c">{{c.co}}</div>
+<div style="margin-top:6px;font-size:12px;line-height:1.45;color:#5a6a77">{{c.source}}</div>
+<div style="font-size:12px;line-height:1.45;color:#5a6a77">{{c.size}}</div>
+<div style="display:{{c.noteD}};margin-top:6px;font-size:12px;font-weight:700;color:#6b4a00">{{c.note}}</div>
+<div style="margin-top:6px"><a href="#person" style="display:inline-flex;align-items:center;min-height:40px;font-size:13px;font-weight:700">Open</a></div>
+</div>
+</sc-for>
+<div style="display:{{n.e3}};padding:16px 10px;border:1px dashed #b9c8d3;border-radius:12px;text-align:center;font-size:13px;color:#3b4d5c">No one at this stage. Drag a card here.</div>
+</div>
+</section>
+<section data-stage="4" aria-labelledby="st4-h" style="flex:1 1 22%;min-width:220px;box-sizing:border-box;padding:12px;background:{{n.bg4}};border-radius:14px;outline:{{n.ol4}};outline-offset:-2px">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px 10px"><h2 id="st4-h" style="margin:0;font-size:14px;line-height:1.3;font-weight:800;color:#12283a">Selection interview</h2><span style="flex:0 0 auto;min-width:26px;box-sizing:border-box;padding:2px 8px;border-radius:999px;background:#fff;text-align:center;font-size:12px;font-weight:700;color:#3b4d5c">{{n.n4}}</span></div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<sc-for list="{{col4}}" as="c" hint-placeholder-count="2">
+<div onPointerDown="{{c.down}}" onPointerMove="{{c.move}}" onPointerUp="{{c.up}}" onPointerCancel="{{c.cancel}}" style="position:relative;z-index:{{c.z}};box-sizing:border-box;padding:12px 12px 10px;background:#fff;border:1px solid {{c.bd}};border-radius:12px;box-shadow:{{c.sh}};transform:{{c.tf}};cursor:{{c.cur}};user-select:none;-webkit-user-select:none">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="padding:2px 9px;border-radius:999px;background:{{c.kbg}};font-size:11px;font-weight:700;color:{{c.kfg}}">{{c.kind}}</span><span title="Drag to move" style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;margin:-6px -6px -6px 0;color:#7c8b97;touch-action:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></svg></span></div>
+<div style="margin-top:8px;font-size:14px;font-weight:700;color:#12283a">{{c.name}}</div>
+<div style="font-size:13px;color:#3b4d5c">{{c.co}}</div>
+<div style="margin-top:6px;font-size:12px;line-height:1.45;color:#5a6a77">{{c.source}}</div>
+<div style="font-size:12px;line-height:1.45;color:#5a6a77">{{c.size}}</div>
+<div style="display:{{c.noteD}};margin-top:6px;font-size:12px;font-weight:700;color:#6b4a00">{{c.note}}</div>
+<div style="margin-top:6px"><a href="#person" style="display:inline-flex;align-items:center;min-height:40px;font-size:13px;font-weight:700">Open</a></div>
+</div>
+</sc-for>
+<div style="display:{{n.e4}};padding:16px 10px;border:1px dashed #b9c8d3;border-radius:12px;text-align:center;font-size:13px;color:#3b4d5c">No one at this stage. Drag a card here.</div>
+</div>
+</section>
+<section data-stage="5" aria-labelledby="st5-h" style="flex:1 1 22%;min-width:220px;box-sizing:border-box;padding:12px;background:{{n.bg5}};border-radius:14px;outline:{{n.ol5}};outline-offset:-2px">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px 10px"><h2 id="st5-h" style="margin:0;font-size:14px;line-height:1.3;font-weight:800;color:#12283a">Signed member</h2><span style="flex:0 0 auto;min-width:26px;box-sizing:border-box;padding:2px 8px;border-radius:999px;background:#fff;text-align:center;font-size:12px;font-weight:700;color:#3b4d5c">{{n.n5}}</span></div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<sc-for list="{{col5}}" as="c" hint-placeholder-count="2">
+<div onPointerDown="{{c.down}}" onPointerMove="{{c.move}}" onPointerUp="{{c.up}}" onPointerCancel="{{c.cancel}}" style="position:relative;z-index:{{c.z}};box-sizing:border-box;padding:12px 12px 10px;background:#fff;border:1px solid {{c.bd}};border-radius:12px;box-shadow:{{c.sh}};transform:{{c.tf}};cursor:{{c.cur}};user-select:none;-webkit-user-select:none">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="padding:2px 9px;border-radius:999px;background:{{c.kbg}};font-size:11px;font-weight:700;color:{{c.kfg}}">{{c.kind}}</span><span title="Drag to move" style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;margin:-6px -6px -6px 0;color:#7c8b97;touch-action:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></svg></span></div>
+<div style="margin-top:8px;font-size:14px;font-weight:700;color:#12283a">{{c.name}}</div>
+<div style="font-size:13px;color:#3b4d5c">{{c.co}}</div>
+<div style="margin-top:6px;font-size:12px;line-height:1.45;color:#5a6a77">{{c.source}}</div>
+<div style="font-size:12px;line-height:1.45;color:#5a6a77">{{c.size}}</div>
+<div style="display:{{c.noteD}};margin-top:6px;font-size:12px;font-weight:700;color:#6b4a00">{{c.note}}</div>
+<div style="margin-top:6px"><a href="#person" style="display:inline-flex;align-items:center;min-height:40px;font-size:13px;font-weight:700">Open</a></div>
+</div>
+</sc-for>
+<div style="display:{{n.e5}};padding:16px 10px;border:1px dashed #b9c8d3;border-radius:12px;text-align:center;font-size:13px;color:#3b4d5c">No one at this stage. Drag a card here.</div>
+</div>
+</section>
+<section data-stage="6" aria-labelledby="st6-h" style="flex:1 1 22%;min-width:220px;box-sizing:border-box;padding:12px;background:{{n.bg6}};border-radius:14px;outline:{{n.ol6}};outline-offset:-2px">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px 10px"><h2 id="st6-h" style="margin:0;font-size:14px;line-height:1.3;font-weight:800;color:#12283a">Holding pattern</h2><span style="flex:0 0 auto;min-width:26px;box-sizing:border-box;padding:2px 8px;border-radius:999px;background:#fff;text-align:center;font-size:12px;font-weight:700;color:#3b4d5c">{{n.n6}}</span></div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<sc-for list="{{col6}}" as="c" hint-placeholder-count="2">
+<div onPointerDown="{{c.down}}" onPointerMove="{{c.move}}" onPointerUp="{{c.up}}" onPointerCancel="{{c.cancel}}" style="position:relative;z-index:{{c.z}};box-sizing:border-box;padding:12px 12px 10px;background:#fff;border:1px solid {{c.bd}};border-radius:12px;box-shadow:{{c.sh}};transform:{{c.tf}};cursor:{{c.cur}};user-select:none;-webkit-user-select:none">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="padding:2px 9px;border-radius:999px;background:{{c.kbg}};font-size:11px;font-weight:700;color:{{c.kfg}}">{{c.kind}}</span><span title="Drag to move" style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;margin:-6px -6px -6px 0;color:#7c8b97;touch-action:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></svg></span></div>
+<div style="margin-top:8px;font-size:14px;font-weight:700;color:#12283a">{{c.name}}</div>
+<div style="font-size:13px;color:#3b4d5c">{{c.co}}</div>
+<div style="margin-top:6px;font-size:12px;line-height:1.45;color:#5a6a77">{{c.source}}</div>
+<div style="font-size:12px;line-height:1.45;color:#5a6a77">{{c.size}}</div>
+<div style="display:{{c.noteD}};margin-top:6px;font-size:12px;font-weight:700;color:#6b4a00">{{c.note}}</div>
+<div style="margin-top:6px"><a href="#person" style="display:inline-flex;align-items:center;min-height:40px;font-size:13px;font-weight:700">Open</a></div>
+</div>
+</sc-for>
+<div style="display:{{n.e6}};padding:16px 10px;border:1px dashed #b9c8d3;border-radius:12px;text-align:center;font-size:13px;color:#3b4d5c">No one at this stage. Drag a card here.</div>
+</div>
+</section>
+<section data-stage="7" aria-labelledby="st7-h" style="flex:1 1 22%;min-width:220px;box-sizing:border-box;padding:12px;background:{{n.bg7}};border-radius:14px;outline:{{n.ol7}};outline-offset:-2px">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px 10px"><h2 id="st7-h" style="margin:0;font-size:14px;line-height:1.3;font-weight:800;color:#12283a">Not a fit</h2><span style="flex:0 0 auto;min-width:26px;box-sizing:border-box;padding:2px 8px;border-radius:999px;background:#fff;text-align:center;font-size:12px;font-weight:700;color:#3b4d5c">{{n.n7}}</span></div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<sc-for list="{{col7}}" as="c" hint-placeholder-count="2">
+<div onPointerDown="{{c.down}}" onPointerMove="{{c.move}}" onPointerUp="{{c.up}}" onPointerCancel="{{c.cancel}}" style="position:relative;z-index:{{c.z}};box-sizing:border-box;padding:12px 12px 10px;background:#fff;border:1px solid {{c.bd}};border-radius:12px;box-shadow:{{c.sh}};transform:{{c.tf}};cursor:{{c.cur}};user-select:none;-webkit-user-select:none">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="padding:2px 9px;border-radius:999px;background:{{c.kbg}};font-size:11px;font-weight:700;color:{{c.kfg}}">{{c.kind}}</span><span title="Drag to move" style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;margin:-6px -6px -6px 0;color:#7c8b97;touch-action:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></svg></span></div>
+<div style="margin-top:8px;font-size:14px;font-weight:700;color:#12283a">{{c.name}}</div>
+<div style="font-size:13px;color:#3b4d5c">{{c.co}}</div>
+<div style="margin-top:6px;font-size:12px;line-height:1.45;color:#5a6a77">{{c.source}}</div>
+<div style="font-size:12px;line-height:1.45;color:#5a6a77">{{c.size}}</div>
+<div style="display:{{c.noteD}};margin-top:6px;font-size:12px;font-weight:700;color:#6b4a00">{{c.note}}</div>
+<div style="margin-top:6px"><a href="#person" style="display:inline-flex;align-items:center;min-height:40px;font-size:13px;font-weight:700">Open</a></div>
+</div>
+</sc-for>
+<div style="display:{{n.e7}};padding:16px 10px;border:1px dashed #b9c8d3;border-radius:12px;text-align:center;font-size:13px;color:#3b4d5c">No one at this stage. Drag a card here.</div>
+</div>
+</section>
+</div>
+</div>
+<p class="help" style="margin-top:12px">Anyone placed in Not a fit leaves the board 14 days later and stays in your records.</p>
+
+<div style="margin-top:24px;display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start">
+
+<!-- SECTION: the chair's own stages -->
+<section class="card" id="stages" aria-labelledby="sg-h" style="flex:3 1 480px;min-width:0">
+<h2 class="h2" id="sg-h">Your stages</h2>
+<p class="help">Every chair has their own process. Rename, reorder, add or remove stages to match yours. This changes only your board.</p>
+<div style="margin-top:14px;display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;gap:6px;align-items:center"><span title="Drag to reorder" style="display:flex;flex:0 0 auto;color:#7c8b97;cursor:grab"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></svg></span><input aria-label="Stage 1 name" class="field" type="text" value="New request"><button type="button" class="iconbtn" aria-label="Remove stage 1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div style="display:flex;gap:6px;align-items:center"><span title="Drag to reorder" style="display:flex;flex:0 0 auto;color:#7c8b97;cursor:grab"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></svg></span><input aria-label="Stage 2 name" class="field" type="text" value="Initial call"><button type="button" class="iconbtn" aria-label="Remove stage 2"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div style="display:flex;gap:6px;align-items:center"><span title="Drag to reorder" style="display:flex;flex:0 0 auto;color:#7c8b97;cursor:grab"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></svg></span><input aria-label="Stage 3 name" class="field" type="text" value="Information exchange"><button type="button" class="iconbtn" aria-label="Remove stage 3"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div style="display:flex;gap:6px;align-items:center"><span title="Drag to reorder" style="display:flex;flex:0 0 auto;color:#7c8b97;cursor:grab"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></svg></span><input aria-label="Stage 4 name" class="field" type="text" value="Invited to a meeting"><button type="button" class="iconbtn" aria-label="Remove stage 4"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div style="display:flex;gap:6px;align-items:center"><span title="Drag to reorder" style="display:flex;flex:0 0 auto;color:#7c8b97;cursor:grab"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></svg></span><input aria-label="Stage 5 name" class="field" type="text" value="Selection interview"><button type="button" class="iconbtn" aria-label="Remove stage 5"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div style="display:flex;gap:6px;align-items:center"><span title="Drag to reorder" style="display:flex;flex:0 0 auto;color:#7c8b97;cursor:grab"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></svg></span><input aria-label="Stage 6 name" class="field" type="text" value="Signed member"><button type="button" class="iconbtn" aria-label="Remove stage 6"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div style="display:flex;gap:6px;align-items:center"><span title="Drag to reorder" style="display:flex;flex:0 0 auto;color:#7c8b97;cursor:grab"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></svg></span><input aria-label="Stage 7 name" class="field" type="text" value="Holding pattern"><button type="button" class="iconbtn" aria-label="Remove stage 7"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div style="display:flex;gap:6px;align-items:center"><span title="Drag to reorder" style="display:flex;flex:0 0 auto;color:#7c8b97;cursor:grab"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></svg></span><input aria-label="Stage 8 name" class="field" type="text" value="Not a fit"><button type="button" class="iconbtn" aria-label="Remove stage 8"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+</div>
+<div style="margin-top:12px"><button type="button" class="btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add a stage</button></div>
+<div style="margin-top:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;color:#12283a"><label for="sg-days" style="font-weight:700">People in Not a fit leave the board after</label><input id="sg-days" class="field" type="number" value="14" style="width:84px"><span>days</span></div>
+</section>
+
+<div style="flex:2 1 320px;min-width:0;display:flex;flex-direction:column;gap:24px">
+
+<!-- SECTION: where people come from -->
+<section class="card" aria-labelledby="wf-h">
+<h2 class="h2" id="wf-h">Who lands here</h2>
+<ul style="margin:10px 0 0;padding:0 0 0 18px;font-size:14px;line-height:1.6;color:#3b4d5c">
+<li><strong style="color:#12283a">Guests:</strong> a guest seat request from a group meeting page or a speaker page.</li>
+<li><strong style="color:#12283a">Leads:</strong> a CEO interview request from a landing page, your chair page or your front page.</li>
+<li><strong style="color:#12283a">Event sign-ups:</strong> anyone who signs up for one of your events.</li>
+<li><strong style="color:#12283a">Introductions:</strong> a request to be introduced to one of your Trusted Advisors.</li>
+</ul>
+<p class="help" style="margin-top:10px">Each new person starts in your first stage.</p>
+</section>
+
+<!-- SECTION: email when someone new arrives -->
+<section class="card" aria-labelledby="em-h">
+<h2 class="h2" id="em-h">Email when someone new arrives</h2>
+<div style="margin-top:10px;display:flex;flex-direction:column;gap:4px">
+<label style="display:flex;gap:10px;align-items:center;min-height:44px;font-size:14px;color:#12283a"><input type="checkbox" checked style="width:18px;height:18px;margin:0;flex:0 0 auto"> Clarence Williams · Chair</label>
+<label style="display:flex;gap:10px;align-items:center;min-height:44px;font-size:14px;color:#12283a"><input type="checkbox" checked style="width:18px;height:18px;margin:0;flex:0 0 auto"> [Co-Chair Name] · Co-chair</label>
+<label style="display:flex;gap:10px;align-items:center;min-height:44px;font-size:14px;color:#12283a"><input type="checkbox" checked style="width:18px;height:18px;margin:0;flex:0 0 auto"> [Assistant name] · Assistant</label>
+</div>
+</section>
+
+<!-- SECTION: who can work the board -->
+<section class="card" aria-labelledby="wb-h">
+<h2 class="h2" id="wb-h">Who can update the board</h2>
+<p style="margin:8px 0 0;font-size:14px;line-height:1.6;color:#3b4d5c">You, your co-chair and any assistant you added under <a href="TeamAccess.dc.html">Team &amp; access</a>.</p>
+</section>
+
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2100}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { drag: null, at: { p1: 0, p2: 0, p3: 0, p4: 1, p5: 1, p6: 2, p7: 3, p8: 4, p9: 5, p10: 6, p11: 7 } }; }
+renderVals() {
+const at = this.state.at; const g = this.state.drag; const LAST = 7;
+const SZ = '[Employees] · [revenue]';
+const PEOPLE = [
+{ id: 'p1', name: '[Guest name 1]', co: '[Company]', kind: 'Guest', source: 'Group meeting page · Chief Executive', size: SZ },
+{ id: 'p2', name: '[Lead name 2]', co: '[Company]', kind: 'Lead', source: 'Landing page · Manufacturing', size: SZ },
+{ id: 'p3', name: '[Name 3]', co: '[Company]', kind: 'Event', source: 'Event page · [Event name]', size: SZ },
+{ id: 'p4', name: '[Lead name 4]', co: '[Company]', kind: 'Lead', source: 'Chair page', size: SZ },
+{ id: 'p5', name: '[Name 5]', co: '[Company]', kind: 'Introduction', source: 'Trusted Advisors page · [Advisor name]', size: SZ },
+{ id: 'p6', name: '[Guest name 6]', co: '[Company]', kind: 'Guest', source: 'Speaker page · [Speaker name]', size: SZ },
+{ id: 'p7', name: '[Guest name 7]', co: '[Company]', kind: 'Guest', source: 'Group meeting page · Chief Executive', size: SZ },
+{ id: 'p8', name: '[Lead name 8]', co: '[Company]', kind: 'Lead', source: 'Landing page · [Industry]', size: SZ },
+{ id: 'p9', name: '[Member name 9]', co: '[Company]', kind: 'Guest', source: 'Group meeting page · Small Business', size: SZ },
+{ id: 'p10', name: '[Lead name 10]', co: '[Company]', kind: 'Lead', source: 'Front page', size: SZ },
+{ id: 'p11', name: '[Name 11]', co: '[Company]', kind: 'Event', source: 'Event page · [Event name]', size: SZ }
+];
+const KIND = { Guest: ['#fdf1d6', '#6b4a00'], Lead: ['#e1eef6', '#0a4f78'], Event: ['#e4f3ea', '#1c6b3c'], Introduction: ['#e9eef2', '#3b4d5c'] };
+// Dragging: the card follows the pointer; the stage under the pointer lights up; letting go moves the card there.
+const scrollOf = (doc) => { const w = doc.defaultView; return w ? w.scrollY : 0; };
+const stageAt = (doc, x, y) => { const els = doc.querySelectorAll('[data-stage]'); for (let i = 0; i < els.length; i++) { const r = els[i].getBoundingClientRect(); if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return Number(els[i].getAttribute('data-stage')); } return null; };
+const down = (id) => (e) => { if (e.button > 0) return; const t = e.target; if (t && t.closest && t.closest('a,button,input,select')) return; const el = e.currentTarget; try { el.setPointerCapture(e.pointerId); } catch (err) {} this.setState({ drag: { id: id, x0: e.clientX, y0: e.clientY, s0: scrollOf(el.ownerDocument), dx: 0, dy: 0, on: false, over: null } }); };
+const move = (e) => { const d = this.state.drag; if (!d) return; const doc = e.currentTarget.ownerDocument; const dx = e.clientX - d.x0; const dy = e.clientY - d.y0 + (scrollOf(doc) - d.s0); const on = d.on || Math.abs(dx) + Math.abs(dy) > 5; this.setState({ drag: { ...d, dx: dx, dy: dy, on: on, over: on ? stageAt(doc, e.clientX, e.clientY) : null } }); };
+const up = (e) => { const d = this.state.drag; if (!d) return; try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (err) {} const next = d.on && d.over !== null ? { ...this.state.at, [d.id]: d.over } : this.state.at; this.setState({ drag: null, at: next }); };
+const cancel = () => this.setState({ drag: null });
+const card = (p) => { const s = at[p.id]; const lifted = !!(g && g.on && g.id === p.id); return { ...p, kbg: KIND[p.kind][0], kfg: KIND[p.kind][1], note: s === LAST ? 'Leaves the board in [number] days' : '', noteD: s === LAST ? 'block' : 'none', down: down(p.id), move: move, up: up, cancel: cancel, tf: lifted ? 'translate(' + g.dx + 'px,' + g.dy + 'px) rotate(2deg)' : 'none', z: lifted ? '50' : '1', sh: lifted ? '0 18px 36px rgba(0,20,40,.28)' : '0 4px 12px rgba(0,20,40,.06)', bd: lifted ? '#0a679e' : '#dde6ec', cur: lifted ? 'grabbing' : 'grab' }; };
+const out = { n: {} };
+for (let i = 0; i <= LAST; i++) { const list = PEOPLE.filter((p) => at[p.id] === i).map(card); const hot = !!(g && g.on && g.over === i && at[g.id] !== i); out['col' + i] = list; out.n['n' + i] = String(list.length); out.n['e' + i] = list.length ? 'none' : 'block'; out.n['bg' + i] = hot ? '#d3e6f2' : '#e6edf2'; out.n['ol' + i] = hot ? '2px dashed #0a679e' : '2px dashed transparent'; }
+return out;
+}
+}
+</script>
+</body>
+</html>

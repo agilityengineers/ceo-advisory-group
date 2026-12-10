@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>What a speaker sees (example)</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Open Sans',sans-serif}
+a{color:#0a679e}a:hover{color:#074a73}
+.card{box-sizing:border-box;background:#fff;border:1px solid #dde6ec;border-radius:14px;padding:22px 24px 24px;box-shadow:0 6px 18px rgba(0,20,40,.05)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;min-height:44px;padding:10px 18px;border-radius:10px;border:1px solid #c5d2db;background:#fff;color:#12283a;font:inherit;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;text-decoration:none}
+.btn:hover{background:#f1f5f8}
+.iconbtn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:10px;background:none;color:#5a6a77;cursor:pointer}
+.iconbtn:hover{background:#f1f5f8;color:#12283a}
+.sw{display:inline-flex;align-items:center;justify-content:center;width:56px;height:44px;padding:0;border:0;background:none;cursor:pointer;flex:0 0 auto}
+.field{box-sizing:border-box;width:100%;min-height:44px;padding:10px 12px;border:1px solid #c5d2db;border-radius:10px;background:#fff;font:inherit;font-size:14px;color:#12283a}
+.field::placeholder{color:#5a6a77}
+.nav a{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;font-size:15px;font-weight:600;color:#d7e3eb;text-decoration:none}
+.nav a:hover{background:rgba(255,255,255,.08);color:#fff}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid #dde6ec;border-radius:10px}
+.t th,.t td{padding:10px 12px;vertical-align:middle;border-bottom:1px solid #e6edf2}
+.t thead th{background:#f1f5f8;text-align:left;font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#3b4d5c}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+.h2{margin:0;font-size:19px;line-height:1.3;font-weight:800;color:#12283a}
+.help{margin:6px 0 0;font-size:13px;line-height:1.5;color:#5a6a77}
+.lbl{display:block;margin:0 0 6px;font-size:13px;font-weight:700;color:#12283a}
+</style>
+</helmet>
+<div style="width:100%;min-height:100vh;background:#f1f5f8;font-family:'Open Sans',sans-serif;color:#3b4d5c">
+
+<!-- SECTION: top bar, the same brand as the site -->
+<header style="background:#022a40;color:#fff">
+<div style="box-sizing:border-box;max-width:1180px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+<div style="display:flex;align-items:center;gap:12px"><img src="./assets/70e8f902c0f2700d4e25cf7545849e91.png" alt="" style="display:block;height:40px;width:auto;max-width:160px"><span style="font-size:18px;font-weight:700">CEO Advisory Group</span></div>
+<div style="font-size:14px;color:#d7e3eb">Speaker page for <strong style="color:#fff">[Speaker name]</strong></div>
+</div>
+</header>
+
+<!-- SECTION: step 1, the access code -->
+<main style="display:{{gateD}};box-sizing:border-box;max-width:520px;margin:0 auto;padding:72px 24px">
+<div class="card" style="padding:32px 32px 28px">
+<h1 style="margin:0;font-size:26px;line-height:1.25;font-weight:800;color:#12283a">Enter your access code</h1>
+<p style="margin:8px 0 0;font-size:15px;line-height:1.6;color:#3b4d5c">Clarence Williams sent you a code separately from this link. Enter it to open your speaker page for [Group name].</p>
+<div style="margin-top:18px"><label class="lbl" for="sk-code">Access code</label><input id="sk-code" class="field" type="text" autocomplete="off" style="min-height:48px;font-size:18px;letter-spacing:2px"></div>
+<button type="button" class="btn" onClick="{{enter}}" style="margin-top:16px;width:100%;min-height:48px;font-size:16px;background:#ffb400;border-color:#ffb400;color:#10202d">Continue <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
+<p class="help" style="margin-top:14px">No code? Ask Clarence Williams to send it again.</p>
+</div>
+</main>
+
+<!-- SECTION: step 2, the speaker's own page -->
+<main style="display:{{pageD}};box-sizing:border-box;max-width:1180px;margin:0 auto;padding:28px 24px 40px">
+<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap">
+<div style="min-width:0">
+<h1 style="margin:0;font-size:28px;line-height:1.2;font-weight:800;color:#12283a">Welcome, [Speaker first name]</h1>
+<p style="margin:8px 0 0;max-width:760px;font-size:15px;line-height:1.6;color:#3b4d5c">Clarence Williams has set up a page for your talk at [Group name] on <strong style="color:#12283a">[day, month and date]</strong>. Add whatever you would like members to know. Fill in as much or as little as you like.</p>
+</div>
+<div style="display:flex;gap:10px;flex-wrap:wrap">
+<button type="button" class="btn">Save for later</button>
+<button type="button" class="btn" style="background:#ffb400;border-color:#ffb400;color:#10202d">Send to Clarence</button>
+</div>
+</div>
+
+<div style="margin-top:22px;display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start">
+<div style="flex:3 1 560px;min-width:0;display:flex;flex-direction:column;gap:24px">
+
+<section class="card" aria-labelledby="k1-h">
+<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap">
+<div style="min-width:0"><h2 class="h2" id="k1-h">1. Your talks</h2><p class="help">Tell members what each talk covers and what they will take away.</p></div>
+<button type="button" class="btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg> Add another talk</button>
+</div>
+<div style="margin-top:14px;display:flex;flex-direction:column;gap:14px">
+<div style="box-sizing:border-box;padding:16px 18px 18px;border:1px solid #dde6ec;border-radius:12px;background:#fbfcfd">
+<div style="display:flex;flex-wrap:wrap;gap:14px">
+<div style="flex:1 1 100%;min-width:0"><label class="lbl" for="sk-t1">Talk title</label><input id="sk-t1" class="field" type="text" placeholder="[Talk title]"></div>
+<div style="flex:1 1 100%;min-width:0"><label class="lbl" for="sk-s1">What this talk covers</label><textarea id="sk-s1" class="field" rows="3" placeholder="[The problem it takes on and how the session runs]" style="resize:vertical"></textarea></div>
+<div style="flex:1 1 100%;min-width:0"><div class="lbl">What members will take away</div><div style="display:flex;flex-direction:column;gap:8px"><input aria-label="Takeaway 1 for talk 1" class="field" type="text" placeholder="[First takeaway]"><input aria-label="Takeaway 2 for talk 1" class="field" type="text" placeholder="[Second takeaway]"><input aria-label="Takeaway 3 for talk 1" class="field" type="text" placeholder="[Third takeaway]"></div></div>
+</div>
+</div>
+<div style="box-sizing:border-box;padding:16px 18px 18px;border:1px solid #dde6ec;border-radius:12px;background:#fbfcfd">
+<div style="display:flex;flex-wrap:wrap;gap:14px">
+<div style="flex:1 1 100%;min-width:0"><label class="lbl" for="sk-t2">Talk title</label><input id="sk-t2" class="field" type="text" placeholder="[Second talk title]"></div>
+<div style="flex:1 1 100%;min-width:0"><label class="lbl" for="sk-s2">What this talk covers</label><textarea id="sk-s2" class="field" rows="3" placeholder="[The problem it takes on and how the session runs]" style="resize:vertical"></textarea></div>
+<div style="flex:1 1 100%;min-width:0"><div class="lbl">What members will take away</div><div style="display:flex;flex-direction:column;gap:8px"><input aria-label="Takeaway 1 for talk 2" class="field" type="text" placeholder="[First takeaway]"><input aria-label="Takeaway 2 for talk 2" class="field" type="text" placeholder="[Second takeaway]"><input aria-label="Takeaway 3 for talk 2" class="field" type="text" placeholder="[Third takeaway]"></div></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="card" aria-labelledby="k2-h">
+<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap">
+<div style="min-width:0"><h2 class="h2" id="k2-h">2. Resources for the group</h2><p class="help">Slides, handouts and links. Members get them after the meeting.</p></div>
+<div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M6 9l6-6 6 6M4 20h16"></path></svg> Upload a file</button><button type="button" class="btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg> Add a link</button></div>
+</div>
+<div style="margin-top:14px;overflow-x:auto">
+<table class="t" style="min-width:420px">
+<thead>
+<tr>
+<th scope="col" style="width:62%">Resource</th>
+<th scope="col" style="width:24%">Type</th>
+<th scope="col" style="width:14%;text-align:right">Remove</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div style="font-size:14px;font-weight:700;color:#12283a">[Slides from the session]</div></th>
+<td><div style="font-size:13px;color:#3b4d5c">PDF</div></td>
+<td><div style="display:flex;justify-content:flex-end"><button type="button" class="iconbtn" aria-label="Remove [Slides from the session]"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div style="font-size:14px;font-weight:700;color:#12283a">[Worksheet or template]</div></th>
+<td><div style="font-size:13px;color:#3b4d5c">PDF</div></td>
+<td><div style="display:flex;justify-content:flex-end"><button type="button" class="iconbtn" aria-label="Remove [Worksheet or template]"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section class="card" aria-labelledby="k3-h">
+<h2 class="h2" id="k3-h">3. A video, if you have one</h2>
+<div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:14px"><div style="flex:1 1 100%;min-width:0"><label class="lbl" for="sk-video">YouTube or Vimeo link</label><input id="sk-video" class="field" type="url" placeholder="Paste the link"></div></div>
+</section>
+
+<section class="card" aria-labelledby="k4-h">
+<h2 class="h2" id="k4-h">4. Anything to correct?</h2>
+<p class="help">Your name, title, bio and photo were added by your chair. Say here if anything should change.</p>
+<div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:14px"><div style="flex:1 1 100%;min-width:0"><label class="lbl" for="sk-note">Note to your chair</label><textarea id="sk-note" class="field" rows="3" placeholder="" style="resize:vertical"></textarea></div></div>
+</section>
+
+</div>
+<div style="flex:2 1 320px;min-width:0;display:flex;flex-direction:column;gap:24px">
+
+<section class="card" aria-labelledby="k5-h">
+<h2 class="h2" id="k5-h">Your page</h2>
+<p class="help">See the page as members and guests will.</p>
+<div style="margin-top:12px"><a href="SpeakerPage.dc.html" class="btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg> Preview my page</a></div>
+</section>
+
+<section class="card" aria-labelledby="k6-h">
+<h2 class="h2" id="k6-h">What happens next</h2>
+<ol style="margin:12px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px">
+<li style="display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.5;color:#12283a"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#003f5e;color:#fff;font-size:13px;font-weight:800">1</span><span>You send your details to Clarence.</span></li>
+<li style="display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.5;color:#12283a"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#003f5e;color:#fff;font-size:13px;font-weight:800">2</span><span>Clarence reviews them. Nothing shows on the page before that.</span></li>
+<li style="display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.5;color:#12283a"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#003f5e;color:#fff;font-size:13px;font-weight:800">3</span><span>Your page goes live and is shared with the group.</span></li>
+</ol>
+</section>
+
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"screen":{"editor":"enum","options":["After the code","Code entry"],"default":"After the code","section":"Screen"},"$preview":{"width":1440,"height":2000}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { entered: false }; }
+renderVals() {
+const open = (this.props.screen ?? 'After the code') === 'After the code' || this.state.entered;
+return { gateD: open ? 'none' : 'block', pageD: open ? 'block' : 'none', enter: () => this.setState({ entered: true }) };
+}
+}
+</script>
+</body>
+</html>

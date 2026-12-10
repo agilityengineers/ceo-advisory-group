@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trusted Advisor profile example</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Open Sans',sans-serif}
+a{color:#0a679e}a:hover{opacity:.86}
+.wrap{box-sizing:border-box;max-width:1240px;margin:0 auto;padding:0 24px}
+.sec-hero{background:url(./assets/a9ef0ece401dc425cf82da4dc3b90815.jpg) 50% 30%/cover no-repeat}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;box-sizing:border-box;min-height:52px;padding:14px 26px;border-radius:12px;font:inherit;font-size:17px;line-height:1.2;font-weight:700;text-decoration:none;white-space:nowrap;cursor:pointer}
+@media (max-width:980px){.g2{grid-template-columns:minmax(0,1fr)!important}.g3{grid-template-columns:minmax(0,1fr)!important}.h1{font-size:34px!important}}
+</style>
+</helmet>
+<div style="width:100%;overflow-x:hidden;font-family:'Open Sans',sans-serif;background:#fff;color:#3b4d5c">
+
+<!-- SECTION: header + advisor hero -->
+<section class="sec-hero" style="position:relative;color:#fff">
+<div style="position:absolute;inset:0;background:linear-gradient(100deg,rgba(0,40,62,.95) 0%,rgba(0,63,94,.88) 55%,rgba(0,63,94,.74) 100%)"></div>
+<div class="wrap" style="position:relative">
+<header style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:18px 0;border-bottom:1px solid rgba(255,255,255,.18)">
+<a href="Modern.dc.html" style="display:flex;align-items:center;gap:12px;text-decoration:none;color:#fff">
+<img src="./assets/70e8f902c0f2700d4e25cf7545849e91.png" alt="" style="display:block;height:48px;width:auto;max-width:200px">
+<span style="font-size:22px;font-weight:700;letter-spacing:-.2px">CEO Advisory Group</span>
+</a>
+<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">
+<a href="TrustedAdvisors.dc.html" style="display:inline-flex;align-items:center;min-height:44px;font-size:16px;font-weight:600;color:#fff;text-decoration:none">Trusted Advisors</a>
+<a href="tel:+14044766300" style="display:inline-flex;align-items:center;min-height:44px;font-size:16px;font-weight:600;color:#fff;text-decoration:none">(404) 476-6300</a>
+<a class="btn" href="#contact" style="min-height:44px;padding:10px 18px;font-size:15px;background:#ffb400;color:#10202d">Request an introduction</a>
+</div>
+</header>
+<div class="g2" style="display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.65fr);gap:56px;align-items:center;padding:48px 0 68px">
+<div style="min-width:0">
+<a href="TrustedAdvisors.dc.html" style="display:inline-flex;align-items:center;min-height:44px;font-size:15px;font-weight:600;color:#fff">All Trusted Advisors</a>
+<div style="margin-top:6px"><span style="display:inline-block;padding:6px 14px;border-radius:999px;background:#ffb400;color:#10202d;font-size:13px;font-weight:700;letter-spacing:1px;text-transform:uppercase">Accounting and tax</span></div>
+<h1 class="h1" style="margin:16px 0 0;font-size:48px;line-height:1.12;font-weight:800;letter-spacing:-.6px;color:#fff">[Advisor name]</h1>
+<div style="margin-top:6px;font-size:20px;font-weight:600;color:rgba(255,255,255,.9)">[Title, firm]</div>
+<p style="margin:18px 0 0;max-width:680px;font-size:20px;line-height:1.55;color:#fff">[One or two sentences on who this advisor helps and the result they are known for.]</p>
+<div style="margin-top:24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 16px;border:1px solid rgba(255,255,255,.26);border-radius:14px;background:rgba(255,255,255,.10);max-width:640px">
+<div style="flex:0 0 auto;background:#fff;border-radius:10px;padding:8px 14px"><img src="./assets/a4bf3b9bf7f51114c9f13042219d2a7c.png" alt="Vistage" style="display:block;width:110px;height:auto"></div>
+<div style="flex:1 1 260px;min-width:0;font-size:15px;line-height:1.5;color:rgba(255,255,255,.92)">Member of <strong style="color:#fff">[Group name]</strong>, a Vistage Trusted Advisor group chaired by {{hostNamesAnd}}, CEO Advisory Group.</div>
+</div>
+<div style="margin-top:26px;display:flex;flex-wrap:wrap;gap:14px">
+<a class="btn" href="#contact" style="display:{{directInline}};background:#ffb400;color:#10202d">Contact [first name] <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+<a class="btn" href="#contact" style="display:{{introInline}};background:{{introBg}};border:2px solid {{introBorder}};color:{{introColor}}">Request an introduction</a>
+</div>
+</div>
+<div style="min-width:0;justify-self:center;width:100%;max-width:340px">
+<div style="border-radius:22px;overflow:hidden;border:4px solid #ffb400;box-shadow:0 24px 60px rgba(0,0,0,.35)"><div data-picture-slot style="width:100%;aspect-ratio:4/5;display:flex;align-items:center;justify-content:center;text-align:center;background:#e6edf2;color:#5a6a77;font-size:13px;font-weight:600">Advisor photo</div></div>
+</div>
+</div>
+</div>
+</section>
+
+<!-- SECTION: how this advisor helps -->
+<section style="padding:76px 0 80px">
+<div class="wrap" style="max-width:1040px">
+<div style="width:56px;height:4px;margin:0 auto;background:#ffb400;border-radius:2px"></div>
+<h2 style="margin:18px 0 0;text-align:center;font-size:34px;line-height:1.25;font-weight:800;letter-spacing:-.3px;color:#12283a">How [first name] helps</h2>
+<div class="g2" style="margin-top:36px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:48px;align-items:start">
+<div style="min-width:0">
+<p style="margin:0;font-size:18px;line-height:1.7;color:#3b4d5c">[About the advisor and their firm: background, the work they do, and how they like to work with a client.]</p>
+<h3 style="margin:26px 0 0;font-size:20px;font-weight:800;color:#12283a">Services</h3>
+<ul style="margin:14px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px">
+<li style="display:flex;gap:12px;align-items:flex-start;font-size:17px;line-height:1.5;color:#12283a"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#e4f3ea;color:#1c6b3c"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span><span>[Service one]</span></li>
+<li style="display:flex;gap:12px;align-items:flex-start;font-size:17px;line-height:1.5;color:#12283a"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#e4f3ea;color:#1c6b3c"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span><span>[Service two]</span></li>
+<li style="display:flex;gap:12px;align-items:flex-start;font-size:17px;line-height:1.5;color:#12283a"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#e4f3ea;color:#1c6b3c"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span><span>[Service three]</span></li>
+</ul>
+</div>
+<div style="min-width:0;box-sizing:border-box;padding:26px 28px 28px;background:#f1f5f8;border-radius:16px">
+<h3 style="margin:0;font-size:20px;font-weight:800;color:#12283a">A good referral for [first name]</h3>
+<p style="margin:10px 0 0;font-size:16px;line-height:1.6;color:#3b4d5c">Send [first name] someone who fits this description.</p>
+<dl style="margin:16px 0 0;display:flex;flex-direction:column;gap:14px">
+<div><dt style="font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#5a6a77">Kind of company</dt><dd style="margin:2px 0 0;font-size:17px;line-height:1.5;color:#12283a">[Industry, ownership or stage]</dd></div>
+<div><dt style="font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#5a6a77">Size</dt><dd style="margin:2px 0 0;font-size:17px;line-height:1.5;color:#12283a">[Revenue or number of employees]</dd></div>
+<div><dt style="font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#5a6a77">Situation</dt><dd style="margin:2px 0 0;font-size:17px;line-height:1.5;color:#12283a">[What is going on when they need this advisor]</dd></div>
+</dl>
+</div>
+</div>
+</div>
+</section>
+
+<!-- SECTION: video (optional) -->
+<sc-if value="{{showVideo}}" hint-placeholder-val="{{ true }}">
+<section style="padding:76px 0 80px;background:#f1f5f8">
+<div class="wrap" style="max-width:940px">
+<div style="width:56px;height:4px;margin:0 auto;background:#ffb400;border-radius:2px"></div>
+<h2 style="margin:18px 0 0;text-align:center;font-size:34px;line-height:1.25;font-weight:800;letter-spacing:-.3px;color:#12283a">Hear from [first name]</h2>
+<a href="#video" aria-label="Play the video" style="position:relative;display:flex;align-items:center;justify-content:center;margin-top:32px;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:linear-gradient(135deg,#022a40,#003f5e);box-shadow:0 18px 44px rgba(0,20,40,.22);text-decoration:none">
+<span style="display:flex;flex-direction:column;align-items:center;gap:14px"><svg width="76" height="54" viewBox="0 0 68 48" aria-hidden="true"><rect width="68" height="48" rx="12" fill="#ffb400"/><path d="M45 24 27 14v20z" fill="#10202d"/></svg><span style="font-size:15px;font-weight:600;color:rgba(255,255,255,.85)">[The advisor&#39;s YouTube or Vimeo video]</span></span>
+</a>
+</div>
+</section>
+</sc-if>
+
+<!-- SECTION: articles and resources from the advisor (optional) -->
+<sc-if value="{{showArticles}}" hint-placeholder-val="{{ true }}">
+<section style="padding:76px 0 80px">
+<div class="wrap" style="max-width:940px">
+<div style="width:56px;height:4px;margin:0 auto;background:#ffb400;border-radius:2px"></div>
+<h2 style="margin:18px 0 0;text-align:center;font-size:34px;line-height:1.25;font-weight:800;letter-spacing:-.3px;color:#12283a">Articles and resources</h2>
+<div style="margin-top:30px;background:#fff;border:1px solid #dde6ec;border-radius:14px;overflow:hidden">
+<a href="#resource" style="display:flex;gap:14px;align-items:center;padding:16px 20px;border-bottom:1px solid #e6edf2;text-decoration:none"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;background:#eaf3f9;color:#0a679e"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span><span style="flex:1 1 0;min-width:0"><span style="display:block;font-size:17px;font-weight:700;color:#12283a">[Article title]</span><span style="display:block;font-size:14px;color:#5a6a77">Article</span></span><span style="display:flex;color:#0a679e"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
+<a href="#resource" style="display:flex;gap:14px;align-items:center;padding:16px 20px;border-bottom:1px solid #e6edf2;text-decoration:none"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;background:#eaf3f9;color:#0a679e"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span><span style="flex:1 1 0;min-width:0"><span style="display:block;font-size:17px;font-weight:700;color:#12283a">[Guide or checklist]</span><span style="display:block;font-size:14px;color:#5a6a77">PDF</span></span><span style="display:flex;color:#0a679e"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
+<a href="#resource" style="display:flex;gap:14px;align-items:center;padding:16px 20px;border-bottom:1px solid #e6edf2;text-decoration:none"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;background:#eaf3f9;color:#0a679e"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span><span style="flex:1 1 0;min-width:0"><span style="display:block;font-size:17px;font-weight:700;color:#12283a">[Tool or resource]</span><span style="display:block;font-size:14px;color:#5a6a77">Link</span></span><span style="display:flex;color:#0a679e"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
+</div>
+</div>
+</section>
+</sc-if>
+
+<!-- SECTION: a word from a member (optional) -->
+<sc-if value="{{showTestimonial}}" hint-placeholder-val="{{ true }}">
+<section style="padding:72px 0 76px;background:#f1f5f8">
+<div class="wrap" style="max-width:860px;text-align:center">
+<p style="margin:0;font-size:24px;line-height:1.5;font-weight:600;color:#12283a">[A short quote from a member who has worked with this advisor.]</p>
+<div style="margin-top:16px;font-size:16px;color:#3b4d5c">[Member name, title, company]</div>
+</div>
+</section>
+</sc-if>
+
+<!-- SECTION: contact. The chair chooses for each advisor: direct contact, an introduction through the chair, or both -->
+<section id="contact" class="sec-hero" style="position:relative;color:#fff">
+<div style="position:absolute;inset:0;background:linear-gradient(100deg,rgba(0,40,62,.95) 0%,rgba(0,63,94,.88) 55%,rgba(0,63,94,.74) 100%)"></div>
+<div class="wrap" style="position:relative;padding-top:76px;padding-bottom:80px">
+<h2 style="margin:0;text-align:center;font-size:36px;line-height:1.2;font-weight:800;letter-spacing:-.3px;color:#fff">Work with [first name]</h2>
+<div style="margin-top:36px;display:flex;flex-wrap:wrap;justify-content:center;gap:28px;align-items:flex-start">
+<div style="display:{{directBlock}};flex:1 1 380px;max-width:560px;min-width:0;box-sizing:border-box;padding:28px;background:#fff;border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.3);color:#3b4d5c">
+<h3 style="margin:0;font-size:22px;font-weight:800;color:#12283a">Contact [first name] directly</h3>
+<p style="margin:6px 0 4px;font-size:15px;line-height:1.5;color:#3b4d5c">Mention that you found them through CEO Advisory Group.</p>
+<a href="#contact-detail" style="display:flex;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid #e6edf2;text-decoration:none"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;background:#eaf3f9;color:#0a679e"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span><span style="min-width:0"><span style="display:block;font-size:13px;font-weight:700;color:#5a6a77">Email</span><span style="display:block;font-size:17px;font-weight:700;color:#12283a">[Email address]</span></span></a>
+<a href="#contact-detail" style="display:flex;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid #e6edf2;text-decoration:none"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;background:#eaf3f9;color:#0a679e"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg></span><span style="min-width:0"><span style="display:block;font-size:13px;font-weight:700;color:#5a6a77">Phone</span><span style="display:block;font-size:17px;font-weight:700;color:#12283a">[Phone number]</span></span></a>
+<a href="#contact-detail" style="display:flex;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid #e6edf2;text-decoration:none"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;background:#eaf3f9;color:#0a679e"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span><span style="min-width:0"><span style="display:block;font-size:13px;font-weight:700;color:#5a6a77">Website</span><span style="display:block;font-size:17px;font-weight:700;color:#12283a">[Website]</span></span></a>
+<a href="#contact-detail" style="display:flex;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid #e6edf2;text-decoration:none"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;background:#eaf3f9;color:#0a679e"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span><span style="min-width:0"><span style="display:block;font-size:13px;font-weight:700;color:#5a6a77">LinkedIn</span><span style="display:block;font-size:17px;font-weight:700;color:#12283a">[LinkedIn profile]</span></span></a>
+<a class="btn" href="#book" style="margin-top:18px;width:100%;background:#ffb400;color:#10202d">Book a call with [first name] <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+</div>
+<div style="display:{{maskedBlock}};flex:1 1 380px;max-width:560px;min-width:0;box-sizing:border-box;padding:28px;background:#fff;border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.3);color:#3b4d5c">
+<h3 style="margin:0;font-size:22px;font-weight:800;color:#12283a">[First name]&#39;s contact details</h3>
+<p style="margin:6px 0 4px;font-size:15px;line-height:1.5;color:#3b4d5c">This advisor&#39;s contact details are private. Ask for an introduction.</p>
+<div style="display:flex;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid #e6edf2"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;background:#eaf3f9;color:#0a679e"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span><span style="min-width:0"><span style="display:block;font-size:13px;font-weight:700;color:#5a6a77">Email</span><span aria-label="Hidden" style="display:block;font-size:17px;font-weight:700;letter-spacing:1px;color:#12283a;filter:blur(3px);user-select:none">a•••••••@••••••••.com</span></span><span style="display:flex;margin-left:auto;color:#5a6a77"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span></div>
+<div style="display:flex;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid #e6edf2"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;background:#eaf3f9;color:#0a679e"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg></span><span style="min-width:0"><span style="display:block;font-size:13px;font-weight:700;color:#5a6a77">Phone</span><span aria-label="Hidden" style="display:block;font-size:17px;font-weight:700;letter-spacing:1px;color:#12283a;filter:blur(3px);user-select:none">(•••) •••-••••</span></span><span style="display:flex;margin-left:auto;color:#5a6a77"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span></div>
+<div style="display:flex;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid #e6edf2"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;background:#eaf3f9;color:#0a679e"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><span style="min-width:0"><span style="display:block;font-size:13px;font-weight:700;color:#5a6a77">Booking link</span><span aria-label="Hidden" style="display:block;font-size:17px;font-weight:700;letter-spacing:1px;color:#12283a;filter:blur(3px);user-select:none">••••••••••••••••</span></span><span style="display:flex;margin-left:auto;color:#5a6a77"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span></div>
+<div style="display:flex;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid #e6edf2"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;background:#eaf3f9;color:#0a679e"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span><span style="min-width:0"><span style="display:block;font-size:13px;font-weight:700;color:#5a6a77">Website</span><span aria-label="Hidden" style="display:block;font-size:17px;font-weight:700;letter-spacing:1px;color:#12283a;filter:blur(3px);user-select:none">••••••••••••</span></span><span style="display:flex;margin-left:auto;color:#5a6a77"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span></div>
+<div style="display:flex;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid #e6edf2"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;background:#eaf3f9;color:#0a679e"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span><span style="min-width:0"><span style="display:block;font-size:13px;font-weight:700;color:#5a6a77">LinkedIn</span><span aria-label="Hidden" style="display:block;font-size:17px;font-weight:700;letter-spacing:1px;color:#12283a;filter:blur(3px);user-select:none">••••••••••••••••</span></span><span style="display:flex;margin-left:auto;color:#5a6a77"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span></div>
+</div>
+<div style="display:{{introBlock}};flex:1 1 380px;max-width:560px;min-width:0;box-sizing:border-box;padding:28px;background:#fff;border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.3);color:#3b4d5c">
+<sc-if value="{{showForm}}" hint-placeholder-val="{{ true }}">
+<h3 style="margin:0;font-size:22px;font-weight:800;color:#12283a">Request an introduction</h3>
+<p style="margin:6px 0 0;font-size:15px;line-height:1.5;color:#3b4d5c">Your request goes to the advisor and to {{hostNames}}.</p>
+<div style="margin-top:16px;display:flex;flex-direction:column;gap:12px">
+<div class="g2" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+<div><label for="i-name" style="display:block;margin:0 0 5px;font-size:13px;font-weight:700;color:#12283a">Full name</label><input id="i-name" type="text" style="box-sizing:border-box;width:100%;min-height:46px;padding:10px 12px;border:1px solid #c5d2db;border-radius:10px;background:#fff;font:inherit;font-size:15px;color:#12283a"></div>
+<div><label for="i-email" style="display:block;margin:0 0 5px;font-size:13px;font-weight:700;color:#12283a">Email</label><input id="i-email" type="email" style="box-sizing:border-box;width:100%;min-height:46px;padding:10px 12px;border:1px solid #c5d2db;border-radius:10px;background:#fff;font:inherit;font-size:15px;color:#12283a"></div>
+</div>
+<div class="g2" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+<div><label for="i-co" style="display:block;margin:0 0 5px;font-size:13px;font-weight:700;color:#12283a">Company</label><input id="i-co" type="text" style="box-sizing:border-box;width:100%;min-height:46px;padding:10px 12px;border:1px solid #c5d2db;border-radius:10px;background:#fff;font:inherit;font-size:15px;color:#12283a"></div>
+<div><label for="i-group" style="display:block;margin:0 0 5px;font-size:13px;font-weight:700;color:#12283a">Your Vistage group</label><select id="i-group" style="box-sizing:border-box;width:100%;min-height:46px;padding:10px 12px;border:1px solid #c5d2db;border-radius:10px;background:#fff;font:inherit;font-size:15px;color:#12283a"><option>Select one</option><option>Chief Executive</option><option>Small Business</option><option>Key Executive</option><option>Another group</option><option>Not a member</option></select></div>
+</div>
+
+<div><label for="i-need" style="display:block;margin:0 0 5px;font-size:13px;font-weight:700;color:#12283a">What do you need help with?</label><textarea id="i-need" rows="3" style="box-sizing:border-box;width:100%;min-height:46px;padding:10px 12px;border:1px solid #c5d2db;border-radius:10px;background:#fff;font:inherit;font-size:15px;color:#12283a;resize:vertical"></textarea></div>
+<button type="button" class="btn" onClick="{{submit}}" style="width:100%;border:0;background:#ffb400;color:#10202d">Request an introduction <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+</div>
+</sc-if>
+<sc-if value="{{showThanks}}" hint-placeholder-val="{{ false }}">
+<div style="padding:36px 8px;text-align:center">
+<div style="display:inline-flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;background:#e4f3ea;color:#1c6b3c"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></div>
+<h3 style="margin:16px 0 0;font-size:24px;font-weight:800;color:#12283a">Request received</h3>
+<p style="margin:8px 0 0;font-size:16px;line-height:1.6;color:#3b4d5c">Thank you. You will hear back by email.</p>
+<button type="button" class="btn" onClick="{{reset}}" style="margin-top:14px;min-height:44px;padding:10px 18px;font-size:15px;background:#fff;border:1px solid #c5d2db;color:#12283a">Back to the form</button>
+</div>
+</sc-if>
+</div>
+</div>
+</div>
+</section>
+
+<div style="padding:22px 24px;background:#fff;border-top:1px solid #dde6ec"><p style="margin:0 auto;max-width:900px;text-align:center;font-size:13px;line-height:1.6;color:#5a6a77">[Your disclaimer. For example: Trusted Advisors are independent professionals and are responsible for their own services.]</p><p style="margin:8px 0 0;text-align:center;font-size:13px"><a href="AdvisorSignIn.dc.html" style="display:inline-flex;align-items:center;min-height:44px">Trusted Advisor sign-in</a></p></div>
+<!-- SECTION: footer -->
+<footer style="background:#022a40;color:#b9cad5;font-size:13px;line-height:1.6;text-align:center;padding:26px 24px 28px">© 2026 CEO Advisory Group | an Agility Engineers, LLC Brand All Rights Reserved. 11877 Douglas Rd, Suite 102, #328, Alpharetta, GA 30005. <a href="#contact" style="color:#fff">Contact Us</a>. <a href="#terms" style="color:#fff">Terms of Service</a> . <a href="#privacy" style="color:#fff">Privacy Policy</a></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"contactDetails":{"editor":"enum","options":["Shown","Private"],"default":"Shown","section":"Page"},"chairs":{"editor":"enum","options":["Single chair","Co-chairs"],"default":"Single chair","section":"Page"},"showVideo":{"editor":"boolean","default":true,"section":"Sections"},"showArticles":{"editor":"boolean","default":true,"section":"Sections"},"showTestimonial":{"editor":"boolean","default":true,"section":"Sections"},"$preview":{"width":1440,"height":3650}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { sent: false }; }
+renderVals() {
+const p = this.props; const st = this.state;
+const direct = (p.contactDetails ?? 'Shown') === 'Shown'; const intro = true;
+const co = (p.chairs ?? 'Single chair') === 'Co-chairs';
+return {
+directInline: direct ? 'inline-flex' : 'none', introInline: intro ? 'inline-flex' : 'none', directBlock: direct ? 'block' : 'none', maskedBlock: direct ? 'none' : 'block', introBlock: intro ? 'block' : 'none',
+introBg: direct ? 'transparent' : '#ffb400', introBorder: direct ? 'rgba(255,255,255,.7)' : '#ffb400', introColor: direct ? '#fff' : '#10202d',
+hostNames: co ? 'Clarence Williams or [Co-Chair Name]' : 'Clarence Williams', hostNamesAnd: co ? 'Clarence Williams and [Co-Chair Name]' : 'Clarence Williams',
+showVideo: p.showVideo ?? true, showArticles: p.showArticles ?? true, showTestimonial: p.showTestimonial ?? true,
+showForm: !st.sent, showThanks: st.sent, submit: () => this.setState({ sent: true }), reset: () => this.setState({ sent: false })
+};
+}
+}
+</script>
+</body>
+</html>

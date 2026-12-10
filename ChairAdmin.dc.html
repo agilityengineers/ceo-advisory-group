@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dashboard, Profile and integrations (example)</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Open Sans',sans-serif}
+a{color:#0a679e}a:hover{color:#074a73}
+.card{box-sizing:border-box;background:#fff;border:1px solid #dde6ec;border-radius:14px;padding:22px 24px 24px;box-shadow:0 6px 18px rgba(0,20,40,.05)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;min-height:44px;padding:10px 18px;border-radius:10px;border:1px solid #c5d2db;background:#fff;color:#12283a;font:inherit;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;text-decoration:none}
+.btn:hover{background:#f1f5f8}
+.iconbtn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:10px;background:none;color:#5a6a77;cursor:pointer}
+.iconbtn:hover{background:#f1f5f8;color:#12283a}
+.sw{display:inline-flex;align-items:center;justify-content:center;width:56px;height:44px;padding:0;border:0;background:none;cursor:pointer;flex:0 0 auto}
+.field{box-sizing:border-box;width:100%;min-height:44px;padding:10px 12px;border:1px solid #c5d2db;border-radius:10px;background:#fff;font:inherit;font-size:14px;color:#12283a}
+.field::placeholder{color:#5a6a77}
+.nav a{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;font-size:15px;font-weight:600;color:#d7e3eb;text-decoration:none}
+.nav a:hover{background:rgba(255,255,255,.08);color:#fff}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid #dde6ec;border-radius:10px}
+.t th,.t td{padding:10px 12px;vertical-align:middle;border-bottom:1px solid #e6edf2}
+.t thead th{background:#f1f5f8;text-align:left;font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#3b4d5c}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+.h2{margin:0;font-size:19px;line-height:1.3;font-weight:800;color:#12283a}
+.help{margin:6px 0 0;font-size:13px;line-height:1.5;color:#5a6a77}
+.lbl{display:block;margin:0 0 6px;font-size:13px;font-weight:700;color:#12283a}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;width:100%;min-height:100vh;background:#f1f5f8;font-family:'Open Sans',sans-serif;color:#3b4d5c">
+
+<aside style="flex:1 1 248px;max-width:100%;box-sizing:border-box;background:#022a40;color:#fff;padding:22px 16px 24px;display:flex;flex-direction:column;gap:22px">
+<div style="display:flex;align-items:center;gap:10px;padding:0 6px">
+<span style="display:flex;flex:0 0 auto;padding:0;background:transparent;border-radius:8px"><img src="./assets/70e8f902c0f2700d4e25cf7545849e91.png" alt="" style="display:block;height:38px;width:auto;max-width:120px;filter:none"></span>
+<span style="font-size:16px;line-height:1.2;font-weight:700;color:#fff">CEO Advisory Group</span>
+</div>
+<nav class="nav" aria-label="Dashboard" style="display:flex;flex-direction:column;gap:2px">
+<div style="margin:0 14px 4px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#a9bccb">Set up your site</div>
+<a href="ChairAdmin.dc.html" aria-current="page" style="background:#ffb400;color:#10202d">Profile &amp; integrations</a>
+<a href="#profile" style="min-height:36px;margin-left:16px;padding:0 12px;border-left:2px solid rgba(255,255,255,.2);border-radius:0 8px 8px 0;font-size:14px;color:#c3d3de">Your profile</a>
+<a href="#domain" style="min-height:36px;margin-left:16px;padding:0 12px;border-left:2px solid rgba(255,255,255,.2);border-radius:0 8px 8px 0;font-size:14px;color:#c3d3de">Domain</a>
+<a href="#email" style="min-height:36px;margin-left:16px;padding:0 12px;border-left:2px solid rgba(255,255,255,.2);border-radius:0 8px 8px 0;font-size:14px;color:#c3d3de">Email</a>
+<a href="#integrations" style="min-height:36px;margin-left:16px;padding:0 12px;border-left:2px solid rgba(255,255,255,.2);border-radius:0 8px 8px 0;font-size:14px;color:#c3d3de">Integrations</a>
+<a href="Dashboard.dc.html">Front page</a>
+<a href="ChairPageSetup.dc.html">Chair page</a>
+<a href="TeamAccess.dc.html">Team &amp; access</a>
+<div style="margin:18px 14px 4px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#a9bccb">Meetings &amp; events</div>
+<a href="MeetingSetup.dc.html">Group meeting pages</a>
+<a href="EventSetup.dc.html">Events</a>
+<a href="SpeakerSetup.dc.html">Speakers</a>
+<div style="margin:18px 14px 4px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#a9bccb">Grow your group</div>
+<a href="GuestsLeads.dc.html">Guests &amp; leads</a>
+<a href="LandingSetup.dc.html">Landing pages</a>
+<a href="AdvisorsSetup.dc.html">Trusted Advisors</a>
+<a href="AddOns.dc.html">Add-ons</a>
+<div style="margin:16px 14px 4px;padding-top:14px;border-top:1px solid rgba(255,255,255,.16);font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#a9bccb">Super admin only</div>
+<a href="SuperAdmin.dc.html">All chair sites</a>
+<a href="ChairOutreach.dc.html">Chair outreach</a>
+</nav>
+<div style="margin-top:auto;padding:12px 6px 0;border-top:1px solid rgba(255,255,255,.16);font-size:13px;line-height:1.5;color:#b9cad5">Signed in as<br><span style="font-weight:700;color:#fff">Clarence Williams</span> · Super admin</div>
+</aside>
+
+<main style="flex:999 1 560px;min-width:0;box-sizing:border-box;padding:24px 28px 36px">
+<header style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+<div style="min-width:0">
+<div style="font-size:13px;font-weight:600;color:#5a6a77">ceo-advisory-group.com</div>
+<h1 style="margin:2px 0 0;font-size:28px;line-height:1.2;font-weight:800;color:#12283a">Profile &amp; integrations</h1>
+</div>
+<div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn" style="background:#ffb400;border-color:#ffb400;color:#10202d">Save changes</button></div>
+</header>
+<p style="margin:8px 0 0;max-width:860px;font-size:15px;line-height:1.6;color:#3b4d5c">Start here when you first sign in. Fill in your profile, connect your domain and choose how your email is sent. You can change any of it later.</p>
+
+<div style="margin-top:22px;display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start">
+<div style="flex:3 1 560px;min-width:0;display:flex;flex-direction:column;gap:24px">
+
+<!-- SECTION: the chair's own profile -->
+<section class="card" id="profile" aria-labelledby="pf-h">
+<h2 class="h2" id="pf-h">1. Your profile</h2>
+<p class="help">Your profile fills in your Chair page, your meeting pages and the emails sent in your name.</p>
+<div style="margin-top:14px;display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+<div style="flex:0 0 auto;width:96px;height:96px;border-radius:50%;overflow:hidden;border:1px solid #dde6ec"><div data-picture-slot style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;text-align:center;background:#e6edf2;color:#5a6a77;font-size:11px;font-weight:600">Your photo</div></div>
+<div style="min-width:0"><button type="button" class="btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M6 9l6-6 6 6M4 20h16"/></svg> Upload a photo</button><p class="help">Square, at least 400 by 400 pixels.</p></div>
+</div>
+<div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:14px">
+<div style="flex:1 1 240px;min-width:0"><label class="lbl" for="pf-first">First name</label><input id="pf-first" class="field" type="text" placeholder=""></div>
+<div style="flex:1 1 240px;min-width:0"><label class="lbl" for="pf-last">Last name</label><input id="pf-last" class="field" type="text" placeholder=""></div>
+<div style="flex:1 1 240px;min-width:0"><label class="lbl" for="pf-title">Title</label><input id="pf-title" class="field" type="text" placeholder="Vistage Chair"></div>
+<div style="flex:1 1 240px;min-width:0"><label class="lbl" for="pf-co">Company or practice name</label><input id="pf-co" class="field" type="text" placeholder=""></div>
+<div style="flex:1 1 240px;min-width:0"><label class="lbl" for="pf-phone">Phone</label><input id="pf-phone" class="field" type="tel" placeholder=""></div>
+<div style="flex:1 1 240px;min-width:0"><label class="lbl" for="pf-email">Email people can reach you at</label><input id="pf-email" class="field" type="email" placeholder=""></div>
+<div style="flex:1 1 240px;min-width:0"><label class="lbl" for="pf-city">City and state</label><input id="pf-city" class="field" type="text" placeholder=""></div>
+<div style="flex:1 1 240px;min-width:0"><label class="lbl" for="pf-li">LinkedIn link</label><input id="pf-li" class="field" type="url" placeholder=""></div>
+<div style="flex:1 1 100%;min-width:0"><label class="lbl" for="pf-book">Booking link</label><input id="pf-book" class="field" type="url" placeholder="Your scheduling link"></div>
+<div style="flex:1 1 100%;min-width:0"><label class="lbl" for="pf-bio">Short bio</label><textarea id="pf-bio" class="field" rows="4" placeholder="Two or three sentences about you and the leaders you work with" style="resize:vertical"></textarea></div>
+</div>
+<div style="margin-top:12px"><a href="ChairPageSetup.dc.html" style="display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:14px;font-weight:700">Edit your Chair page <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+</section>
+
+<!-- SECTION: the address of the site -->
+<section class="card" id="domain" aria-labelledby="dm-h">
+<h2 class="h2" id="dm-h">2. Domain</h2>
+<p class="help">The web address people type to reach your site.</p>
+<div role="radiogroup" aria-labelledby="dm-h" style="margin-top:14px;display:flex;flex-wrap:wrap;gap:12px">
+<button type="button" role="radio" aria-checked="{{dom.ours.checked}}" onClick="{{dom.ours.pick}}" style="flex:1 1 240px;min-width:0;display:flex;gap:10px;align-items:flex-start;text-align:left;box-sizing:border-box;padding:14px 16px;border:2px solid {{dom.ours.border}};border-radius:12px;background:{{dom.ours.bg}};font:inherit;cursor:pointer;"><span style="flex:0 0 auto;box-sizing:border-box;margin-top:2px;width:18px;height:18px;border-radius:50%;border:{{dom.ours.dot}};background:#fff"></span><span style="min-width:0"><span style="display:block;font-size:15px;font-weight:700;color:#12283a">Use the address we give you</span><span style="display:block;margin-top:2px;font-size:13px;line-height:1.45;color:#3b4d5c">An address on ceo-advisory-group.com. It works as soon as your site is created.</span></span></button>
+<button type="button" role="radio" aria-checked="{{dom.own.checked}}" onClick="{{dom.own.pick}}" style="flex:1 1 240px;min-width:0;display:flex;gap:10px;align-items:flex-start;text-align:left;box-sizing:border-box;padding:14px 16px;border:2px solid {{dom.own.border}};border-radius:12px;background:{{dom.own.bg}};font:inherit;cursor:pointer;"><span style="flex:0 0 auto;box-sizing:border-box;margin-top:2px;width:18px;height:18px;border-radius:50%;border:{{dom.own.dot}};background:#fff"></span><span style="min-width:0"><span style="display:block;font-size:15px;font-weight:700;color:#12283a">Use my own domain</span><span style="display:block;margin-top:2px;font-size:13px;line-height:1.45;color:#3b4d5c">Your site lives at an address you own, such as yourdomain.com.</span></span></button>
+</div>
+<div style="display:{{dom.ownD}};margin-top:16px">
+<div style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end"><div style="flex:1 1 280px;min-width:0"><label class="lbl" for="dm-name">Your domain</label><input id="dm-name" class="field" type="text" placeholder="yourdomain.com"></div><button type="button" class="btn">Check my domain</button></div>
+<div style="display:{{dom.cfReadyD}};gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:14px;padding:12px 14px;border-radius:10px;background:#e4f3ea;font-size:14px;line-height:1.5;color:#12283a"><span style="min-width:0">Cloudflare is connected, so we can add these records for you.</span><button type="button" class="btn">Add the records for me</button></div>
+<div style="display:{{dom.cfConnectD}};margin-top:14px;padding:12px 14px;border-radius:10px;background:#f1f5f8;font-size:14px;line-height:1.5;color:#12283a">Connect Cloudflare under <a href="#integrations" style="font-weight:700">Integrations</a> and we can add these records for you. Or add them yourself wherever your domain is managed.</div>
+<div style="margin-top:14px;overflow-x:auto">
+<table class="t" style="min-width:520px">
+<thead>
+<tr>
+<th scope="col" style="width:18%">Type</th>
+<th scope="col" style="width:20%">Name</th>
+<th scope="col" style="width:42%">Value</th>
+<th scope="col" style="width:20%">Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div style="font-size:14px;font-weight:700;color:#12283a">[Record type]</div></th>
+<td><div style="font-size:13px;color:#3b4d5c">www</div></td>
+<td><div style="font-size:13px;color:#3b4d5c;word-break:break-all">[Value we give you]</div></td>
+<td><div><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:#fdf1d6;color:#6b4a00">Waiting</span></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div style="font-size:14px;font-weight:700;color:#12283a">[Record type]</div></th>
+<td><div style="font-size:13px;color:#3b4d5c">@</div></td>
+<td><div style="font-size:13px;color:#3b4d5c;word-break:break-all">[Value we give you]</div></td>
+<td><div><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:#fdf1d6;color:#6b4a00">Waiting</span></div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="help">Your site switches to your domain once every record shows Connected. That can take up to a day.</p>
+</div>
+</section>
+
+<!-- SECTION: how email goes out -->
+<section class="card" id="email" aria-labelledby="em-h">
+<h2 class="h2" id="em-h">3. Email</h2>
+<p class="help">Invitations, confirmations and notices to your guests go out in your name.</p>
+<div role="radiogroup" aria-labelledby="em-h" style="margin-top:14px;display:flex;flex-wrap:wrap;gap:12px">
+<button type="button" role="radio" aria-checked="{{mail.ours.checked}}" onClick="{{mail.ours.pick}}" style="flex:1 1 240px;min-width:0;display:flex;gap:10px;align-items:flex-start;text-align:left;box-sizing:border-box;padding:14px 16px;border:2px solid {{mail.ours.border}};border-radius:12px;background:{{mail.ours.bg}};font:inherit;cursor:pointer;"><span style="flex:0 0 auto;box-sizing:border-box;margin-top:2px;width:18px;height:18px;border-radius:50%;border:{{mail.ours.dot}};background:#fff"></span><span style="min-width:0"><span style="display:block;font-size:15px;font-weight:700;color:#12283a">Send from our address</span><span style="display:block;margin-top:2px;font-size:13px;line-height:1.45;color:#3b4d5c">Nothing to set up. Your name shows as the sender.</span></span></button>
+<button type="button" role="radio" aria-checked="{{mail.own.checked}}" onClick="{{mail.own.pick}}" style="flex:1 1 240px;min-width:0;display:flex;gap:10px;align-items:flex-start;text-align:left;box-sizing:border-box;padding:14px 16px;border:2px solid {{mail.own.border}};border-radius:12px;background:{{mail.own.bg}};font:inherit;cursor:pointer;opacity:{{mail.ownO}};pointer-events:{{mail.ownPe}}"><span style="flex:0 0 auto;box-sizing:border-box;margin-top:2px;width:18px;height:18px;border-radius:50%;border:{{mail.own.dot}};background:#fff"></span><span style="min-width:0"><span style="display:block;font-size:15px;font-weight:700;color:#12283a">Send from my own domain</span><span style="display:block;margin-top:2px;font-size:13px;line-height:1.45;color:#3b4d5c">Email comes from an address at your domain, through your SendGrid account.</span></span></button>
+</div>
+<div style="display:{{mail.lockD}};gap:8px;align-items:flex-start;margin-top:12px;padding:10px 12px;border-radius:10px;background:#f1f5f8;font-size:13px;line-height:1.45;color:#3b4d5c"><span style="display:flex;flex:0 0 auto;color:#5a6a77"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span>Sending from your own domain is not switched on for your site. Your super admin decides which integrations a site can use.</span></div>
+<div style="display:{{mail.oursD}};margin-top:16px">
+<div style="padding:12px 14px;border-radius:10px;background:#f1f5f8;font-size:14px;line-height:1.5;color:#12283a">Your guests see: <strong>[Your name]</strong> &lt;invite@ceo-advisory-group.com&gt;</div>
+</div>
+<div style="display:{{mail.needD}};margin-top:16px;padding:12px 14px;border-radius:10px;background:#fdf1d6;font-size:14px;line-height:1.5;color:#12283a">Connect SendGrid under <a href="#integrations" style="font-weight:700">Integrations</a> first. Until then your email keeps going out from our address.</div>
+<div style="display:{{mail.ownD}};margin-top:16px">
+<div style="display:flex;flex-wrap:wrap;gap:14px"><div style="flex:1 1 240px;min-width:0"><label class="lbl" for="em-name">From name</label><input id="em-name" class="field" type="text" placeholder="[Your name]"></div><div style="flex:1 1 240px;min-width:0"><label class="lbl" for="em-addr">From address</label><input id="em-addr" class="field" type="email" placeholder="hello@yourdomain.com"></div></div>
+<div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px;color:#12283a"><span>Sending domain [yourdomain.com]</span><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:#fdf1d6;color:#6b4a00">Waiting</span><button type="button" class="btn">Check again</button></div>
+<p class="help">SendGrid asks for a few records on your domain to prove it is yours. With Cloudflare connected we add them for you.</p>
+</div>
+<div style="margin-top:16px;display:flex;flex-wrap:wrap;gap:14px"><div style="flex:1 1 100%;min-width:0"><label class="lbl" for="em-reply">Send replies to</label><input id="em-reply" class="field" type="email" placeholder="you@youremail.com"></div></div>
+<p class="help">When someone replies to one of your emails, the reply comes here.</p>
+</section>
+
+</div>
+<div style="flex:2 1 340px;min-width:0;display:flex;flex-direction:column;gap:24px">
+
+<!-- SECTION: the order to do things in -->
+<section class="card" aria-labelledby="st-h">
+<h2 class="h2" id="st-h">Getting set up</h2>
+<ol style="margin:12px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px">
+<li style="display:flex;gap:12px;align-items:flex-start"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#003f5e;color:#fff;font-size:13px;font-weight:800">1</span><span style="min-width:0"><a href="#profile" style="font-size:14px;font-weight:700">Fill in your profile</a><span style="display:block;font-size:13px;line-height:1.45;color:#3b4d5c">Your name, photo and how to reach you.</span></span></li>
+<li style="display:flex;gap:12px;align-items:flex-start"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#003f5e;color:#fff;font-size:13px;font-weight:800">2</span><span style="min-width:0"><a href="#domain" style="font-size:14px;font-weight:700">Connect your domain</a><span style="display:block;font-size:13px;line-height:1.45;color:#3b4d5c">Or keep the address we give you.</span></span></li>
+<li style="display:flex;gap:12px;align-items:flex-start"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#003f5e;color:#fff;font-size:13px;font-weight:800">3</span><span style="min-width:0"><a href="#email" style="font-size:14px;font-weight:700">Choose how email is sent</a><span style="display:block;font-size:13px;line-height:1.45;color:#3b4d5c">It works from our address on day one.</span></span></li>
+<li style="display:flex;gap:12px;align-items:flex-start"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#003f5e;color:#fff;font-size:13px;font-weight:800">4</span><span style="min-width:0"><a href="#integrations" style="font-size:14px;font-weight:700">Connect the services you use</a><span style="display:block;font-size:13px;line-height:1.45;color:#3b4d5c">Only the ones switched on for your site.</span></span></li>
+</ol>
+</section>
+
+<!-- SECTION: services the chair can connect. The super admin decides which ones show as available -->
+<section class="card" id="integrations" aria-labelledby="in-h">
+<h2 class="h2" id="in-h">4. Integrations</h2>
+<p class="help">Connect the services you use. You can only connect a service your super admin has switched on for your site.</p>
+<div style="margin-top:4px">
+<div style="padding:16px 0;border-bottom:1px solid #e6edf2">
+<div style="display:flex;gap:12px;align-items:flex-start">
+<div style="flex:0 0 auto;width:44px;height:44px;border-radius:10px;overflow:hidden;border:1px solid #dde6ec"><div data-picture-slot style="width:100%;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;text-align:center;background:#e6edf2;color:#5a6a77;font-size:10px;font-weight:600">Logo</div></div>
+<div style="flex:1 1 0;min-width:0">
+<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:15px;line-height:1.3;font-weight:800;color:#12283a">SendGrid</h3><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:{{i.sg.pbg}};color:{{i.sg.pfg}}">{{i.sg.plabel}}</span></div>
+<div style="margin-top:2px;font-size:13px;line-height:1.45;color:#3b4d5c">Sends your email from your own domain.</div>
+</div>
+</div>
+<div style="display:{{i.sg.offD}};margin-top:12px"><button type="button" class="btn" onClick="{{i.sg.open}}">Connect SendGrid</button></div>
+<div style="display:{{i.sg.formD}};margin-top:12px">
+<label class="lbl" for="in-sg">SendGrid API key</label>
+<input id="in-sg" class="field" type="password" autocomplete="off">
+<p class="help">Create a key in your own SendGrid account and paste it here.</p>
+<div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn" style="background:#ffb400;border-color:#ffb400;color:#10202d" onClick="{{i.sg.save}}">Test and save</button><button type="button" class="btn" onClick="{{i.sg.close}}">Cancel</button></div>
+</div>
+<div style="display:{{i.sg.onD}};margin-top:12px">
+<div style="font-size:13px;line-height:1.5;color:#3b4d5c">Key ending in [last four] · connected on [date]</div>
+<div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn" onClick="{{i.sg.off}}">Replace key</button><button type="button" class="btn" onClick="{{i.sg.off}}">Disconnect</button></div>
+</div>
+<div style="display:{{i.sg.lockD}};gap:8px;align-items:flex-start;margin-top:12px;padding:10px 12px;border-radius:10px;background:#f1f5f8;font-size:13px;line-height:1.45;color:#3b4d5c"><span style="display:flex;flex:0 0 auto;color:#5a6a77"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span>Not switched on for your site. Your super admin decides which integrations a site can use.</span></div>
+</div>
+<div style="padding:16px 0;border-bottom:1px solid #e6edf2">
+<div style="display:flex;gap:12px;align-items:flex-start">
+<div style="flex:0 0 auto;width:44px;height:44px;border-radius:10px;overflow:hidden;border:1px solid #dde6ec"><div data-picture-slot style="width:100%;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;text-align:center;background:#e6edf2;color:#5a6a77;font-size:10px;font-weight:600">Logo</div></div>
+<div style="flex:1 1 0;min-width:0">
+<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:15px;line-height:1.3;font-weight:800;color:#12283a">Cloudflare</h3><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:{{i.cf.pbg}};color:{{i.cf.pfg}}">{{i.cf.plabel}}</span></div>
+<div style="margin-top:2px;font-size:13px;line-height:1.45;color:#3b4d5c">Adds the records your domain needs, so you do not have to.</div>
+</div>
+</div>
+<div style="display:{{i.cf.offD}};margin-top:12px"><button type="button" class="btn" onClick="{{i.cf.open}}">Connect Cloudflare</button></div>
+<div style="display:{{i.cf.formD}};margin-top:12px">
+<label class="lbl" for="in-cf">Cloudflare API token</label>
+<input id="in-cf" class="field" type="password" autocomplete="off">
+<p class="help">Create a token in your own Cloudflare account that covers your domain and paste it here.</p>
+<div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn" style="background:#ffb400;border-color:#ffb400;color:#10202d" onClick="{{i.cf.save}}">Test and save</button><button type="button" class="btn" onClick="{{i.cf.close}}">Cancel</button></div>
+</div>
+<div style="display:{{i.cf.onD}};margin-top:12px">
+<div style="font-size:13px;line-height:1.5;color:#3b4d5c">Key ending in [last four] · connected on [date]</div>
+<div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn" onClick="{{i.cf.off}}">Replace key</button><button type="button" class="btn" onClick="{{i.cf.off}}">Disconnect</button></div>
+</div>
+<div style="display:{{i.cf.lockD}};gap:8px;align-items:flex-start;margin-top:12px;padding:10px 12px;border-radius:10px;background:#f1f5f8;font-size:13px;line-height:1.45;color:#3b4d5c"><span style="display:flex;flex:0 0 auto;color:#5a6a77"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span>Not switched on for your site. Your super admin decides which integrations a site can use.</span></div>
+</div>
+<div style="padding:16px 0;">
+<div style="display:flex;gap:12px;align-items:flex-start">
+<div style="flex:0 0 auto;width:44px;height:44px;border-radius:10px;overflow:hidden;border:1px solid #dde6ec"><div data-picture-slot style="width:100%;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;text-align:center;background:#e6edf2;color:#5a6a77;font-size:10px;font-weight:600">Logo</div></div>
+<div style="flex:1 1 0;min-width:0">
+<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:15px;line-height:1.3;font-weight:800;color:#12283a">Call Flow Tracker</h3><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:{{i.cft.pbg}};color:{{i.cft.pfg}}">{{i.cft.plabel}}</span></div>
+<div style="margin-top:2px;font-size:13px;line-height:1.45;color:#3b4d5c">Add-on. Tracks the phone calls your site brings in.</div>
+</div>
+</div>
+<div style="display:{{i.cft.offD}};margin-top:12px;padding:10px 12px;border-radius:10px;background:#f1f5f8;font-size:13px;line-height:1.45;color:#3b4d5c">Switched on for your site. Connecting your account is coming soon.</div>
+<div style="display:{{i.cft.lockD}};gap:8px;align-items:flex-start;margin-top:12px;padding:10px 12px;border-radius:10px;background:#f1f5f8;font-size:13px;line-height:1.45;color:#3b4d5c"><span style="display:flex;flex:0 0 auto;color:#5a6a77"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span>Call Flow Tracker is an add-on and is not switched on for your site. See <a href="AddOns.dc.html" style="font-weight:700">Add-ons</a> to ask about it.</span></div>
+</div>
+</div>
+<p class="help" style="margin-top:12px">Keys are stored encrypted. Once you save one, only its last four characters are shown.</p>
+</section>
+
+<!-- SECTION: sign-in details -->
+<section class="card" aria-labelledby="si-h">
+<h2 class="h2" id="si-h">Sign-in</h2>
+<p style="margin:8px 0 0;font-size:14px;line-height:1.6;color:#3b4d5c">You sign in with your email and a password.</p>
+<div style="margin-top:10px;font-size:14px;font-weight:700;color:#12283a;word-break:break-all">[you@youremail.com]</div>
+<div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn">Change email</button><button type="button" class="btn">Change password</button></div>
+</section>
+
+<section class="card" aria-labelledby="wc-h">
+<h2 class="h2" id="wc-h">Who can change this page</h2>
+<p style="margin:8px 0 0;font-size:14px;line-height:1.6;color:#3b4d5c">You and your co-chair. Manage who has access under <a href="TeamAccess.dc.html">Team &amp; access</a>.</p>
+</section>
+
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"superAdminAllows":{"editor":"enum","options":["SendGrid, Cloudflare and Call Flow Tracker","SendGrid and Cloudflare","Nothing yet"],"default":"SendGrid and Cloudflare","section":"Switched on by the super admin"},"$preview":{"width":1440,"height":2150}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { dom: 'own', mail: 'ours', sg: false, cf: true, cft: false, o_sg: false, o_cf: false, o_cft: false }; }
+renderVals() {
+const st = this.state;
+// What the super admin has switched on for this chair's site decides which integrations can be connected.
+const lvl = this.props.superAdminAllows ?? 'SendGrid and Cloudflare';
+const allow = { sg: lvl !== 'Nothing yet', cf: lvl !== 'Nothing yet', cft: lvl === 'SendGrid, Cloudflare and Call Flow Tracker' };
+const pick = (key, val, cur) => { const on = cur === val; return { checked: on ? 'true' : 'false', border: on ? '#0a679e' : '#c5d2db', bg: on ? '#f3f8fb' : '#fff', dot: on ? '6px solid #0a679e' : '2px solid #7c8b97', pick: () => this.setState({ [key]: val }) }; };
+const dom = { ours: pick('dom', 'ours', st.dom), own: pick('dom', 'own', st.dom), ownD: st.dom === 'own' ? 'block' : 'none', cfReadyD: allow.cf && st.cf ? 'flex' : 'none', cfConnectD: allow.cf && !st.cf ? 'block' : 'none' };
+const mode = allow.sg ? st.mail : 'ours';
+const mail = { ours: pick('mail', 'ours', mode), own: pick('mail', 'own', mode), ownO: allow.sg ? '1' : '.5', ownPe: allow.sg ? 'auto' : 'none', lockD: allow.sg ? 'none' : 'flex', oursD: mode === 'ours' ? 'block' : 'none', needD: mode === 'own' && !st.sg ? 'block' : 'none', ownD: mode === 'own' && st.sg ? 'block' : 'none' };
+const i = {};
+['sg', 'cf', 'cft'].forEach((k) => { const a = allow[k]; const c = st[k]; const o = st['o_' + k]; i[k] = { plabel: !a ? 'Not available' : (k === 'cft' ? 'Coming soon' : (c ? 'Connected' : 'Not connected')), pbg: !a ? '#fdf1d6' : (c ? '#e4f3ea' : '#e9eef2'), pfg: !a ? '#6b4a00' : (c ? '#1c6b3c' : '#3b4d5c'), lockD: a ? 'none' : 'flex', offD: a && !c && !o ? 'block' : 'none', formD: a && !c && o ? 'block' : 'none', onD: a && c ? 'block' : 'none', open: () => this.setState({ ['o_' + k]: true }), close: () => this.setState({ ['o_' + k]: false }), save: () => this.setState({ [k]: true, ['o_' + k]: false }), off: () => this.setState({ [k]: false, ['o_' + k]: false }) }; });
+return { dom, mail, i };
+}
+}
+</script>
+</body>
+</html>

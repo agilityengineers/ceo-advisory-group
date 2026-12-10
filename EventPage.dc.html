@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Event page example</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Open Sans',sans-serif}
+a{color:#0a679e}a:hover{opacity:.86}
+.wrap{box-sizing:border-box;max-width:1240px;margin:0 auto;padding:0 24px}
+.sec-meeting{background:url(./assets/a9ef0ece401dc425cf82da4dc3b90815.jpg) 50% 30%/cover no-repeat}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;box-sizing:border-box;min-height:52px;padding:14px 26px;border-radius:12px;font:inherit;font-size:17px;line-height:1.2;font-weight:700;text-decoration:none;white-space:nowrap;cursor:pointer}
+@media (max-width:980px){.g2{grid-template-columns:minmax(0,1fr)!important}.g3{grid-template-columns:minmax(0,1fr)!important}.h1{font-size:32px!important}}
+</style>
+</helmet>
+<div style="width:100%;overflow-x:hidden;font-family:'Open Sans',sans-serif;background:#fff;color:#3b4d5c">
+
+<!-- SECTION: header + event hero + sign-up form -->
+<section class="sec-meeting" style="position:relative;color:#fff">
+<div style="position:absolute;inset:0;background:linear-gradient(100deg,rgba(0,40,62,.95) 0%,rgba(0,63,94,.86) 55%,rgba(0,63,94,.70) 100%)"></div>
+<div class="wrap" style="position:relative">
+<header style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:18px 0;border-bottom:1px solid rgba(255,255,255,.18)">
+<a href="Modern.dc.html" style="display:flex;align-items:center;gap:12px;text-decoration:none;color:#fff">
+<img src="./assets/70e8f902c0f2700d4e25cf7545849e91.png" alt="" style="display:block;height:48px;width:auto;max-width:200px">
+<span style="font-size:22px;font-weight:700;letter-spacing:-.2px">CEO Advisory Group</span>
+</a>
+<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">
+<a href="tel:+14044766300" style="display:inline-flex;align-items:center;min-height:44px;font-size:16px;font-weight:600;color:#fff;text-decoration:none">(404) 476-6300</a>
+<a class="btn" href="#signup" style="min-height:44px;padding:10px 18px;font-size:15px;background:#ffb400;color:#10202d">{{cta}}</a>
+</div>
+</header>
+<div class="g2" style="display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:40px 56px;align-items:start;padding:56px 0 72px">
+<div style="min-width:0">
+<div style="display:inline-block;padding:6px 14px;border-radius:999px;background:rgba(255,180,0,.16);border:1px solid rgba(255,180,0,.55);font-size:13px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#ffcf5c">Event</div>
+<h1 class="h1" style="margin:18px 0 0;font-size:44px;line-height:1.2;font-weight:800;letter-spacing:-.5px;color:#fff">[Event name]</h1>
+<p style="margin:18px 0 0;font-size:18px;line-height:1.65;color:rgba(255,255,255,.94)">[One or two sentences on what this event is and why someone should come.]</p>
+<div style="margin-top:22px">
+<div style="font-size:13px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#ffcf5c">Open to</div>
+<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px">
+<span style="display:{{allD}};padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);font-size:14px;font-weight:600;color:#fff">All CEO Advisory Group members</span>
+<span style="display:{{selD}};padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);font-size:14px;font-weight:600;color:#fff">CEO Advisory Group (Chief Executive)</span>
+<span style="display:{{selD}};padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);font-size:14px;font-weight:600;color:#fff">[Group name] (Trusted Advisor)</span>
+<span style="display:inline-block;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);font-size:14px;font-weight:600;color:#fff">Guests and prospects</span>
+<span style="display:{{partnerTagD}};padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);font-size:14px;font-weight:600;color:#fff">Partner invitees</span>
+</div>
+</div>
+<div class="g2" style="margin-top:24px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
+<div style="display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1px solid rgba(255,255,255,.26);border-radius:12px;background:rgba(255,255,255,.10)"><span style="display:flex;color:#ffb400;margin-top:2px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><div style="min-width:0"><div style="font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:rgba(255,255,255,.85)">Dates</div><div style="display:{{oneDayD}};margin-top:2px;font-size:16px;font-weight:600;color:#fff">[Day, month and date]</div><div style="display:{{twoDayD}};margin-top:2px;font-size:16px;font-weight:600;color:#fff">[Start date] to [end date]</div></div></div>
+<div style="display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1px solid rgba(255,255,255,.26);border-radius:12px;background:rgba(255,255,255,.10)"><span style="display:flex;color:#ffb400;margin-top:2px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div style="min-width:0"><div style="font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:rgba(255,255,255,.85)">Time</div><div style="margin-top:2px;font-size:16px;font-weight:600;color:#fff">[Start and end time]</div></div></div>
+<div style="display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1px solid rgba(255,255,255,.26);border-radius:12px;background:rgba(255,255,255,.10)"><span style="display:flex;color:#ffb400;margin-top:2px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span><div style="min-width:0"><div style="font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:rgba(255,255,255,.85)">Location</div><div style="margin-top:2px;font-size:16px;font-weight:600;color:#fff">[Venue address or Zoom link]</div></div></div>
+<div style="display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1px solid rgba(255,255,255,.26);border-radius:12px;background:rgba(255,255,255,.10)"><span style="display:flex;color:#ffb400;margin-top:2px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5a3 3 0 0 1 0 6M18 14c2 .8 3 3 3 6"/></svg></span><div style="min-width:0"><div style="font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:rgba(255,255,255,.85)">Seats</div><div style="display:{{seatsOpenD}};margin-top:2px;font-size:16px;font-weight:600;color:#fff">[Number] seats left</div><div style="display:{{seatsFullD}};margin-top:2px;font-size:16px;font-weight:600;color:#fff">Full. Waitlist open.</div></div></div>
+</div>
+<div style="margin-top:26px;display:flex;align-items:center;gap:16px">
+<div style="display:flex;align-items:center;flex:0 0 auto">
+<div style="position:relative;z-index:3;flex:0 0 auto;margin-left:0;width:64px;height:64px;box-sizing:border-box;border-radius:50%;overflow:hidden;border:3px solid #ffb400;box-shadow:0 0 0 3px #003f5e;background:#003f5e"><div data-picture-slot style="width:100%;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;padding-left:0;background:rgba(255,255,255,.16);color:#fff;font-size:10px;line-height:1.2;font-weight:600">Chair photo</div></div>
+<div style="display:{{bub2}};position:relative;z-index:2;flex:0 0 auto;margin-left:-18px;width:64px;height:64px;box-sizing:border-box;border-radius:50%;overflow:hidden;border:3px solid #ffb400;box-shadow:0 0 0 3px #003f5e;background:#003f5e"><div data-picture-slot style="width:100%;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;padding-left:22%;background:rgba(255,255,255,.16);color:#fff;font-size:10px;line-height:1.2;font-weight:600">Chair</div></div>
+<div style="display:{{bub3}};position:relative;z-index:1;flex:0 0 auto;margin-left:-18px;width:64px;height:64px;box-sizing:border-box;border-radius:50%;overflow:hidden;border:3px solid #ffb400;box-shadow:0 0 0 3px #003f5e;background:#003f5e"><div data-picture-slot style="width:100%;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;padding-left:22%;background:rgba(255,255,255,.16);color:#fff;font-size:10px;line-height:1.2;font-weight:600">Chair</div></div>
+</div>
+<div style="min-width:0">
+<div style="font-size:13px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#ffcf5c">Hosted by</div>
+<div style="display:{{h1d}};margin-top:2px;font-size:19px;line-height:1.3;font-weight:700;color:#fff">Clarence Williams, Vistage Chair</div>
+<div style="display:{{h2d}};margin-top:2px;font-size:19px;line-height:1.3;font-weight:700;color:#fff">Clarence Williams &amp; [Co-Chair Name], Vistage Co-Chairs</div>
+<div style="display:{{h3d}};margin-top:2px;font-size:19px;line-height:1.3;font-weight:700;color:#fff">Clarence Williams, [Chair name] &amp; [Chair name], Vistage Chairs</div>
+</div>
+</div>
+</div>
+
+<div id="signup" style="min-width:0;box-sizing:border-box;padding:28px 28px 26px;background:#fff;border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.4);color:#3b4d5c">
+<sc-if value="{{showForm}}" hint-placeholder-val="{{ true }}">
+<h2 style="margin:0;font-size:24px;line-height:1.25;font-weight:800;color:#12283a">{{formTitle}}</h2>
+<p style="margin:6px 0 0;font-size:15px;line-height:1.5;color:#3b4d5c">{{formNote}}</p>
+<div style="margin-top:16px;display:flex;flex-direction:column;gap:12px">
+<div style="min-width:0"><label for="e-name" style="display:block;margin:0 0 5px;font-size:13px;font-weight:700;color:#12283a">Full name</label><input id="e-name" type="text" style="box-sizing:border-box;width:100%;min-height:46px;padding:10px 12px;border:1px solid #c5d2db;border-radius:10px;background:#fff;font:inherit;font-size:15px;color:#12283a"></div>
+<div class="g2" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+<div style="min-width:0"><label for="e-email" style="display:block;margin:0 0 5px;font-size:13px;font-weight:700;color:#12283a">Email</label><input id="e-email" type="email" style="box-sizing:border-box;width:100%;min-height:46px;padding:10px 12px;border:1px solid #c5d2db;border-radius:10px;background:#fff;font:inherit;font-size:15px;color:#12283a"></div>
+<div style="min-width:0"><label for="e-phone" style="display:block;margin:0 0 5px;font-size:13px;font-weight:700;color:#12283a">Mobile phone</label><input id="e-phone" type="tel" style="box-sizing:border-box;width:100%;min-height:46px;padding:10px 12px;border:1px solid #c5d2db;border-radius:10px;background:#fff;font:inherit;font-size:15px;color:#12283a"></div>
+</div>
+<div class="g2" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+<div style="min-width:0"><label for="e-co" style="display:block;margin:0 0 5px;font-size:13px;font-weight:700;color:#12283a">Company</label><input id="e-co" type="text" style="box-sizing:border-box;width:100%;min-height:46px;padding:10px 12px;border:1px solid #c5d2db;border-radius:10px;background:#fff;font:inherit;font-size:15px;color:#12283a"></div>
+<div style="min-width:0"><label for="e-title" style="display:block;margin:0 0 5px;font-size:13px;font-weight:700;color:#12283a">Title</label><input id="e-title" type="text" style="box-sizing:border-box;width:100%;min-height:46px;padding:10px 12px;border:1px solid #c5d2db;border-radius:10px;background:#fff;font:inherit;font-size:15px;color:#12283a"></div>
+</div>
+<div class="g2" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+<div style="min-width:0"><label for="e-role" style="display:block;margin:0 0 5px;font-size:13px;font-weight:700;color:#12283a">I am a</label><select id="e-role" style="box-sizing:border-box;width:100%;min-height:46px;padding:10px 12px;border:1px solid #c5d2db;border-radius:10px;background:#fff;font:inherit;font-size:15px;color:#12283a"><option>Select one</option><option>Vistage member</option><option>Guest</option><option>Partner invitee</option></select></div>
+<div style="min-width:0"><label for="e-group" style="display:block;margin:0 0 5px;font-size:13px;font-weight:700;color:#12283a">My group or chair</label><select id="e-group" style="box-sizing:border-box;width:100%;min-height:46px;padding:10px 12px;border:1px solid #c5d2db;border-radius:10px;background:#fff;font:inherit;font-size:15px;color:#12283a"><option>Select one</option><option>CEO Advisory Group</option><option>[Other group]</option><option>I am not a member yet</option></select></div>
+</div>
+<label style="display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.45;color:#3b4d5c"><input type="checkbox" style="width:18px;height:18px;margin:2px 0 0;flex:0 0 auto"> I agree to be contacted about this event.</label>
+<button type="button" class="btn" onClick="{{submit}}" style="width:100%;border:0;background:#ffb400;color:#10202d">{{formButton}} <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+</div>
+</sc-if>
+<sc-if value="{{showThanks}}" hint-placeholder-val="{{ false }}">
+<div style="padding:36px 8px;text-align:center">
+<div style="display:inline-flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;background:#e4f3ea;color:#1c6b3c"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></div>
+<h2 style="margin:16px 0 0;font-size:24px;font-weight:800;color:#12283a">{{thanksTitle}}</h2>
+<p style="margin:8px 0 0;font-size:16px;line-height:1.6;color:#3b4d5c">{{thanksNote}}</p>
+<button type="button" class="btn" onClick="{{reset}}" style="margin-top:18px;border:1px solid #c5d2db;background:#fff;color:#12283a">Sign up someone else</button>
+</div>
+</sc-if>
+<sc-if value="{{showEnded}}" hint-placeholder-val="{{ false }}">
+<div style="padding:28px 8px;text-align:center">
+<h2 style="margin:0;font-size:24px;font-weight:800;color:#12283a">This event has ended</h2>
+<p style="margin:8px 0 0;font-size:16px;line-height:1.6;color:#3b4d5c">Thank you to everyone who joined us. The recap and photos are further down this page.</p>
+<a class="btn" href="#recap" style="margin-top:18px;background:#ffb400;color:#10202d">See the recap <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+</div>
+</sc-if>
+</div>
+</div>
+</div>
+</section>
+
+<!-- SECTION: recap, shown after the event (optional) -->
+<section id="recap" style="display:{{recapDisplay}};padding:76px 0 80px">
+<div class="wrap">
+<div style="width:56px;height:4px;margin:0 auto;background:#ffb400;border-radius:2px"></div>
+<h2 style="margin:18px 0 0;text-align:center;font-size:34px;line-height:1.25;font-weight:800;letter-spacing:-.3px;color:#12283a">Event recap</h2>
+<p style="margin:14px auto 0;max-width:820px;text-align:center;font-size:18px;line-height:1.65;color:#3b4d5c">[A short summary of the event: who came, what was covered and the main takeaways.]</p>
+<div class="g3" style="margin-top:32px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px">
+<div data-picture-slot style="width:100%;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;text-align:center;background:#dfe7ec;border-radius:12px;color:#3b4d5c;font-size:13px;font-weight:600">Event photo</div>
+<div data-picture-slot style="width:100%;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;text-align:center;background:#dfe7ec;border-radius:12px;color:#3b4d5c;font-size:13px;font-weight:600">Event photo</div>
+<div data-picture-slot style="width:100%;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;text-align:center;background:#dfe7ec;border-radius:12px;color:#3b4d5c;font-size:13px;font-weight:600">Event photo</div>
+</div>
+</div>
+</section>
+
+<!-- SECTION: schedule, one or more days (optional) -->
+<sc-if value="{{showSchedule}}" hint-placeholder-val="{{ true }}">
+<section style="padding:76px 0 80px;background:#f1f5f8">
+<div class="wrap">
+<div style="width:56px;height:4px;margin:0 auto;background:#ffb400;border-radius:2px"></div>
+<h2 style="margin:18px 0 0;text-align:center;font-size:34px;line-height:1.25;font-weight:800;letter-spacing:-.3px;color:#12283a">Schedule</h2>
+<div class="g2" style="margin:32px auto 0;max-width:{{schedMax}};display:grid;grid-template-columns:{{schedCols}};gap:24px;align-items:start">
+<div style="min-width:0;border:1px solid #dde6ec;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 10px 28px rgba(0,20,40,.07)"><div style="padding:14px 20px;background:#003f5e;font-size:16px;font-weight:800;color:#fff">Day 1 · [date]</div><div style="display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid #e6edf2"><div style="flex:0 0 96px;font-size:14px;font-weight:700;color:#0a679e">[Time]</div><div style="flex:1 1 220px;min-width:0"><div style="font-size:16px;line-height:1.4;font-weight:700;color:#12283a">Welcome and opening</div><div style="font-size:14px;line-height:1.45;color:#3b4d5c">Clarence Williams, Vistage Chair</div></div></div><div style="display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid #e6edf2"><div style="flex:0 0 96px;font-size:14px;font-weight:700;color:#0a679e">[Time]</div><div style="flex:1 1 220px;min-width:0"><div style="font-size:16px;line-height:1.4;font-weight:700;color:#12283a">[Session title]</div><div style="font-size:14px;line-height:1.45;color:#3b4d5c">[Speaker name], [company]</div></div></div><div style="display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid #e6edf2"><div style="flex:0 0 96px;font-size:14px;font-weight:700;color:#0a679e">[Time]</div><div style="flex:1 1 220px;min-width:0"><div style="font-size:16px;line-height:1.4;font-weight:700;color:#12283a">[Session title]</div><div style="font-size:14px;line-height:1.45;color:#3b4d5c">[Speaker name], [company]</div></div></div><div style="display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid #e6edf2"><div style="flex:0 0 96px;font-size:14px;font-weight:700;color:#0a679e">[Time]</div><div style="flex:1 1 220px;min-width:0"><div style="font-size:16px;line-height:1.4;font-weight:700;color:#12283a">Reception</div><div style="font-size:14px;line-height:1.45;color:#3b4d5c">All attendees</div></div></div></div>
+<div style="display:{{day2D}};min-width:0;border:1px solid #dde6ec;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 10px 28px rgba(0,20,40,.07)"><div style="padding:14px 20px;background:#003f5e;font-size:16px;font-weight:800;color:#fff">Day 2 · [date]</div><div style="display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid #e6edf2"><div style="flex:0 0 96px;font-size:14px;font-weight:700;color:#0a679e">[Time]</div><div style="flex:1 1 220px;min-width:0"><div style="font-size:16px;line-height:1.4;font-weight:700;color:#12283a">[Session title]</div><div style="font-size:14px;line-height:1.45;color:#3b4d5c">[Speaker name], [company]</div></div></div><div style="display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid #e6edf2"><div style="flex:0 0 96px;font-size:14px;font-weight:700;color:#0a679e">[Time]</div><div style="flex:1 1 220px;min-width:0"><div style="font-size:16px;line-height:1.4;font-weight:700;color:#12283a">[Workshop or panel title]</div><div style="font-size:14px;line-height:1.45;color:#3b4d5c">[Speaker names]</div></div></div><div style="display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid #e6edf2"><div style="flex:0 0 96px;font-size:14px;font-weight:700;color:#0a679e">[Time]</div><div style="flex:1 1 220px;min-width:0"><div style="font-size:16px;line-height:1.4;font-weight:700;color:#12283a">Closing and next steps</div><div style="font-size:14px;line-height:1.45;color:#3b4d5c">Your hosts</div></div></div></div>
+</div>
+</div>
+</section>
+</sc-if>
+
+<!-- SECTION: speakers (optional) -->
+<sc-if value="{{showSpeakers}}" hint-placeholder-val="{{ true }}">
+<section style="padding:76px 0 80px">
+<div class="wrap">
+<div style="width:56px;height:4px;margin:0 auto;background:#ffb400;border-radius:2px"></div>
+<h2 style="margin:18px 0 0;text-align:center;font-size:34px;line-height:1.25;font-weight:800;letter-spacing:-.3px;color:#12283a">Speakers</h2>
+<div class="g3" style="margin-top:32px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px">
+<div style="display:flex;flex-direction:column;box-sizing:border-box;padding:24px;background:#fff;border:1px solid #dde6ec;border-radius:14px;box-shadow:0 10px 28px rgba(0,20,40,.07)"><div style="width:96px;height:96px;border-radius:50%;overflow:hidden;border:3px solid #ffb400"><div data-picture-slot style="width:100%;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;text-align:center;background:#f1f5f8;color:#5a6a77;font-size:12px;font-weight:600">Speaker photo</div></div><h3 style="margin:14px 0 0;font-size:19px;font-weight:800;color:#12283a">[Speaker name]</h3><div style="margin-top:2px;font-size:14px;color:#5a6a77">[Title, company]</div><p style="margin:10px 0 0;font-size:15px;line-height:1.55;color:#3b4d5c">[Session title and a line on what they will cover.]</p><a href="SpeakerPage.dc.html" style="display:inline-flex;align-items:center;min-height:44px;margin-top:4px;font-size:15px;font-weight:700">Meet the speaker</a></div>
+<div style="display:flex;flex-direction:column;box-sizing:border-box;padding:24px;background:#fff;border:1px solid #dde6ec;border-radius:14px;box-shadow:0 10px 28px rgba(0,20,40,.07)"><div style="width:96px;height:96px;border-radius:50%;overflow:hidden;border:3px solid #ffb400"><div data-picture-slot style="width:100%;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;text-align:center;background:#f1f5f8;color:#5a6a77;font-size:12px;font-weight:600">Speaker photo</div></div><h3 style="margin:14px 0 0;font-size:19px;font-weight:800;color:#12283a">[Speaker name]</h3><div style="margin-top:2px;font-size:14px;color:#5a6a77">[Title, company]</div><p style="margin:10px 0 0;font-size:15px;line-height:1.55;color:#3b4d5c">[Session title and a line on what they will cover.]</p></div>
+<div style="display:flex;flex-direction:column;box-sizing:border-box;padding:24px;background:#fff;border:1px solid #dde6ec;border-radius:14px;box-shadow:0 10px 28px rgba(0,20,40,.07)"><div style="width:96px;height:96px;border-radius:50%;overflow:hidden;border:3px solid #ffb400"><div data-picture-slot style="width:100%;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;text-align:center;background:#f1f5f8;color:#5a6a77;font-size:12px;font-weight:600">Speaker photo</div></div><h3 style="margin:14px 0 0;font-size:19px;font-weight:800;color:#12283a">[Speaker name]</h3><div style="margin-top:2px;font-size:14px;color:#5a6a77">[Title, partner company]</div><p style="margin:10px 0 0;font-size:15px;line-height:1.55;color:#3b4d5c">[Session title and a line on what they will cover.]</p><span style="display:{{partnerTagD}};align-self:flex-start;margin-top:8px;padding:3px 10px;border-radius:999px;background:#fdf1d6;font-size:12px;font-weight:700;color:#6b4a00">Partner speaker</span></div>
+</div>
+</div>
+</section>
+</sc-if>
+
+<!-- SECTION: partners (optional; available when the super admin turns Partners on for the site) -->
+<section style="display:{{partnersDisplay}};padding:76px 0 84px;background:#f1f5f8">
+<div class="wrap">
+<div style="width:56px;height:4px;margin:0 auto;background:#ffb400;border-radius:2px"></div>
+<h2 style="margin:18px 0 0;text-align:center;font-size:34px;line-height:1.25;font-weight:800;letter-spacing:-.3px;color:#12283a">Partners and sponsors</h2>
+<div style="margin-top:32px;display:flex;gap:28px 36px;align-items:center;flex-wrap:wrap;box-sizing:border-box;padding:30px 34px;background:#fff;border:1px solid #dde6ec;border-radius:16px;box-shadow:0 10px 28px rgba(0,20,40,.07)">
+<div style="flex:0 0 auto"><div data-picture-slot="contain" style="width:220px;height:120px;display:flex;align-items:center;justify-content:center;text-align:center;background:#f1f5f8;border:1px dashed #9aa9b5;border-radius:10px;color:#5a6a77;font-size:13px;font-weight:600">Partner logo</div></div>
+<div style="flex:1 1 420px;min-width:0">
+<div style="font-size:13px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#0a679e">Presenting partner</div>
+<h3 style="margin:6px 0 0;font-size:24px;font-weight:800;color:#12283a">[Partner name]</h3>
+<p style="margin:8px 0 0;font-size:16px;line-height:1.6;color:#3b4d5c">[One or two sentences about the partner and their part in this event.]</p>
+<a href="#partner" style="display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-top:6px;font-size:15px;font-weight:700;text-decoration:none">Visit [partner name] <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+</div>
+</div>
+<div style="margin-top:28px;text-align:center;font-size:13px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#3b4d5c">Supporting partners</div>
+<div class="g3" style="margin-top:14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px">
+<div style="display:flex;flex-direction:column;align-items:center;gap:10px;box-sizing:border-box;padding:20px;background:#fff;border:1px solid #dde6ec;border-radius:14px"><div data-picture-slot="contain" style="width:100%;height:84px;display:flex;align-items:center;justify-content:center;text-align:center;background:#f1f5f8;border:1px dashed #9aa9b5;border-radius:10px;color:#5a6a77;font-size:13px;font-weight:600">Partner logo</div><a href="#partner" style="display:inline-flex;align-items:center;min-height:44px;font-size:15px;font-weight:700;text-decoration:none">[Partner name]</a></div>
+<div style="display:flex;flex-direction:column;align-items:center;gap:10px;box-sizing:border-box;padding:20px;background:#fff;border:1px solid #dde6ec;border-radius:14px"><div data-picture-slot="contain" style="width:100%;height:84px;display:flex;align-items:center;justify-content:center;text-align:center;background:#f1f5f8;border:1px dashed #9aa9b5;border-radius:10px;color:#5a6a77;font-size:13px;font-weight:600">Partner logo</div><a href="#partner" style="display:inline-flex;align-items:center;min-height:44px;font-size:15px;font-weight:700;text-decoration:none">[Partner name]</a></div>
+<div style="display:flex;flex-direction:column;align-items:center;gap:10px;box-sizing:border-box;padding:20px;background:#fff;border:1px solid #dde6ec;border-radius:14px"><div data-picture-slot="contain" style="width:100%;height:84px;display:flex;align-items:center;justify-content:center;text-align:center;background:#f1f5f8;border:1px dashed #9aa9b5;border-radius:10px;color:#5a6a77;font-size:13px;font-weight:600">Partner logo</div><a href="#partner" style="display:inline-flex;align-items:center;min-height:44px;font-size:15px;font-weight:700;text-decoration:none">[Partner name]</a></div>
+</div>
+</div>
+</section>
+
+<!-- SECTION: footer -->
+<footer style="background:#022a40;color:#b9cad5;font-size:13px;line-height:1.6;text-align:center;padding:26px 24px 28px">© 2026 CEO Advisory Group | an Agility Engineers, LLC Brand All Rights Reserved. 11877 Douglas Rd, Suite 102, #328, Alpharetta, GA 30005. <a href="#contact" style="color:#fff">Contact Us</a>. <a href="#terms" style="color:#fff">Terms of Service</a> . <a href="#privacy" style="color:#fff">Privacy Policy</a></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"eventState":{"editor":"enum","options":["Before the event","After the event"],"default":"Before the event","section":"Event"},"audience":{"editor":"enum","options":["All groups","Selected groups"],"default":"All groups","section":"Event"},"hosts":{"editor":"enum","options":["One chair","Co-chairs","Several chairs"],"default":"Several chairs","section":"Event"},"days":{"editor":"enum","options":["One day","Two days"],"default":"Two days","section":"Event"},"signUp":{"editor":"enum","options":["Request, chair approves","Instant confirmation"],"default":"Instant confirmation","section":"Sign-up"},"seats":{"editor":"enum","options":["Seats available","Full, with waitlist"],"default":"Seats available","section":"Sign-up"},"showSchedule":{"editor":"boolean","default":true,"section":"Sections"},"showSpeakers":{"editor":"boolean","default":true,"section":"Sections"},"showPartners":{"editor":"boolean","default":true,"section":"Sections"},"showRecap":{"editor":"boolean","default":true,"section":"Sections"},"$preview":{"width":1440,"height":2720}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { sent: false }; }
+renderVals() {
+const p = this.props;
+const instant = (p.signUp ?? 'Request, chair approves') === 'Instant confirmation';
+const full = (p.seats ?? 'Seats available') === 'Full, with waitlist';
+const ended = (p.eventState ?? 'Before the event') === 'After the event';
+const all = (p.audience ?? 'All groups') === 'All groups';
+const hosts = p.hosts ?? 'One chair';
+const two = (p.days ?? 'Two days') === 'Two days';
+const b = (v) => (v ? 'block' : 'none');
+const f = (v) => (v ? 'inline-block' : 'none');
+return {
+cta: ended ? 'See the recap' : (full ? 'Join the waitlist' : (instant ? 'Register' : 'Request a seat')),
+formTitle: full ? 'Join the waitlist' : (instant ? 'Register for this event' : 'Request a seat'),
+formNote: full ? 'This event is full. Add your name and we will email you if a seat opens up.' : (instant ? 'Tell us a little about you. You will get a confirmation by email right away.' : 'Tell us a little about you. Your host will review your request and confirm your seat.'),
+formButton: full ? 'Join the waitlist' : (instant ? 'Register' : 'Request my seat'),
+thanksTitle: full ? 'You are on the waitlist' : (instant ? 'You are registered' : 'Request received'),
+thanksNote: full ? 'We will email you if a seat opens up.' : (instant ? 'A confirmation is on its way to your inbox.' : 'Your host will review your request and confirm your seat by email.'),
+showForm: !ended && !this.state.sent, showThanks: !ended && this.state.sent, showEnded: ended,
+submit: () => this.setState({ sent: true }), reset: () => this.setState({ sent: false }),
+allD: f(all), selD: f(!all),
+seatsOpenD: b(!full), seatsFullD: b(full),
+oneDayD: b(!two), twoDayD: b(two),
+h1d: b(hosts === 'One chair'), h2d: b(hosts === 'Co-chairs'), h3d: b(hosts === 'Several chairs'),
+bub2: hosts === 'One chair' ? 'none' : 'block', bub3: hosts === 'Several chairs' ? 'block' : 'none',
+recapDisplay: b(ended && (p.showRecap ?? true)),
+showSchedule: p.showSchedule ?? true, showSpeakers: p.showSpeakers ?? true,
+schedCols: two ? 'repeat(2,minmax(0,1fr))' : 'minmax(0,1fr)', schedMax: two ? 'none' : '760px', day2D: b(two),
+partnersDisplay: b(p.showPartners ?? true), partnerTagD: f(p.showPartners ?? true)
+};
+}
+}
+</script>
+</body>
+</html>

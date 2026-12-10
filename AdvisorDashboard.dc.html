@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trusted Advisor dashboard (example)</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Open Sans',sans-serif}
+a{color:#0a679e}a:hover{color:#074a73}
+.card{box-sizing:border-box;background:#fff;border:1px solid #dde6ec;border-radius:14px;padding:22px 24px 24px;box-shadow:0 6px 18px rgba(0,20,40,.05)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;min-height:44px;padding:10px 18px;border-radius:10px;border:1px solid #c5d2db;background:#fff;color:#12283a;font:inherit;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;text-decoration:none}
+.btn:hover{background:#f1f5f8}
+.iconbtn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:10px;background:none;color:#5a6a77;cursor:pointer}
+.iconbtn:hover{background:#f1f5f8;color:#12283a}
+.sw{display:inline-flex;align-items:center;justify-content:center;width:56px;height:44px;padding:0;border:0;background:none;cursor:pointer;flex:0 0 auto}
+.field{box-sizing:border-box;width:100%;min-height:44px;padding:10px 12px;border:1px solid #c5d2db;border-radius:10px;background:#fff;font:inherit;font-size:14px;color:#12283a}
+.field::placeholder{color:#5a6a77}
+.nav a{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;font-size:15px;font-weight:600;color:#d7e3eb;text-decoration:none}
+.nav a:hover{background:rgba(255,255,255,.08);color:#fff}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid #dde6ec;border-radius:10px}
+.t th,.t td{padding:10px 12px;vertical-align:middle;border-bottom:1px solid #e6edf2}
+.t thead th{background:#f1f5f8;text-align:left;font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#3b4d5c}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+.h2{margin:0;font-size:19px;line-height:1.3;font-weight:800;color:#12283a}
+.help{margin:6px 0 0;font-size:13px;line-height:1.5;color:#5a6a77}
+.lbl{display:block;margin:0 0 6px;font-size:13px;font-weight:700;color:#12283a}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;width:100%;min-height:100vh;background:#f1f5f8;font-family:'Open Sans',sans-serif;color:#3b4d5c">
+
+<aside style="flex:1 1 248px;max-width:100%;box-sizing:border-box;background:#022a40;color:#fff;padding:22px 16px 24px;display:flex;flex-direction:column;gap:22px">
+<div style="display:flex;align-items:center;gap:10px;padding:0 6px">
+<span style="display:flex;flex:0 0 auto;padding:0;background:transparent;border-radius:8px"><img src="./assets/70e8f902c0f2700d4e25cf7545849e91.png" alt="" style="display:block;height:38px;width:auto;max-width:120px;filter:none"></span>
+<span style="font-size:16px;line-height:1.2;font-weight:700;color:#fff">CEO Advisory Group</span>
+</div>
+<nav class="nav" aria-label="Your profile" style="display:flex;flex-direction:column;gap:2px">
+<a href="AdvisorDashboard.dc.html" aria-current="page" style="background:#ffb400;color:#10202d">My profile</a>
+<a href="AdvisorProfile.dc.html">View my page</a>
+<a href="TrustedAdvisors.dc.html">All Trusted Advisors</a>
+<a href="AdvisorSignIn.dc.html">Sign out</a>
+</nav>
+<div style="margin-top:auto;padding:12px 6px 0;border-top:1px solid rgba(255,255,255,.16);font-size:13px;line-height:1.5;color:#b9cad5">Signed in as<br><span style="font-weight:700;color:#fff">[Advisor name]</span> · Trusted Advisor</div>
+</aside>
+
+<main style="flex:999 1 560px;min-width:0;box-sizing:border-box;padding:24px 28px 36px">
+<header style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+<div style="min-width:0">
+<div style="font-size:13px;font-weight:600;color:#5a6a77">[Group name] · Trusted Advisors</div>
+<h1 style="margin:2px 0 0;font-size:28px;line-height:1.2;font-weight:800;color:#12283a">My profile</h1>
+</div>
+<div style="display:flex;gap:10px;flex-wrap:wrap">
+<a href="AdvisorProfile.dc.html" class="btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg> Preview my page</a>
+<button type="button" class="btn" style="background:#ffb400;border-color:#ffb400;color:#10202d">{{saveLabel}}</button>
+</div>
+</header>
+<div role="status" style="margin-top:16px;padding:12px 16px;border-radius:12px;background:#e1eef6;font-size:14px;line-height:1.5;font-weight:600;color:#0a4f78">{{reviewNote}}</div>
+
+<div style="margin-top:22px;display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start">
+<div style="flex:3 1 560px;min-width:0;display:flex;flex-direction:column;gap:24px">
+
+<!-- SECTION: about you -->
+<section class="card" aria-labelledby="ay-h">
+<h2 class="h2" id="ay-h">1. About you</h2>
+<div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:14px">
+<div style="flex:1 1 240px;min-width:0"><label class="lbl" for="ad-name">Your name</label><input id="ad-name" class="field" type="text" placeholder="[Advisor name]"></div>
+<div style="flex:1 1 200px;min-width:0"><label class="lbl" for="ad-role">Title</label><input id="ad-role" class="field" type="text" placeholder="[Title]"></div>
+<div style="flex:1 1 200px;min-width:0"><label class="lbl" for="ad-firm">Firm</label><input id="ad-firm" class="field" type="text" placeholder="[Firm]"></div>
+<div style="flex:1 1 200px;min-width:0"><label class="lbl" for="ad-field">Profession</label><select id="ad-field" style="box-sizing:border-box;width:100%;min-height:44px;padding:10px 12px;border:1px solid #c5d2db;border-radius:10px;background:#fff;font:inherit;font-size:14px;color:#12283a"><option>Accounting and tax</option><option>Business law</option><option>Banking and lending</option><option>HR and benefits</option><option>Marketing</option><option>Insurance and risk</option></select></div>
+<div style="flex:1 1 100%;min-width:0"><div class="lbl">Photo</div><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><div style="width:72px;height:72px;border-radius:50%;overflow:hidden;border:2px solid #dde6ec"><div data-picture-slot style="width:100%;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;text-align:center;background:#e6edf2;color:#5a6a77;font-size:11px;font-weight:600">Photo</div></div><button type="button" class="btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M6 9l6-6 6 6M4 20h16"/></svg> Upload a photo</button><span style="font-size:13px;color:#5a6a77">A head-and-shoulders photo, at least 800 pixels wide.</span></div></div>
+<div style="flex:1 1 100%;min-width:0"><label class="lbl" for="ad-line">One line on who you help</label><input id="ad-line" class="field" type="text" placeholder="[Who you help and the result you are known for]"></div>
+</div>
+</section>
+
+<!-- SECTION: how you help -->
+<section class="card" aria-labelledby="hh-h">
+<h2 class="h2" id="hh-h">2. How you help</h2>
+<div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:14px">
+<div style="flex:1 1 100%;min-width:0"><label class="lbl" for="ad-about">About you and your firm</label><textarea id="ad-about" class="field" rows="4" placeholder="[Your background, the work you do and how you like to work with a client]" style="resize:vertical"></textarea></div>
+<div style="flex:1 1 100%;min-width:0"><div class="lbl">Services</div><div style="display:flex;flex-direction:column;gap:8px"><input aria-label="Service 1" class="field" type="text" placeholder="[Service one]"><input aria-label="Service 2" class="field" type="text" placeholder="[Service two]"><input aria-label="Service 3" class="field" type="text" placeholder="[Service three]"><div><button type="button" class="btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add a service</button></div></div></div>
+</div>
+</section>
+
+<!-- SECTION: a good referral -->
+<section class="card" aria-labelledby="gr-h">
+<h2 class="h2" id="gr-h">3. A good referral for you</h2>
+<p class="help">Tell members exactly who to send your way.</p>
+<div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:14px">
+<div style="flex:1 1 100%;min-width:0"><label class="lbl" for="ad-kind">Kind of company</label><input id="ad-kind" class="field" type="text" placeholder="[Industry, ownership or stage]"></div>
+<div style="flex:1 1 240px;min-width:0"><label class="lbl" for="ad-size">Size</label><input id="ad-size" class="field" type="text" placeholder="[Revenue or number of employees]"></div>
+<div style="flex:1 1 320px;min-width:0"><label class="lbl" for="ad-sit">Situation</label><input id="ad-sit" class="field" type="text" placeholder="[What is going on when they need you]"></div>
+</div>
+</section>
+
+<!-- SECTION: contact details and whether they show -->
+<section class="card" aria-labelledby="cd-h">
+<h2 class="h2" id="cd-h">4. Contact details</h2>
+<div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:14px">
+<div style="flex:1 1 240px;min-width:0"><label class="lbl" for="ad-email">Email</label><input id="ad-email" class="field" type="email" placeholder=""></div>
+<div style="flex:1 1 200px;min-width:0"><label class="lbl" for="ad-phone">Phone</label><input id="ad-phone" class="field" type="tel" placeholder=""></div>
+<div style="flex:1 1 100%;min-width:0"><label class="lbl" for="ad-book">Booking link</label><input id="ad-book" class="field" type="url" placeholder="https://"></div>
+<div style="flex:1 1 240px;min-width:0"><label class="lbl" for="ad-web">Website</label><input id="ad-web" class="field" type="url" placeholder="https://"></div>
+<div style="flex:1 1 240px;min-width:0"><label class="lbl" for="ad-li">LinkedIn</label><input id="ad-li" class="field" type="url" placeholder="https://"></div>
+</div>
+<div aria-disabled="{{c.disabled}}" style="margin-top:16px;display:flex;align-items:center;gap:8px;padding:8px 14px 8px 4px;border:1px solid #dde6ec;border-radius:12px;background:#f7fafc;opacity:{{c.opacity}};pointer-events:{{c.pe}}">
+<button type="button" role="switch" aria-checked="{{c.checked}}" aria-label="Show my contact details on my page" onClick="{{c.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{c.track}}"><span style="position:absolute;top:3px;left:{{c.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button>
+<div style="min-width:0"><div style="font-size:14px;font-weight:700;color:#12283a">Show my contact details on my page</div><div style="font-size:13px;line-height:1.45;color:#3b4d5c">{{c.note}}</div></div>
+</div>
+<p class="help" style="display:{{c.lockD}};margin-top:10px">Your chair decides this for the whole group. Ask Clarence Williams if you would like it changed.</p>
+</section>
+
+<!-- SECTION: video, articles and resources -->
+<section class="card" aria-labelledby="vr-h">
+<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap">
+<h2 class="h2" id="vr-h">5. Video, articles and resources</h2>
+<div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M6 9l6-6 6 6M4 20h16"/></svg> Upload a file</button><button type="button" class="btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add a link</button></div>
+</div>
+<div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:14px">
+<div style="flex:1 1 100%;min-width:0"><label class="lbl" for="ad-video">YouTube or Vimeo link</label><input id="ad-video" class="field" type="url" placeholder="Paste the link to your video"></div>
+</div>
+<div style="margin-top:14px;overflow-x:auto">
+<table class="t" style="min-width:480px">
+<thead>
+<tr>
+<th scope="col" style="width:62%">Article or resource</th>
+<th scope="col" style="width:22%">Type</th>
+<th scope="col" style="width:16%;text-align:right">Edit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div style="font-size:14px;font-weight:700;color:#12283a">[Article title]</div></th>
+<td><div style="font-size:13px;color:#3b4d5c">Article</div></td>
+<td><div style="display:flex;justify-content:flex-end;gap:2px"><button type="button" class="iconbtn" aria-label="Edit [Article title]"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16zM13 7l4 4"/></svg></button><button type="button" class="iconbtn" aria-label="Remove [Article title]"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div style="font-size:14px;font-weight:700;color:#12283a">[Guide or checklist]</div></th>
+<td><div style="font-size:13px;color:#3b4d5c">PDF</div></td>
+<td><div style="display:flex;justify-content:flex-end;gap:2px"><button type="button" class="iconbtn" aria-label="Edit [Guide or checklist]"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16zM13 7l4 4"/></svg></button><button type="button" class="iconbtn" aria-label="Remove [Guide or checklist]"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div style="font-size:14px;font-weight:700;color:#12283a">[Tool or resource]</div></th>
+<td><div style="font-size:13px;color:#3b4d5c">Link</div></td>
+<td><div style="display:flex;justify-content:flex-end;gap:2px"><button type="button" class="iconbtn" aria-label="Edit [Tool or resource]"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16zM13 7l4 4"/></svg></button><button type="button" class="iconbtn" aria-label="Remove [Tool or resource]"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+
+</div>
+<div style="flex:2 1 340px;min-width:0;display:flex;flex-direction:column;gap:24px">
+
+<!-- SECTION: your page -->
+<section class="card" aria-labelledby="yp-h">
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 class="h2" id="yp-h">Your page</h2><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:#e4f3ea;color:#1c6b3c">Live</span></div>
+<div style="margin-top:10px;font-size:14px;font-weight:700;color:#12283a;overflow-wrap:anywhere">ceo-advisory-group.com/trusted-advisors/[advisor-name]</div>
+<div style="margin-top:12px"><button type="button" class="btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg> Copy link</button></div>
+</section>
+
+<!-- SECTION: what a visitor sees -->
+<section class="card" aria-labelledby="vs-h">
+<h2 class="h2" id="vs-h">What a visitor sees</h2>
+<p class="help">This changes as you use the switch in Contact details.</p>
+<div style="margin-top:10px;padding:6px 14px 10px;border:1px dashed #b9c8d3;border-radius:12px;background:#fff">
+<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #e6edf2"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;background:#eaf3f9;color:#0a679e"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span><span style="min-width:0"><span style="display:block;font-size:12px;font-weight:700;color:#5a6a77">Email</span><span style="display:{{c.shownD}};font-size:14px;font-weight:700;color:#12283a">[Email address]</span><span aria-label="Hidden" style="display:{{c.maskD}};font-size:14px;font-weight:700;letter-spacing:1px;color:#12283a;filter:blur(3px);user-select:none">a•••••••@••••••••.com</span></span></div>
+<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #e6edf2"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;background:#eaf3f9;color:#0a679e"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg></span><span style="min-width:0"><span style="display:block;font-size:12px;font-weight:700;color:#5a6a77">Phone</span><span style="display:{{c.shownD}};font-size:14px;font-weight:700;color:#12283a">[Phone number]</span><span aria-label="Hidden" style="display:{{c.maskD}};font-size:14px;font-weight:700;letter-spacing:1px;color:#12283a;filter:blur(3px);user-select:none">(•••) •••-••••</span></span></div>
+<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #e6edf2"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;background:#eaf3f9;color:#0a679e"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><span style="min-width:0"><span style="display:block;font-size:12px;font-weight:700;color:#5a6a77">Booking link</span><span style="display:{{c.shownD}};font-size:14px;font-weight:700;color:#12283a">[Booking link]</span><span aria-label="Hidden" style="display:{{c.maskD}};font-size:14px;font-weight:700;letter-spacing:1px;color:#12283a;filter:blur(3px);user-select:none">••••••••••••••••</span></span></div>
+<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #e6edf2"><span style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;background:#eaf3f9;color:#0a679e"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span><span style="min-width:0"><span style="display:block;font-size:12px;font-weight:700;color:#5a6a77">Website</span><span style="display:{{c.shownD}};font-size:14px;font-weight:700;color:#12283a">[Website]</span><span aria-label="Hidden" style="display:{{c.maskD}};font-size:14px;font-weight:700;letter-spacing:1px;color:#12283a;filter:blur(3px);user-select:none">••••••••••••</span></span></div>
+<div style="display:{{c.maskD}};margin-top:10px;font-size:13px;line-height:1.5;color:#3b4d5c">Visitors ask for an introduction, which comes to you and your chair.</div>
+<div style="display:{{c.shownD}};margin-top:10px;font-size:13px;line-height:1.5;color:#3b4d5c">Visitors can contact you directly, or ask your chair for an introduction.</div>
+</div>
+</section>
+
+<!-- SECTION: your group -->
+<section class="card" aria-labelledby="yg-h">
+<h2 class="h2" id="yg-h">Your group</h2>
+<div style="margin-top:12px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+<div style="flex:0 0 auto;border:1px solid #dde6ec;border-radius:10px;padding:6px 10px"><img src="./assets/a4bf3b9bf7f51114c9f13042219d2a7c.png" alt="Vistage" style="display:block;width:96px;height:auto"></div>
+<div style="flex:1 1 180px;min-width:0;font-size:14px;line-height:1.5;color:#3b4d5c"><strong style="color:#12283a">[Group name]</strong>, a Vistage Trusted Advisor group chaired by Clarence Williams.</div>
+</div>
+<p class="help" style="margin-top:12px">You can edit your own profile. Everything else on the site is managed by your chair.</p>
+</section>
+
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"chairLetsAdvisorsChoose":{"editor":"boolean","default":true,"section":"Set by the chair"},"chairReviewsChanges":{"editor":"boolean","default":true,"section":"Set by the chair"},"$preview":{"width":1440,"height":2300}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { show: true }; }
+renderVals() {
+const p = this.props; const st = this.state;
+const can = p.chairLetsAdvisorsChoose ?? true; const review = p.chairReviewsChanges ?? true;
+const on = st.show;
+return {
+c: { checked: on ? 'true' : 'false', track: on ? '#0a679e' : '#7c8b97', knob: on ? '21px' : '3px', toggle: () => this.setState({ show: !on }),
+  note: on ? 'On. Visitors see your details and can contact you directly.' : 'Off. Visitors see them blurred and ask for an introduction.',
+  shownD: on ? 'block' : 'none', maskD: on ? 'none' : 'block', opacity: can ? '1' : '.45', pe: can ? 'auto' : 'none', disabled: can ? 'false' : 'true', lockD: can ? 'none' : 'block' },
+saveLabel: review ? 'Send for approval' : 'Save and publish',
+reviewNote: review ? 'Your changes go to Clarence Williams for approval before they show on your page.' : 'Your changes show on your page as soon as you save.'
+};
+}
+}
+</script>
+</body>
+</html>

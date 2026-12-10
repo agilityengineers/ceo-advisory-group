@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Super admin, feature access (example)</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Open Sans',sans-serif}
+a{color:#0a679e}a:hover{color:#074a73}
+.card{box-sizing:border-box;background:#fff;border:1px solid #dde6ec;border-radius:14px;padding:22px 24px 24px;box-shadow:0 6px 18px rgba(0,20,40,.05)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;min-height:44px;padding:10px 18px;border-radius:10px;border:1px solid #c5d2db;background:#fff;color:#12283a;font:inherit;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;text-decoration:none}
+.btn:hover{background:#f1f5f8}
+.iconbtn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:10px;background:none;color:#5a6a77;cursor:pointer}
+.iconbtn:hover{background:#f1f5f8;color:#12283a}
+.sw{display:inline-flex;align-items:center;justify-content:center;width:56px;height:44px;padding:0;border:0;background:none;cursor:pointer;flex:0 0 auto}
+.field{box-sizing:border-box;width:100%;min-height:44px;padding:10px 12px;border:1px solid #c5d2db;border-radius:10px;background:#fff;font:inherit;font-size:14px;color:#12283a}
+.field::placeholder{color:#5a6a77}
+.nav a{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;font-size:15px;font-weight:600;color:#d7e3eb;text-decoration:none}
+.nav a:hover{background:rgba(255,255,255,.08);color:#fff}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid #dde6ec;border-radius:10px}
+.t th,.t td{padding:10px 12px;vertical-align:middle;border-bottom:1px solid #e6edf2}
+.t thead th{background:#f1f5f8;text-align:left;font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#3b4d5c}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+.h2{margin:0;font-size:19px;line-height:1.3;font-weight:800;color:#12283a}
+.help{margin:6px 0 0;font-size:13px;line-height:1.5;color:#5a6a77}
+.lbl{display:block;margin:0 0 6px;font-size:13px;font-weight:700;color:#12283a}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;width:100%;min-height:100vh;background:#f1f5f8;font-family:'Open Sans',sans-serif;color:#3b4d5c">
+
+<aside style="flex:1 1 248px;max-width:100%;box-sizing:border-box;background:#022a40;color:#fff;padding:22px 16px 24px;display:flex;flex-direction:column;gap:22px">
+<div style="display:flex;align-items:center;gap:10px;padding:0 6px">
+<span style="display:flex;flex:0 0 auto;padding:0;background:transparent;border-radius:8px"><img src="./assets/70e8f902c0f2700d4e25cf7545849e91.png" alt="" style="display:block;height:38px;width:auto;max-width:120px;filter:none"></span>
+<span style="font-size:16px;line-height:1.2;font-weight:700;color:#fff">CEO Advisory Group</span>
+</div>
+<nav class="nav" aria-label="Dashboard" style="display:flex;flex-direction:column;gap:2px">
+<div style="margin:0 14px 4px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#a9bccb">Set up your site</div>
+<a href="ChairAdmin.dc.html">Profile &amp; integrations</a>
+<a href="Dashboard.dc.html">Front page</a>
+<a href="ChairPageSetup.dc.html">Chair page</a>
+<a href="TeamAccess.dc.html">Team &amp; access</a>
+<div style="margin:18px 14px 4px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#a9bccb">Meetings &amp; events</div>
+<a href="MeetingSetup.dc.html">Group meeting pages</a>
+<a href="EventSetup.dc.html">Events</a>
+<a href="SpeakerSetup.dc.html">Speakers</a>
+<div style="margin:18px 14px 4px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#a9bccb">Grow your group</div>
+<a href="GuestsLeads.dc.html">Guests &amp; leads</a>
+<a href="LandingSetup.dc.html">Landing pages</a>
+<a href="AdvisorsSetup.dc.html">Trusted Advisors</a>
+<a href="AddOns.dc.html">Add-ons</a>
+<div style="margin:16px 14px 4px;padding-top:14px;border-top:1px solid rgba(255,255,255,.16);font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#a9bccb">Super admin only</div>
+<a href="SuperAdmin.dc.html" aria-current="page" style="background:#ffb400;color:#10202d">All chair sites</a>
+<a href="ChairOutreach.dc.html">Chair outreach</a>
+</nav>
+<div style="margin-top:auto;padding:12px 6px 0;border-top:1px solid rgba(255,255,255,.16);font-size:13px;line-height:1.5;color:#b9cad5">Signed in as<br><span style="font-weight:700;color:#fff">Clarence Williams</span> · Super admin</div>
+</aside>
+
+<main style="flex:999 1 560px;min-width:0;box-sizing:border-box;padding:24px 28px 36px">
+<header style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+<div style="min-width:0">
+<div style="font-size:13px;font-weight:600;color:#5a6a77">Super admin</div>
+<h1 style="margin:2px 0 0;font-size:28px;line-height:1.2;font-weight:800;color:#12283a">All chair sites</h1>
+</div>
+<button type="button" class="btn" style="background:#ffb400;border-color:#ffb400;color:#10202d"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add a chair site</button>
+</header>
+
+<section class="card" aria-labelledby="fa-h" style="margin-top:22px">
+<h2 class="h2" id="fa-h">Feature access</h2>
+<p class="help" style="max-width:860px">Every feature is built in and can be switched on or off for each chair site. "New sites start with" is what a chair gets on day one. A feature that is off does not appear in that chair&#39;s dashboard. The last three rows are integrations: a chair can only connect a service you have switched on for their site.</p>
+<div style="margin-top:14px;overflow-x:auto">
+<table class="t" style="min-width:860px">
+<thead>
+<tr>
+<th scope="col" style="width:34%">Feature</th>
+<th scope="col" style="width:15%;text-align:center">New sites start with</th>
+<th scope="col" style="width:17%;text-align:center">ceo-advisory-group.com</th>
+<th scope="col" style="width:17%;text-align:center">[chair-site-2.com]</th>
+<th scope="col" style="width:17%;text-align:center">[chair-site-3.com]</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div><div style="font-size:14px;font-weight:700;color:#12283a">Front page and templates</div><div style="font-size:13px;line-height:1.45;color:#3b4d5c">The site itself: front page, templates, logo, videos and articles.</div></div></th>
+<td><div style="display:flex;justify-content:center"><span style="font-size:13px;color:#3b4d5c">Always on</span></div></td>
+<td><div style="display:flex;justify-content:center;font-size:13px;color:#3b4d5c">Always on</div></td>
+<td><div style="display:flex;justify-content:center;font-size:13px;color:#3b4d5c">Always on</div></td>
+<td><div style="display:flex;justify-content:center;font-size:13px;color:#3b4d5c">Always on</div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div><div style="font-size:14px;font-weight:700;color:#12283a">Group meeting pages</div><div style="font-size:13px;line-height:1.45;color:#3b4d5c">A page for each upcoming meeting, with the guest request form.</div></div></th>
+<td><div style="display:flex;justify-content:center"><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:#e4f3ea;color:#1c6b3c">On</span></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s1_meet.checked}}" aria-label="Group meeting pages for ceo-advisory-group.com" onClick="{{f.s1_meet.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s1_meet.track}}"><span style="position:absolute;top:3px;left:{{f.s1_meet.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s2_meet.checked}}" aria-label="Group meeting pages for [chair-site-2.com]" onClick="{{f.s2_meet.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s2_meet.track}}"><span style="position:absolute;top:3px;left:{{f.s2_meet.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s3_meet.checked}}" aria-label="Group meeting pages for [chair-site-3.com]" onClick="{{f.s3_meet.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s3_meet.track}}"><span style="position:absolute;top:3px;left:{{f.s3_meet.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div><div style="font-size:14px;font-weight:700;color:#12283a">Guests &amp; leads</div><div style="font-size:13px;line-height:1.45;color:#3b4d5c">The board where guest and CEO interview requests land.</div></div></th>
+<td><div style="display:flex;justify-content:center"><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:#e4f3ea;color:#1c6b3c">On</span></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s1_leads.checked}}" aria-label="Guests &amp; leads for ceo-advisory-group.com" onClick="{{f.s1_leads.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s1_leads.track}}"><span style="position:absolute;top:3px;left:{{f.s1_leads.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s2_leads.checked}}" aria-label="Guests &amp; leads for [chair-site-2.com]" onClick="{{f.s2_leads.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s2_leads.track}}"><span style="position:absolute;top:3px;left:{{f.s2_leads.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s3_leads.checked}}" aria-label="Guests &amp; leads for [chair-site-3.com]" onClick="{{f.s3_leads.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s3_leads.track}}"><span style="position:absolute;top:3px;left:{{f.s3_leads.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div><div style="font-size:14px;font-weight:700;color:#12283a">Chair page</div><div style="font-size:13px;line-height:1.45;color:#3b4d5c">A chair page on the site, or a link to the Vistage page.</div></div></th>
+<td><div style="display:flex;justify-content:center"><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:#e4f3ea;color:#1c6b3c">On</span></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s1_chair.checked}}" aria-label="Chair page for ceo-advisory-group.com" onClick="{{f.s1_chair.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s1_chair.track}}"><span style="position:absolute;top:3px;left:{{f.s1_chair.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s2_chair.checked}}" aria-label="Chair page for [chair-site-2.com]" onClick="{{f.s2_chair.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s2_chair.track}}"><span style="position:absolute;top:3px;left:{{f.s2_chair.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s3_chair.checked}}" aria-label="Chair page for [chair-site-3.com]" onClick="{{f.s3_chair.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s3_chair.track}}"><span style="position:absolute;top:3px;left:{{f.s3_chair.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div><div style="font-size:14px;font-weight:700;color:#12283a">Speaker pages</div><div style="font-size:13px;line-height:1.45;color:#3b4d5c">A page for each speaker, attached to meetings and events.</div></div></th>
+<td><div style="display:flex;justify-content:center"><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:#e4f3ea;color:#1c6b3c">On</span></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s1_speak.checked}}" aria-label="Speaker pages for ceo-advisory-group.com" onClick="{{f.s1_speak.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s1_speak.track}}"><span style="position:absolute;top:3px;left:{{f.s1_speak.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s2_speak.checked}}" aria-label="Speaker pages for [chair-site-2.com]" onClick="{{f.s2_speak.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s2_speak.track}}"><span style="position:absolute;top:3px;left:{{f.s2_speak.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s3_speak.checked}}" aria-label="Speaker pages for [chair-site-3.com]" onClick="{{f.s3_speak.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s3_speak.track}}"><span style="position:absolute;top:3px;left:{{f.s3_speak.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div><div style="font-size:14px;font-weight:700;color:#12283a">Co-chairs</div><div style="font-size:13px;line-height:1.45;color:#3b4d5c">A second chair across the whole site, with their own sign-in.</div></div></th>
+<td><div style="display:flex;justify-content:center"><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:#e4f3ea;color:#1c6b3c">On</span></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s1_co.checked}}" aria-label="Co-chairs for ceo-advisory-group.com" onClick="{{f.s1_co.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s1_co.track}}"><span style="position:absolute;top:3px;left:{{f.s1_co.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s2_co.checked}}" aria-label="Co-chairs for [chair-site-2.com]" onClick="{{f.s2_co.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s2_co.track}}"><span style="position:absolute;top:3px;left:{{f.s2_co.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s3_co.checked}}" aria-label="Co-chairs for [chair-site-3.com]" onClick="{{f.s3_co.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s3_co.track}}"><span style="position:absolute;top:3px;left:{{f.s3_co.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div><div style="font-size:14px;font-weight:700;color:#12283a">Events</div><div style="font-size:13px;line-height:1.45;color:#3b4d5c">Event pages with sign-up, seats and a waitlist.</div></div></th>
+<td><div style="display:flex;justify-content:center"><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:#e9eef2;color:#3b4d5c">Off</span></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s1_events.checked}}" aria-label="Events for ceo-advisory-group.com" onClick="{{f.s1_events.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s1_events.track}}"><span style="position:absolute;top:3px;left:{{f.s1_events.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s2_events.checked}}" aria-label="Events for [chair-site-2.com]" onClick="{{f.s2_events.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s2_events.track}}"><span style="position:absolute;top:3px;left:{{f.s2_events.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s3_events.checked}}" aria-label="Events for [chair-site-3.com]" onClick="{{f.s3_events.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s3_events.track}}"><span style="position:absolute;top:3px;left:{{f.s3_events.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div><div style="font-size:14px;font-weight:700;color:#12283a">Event partners and sponsors</div><div style="font-size:13px;line-height:1.45;color:#3b4d5c">Lists partners or sponsors on an event. Promotion only: nothing is sold through the platform.</div></div></th>
+<td><div style="display:flex;justify-content:center"><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:#e9eef2;color:#3b4d5c">Off</span></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s1_partners.checked}}" aria-label="Event partners and sponsors for ceo-advisory-group.com" onClick="{{f.s1_partners.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s1_partners.track}}"><span style="position:absolute;top:3px;left:{{f.s1_partners.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s2_partners.checked}}" aria-label="Event partners and sponsors for [chair-site-2.com]" onClick="{{f.s2_partners.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s2_partners.track}}"><span style="position:absolute;top:3px;left:{{f.s2_partners.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s3_partners.checked}}" aria-label="Event partners and sponsors for [chair-site-3.com]" onClick="{{f.s3_partners.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s3_partners.track}}"><span style="position:absolute;top:3px;left:{{f.s3_partners.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div><div style="font-size:14px;font-weight:700;color:#12283a">Speaker pre-work</div><div style="font-size:13px;line-height:1.45;color:#3b4d5c">A Before the meeting section on speaker pages.</div></div></th>
+<td><div style="display:flex;justify-content:center"><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:#e9eef2;color:#3b4d5c">Off</span></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s1_pre.checked}}" aria-label="Speaker pre-work for ceo-advisory-group.com" onClick="{{f.s1_pre.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s1_pre.track}}"><span style="position:absolute;top:3px;left:{{f.s1_pre.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s2_pre.checked}}" aria-label="Speaker pre-work for [chair-site-2.com]" onClick="{{f.s2_pre.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s2_pre.track}}"><span style="position:absolute;top:3px;left:{{f.s2_pre.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s3_pre.checked}}" aria-label="Speaker pre-work for [chair-site-3.com]" onClick="{{f.s3_pre.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s3_pre.track}}"><span style="position:absolute;top:3px;left:{{f.s3_pre.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div><div style="font-size:14px;font-weight:700;color:#12283a">AI landing pages</div><div style="font-size:13px;line-height:1.45;color:#3b4d5c">Industry landing pages written with the chair&#39;s own AI key.</div></div></th>
+<td><div style="display:flex;justify-content:center"><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:#e9eef2;color:#3b4d5c">Off</span></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s1_ai.checked}}" aria-label="AI landing pages for ceo-advisory-group.com" onClick="{{f.s1_ai.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s1_ai.track}}"><span style="position:absolute;top:3px;left:{{f.s1_ai.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s2_ai.checked}}" aria-label="AI landing pages for [chair-site-2.com]" onClick="{{f.s2_ai.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s2_ai.track}}"><span style="position:absolute;top:3px;left:{{f.s2_ai.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s3_ai.checked}}" aria-label="AI landing pages for [chair-site-3.com]" onClick="{{f.s3_ai.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s3_ai.track}}"><span style="position:absolute;top:3px;left:{{f.s3_ai.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div><div style="font-size:14px;font-weight:700;color:#12283a">Trusted Advisors page</div><div style="font-size:13px;line-height:1.45;color:#3b4d5c">The /trusted-advisors page and advisor sign-ins. Needs a verified group, below.</div></div></th>
+<td><div style="display:flex;justify-content:center"><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:#e9eef2;color:#3b4d5c">Off</span></div></td>
+<td><div style="display:flex;justify-content:center;opacity:{{v.s1.swOpacity}};pointer-events:{{v.s1.swPe}}"><button type="button" role="switch" aria-checked="{{f.ta_s1.checked}}" aria-label="Trusted Advisors page for ceo-advisory-group.com" onClick="{{f.ta_s1.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.ta_s1.track}}"><span style="position:absolute;top:3px;left:{{f.ta_s1.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center;opacity:{{v.s2.swOpacity}};pointer-events:{{v.s2.swPe}}"><button type="button" role="switch" aria-checked="{{f.ta_s2.checked}}" aria-label="Trusted Advisors page for [chair-site-2.com]" onClick="{{f.ta_s2.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.ta_s2.track}}"><span style="position:absolute;top:3px;left:{{f.ta_s2.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center;font-size:13px;color:#3b4d5c">Locked</div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div><div style="font-size:14px;font-weight:700;color:#12283a">Connect SendGrid</div><div style="font-size:13px;line-height:1.45;color:#3b4d5c">Integration. The chair can connect their own SendGrid account and send email from their own domain.</div></div></th>
+<td><div style="display:flex;justify-content:center"><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:#e9eef2;color:#3b4d5c">Off</span></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s1_sg.checked}}" aria-label="Connect SendGrid for ceo-advisory-group.com" onClick="{{f.s1_sg.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s1_sg.track}}"><span style="position:absolute;top:3px;left:{{f.s1_sg.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s2_sg.checked}}" aria-label="Connect SendGrid for [chair-site-2.com]" onClick="{{f.s2_sg.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s2_sg.track}}"><span style="position:absolute;top:3px;left:{{f.s2_sg.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s3_sg.checked}}" aria-label="Connect SendGrid for [chair-site-3.com]" onClick="{{f.s3_sg.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s3_sg.track}}"><span style="position:absolute;top:3px;left:{{f.s3_sg.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div><div style="font-size:14px;font-weight:700;color:#12283a">Connect Cloudflare</div><div style="font-size:13px;line-height:1.45;color:#3b4d5c">Integration. The chair can connect their own Cloudflare account so their domain records are added for them.</div></div></th>
+<td><div style="display:flex;justify-content:center"><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:#e9eef2;color:#3b4d5c">Off</span></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s1_cf.checked}}" aria-label="Connect Cloudflare for ceo-advisory-group.com" onClick="{{f.s1_cf.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s1_cf.track}}"><span style="position:absolute;top:3px;left:{{f.s1_cf.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s2_cf.checked}}" aria-label="Connect Cloudflare for [chair-site-2.com]" onClick="{{f.s2_cf.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s2_cf.track}}"><span style="position:absolute;top:3px;left:{{f.s2_cf.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s3_cf.checked}}" aria-label="Connect Cloudflare for [chair-site-3.com]" onClick="{{f.s3_cf.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s3_cf.track}}"><span style="position:absolute;top:3px;left:{{f.s3_cf.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div><div style="font-size:14px;font-weight:700;color:#12283a">Connect Call Flow Tracker</div><div style="font-size:13px;line-height:1.45;color:#3b4d5c">Add-on integration. The chair can connect a Call Flow Tracker account to their site.</div></div></th>
+<td><div style="display:flex;justify-content:center"><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:#e9eef2;color:#3b4d5c">Off</span></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s1_cft.checked}}" aria-label="Connect Call Flow Tracker for ceo-advisory-group.com" onClick="{{f.s1_cft.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s1_cft.track}}"><span style="position:absolute;top:3px;left:{{f.s1_cft.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s2_cft.checked}}" aria-label="Connect Call Flow Tracker for [chair-site-2.com]" onClick="{{f.s2_cft.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s2_cft.track}}"><span style="position:absolute;top:3px;left:{{f.s2_cft.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+<td><div style="display:flex;justify-content:center"><button type="button" role="switch" aria-checked="{{f.s3_cft.checked}}" aria-label="Connect Call Flow Tracker for [chair-site-3.com]" onClick="{{f.s3_cft.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.s3_cft.track}}"><span style="position:absolute;top:3px;left:{{f.s3_cft.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section class="card" aria-labelledby="ta-h" style="margin-top:24px">
+<h2 class="h2" id="ta-h">Trusted Advisor groups</h2>
+<p class="help" style="max-width:860px">Only a chair with a Trusted Advisor group assigned by Vistage can have a /trusted-advisors page. Confirm the assignment with Vistage yourself, mark the chair verified, then turn the page on. The switch stays locked until you have verified.</p>
+<div style="margin-top:14px;overflow-x:auto">
+<table class="t" style="min-width:860px">
+<thead>
+<tr>
+<th scope="col" style="width:24%">Chair site</th>
+<th scope="col" style="width:16%">Trusted Advisor group</th>
+<th scope="col" style="width:24%">Verification</th>
+<th scope="col" style="width:22%">How you verified</th>
+<th scope="col" style="width:14%;text-align:center">Trusted Advisors page</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div><div style="font-size:14px;font-weight:700;color:#12283a">ceo-advisory-group.com</div><div style="font-size:13px;color:#3b4d5c">Clarence Williams</div></div></th>
+<td><div style="font-size:13px;font-weight:700;color:#12283a">[Group name]</div></td>
+<td><div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:{{v.s1.bg}};color:{{v.s1.fg}}">{{v.s1.label}}</span><button type="button" class="btn" onClick="{{v.s1.toggle}}" style="min-height:40px;padding:8px 12px;font-size:13px">{{v.s1.btn}}</button></div><div style="margin-top:4px;font-size:13px;color:#3b4d5c">{{v.s1.date}}</div></div></td>
+<td><input aria-label="How you verified ceo-advisory-group.com" class="field" type="text" placeholder="For example: confirmed with [Vistage contact]" style="min-height:40px;font-size:13px"></td>
+<td><div style="display:flex;justify-content:center;opacity:{{v.s1.swOpacity}};pointer-events:{{v.s1.swPe}}"><button type="button" role="switch" aria-checked="{{f.ta_s1.checked}}" aria-label="Trusted Advisors page for ceo-advisory-group.com" onClick="{{f.ta_s1.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.ta_s1.track}}"><span style="position:absolute;top:3px;left:{{f.ta_s1.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div><div style="font-size:14px;font-weight:700;color:#12283a">[chair-site-2.com]</div><div style="font-size:13px;color:#3b4d5c">[Chair name]</div></div></th>
+<td><div style="font-size:13px;font-weight:700;color:#12283a">[Group name]</div></td>
+<td><div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:{{v.s2.bg}};color:{{v.s2.fg}}">{{v.s2.label}}</span><button type="button" class="btn" onClick="{{v.s2.toggle}}" style="min-height:40px;padding:8px 12px;font-size:13px">{{v.s2.btn}}</button></div><div style="margin-top:4px;font-size:13px;color:#3b4d5c">{{v.s2.date}}</div></div></td>
+<td><input aria-label="How you verified [chair-site-2.com]" class="field" type="text" placeholder="For example: confirmed with [Vistage contact]" style="min-height:40px;font-size:13px"></td>
+<td><div style="display:flex;justify-content:center;opacity:{{v.s2.swOpacity}};pointer-events:{{v.s2.swPe}}"><button type="button" role="switch" aria-checked="{{f.ta_s2.checked}}" aria-label="Trusted Advisors page for [chair-site-2.com]" onClick="{{f.ta_s2.toggle}}" class="sw"><span style="display:block;position:relative;width:44px;height:26px;border-radius:13px;background:{{f.ta_s2.track}}"><span style="position:absolute;top:3px;left:{{f.ta_s2.knob}};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span></button></div></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400"><div><div style="font-size:14px;font-weight:700;color:#12283a">[chair-site-3.com]</div><div style="font-size:13px;color:#3b4d5c">[Chair name] &amp; [Co-Chair Name]</div></div></th>
+<td><div style="font-size:13px;color:#3b4d5c">None</div></td>
+<td><div style="font-size:13px;color:#3b4d5c">Has not asked</div></td>
+<td><br></td>
+<td><div style="display:flex;justify-content:center;font-size:13px;color:#3b4d5c">Locked</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section class="card" aria-labelledby="pe-h" style="margin-top:24px;max-width:860px">
+<h2 class="h2" id="pe-h">Platform email</h2>
+<p class="help">Sent through SendGrid. Each kind of message goes out from its own address.</p>
+<dl style="margin:12px 0 0;display:flex;flex-direction:column;gap:12px">
+<div><dt style="font-size:14px;font-weight:700;color:#12283a">chair-invite@ceo-advisory-group.com</dt><dd style="margin:2px 0 0;font-size:14px;line-height:1.5;color:#3b4d5c">Invitations to chairs, sent from Chair outreach.</dd></div>
+<div><dt style="font-size:14px;font-weight:700;color:#12283a">invite@ceo-advisory-group.com</dt><dd style="margin:2px 0 0;font-size:14px;line-height:1.5;color:#3b4d5c">Every other invitation: co-chairs, assistants, Trusted Advisors and speakers.</dd></div>
+<div><dt style="font-size:14px;font-weight:700;color:#12283a">noreply@ceo-advisory-group.com</dt><dd style="margin:2px 0 0;font-size:14px;line-height:1.5;color:#3b4d5c">Anything that needs no reply, such as a notice that a new guest or lead has arrived.</dd></div>
+</dl>
+</section>
+
+<section class="card" aria-labelledby="ai-h" style="margin-top:24px;max-width:760px">
+<h2 class="h2" id="ai-h">About AI landing pages</h2>
+<p style="margin:8px 0 0;font-size:14px;line-height:1.6;color:#3b4d5c">With this on, a chair can generate industry landing pages with AI. It still needs the chair&#39;s own OpenAI or Anthropic key. Until they add one, the feature shows in their dashboard but is greyed out.</p>
+</section>
+
+<section class="card" aria-labelledby="pn-h" style="margin-top:24px;max-width:760px">
+<h2 class="h2" id="pn-h">About event partners and sponsors</h2>
+<p style="margin:8px 0 0;font-size:14px;line-height:1.6;color:#3b4d5c">A partner and a sponsor are the same thing here. With this on, a chair can list them on an event: a logo, a short description and a link, a presenting or supporting level, and whether the partner speaks or co-hosts. With it off, the Partners step and the Partners and sponsors section are hidden for that site.</p>
+</section>
+
+<section class="card" aria-labelledby="pw-h" style="margin-top:24px;max-width:760px">
+<h2 class="h2" id="pw-h">About Speaker pre-work</h2>
+<p style="margin:8px 0 0;font-size:14px;line-height:1.6;color:#3b4d5c">Off for every site at launch. With this on, a chair can add a Before the meeting section to a speaker page: questions, reading or items the speaker wants members to prepare. With it off, chairs do not see the option and no speaker page shows the section.</p>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1090}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { s1_sg: true, s1_cf: true, s1_cft: true, s2_sg: true, s2_cf: true, s2_cft: false, s3_sg: false, s3_cf: false, s3_cft: false, s1_meet: true, s1_leads: true, s1_chair: true, s1_speak: true, s1_co: true, s1_events: true, s1_partners: true, s1_pre: false, s1_ai: true, s2_meet: true, s2_leads: true, s2_chair: true, s2_speak: true, s2_co: false, s2_events: false, s2_partners: false, s2_pre: false, s2_ai: false, s3_meet: true, s3_leads: true, s3_chair: true, s3_speak: false, s3_co: true, s3_events: true, s3_partners: false, s3_pre: false, s3_ai: false, ver_s1: true, ver_s2: false, ta_s1: true, ta_s2: false }; }
+renderVals() {
+const st = this.state; const f = {};
+Object.keys(st).forEach((k) => { const on = st[k]; f[k] = { checked: on ? 'true' : 'false', track: on ? '#0a679e' : '#7c8b97', knob: on ? '21px' : '3px', toggle: () => this.setState({ [k]: !on }) }; });
+const v = {}; ['s1', 's2'].forEach((s) => { const ok = st['ver_' + s]; v[s] = { label: ok ? 'Verified' : 'Not verified', bg: ok ? '#e4f3ea' : '#fdf1d6', fg: ok ? '#1c6b3c' : '#6b4a00', btn: ok ? 'Remove' : 'Mark verified', date: ok ? 'Confirmed with Vistage on [date]' : 'Asked on [date]', swOpacity: ok ? '1' : '.35', swPe: ok ? 'auto' : 'none', toggle: () => this.setState({ ['ver_' + s]: !ok, ['ta_' + s]: ok ? false : st['ta_' + s] }) }; });
+return { f, v };
+}
+}
+</script>
+</body>
+</html>
