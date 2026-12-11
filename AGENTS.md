@@ -53,6 +53,14 @@ outline of every design file.
   `node_modules/next/dist/docs/`).
 - Plain wording in the product: short sentences, no jargon, no arrows or
   emoji, sentence case.
+- An assistant's screens are their own: check `context.can(...)`, never the
+  role. Use `context.isChair` for what only a chair, co-chair or the super
+  admin may do (keys, other people's access).
+- Email a site sends in its chair's name (invitations, confirmations,
+  notices) goes through `sendSiteEmail`, which decides the sender and the
+  reply address. `sendEmail` is for the platform's own messages.
+- Every outside service sits behind an interface with a stand-in. Tests run
+  with `SERVICES_MODE=fake` and never call a real service.
 
 ### Decisions made by the owner
 

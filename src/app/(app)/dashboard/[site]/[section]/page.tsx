@@ -9,16 +9,14 @@ import { PageHeader } from "@/ui/DashboardShell";
  * open it and whether its feature is on; the screen itself arrives in the
  * step named here.
  */
-const SCREENS: Record<string, { title: string; capability?: Capability; step: number; chairOnly?: boolean }> = {
-  profile: { title: "Profile & integrations", capability: "site.settings", step: 3 },
-  team: { title: "Team & access", capability: "site.team", step: 3 },
+const SCREENS: Record<string, { title: string; capability?: Capability; step: number; advisorsSetup?: boolean }> = {
   "front-page": { title: "Front page", capability: "front_page.edit", step: 4 },
   "chair-page": { title: "Chair page", capability: "chair_page.edit", step: 5 },
   meetings: { title: "Group meeting pages", capability: "meetings.edit", step: 6 },
   leads: { title: "Guests & leads", capability: "leads.work", step: 6 },
   speakers: { title: "Speakers", capability: "speakers.edit", step: 7 },
   events: { title: "Events", capability: "events.edit", step: 8 },
-  "trusted-advisors": { title: "Trusted Advisors", chairOnly: true, step: 9 },
+  "trusted-advisors": { title: "Trusted Advisors", advisorsSetup: true, step: 9 },
   "landing-pages": { title: "Landing pages", capability: "landing_pages.edit", step: 10 },
   "add-ons": { title: "Add-ons", capability: "addons.view", step: 11 },
 };
@@ -33,7 +31,8 @@ export default async function SectionPage(props: { params: Promise<{ site: strin
   const screen = SCREENS[section];
   if (!screen) notFound();
   const context = await requireSiteAccess(site, screen.capability);
-  if (screen.chairOnly && context.role !== "chair" && context.role !== "co_chair") notFound();
+  // Open before the feature is on, because this is where a chair asks for it.
+  if (screen.advisorsSetup && !context.holds("advisors.manage")) notFound();
 
   return (
     <>

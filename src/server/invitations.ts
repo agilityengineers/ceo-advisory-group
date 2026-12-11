@@ -79,3 +79,19 @@ export async function createInvitation(
   }
   return { id: rows[0].id, acceptUrl };
 }
+
+/**
+ * Cancels the one-time sign-up ticket behind an invitation that has been
+ * removed. Quiet on failure: without our own invitation the ticket leads
+ * to an account that belongs to no site.
+ */
+export async function revokeSignUpTicket(clerkInvitationId: string | null): Promise<void> {
+  if (!clerkInvitationId || env().AUTH_PROVIDER !== "clerk") return;
+  try {
+    const { clerkClient } = await import("@clerk/nextjs/server");
+    const client = await clerkClient();
+    await client.invitations.revokeInvitation(clerkInvitationId);
+  } catch (error) {
+    console.warn("Clerk did not revoke a sign-up ticket:", error instanceof Error ? error.message : error);
+  }
+}

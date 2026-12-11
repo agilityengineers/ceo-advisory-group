@@ -1,0 +1,108 @@
+/* Team & access: parts drawn only on this screen (TeamAccess.dc.html). */
+
+.col.col-side-wide {
+  flex: 2 1 380px;
+}
+
+.role-select {
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 8px;
+  border: 1px solid var(--field-line);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.invite-row {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.card-co {
+  border: 2px solid var(--link);
+}
+.ticks {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ticks li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--body);
+}
+.ticks svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--ok-fg);
+}
+.ticks strong {
+  font-weight: 700;
+  color: var(--ink);
+}
+.dash a.plain-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.roles {
+  margin: 14px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.roles dt {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.roles dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--body);
+}
+
+/* What each assistant can use: a row of labelled switches per assistant. */
+.access-list {
+  margin-top: 4px;
+}
+.access-person {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.access-person:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.access-switches {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+.access-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}

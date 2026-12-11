@@ -38,3 +38,41 @@ current live site. A wildcard route (`*.ceo-advisory-group.com/*`) would
 capture `www`, so it waits until launch day. Names already used by other
 services (`agreements`, `email`, `ga`, `va-training` and the SendGrid records)
 are not proxied by Cloudflare and are unaffected either way.
+
+## Chairs' own domains (Cloudflare for SaaS)
+
+A chair's own domain reaches the same Worker through Cloudflare for SaaS
+"custom hostnames" on the platform's zone. The app creates and checks them
+itself (Profile & integrations, part 2). It needs this set up once, by hand.
+None of it has been run against the live zone yet.
+
+1. In the zone, add an originless, proxied record for the fallback origin:
+   `fallback` `AAAA` `100::`. Under SSL/TLS, Custom Hostnames, set it as the
+   Fallback Origin.
+2. Add the name chairs point their domain at: a proxied `CNAME` named
+   `customers` to `fallback.ceo-advisory-group.com`.
+3. Give the Worker the route `*/*` on the zone, so every custom hostname
+   reaches it. That route also matches the main domain and `www`: until
+   launch day, add `ceo-advisory-group.com/*` and
+   `www.ceo-advisory-group.com/*` as routes with the Worker set to None.
+4. Create an API token with one permission, Zone, SSL and Certificates,
+   Edit, for this zone only. Put it in the app's secrets with the zone ID:
+
+| Name | What |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | The token from step 4 |
+| `CLOUDFLARE_ZONE_ID` | The zone ID from the zone's Overview page |
+| `CLOUDFLARE_CNAME_TARGET` | `customers.ceo-advisory-group.com` |
+
+Without all three, chairs cannot connect a domain: the app says so instead
+of handing out records that would never connect.
+
+### The bare domain (`@`)
+
+Cloudflare's Free, Pro and Business plans do not include apex proxying, so a
+chair's bare domain (`yourdomain.com`) cannot be pointed here with an `A`
+record. It works only where the chair's domain host allows a `CNAME` at the
+top of the domain (Cloudflare does, by flattening it; some hosts call it
+ALIAS or ANAME). Where it does not, the chair connects `www` and forwards
+the bare domain to it at their domain host. The app shows both records, each
+with its own status, and says this when `www` is connected and `@` is not.

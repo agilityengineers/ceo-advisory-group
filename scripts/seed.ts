@@ -3,7 +3,10 @@
  * states, so every state of the super admin screen can be seen.
  * Never run against production: `npm run db:seed`.
  */
-import "dotenv/config";
+import { config } from "dotenv";
+
+// The same file the app reads on a developer machine; real settings win.
+config({ path: [".env.local", ".env"], quiet: true });
 
 async function main() {
   if (process.env.NODE_ENV === "production") throw new Error("The sample data is not for production.");

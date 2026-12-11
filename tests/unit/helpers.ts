@@ -35,11 +35,27 @@ export async function makeUser(email?: string, options: { superAdmin?: boolean }
   return user;
 }
 
-export async function makeMember(siteId: string, role: SiteRole, email?: string) {
+export async function makeMember(
+  siteId: string,
+  role: SiteRole,
+  email?: string,
+  capabilities: string[] | null = null,
+) {
   const user = await makeUser(email);
   const [member] = await platformDb()
     .insert(schema.siteMembers)
-    .values({ siteId, userId: user.id, role })
+    .values({ siteId, userId: user.id, role, capabilities })
     .returning();
   return { user, member };
+}
+
+/** Switches a feature or integration for a site, as the super admin would. */
+export async function switchOn(siteId: string, featureKey: string, enabled = true) {
+  await platformDb()
+    .insert(schema.siteFeatures)
+    .values({ siteId, featureKey, enabled })
+    .onConflictDoUpdate({
+      target: [schema.siteFeatures.siteId, schema.siteFeatures.featureKey],
+      set: { enabled },
+    });
 }

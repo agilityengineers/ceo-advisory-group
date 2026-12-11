@@ -24,7 +24,7 @@ const eslintConfig = defineConfig([
     // server core, the super admin screens and the public file route may
     // use the unlocked door.
     files: ["src/features/**", "src/app/**", "src/ui/**"],
-    ignores: ["src/features/admin/**", "src/app/api/**", "src/app/files/**", "src/app/(app)/dashboard/page.tsx"],
+    ignores: ["src/features/admin/**", "src/app/api/**", "src/app/files/**"],
     rules: {
       "no-restricted-imports": [
         "error",

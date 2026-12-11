@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { CAPABILITIES, roleCan } from "@/server/auth/permissions";
+import {
+  ASSISTANT_GRANTABLE,
+  CAPABILITIES,
+  capabilitiesFor,
+  cleanGrants,
+  memberCan,
+  roleCan,
+} from "@/server/auth/permissions";
 import { decryptSecret, encryptSecret, lastFour } from "@/server/crypto";
 import {
   classifyHost,
@@ -19,9 +26,38 @@ describe("roles", () => {
     }
   });
 
-  it("limits an assistant to group meeting pages and the Guests & leads board", () => {
+  it("starts an assistant with group meeting pages and the Guests & leads board", () => {
     const allowed = CAPABILITIES.filter((c) => roleCan("assistant", c));
     expect(allowed).toEqual(["meetings.edit", "leads.work"]);
+    // Nothing chosen yet means the same two screens.
+    expect(capabilitiesFor("assistant", null)).toEqual(["meetings.edit", "leads.work"]);
+    expect(capabilitiesFor("assistant", undefined)).toEqual(["meetings.edit", "leads.work"]);
+  });
+
+  it("gives an assistant exactly the screens their chair chose", () => {
+    const chosen = ["meetings.edit", "leads.work", "front_page.edit", "site.team"];
+    expect(memberCan("assistant", chosen, "front_page.edit")).toBe(true);
+    expect(memberCan("assistant", chosen, "site.team")).toBe(true);
+    expect(memberCan("assistant", chosen, "events.edit")).toBe(false);
+    // A chair can also take a starting screen away.
+    expect(memberCan("assistant", ["leads.work"], "meetings.edit")).toBe(false);
+    expect(capabilitiesFor("assistant", [])).toEqual([]);
+  });
+
+  it("lets every dashboard screen be given to an assistant, and nothing else", () => {
+    const everything = capabilitiesFor("assistant", [...CAPABILITIES, "made.up"]);
+    expect([...everything].sort()).toEqual(CAPABILITIES.filter((c) => roleCan("chair", c)).sort());
+    expect(ASSISTANT_GRANTABLE).toContain("site.settings");
+    expect(ASSISTANT_GRANTABLE).toContain("site.team");
+    // An advisor's own page is not a dashboard screen, and made-up names are dropped.
+    expect(everything).not.toContain("advisor.self");
+    expect(cleanGrants(["advisor.self", "made.up", "events.edit"])).toEqual(["events.edit"]);
+  });
+
+  it("ignores a stored list for every role but assistant", () => {
+    expect(capabilitiesFor("advisor", ["site.settings", "site.team"])).toEqual(["advisor.self"]);
+    expect(capabilitiesFor("co_chair", [])).toEqual(capabilitiesFor("chair", null));
+    expect(memberCan("chair", [], "site.settings")).toBe(true);
   });
 
   it("limits a Trusted Advisor to their own page", () => {
@@ -37,7 +73,7 @@ describe("sidebar", () => {
     const nav = buildNav({
       siteSlug: "alpha",
       can: all,
-      isChair: true,
+      managesAdvisors: true,
       trustedAdvisorsOn: true,
       taVerified: true,
       isSuperAdmin: true,
@@ -65,11 +101,44 @@ describe("sidebar", () => {
     ]);
   });
 
+  it("lists the four parts of Profile & integrations beneath its link", () => {
+    const nav = buildNav({
+      siteSlug: "alpha",
+      can: all,
+      managesAdvisors: true,
+      trustedAdvisorsOn: true,
+      taVerified: true,
+      isSuperAdmin: false,
+    });
+    const profile = nav[0].links[0];
+    expect(profile.parts).toEqual([
+      { href: "/dashboard/alpha/profile#profile", label: "Your profile" },
+      { href: "/dashboard/alpha/profile#domain", label: "Domain" },
+      { href: "/dashboard/alpha/profile#email", label: "Email" },
+      { href: "/dashboard/alpha/profile#integrations", label: "Integrations" },
+    ]);
+    expect(nav.flatMap((g) => g.links).filter((l) => l.parts)).toHaveLength(1);
+  });
+
+  it("shows Trusted Advisors only to someone who holds that screen", () => {
+    const nav = (managesAdvisors: boolean) =>
+      buildNav({
+        siteSlug: "alpha",
+        can: () => false,
+        managesAdvisors,
+        trustedAdvisorsOn: true,
+        taVerified: true,
+        isSuperAdmin: false,
+      }).flatMap((g) => g.links.map((l) => l.label));
+    expect(nav(true)).toEqual(["Trusted Advisors"]);
+    expect(nav(false)).toEqual([]);
+  });
+
   it("never shows the super admin group to anyone else", () => {
     const nav = buildNav({
       siteSlug: "alpha",
       can: all,
-      isChair: true,
+      managesAdvisors: true,
       trustedAdvisorsOn: false,
       taVerified: false,
       isSuperAdmin: false,
@@ -81,7 +150,7 @@ describe("sidebar", () => {
     const nav = buildNav({
       siteSlug: "alpha",
       can: (c) => c === "leads.work",
-      isChair: false,
+      managesAdvisors: false,
       trustedAdvisorsOn: false,
       taVerified: false,
       isSuperAdmin: false,

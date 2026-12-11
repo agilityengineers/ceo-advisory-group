@@ -1,4 +1,6 @@
-import { expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { DESIGN_PORT } from "../../playwright.config";
 
 /** Signs in through the test sign-in as the given email address. */
 export async function signIn(page: Page, email: string) {
@@ -15,6 +17,98 @@ export async function expectNotFound(page: Page, path: string) {
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
 }
 
+/** The screens listed in the sidebar. The parts of the current page, listed beneath it, are left out. */
 export function sidebarLinks(page: Page) {
-  return page.getByRole("navigation", { name: "Dashboard" }).getByRole("link").allTextContents();
+  return page.getByRole("navigation", { name: "Dashboard" }).locator("a:not(.nav-part)").allTextContents();
+}
+
+/** Waits until the page has finished loading its scripts, so buttons respond. */
+export async function ready(page: Page) {
+  await page.waitForLoadState("networkidle");
+}
+
+export async function open(page: Page, path: string) {
+  await page.goto(path);
+  await ready(page);
+}
+
+/** Says yes to every "Are you sure?" the page asks. */
+export function acceptDialogs(page: Page) {
+  page.on("dialog", (dialog) => void dialog.accept());
+}
+
+/**
+ * Plays the chair at their domain host: adds a record to the pretend
+ * public DNS that the stand-in services read (see fake-world.ts).
+ */
+export async function addDnsRecord(request: APIRequestContext, record: { type: "CNAME" | "TXT" | "A"; name: string; content: string }) {
+  const response = await request.post("/api/test-services", { data: { action: "add-dns", ...record } });
+  expect(response.ok()).toBe(true);
+}
+
+/** What the stand-in services were asked to do, and the mail they "sent". */
+export async function fakeServices(request: APIRequestContext) {
+  const response = await request.get("/api/test-services");
+  return (await response.json()) as {
+    dns: { type: string; name: string; content: string }[];
+    sent: { via: string; keyLast4: string | null; from: string; fromName: string | null; to: string; subject: string }[];
+    calls: string[];
+  };
+}
+
+export async function expectNoSidewaysScroll(page: Page) {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow, "the page itself must not scroll sideways").toBeLessThanOrEqual(1);
+}
+
+const WCAG_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+export async function expectAccessible(page: Page) {
+  // The accessibility checker bundles its own copy of the browser driver's
+  // types; the page object itself is the same one.
+  const options = { page } as unknown as ConstructorParameters<typeof AxeBuilder>[0];
+  const results = await new AxeBuilder(options).withTags(WCAG_AA).analyze();
+  const summary = results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`);
+  expect(summary, summary.join("\n")).toEqual([]);
+}
+
+/** One part of a screen, found in the drawing and in the built page, and what to compare. */
+export type DesignPart = { name: string; design: string; built: string; props: string[] };
+
+async function measure(page: Page, parts: DesignPart[], side: "design" | "built") {
+  return page.evaluate(
+    ({ parts, side }) => {
+      const out: Record<string, Record<string, string>> = {};
+      for (const part of parts) {
+        const element = document.querySelector(part[side]);
+        if (!element) {
+          out[part.name] = { missing: part[side] };
+          continue;
+        }
+        const style = getComputedStyle(element);
+        out[part.name] = Object.fromEntries(part.props.map((p) => [p, style[p as keyof CSSStyleDeclaration] as string]));
+      }
+      return out;
+    },
+    { parts, side },
+  );
+}
+
+/**
+ * The built screen against the drawing. Rather than compare pictures (the
+ * drawing holds placeholder data), this measures the same parts in both
+ * and requires the same colours, type and sizes.
+ */
+export async function expectToMatchDesign(page: Page, browser: Browser, designFile: string, parts: DesignPart[]) {
+  await page.evaluate(() => document.fonts.ready);
+  const built = await measure(page, parts, "built");
+
+  const designPage = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  await designPage.goto(`http://localhost:${DESIGN_PORT}/${designFile}`);
+  await designPage.waitForSelector("main h1");
+  await designPage.evaluate(() => document.fonts.ready);
+  const design = await measure(designPage, parts, "design");
+  await designPage.close();
+
+  expect(built).toEqual(design);
 }

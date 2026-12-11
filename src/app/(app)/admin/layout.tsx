@@ -24,7 +24,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const nav = buildNav({
     siteSlug: null,
     can: () => false,
-    isChair: false,
+    managesAdvisors: false,
     trustedAdvisorsOn: false,
     taVerified: false,
     isSuperAdmin: true,

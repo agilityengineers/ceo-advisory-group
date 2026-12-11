@@ -25,11 +25,12 @@ export const CAPABILITIES = [
 
 export type Capability = (typeof CAPABILITIES)[number];
 
+/** In the order the sidebar lists the screens. */
 const CHAIR_CAN: readonly Capability[] = [
   "site.settings",
-  "site.team",
   "front_page.edit",
   "chair_page.edit",
+  "site.team",
   "meetings.edit",
   "events.edit",
   "speakers.edit",
@@ -39,18 +40,73 @@ const CHAIR_CAN: readonly Capability[] = [
   "addons.view",
 ];
 
+/**
+ * What an assistant starts with. Team & access: "Creates and edits group
+ * meeting pages and handles guest requests."
+ */
+export const ASSISTANT_DEFAULT: readonly Capability[] = ["meetings.edit", "leads.work"];
+
+/**
+ * The screens a chair may give an assistant: every dashboard screen. What
+ * a screen lets an assistant do can still be narrower than for a chair
+ * (keys stay hidden, and nobody's access can be changed), and those limits
+ * are enforced where the action happens.
+ */
+export const ASSISTANT_GRANTABLE: readonly Capability[] = CHAIR_CAN;
+
 const ROLE_CAN: Record<SiteRole, readonly Capability[]> = {
   chair: CHAIR_CAN,
   co_chair: CHAIR_CAN,
-  // Team & access: "Creates and edits group meeting pages and handles guest requests."
-  assistant: ["meetings.edit", "leads.work"],
+  assistant: ASSISTANT_DEFAULT,
   // "Their own dashboard. Edits their own advisor page only."
   advisor: ["advisor.self"],
 };
 
+/** What a role holds before any per-person choice. */
 export function roleCan(role: SiteRole, capability: Capability): boolean {
   return ROLE_CAN[role].includes(capability);
 }
+
+/**
+ * What one member holds. Only an assistant has a per-person list, chosen
+ * by their chair; nothing stored means the usual two screens. Names that
+ * are not grantable are ignored, so a stored list can never widen a role.
+ */
+export function capabilitiesFor(
+  role: SiteRole,
+  grants: readonly string[] | null | undefined,
+): readonly Capability[] {
+  if (role !== "assistant" || !grants) return ROLE_CAN[role];
+  return ASSISTANT_GRANTABLE.filter((capability) => grants.includes(capability));
+}
+
+export function memberCan(
+  role: SiteRole,
+  grants: readonly string[] | null | undefined,
+  capability: Capability,
+): boolean {
+  return capabilitiesFor(role, grants).includes(capability);
+}
+
+/** Tidies a list of screens before it is stored for an assistant. */
+export function cleanGrants(grants: readonly string[]): Capability[] {
+  return ASSISTANT_GRANTABLE.filter((capability) => grants.includes(capability));
+}
+
+/** The dashboard screen behind each capability, as the sidebar names it. */
+export const CAPABILITY_SCREEN: Partial<Record<Capability, string>> = {
+  "site.settings": "Profile & integrations",
+  "front_page.edit": "Front page",
+  "chair_page.edit": "Chair page",
+  "site.team": "Team & access",
+  "meetings.edit": "Group meeting pages",
+  "events.edit": "Events",
+  "speakers.edit": "Speakers",
+  "leads.work": "Guests & leads",
+  "landing_pages.edit": "Landing pages",
+  "advisors.manage": "Trusted Advisors",
+  "addons.view": "Add-ons",
+};
 
 export function isChairRole(role: SiteRole): boolean {
   return role === "chair" || role === "co_chair";

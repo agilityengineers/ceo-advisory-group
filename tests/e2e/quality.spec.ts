@@ -1,18 +1,6 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { DESIGN_PORT } from "../../playwright.config";
-import { signIn } from "./helpers";
-
-const WCAG_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-
-async function expectAccessible(page: Page) {
-  // The accessibility checker bundles its own copy of the browser driver's
-  // types; the page object itself is the same one.
-  const options = { page } as unknown as ConstructorParameters<typeof AxeBuilder>[0];
-  const results = await new AxeBuilder(options).withTags(WCAG_AA).analyze();
-  const summary = results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`);
-  expect(summary, summary.join("\n")).toEqual([]);
-}
+import { expectAccessible, signIn } from "./helpers";
 
 test.describe("accessibility: WCAG AA", () => {
   test("sign-in", async ({ page }) => {

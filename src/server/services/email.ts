@@ -1,7 +1,10 @@
 import "server-only";
 import sendgrid from "@sendgrid/mail";
 import { platformDb, schema } from "@/server/db/client";
+import { resolveSiteSender } from "@/server/email-settings";
 import { env, platformSenders } from "@/server/env";
+import { chairSendgrid } from "./chair-services";
+import { fakeWorld } from "./fake-world";
 
 /**
  * Platform email, sent through SendGrid. Each kind of message goes out
@@ -13,6 +16,9 @@ import { env, platformSenders } from "@/server/env";
  *
  * With no SendGrid key set (a developer machine, the tests) nothing is
  * sent: the message is written to the email log and the console instead.
+ *
+ * `sendSiteEmail` is for mail a site sends in its chair's name, which may
+ * go out from the chair's own domain.
  */
 
 export type Sender = "chairInvite" | "invite" | "noreply";
@@ -33,49 +39,113 @@ export type OutgoingEmail = {
 
 export type SendResult = { status: "sent" | "logged" | "failed"; error?: string };
 
-export async function sendEmail(message: OutgoingEmail): Promise<SendResult> {
-  const from = platformSenders()[message.sender];
-  const apiKey = env().SENDGRID_API_KEY;
+type Envelope = {
+  fromEmail: string;
+  fromName?: string;
+  replyTo?: string;
+  /** A chair's own SendGrid key. Absent means the platform's. */
+  chairKey?: string | null;
+};
+
+async function deliver(message: Omit<OutgoingEmail, "sender" | "fromName" | "replyTo">, envelope: Envelope): Promise<SendResult> {
+  const { fromEmail, fromName, replyTo, chairKey } = envelope;
+  const platformKey = env().SENDGRID_API_KEY;
+  const fake = env().SERVICES_MODE === "fake";
+  const from = fromName ? { email: fromEmail, name: fromName } : { email: fromEmail };
   let result: SendResult;
   let providerMessageId: string | undefined;
 
-  if (!apiKey) {
-    if (env().NODE_ENV !== "test") {
-      console.info(`[email not sent: no SendGrid key] ${message.kind} to ${message.to}: ${message.subject}`);
-    }
-    result = { status: "logged" };
-  } else {
-    try {
-      sendgrid.setApiKey(apiKey);
+  try {
+    if (chairKey) {
+      const sent = await chairSendgrid(chairKey).send({
+        to: message.to,
+        from,
+        replyTo,
+        subject: message.subject,
+        text: message.text,
+        html: message.html,
+      });
+      providerMessageId = sent.messageId;
+      result = { status: "sent" };
+    } else if (!platformKey || fake) {
+      if (env().NODE_ENV !== "test" && !fake) {
+        console.info(`[email not sent: no SendGrid key] ${message.kind} to ${message.to}: ${message.subject}`);
+      }
+      if (fake) {
+        fakeWorld().sent.push({
+          via: "platform",
+          keyLast4: null,
+          from: fromEmail,
+          fromName: fromName ?? null,
+          replyTo: replyTo ?? null,
+          to: message.to,
+          subject: message.subject,
+        });
+      }
+      result = { status: "logged" };
+    } else {
+      sendgrid.setApiKey(platformKey);
       const [response] = await sendgrid.send({
         to: message.to,
-        from: message.fromName ? { email: from, name: message.fromName } : from,
-        replyTo: message.replyTo,
+        from,
+        replyTo,
         subject: message.subject,
         text: message.text,
         html: message.html,
       });
       providerMessageId = String(response.headers["x-message-id"] ?? "") || undefined;
       result = { status: "sent" };
-    } catch (error) {
-      // SendGrid's error text can be long; keep the reason, never the key.
-      const reason = error instanceof Error ? error.message : "Unknown error";
-      console.error(`Email failed (${message.kind}): ${reason}`);
-      result = { status: "failed", error: reason.slice(0, 500) };
     }
+  } catch (error) {
+    // SendGrid's error text can be long; keep the reason, never the key.
+    const reason = error instanceof Error ? error.message : "Unknown error";
+    console.error(`Email failed (${message.kind}): ${reason}`);
+    result = { status: "failed", error: reason.slice(0, 500) };
   }
 
   await platformDb().insert(schema.emailLog).values({
     siteId: message.siteId ?? null,
     kind: message.kind,
     toEmail: message.to,
-    fromEmail: from,
-    fromName: message.fromName,
-    replyTo: message.replyTo,
+    fromEmail,
+    fromName,
+    replyTo,
     subject: message.subject,
     status: result.status,
     providerMessageId,
     error: result.error,
   });
   return result;
+}
+
+/** Platform email: from one of the platform's own addresses, with the platform's key. */
+export async function sendEmail(message: OutgoingEmail): Promise<SendResult> {
+  return deliver(message, {
+    fromEmail: platformSenders()[message.sender],
+    fromName: message.fromName,
+    replyTo: message.replyTo,
+  });
+}
+
+export type SiteEmail = {
+  siteId: string;
+  kind: string;
+  to: string;
+  /** Which platform address to use while the site sends from "our address". */
+  sender: "invite" | "noreply";
+  subject: string;
+  text: string;
+  html?: string;
+};
+
+/**
+ * Email a site sends in its chair's name: invitations, confirmations and
+ * notices. The sender's name is the chair's and replies go where the chair
+ * chose. It comes from the chair's own domain, through their own SendGrid
+ * key, only while that is switched on, connected, chosen and confirmed
+ * (see email-settings.ts); otherwise from the platform's address.
+ */
+export async function sendSiteEmail(message: SiteEmail): Promise<SendResult> {
+  const sender = await resolveSiteSender(message.siteId, message.sender);
+  return deliver(message, sender);
 }

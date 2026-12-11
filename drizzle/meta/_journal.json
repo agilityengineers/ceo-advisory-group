@@ -15,6 +15,13 @@
       "when": 1796902848163,
       "tag": "0001_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796952454312,
+      "tag": "0002_step3_assistant_access",
+      "breakpoints": true
     }
   ]
 }

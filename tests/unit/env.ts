@@ -13,8 +13,13 @@ export function applyTestEnv() {
     SUPER_ADMIN_EMAILS: "owner@platform.test",
     AUTH_PROVIDER: "test",
     AUTH_TEST_SECRET: "auth-secret-for-tests",
+    // SendGrid and Cloudflare are stand-ins: no test ever calls a real service.
+    SERVICES_MODE: "fake",
+    CLOUDFLARE_CNAME_TARGET: "customers.platform.test",
     STORAGE_LOCAL_DIR: ".data/test-files",
   });
   delete process.env.SENDGRID_API_KEY;
   delete process.env.STORAGE_BUCKET;
+  delete process.env.CLOUDFLARE_API_TOKEN;
+  delete process.env.CLOUDFLARE_ZONE_ID;
 }

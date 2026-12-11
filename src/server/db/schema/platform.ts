@@ -77,6 +77,11 @@ export const siteMembers = pgTable(
     /** Chair and co-chair are two labels for one set of permissions. */
     role: text("role").$type<SiteRole>().notNull(),
     status: text("status").$type<"active" | "removed">().notNull().default("active"),
+    /**
+     * The screens an assistant may use, as capability names. Empty for
+     * everyone else, and for an assistant it means "the usual two screens".
+     */
+    capabilities: text("capabilities").array(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     removedAt: timestamp("removed_at", { withTimezone: true }),
   },

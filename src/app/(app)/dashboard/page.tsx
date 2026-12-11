@@ -1,49 +1,44 @@
 import { redirect } from "next/navigation";
+import { landingPath } from "@/features/settings/landing";
 import { requireSiteAccess, requireViewer } from "@/server/auth/guards";
-import { claimInvitations, getViewer } from "@/server/auth/viewer";
-import { platformDb, schema } from "@/server/db/client";
-import { firstScreen } from "@/ui/shell";
-import { and, eq } from "drizzle-orm";
+import { claimInvitations } from "@/server/auth/viewer";
 
 export const metadata = { title: "Dashboard" };
 
 /**
  * Sends each person to the right place after sign-in:
- * a chair, co-chair or assistant to their site; the super admin to All
- * chair sites when they have no site of their own.
+ * a chair or co-chair to Front page once their profile has a name, and to
+ * Profile & integrations before that; an assistant to the first screen
+ * they may use; the super admin to All chair sites when they have no site
+ * of their own.
  */
 export default async function DashboardEntry() {
   const viewer = await requireViewer();
 
-  // Someone who already had an account may have been invited to a site since.
-  let memberships = viewer.memberships;
+  // Someone who already had an account may have been invited to a site
+  // since. Their memberships were read before the claim, so start again.
   const claimed = await claimInvitations(viewer);
-  if (claimed > 0) {
-    const rows = await platformDb()
-      .select({ slug: schema.sites.slug, role: schema.siteMembers.role })
-      .from(schema.siteMembers)
-      .innerJoin(schema.sites, eq(schema.sites.id, schema.siteMembers.siteId))
-      .where(and(eq(schema.siteMembers.userId, viewer.userId), eq(schema.siteMembers.status, "active")));
-    memberships = rows.map((r) => ({ ...viewer.memberships[0], siteSlug: r.slug, role: r.role }));
-  }
+  if (claimed > 0) redirect("/dashboard");
 
-  const staff = memberships.filter((m) => m.role !== "advisor");
+  const staff = viewer.memberships.filter((m) => m.role !== "advisor");
   if (staff[0]) {
     const context = await requireSiteAccess(staff[0].siteSlug);
-    const target = firstScreen(context);
+    const target = await landingPath(context);
     if (target) redirect(target);
   }
   if (viewer.isSuperAdmin) redirect("/admin/sites");
 
-  const signedInAs = (await getViewer())?.email ?? viewer.email;
+  // An assistant whose chair has switched every screen off still belongs to the site.
+  const waitingForAccess = staff.length > 0;
   return (
     <main id="main" style={{ maxWidth: 560, margin: "0 auto", padding: "96px 24px", color: "var(--body)" }}>
       <h1 style={{ margin: 0, fontSize: 28, fontWeight: 800, color: "var(--ink)" }}>
-        Your account is not linked to a site yet
+        {waitingForAccess ? "You have no screens to use yet" : "Your account is not linked to a site yet"}
       </h1>
       <p style={{ margin: "10px 0 0", fontSize: 16, lineHeight: 1.6 }}>
-        You are signed in as {signedInAs}. Ask the person who invited you to send the invitation
-        again, to this email address.
+        {waitingForAccess
+          ? `You are signed in as ${viewer.email}. Ask your chair to give you access under Team & access.`
+          : `You are signed in as ${viewer.email}. Ask the person who invited you to send the invitation again, to this email address.`}
       </p>
     </main>
   );

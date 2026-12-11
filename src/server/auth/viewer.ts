@@ -5,6 +5,7 @@ import { recordAudit } from "@/server/audit";
 import { platformDb, schema, type SiteTx } from "@/server/db/client";
 import type { SiteRole } from "@/server/db/schema";
 import { superAdminEmails } from "@/server/env";
+import { cleanGrants } from "./permissions";
 import { currentIdentity, type Identity } from "./identity";
 
 export type Membership = {
@@ -13,6 +14,8 @@ export type Membership = {
   siteSlug: string;
   siteName: string;
   role: SiteRole;
+  /** An assistant's own list of screens. Null means the role's usual ones. */
+  capabilities: string[] | null;
 };
 
 /** The signed-in person as the platform knows them. Safe to pass to pages. */
@@ -39,12 +42,18 @@ async function claimWaitingInvitations(tx: SiteTx, userId: string, email: string
       ),
     );
   for (const invitation of waiting) {
+    // A chair may have chosen an assistant's screens before they signed in.
+    const chosen = invitation.meta.capabilities;
+    const capabilities =
+      invitation.role === "assistant" && Array.isArray(chosen)
+        ? cleanGrants(chosen.filter((c): c is string => typeof c === "string"))
+        : null;
     await tx
       .insert(schema.siteMembers)
-      .values({ siteId: invitation.siteId, userId, role: invitation.role })
+      .values({ siteId: invitation.siteId, userId, role: invitation.role, capabilities })
       .onConflictDoUpdate({
         target: [schema.siteMembers.siteId, schema.siteMembers.userId],
-        set: { role: invitation.role, status: "active", removedAt: null },
+        set: { role: invitation.role, status: "active", removedAt: null, capabilities },
       });
     await tx
       .update(schema.invitations)
@@ -118,6 +127,7 @@ async function loadMemberships(userId: string): Promise<Membership[]> {
       siteSlug: schema.sites.slug,
       siteName: schema.sites.name,
       role: schema.siteMembers.role,
+      capabilities: schema.siteMembers.capabilities,
     })
     .from(schema.siteMembers)
     .innerJoin(schema.sites, eq(schema.sites.id, schema.siteMembers.siteId))

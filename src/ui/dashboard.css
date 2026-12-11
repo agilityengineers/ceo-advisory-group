@@ -101,6 +101,19 @@
   background: var(--accent);
   color: var(--accent-ink);
 }
+/* The parts of the current page, drawn beneath its link. */
+.dash .nav a.nav-part {
+  min-height: 36px;
+  margin-left: 16px;
+  padding: 0 12px;
+  border-left: 2px solid rgba(255, 255, 255, 0.2);
+  border-radius: 0 8px 8px 0;
+  font-size: 14px;
+  color: #c3d3de;
+}
+.dash .nav a.nav-part:hover {
+  color: #fff;
+}
 
 .dash-who {
   margin-top: auto;
@@ -416,6 +429,171 @@
 .pill-warn {
   background: var(--warn-bg);
   color: var(--warn-fg);
+}
+
+/* Two columns of cards that fold to one on a narrow screen. */
+.cols {
+  margin-top: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: flex-start;
+}
+.col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.col-main {
+  flex: 3 1 560px;
+}
+.col-side {
+  flex: 2 1 340px;
+}
+/* The gap spaces the cards here, not the margin between neighbours. */
+.col > .card {
+  margin-top: 0;
+}
+
+/* Fields side by side, wrapping to one per line. */
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.fields > div {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.fields > .wide {
+  flex-basis: 100%;
+}
+
+/* A short note inside a card. */
+.note {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--page);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.note a {
+  font-weight: 700;
+}
+.note-ok {
+  background: var(--ok-bg);
+}
+.note-warn {
+  background: var(--warn-bg);
+}
+.note-action {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.note-action > span {
+  min-width: 0;
+}
+/* "Not switched on for your site", with its padlock. */
+.note-lock {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 12px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--body);
+}
+.note-lock > svg {
+  flex: 0 0 auto;
+  color: var(--mute);
+}
+.note-plain {
+  margin-top: 12px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--body);
+}
+
+/* A choice between two cards, one of them picked. */
+.choices {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.choice {
+  flex: 1 1 240px;
+  min-width: 0;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  text-align: left;
+  box-sizing: border-box;
+  padding: 14px 16px;
+  border: 2px solid var(--field-line);
+  border-radius: 12px;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.choice[aria-checked="true"] {
+  border-color: var(--link);
+  background: #f3f8fb;
+}
+.choice[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.choice-dot {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  margin-top: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--switch-off);
+  background: #fff;
+}
+.choice[aria-checked="true"] .choice-dot {
+  border: 6px solid var(--link);
+}
+.choice-text {
+  min-width: 0;
+}
+.choice-title {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.choice-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--body);
+}
+
+.cell-text {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--body);
+}
+.cell-strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.break-all {
+  word-break: break-all;
 }
 
 /* A file chooser, an optional link and a save button on one line. */

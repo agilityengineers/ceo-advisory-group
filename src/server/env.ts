@@ -35,6 +35,21 @@ const schema = z.object({
   EMAIL_INVITE_FROM: z.string().optional(),
   EMAIL_NOREPLY_FROM: z.string().optional(),
 
+  /**
+   * Chairs' own domains, through Cloudflare for SaaS on the platform's zone.
+   * The token needs "SSL and Certificates: Edit" on that zone and nothing
+   * else. The CNAME target is the name chairs point their domain at.
+   */
+  CLOUDFLARE_API_TOKEN: z.string().optional(),
+  CLOUDFLARE_ZONE_ID: z.string().optional(),
+  CLOUDFLARE_CNAME_TARGET: z.string().optional(),
+
+  /**
+   * "fake" swaps SendGrid and Cloudflare for stand-ins that never leave the
+   * machine, for automated tests. Refused in production.
+   */
+  SERVICES_MODE: z.enum(["live", "fake"]).default("live"),
+
   /** S3-compatible storage: AWS S3 or Cloudflare R2. Unset means local disk. */
   STORAGE_BUCKET: z.string().optional(),
   STORAGE_REGION: z.string().default("auto"),
@@ -60,6 +75,9 @@ export function env(): Env {
   const value = parsed.data;
   if (value.NODE_ENV === "production" && value.AUTH_PROVIDER === "test") {
     throw new Error("AUTH_PROVIDER=test is not allowed in production.");
+  }
+  if (value.NODE_ENV === "production" && value.SERVICES_MODE === "fake") {
+    throw new Error("SERVICES_MODE=fake is not allowed in production.");
   }
   cached = value;
   return value;

@@ -6,7 +6,7 @@ import { E2E_DATABASE_URL } from "../../playwright.config";
 /**
  * Starts every run from the same small world:
  *
- *   alpha   chair alice, assistant amy
+ *   alpha   chair alice, assistant amy; set to show co-chairs
  *   bravo   chair bob; has asked for Trusted Advisor verification
  *   owner   the super admin, with no site of their own
  *
@@ -36,10 +36,10 @@ export default async function globalSetup() {
       );
     }
     await pool.query(`
-      insert into integrations (key, name, switch_name, switch_description, chair_description, availability, is_addon, sort) values
-        ('sendgrid', 'SendGrid', 'Connect SendGrid', 'Integration. The chair can connect their own SendGrid account and send email from their own domain.', 'Sends your email from your own domain.', 'available', false, 10),
-        ('cloudflare', 'Cloudflare', 'Connect Cloudflare', 'Integration. The chair can connect their own Cloudflare account so their domain records are added for them.', 'Adds the records your domain needs, so you do not have to.', 'available', false, 20),
-        ('call_flow_tracker', 'Call Flow Tracker', 'Connect Call Flow Tracker', 'Add-on integration. The chair can connect a Call Flow Tracker account to their site.', 'Add-on. Tracks the phone calls your site brings in.', 'coming_soon', true, 30)
+      insert into integrations (key, name, switch_name, switch_description, chair_description, credential_label, credential_help, availability, is_addon, sort) values
+        ('sendgrid', 'SendGrid', 'Connect SendGrid', 'Integration. The chair can connect their own SendGrid account and send email from their own domain.', 'Sends your email from your own domain.', 'SendGrid API key', 'Create a key in your own SendGrid account and paste it here.', 'available', false, 10),
+        ('cloudflare', 'Cloudflare', 'Connect Cloudflare', 'Integration. The chair can connect their own Cloudflare account so their domain records are added for them.', 'Adds the records your domain needs, so you do not have to.', 'Cloudflare API token', 'Create a token in your own Cloudflare account that covers your domain and paste it here.', 'available', false, 20),
+        ('call_flow_tracker', 'Call Flow Tracker', 'Connect Call Flow Tracker', 'Add-on integration. The chair can connect a Call Flow Tracker account to their site.', 'Add-on. Tracks the phone calls your site brings in.', null, null, 'coming_soon', true, 30)
     `);
     const site = async (slug: string, name: string) => {
       const created = await pool.query(`insert into sites (slug, name) values ($1, $2) returning id`, [slug, name]);
@@ -53,6 +53,8 @@ export default async function globalSetup() {
 
     const alpha = await site("alpha", "Alpha CEO Group");
     const bravo = await site("bravo", "Bravo Leaders");
+    // The Front page setting (built in a later step) that Team & access reports on.
+    await pool.query(`update sites set chairs_mode = 'co' where id = $1`, [alpha]);
     await invite(alpha, "alice@e2e.test", "chair", "Alice Chair");
     await invite(alpha, "amy@e2e.test", "assistant", "Amy Assistant");
     await invite(bravo, "bob@e2e.test", "chair", "Bob Chair");

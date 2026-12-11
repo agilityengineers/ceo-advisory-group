@@ -6,7 +6,10 @@
  *  2. Adds the reference data the platform needs (programs, integrations).
  *  3. Creates the first site if there is none yet.
  */
-import "dotenv/config";
+import { config } from "dotenv";
+
+// The same file the app reads on a developer machine; real settings win.
+config({ path: [".env.local", ".env"], quiet: true });
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";

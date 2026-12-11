@@ -21,6 +21,11 @@ export const E2E_ENV = {
   SUPER_ADMIN_EMAILS: "owner@e2e.test",
   AUTH_PROVIDER: "test",
   AUTH_TEST_SECRET: "auth-secret-for-e2e",
+  // SendGrid and Cloudflare are stand-ins: no test ever calls a real service.
+  SERVICES_MODE: "fake",
+  CLOUDFLARE_API_TOKEN: "",
+  CLOUDFLARE_ZONE_ID: "",
+  CLOUDFLARE_CNAME_TARGET: "customers.localhost",
   STORAGE_LOCAL_DIR: ".data/e2e-files",
   SENDGRID_API_KEY: "",
   STORAGE_BUCKET: "",

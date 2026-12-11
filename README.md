@@ -13,8 +13,9 @@ The build brief holds the rules the screens cannot show.
 | 0 | Prove the plumbing: Worker, site lookup by address, upload limit | Built and tested here. The live proof needs the app published on Replit |
 | 1 | Foundations: database, sign-in, roles, feature switches, uploads, email, dashboard shell | Done |
 | 2 | Super admin: All chair sites | Done |
-| 3 | Profile & integrations, Team & access, domain and email | Next |
-| 4 to 12 | Front page through launch | To come |
+| 3 | Profile & integrations, Team & access, domain and email | Done. Own domains need the Cloudflare for SaaS set-up in [`worker/README.md`](worker/README.md) |
+| 4 | Front page | Next |
+| 5 to 12 | Chair page through launch | To come |
 
 Screens that are not built yet show a short "being built" notice. Their
 access rules are already enforced.
@@ -89,7 +90,9 @@ npm run test:e2e
 
 runs the browser tests against a real copy of the app with its own database,
 `cag_e2e`. They cover who can reach what, the super admin screen, WCAG AA,
-phone layout, and a measurement of the built screen against its design file.
+phone layout, and a measurement of each built screen against its design file.
+SendGrid and Cloudflare are replaced by stand-ins (`SERVICES_MODE=fake`), so
+no test calls a real service.
 
 ## Publish on Replit
 

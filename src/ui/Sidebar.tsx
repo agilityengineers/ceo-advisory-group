@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import type { NavGroup } from "./nav";
 
 /**
@@ -43,14 +43,23 @@ export function Sidebar(props: {
           <div key={group.label} role="group" aria-label={group.label} style={{ display: "contents" }}>
             <div className={group.admin ? "nav-group is-admin" : "nav-group"}>{group.label}</div>
             {group.links.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                aria-current={isCurrent(link.href) ? "page" : undefined}
-                onClick={() => setOpen(false)}
-              >
-                {link.label}
-              </Link>
+              <Fragment key={link.href}>
+                <Link
+                  href={link.href}
+                  aria-current={isCurrent(link.href) ? "page" : undefined}
+                  onClick={() => setOpen(false)}
+                >
+                  {link.label}
+                </Link>
+                {isCurrent(link.href)
+                  ? link.parts?.map((part) => (
+                      // Plain anchors: these jump within the page already open.
+                      <a key={part.href} href={part.href} className="nav-part" onClick={() => setOpen(false)}>
+                        {part.label}
+                      </a>
+                    ))
+                  : null}
+              </Fragment>
             ))}
           </div>
         ))}

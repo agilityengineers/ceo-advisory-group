@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import type { SiteRole } from "@/server/db/schema";
 import { getSiteFeatures, type SiteFeatures } from "@/server/features";
 import { findSiteBySlug, type SiteRecord } from "@/server/tenancy/sites";
-import { CAPABILITY_FEATURE, roleCan, type Capability } from "./permissions";
+import { CAPABILITY_FEATURE, capabilitiesFor, isChairRole, type Capability } from "./permissions";
 import { getViewer, type Viewer } from "./viewer";
 
 /**
@@ -25,8 +25,18 @@ export type SiteContext = {
   /** The viewer's role on this site. The super admin acts as a chair everywhere. */
   role: SiteRole;
   actingAsSuperAdmin: boolean;
+  /** The viewer's own membership row, or null for the super admin visiting. */
+  memberId: string | null;
+  /**
+   * A chair, a co-chair, or the super admin. Only they may connect keys
+   * or change what an assistant can use, whatever screens an assistant holds.
+   */
+  isChair: boolean;
   features: SiteFeatures;
+  /** Holds the capability and the feature behind it is on. */
   can(capability: Capability): boolean;
+  /** Holds the capability, whether or not its feature is on. */
+  holds(capability: Capability): boolean;
 };
 
 /** For pages: sends a signed-out visitor to sign in. */
@@ -50,21 +60,44 @@ export async function assertSuperAdmin(): Promise<Viewer> {
   return viewer;
 }
 
-async function buildSiteContext(viewer: Viewer, siteSlug: string): Promise<SiteContext | null> {
-  const site = await findSiteBySlug(siteSlug);
-  if (!site) return null;
+/**
+ * What one person may do on one site, or null when they have no business
+ * there. Kept apart from the database so the rules can be tested directly.
+ */
+export function makeSiteContext(viewer: Viewer, site: SiteRecord, features: SiteFeatures): SiteContext | null {
   const membership = viewer.memberships.find((m) => m.siteId === site.id);
   if (!membership && !viewer.isSuperAdmin) return null;
   if (site.status !== "active" && !viewer.isSuperAdmin) return null;
 
-  const role: SiteRole = membership?.role ?? "chair";
-  const features = await getSiteFeatures(site.id);
+  // The super admin acts as a chair on every site, their own included.
+  const role: SiteRole = viewer.isSuperAdmin ? "chair" : (membership?.role ?? "chair");
+  // An assistant's screens are the ones their chair chose for them.
+  const held = capabilitiesFor(role, membership?.capabilities);
+  const holds = (capability: Capability) => held.includes(capability);
   const can = (capability: Capability) => {
-    if (!roleCan(role, capability)) return false;
+    if (!holds(capability)) return false;
     const feature = CAPABILITY_FEATURE[capability];
     return feature ? features.isOn(feature) : true;
   };
-  return { viewer, site, role, actingAsSuperAdmin: !membership, features, can };
+  return {
+    viewer,
+    site,
+    role,
+    actingAsSuperAdmin: !membership,
+    memberId: membership?.memberId ?? null,
+    isChair: isChairRole(role),
+    features,
+    can,
+    holds,
+  };
+}
+
+async function buildSiteContext(viewer: Viewer, siteSlug: string): Promise<SiteContext | null> {
+  const site = await findSiteBySlug(siteSlug);
+  if (!site) return null;
+  // Checked before the features are read, so a stranger costs one query.
+  if (!viewer.isSuperAdmin && !viewer.memberships.some((m) => m.siteId === site.id)) return null;
+  return makeSiteContext(viewer, site, await getSiteFeatures(site.id));
 }
 
 /**

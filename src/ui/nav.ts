@@ -5,13 +5,23 @@ import type { Capability } from "@/server/auth/permissions";
  * only when the person's role allows it and the feature is on for the site.
  */
 
-export type NavLink = { href: string; label: string };
+export type NavLink = {
+  href: string;
+  label: string;
+  /** Links to the parts of the page, shown beneath it while it is the current page. */
+  parts?: NavLink[];
+};
 export type NavGroup = { label: string; admin?: boolean; links: NavLink[] };
 
 export type NavInput = {
   siteSlug: string | null;
   can: (capability: Capability) => boolean;
-  isChair: boolean;
+  /**
+   * Trusted Advisors setup: a chair, or an assistant the chair has given
+   * that screen. Asked apart from `can` because the screen is also where a
+   * chair asks for the feature to be switched on.
+   */
+  managesAdvisors: boolean;
   /** Trusted Advisors: the feature is on for the site. */
   trustedAdvisorsOn: boolean;
   /** Trusted Advisors: the group has been verified by the super admin. */
@@ -30,7 +40,15 @@ export function buildNav(input: NavInput): NavGroup[] {
     groups.push({
       label: "Set up your site",
       links: [
-        ...link(input.can("site.settings"), "profile", "Profile & integrations"),
+        ...link(input.can("site.settings"), "profile", "Profile & integrations").map((profile) => ({
+          ...profile,
+          parts: [
+            { href: `${profile.href}#profile`, label: "Your profile" },
+            { href: `${profile.href}#domain`, label: "Domain" },
+            { href: `${profile.href}#email`, label: "Email" },
+            { href: `${profile.href}#integrations`, label: "Integrations" },
+          ],
+        })),
         ...link(input.can("front_page.edit"), "front-page", "Front page"),
         ...link(input.can("chair_page.edit"), "chair-page", "Chair page"),
         ...link(input.can("site.team"), "team", "Team & access"),
@@ -51,7 +69,7 @@ export function buildNav(input: NavInput): NavGroup[] {
         ...link(input.can("landing_pages.edit"), "landing-pages", "Landing pages"),
         // Until the group is verified, a chair still needs the page to ask.
         ...link(
-          input.isChair && (input.trustedAdvisorsOn || !input.taVerified),
+          input.managesAdvisors && (input.trustedAdvisorsOn || !input.taVerified),
           "trusted-advisors",
           "Trusted Advisors",
         ),

@@ -1,0 +1,1 @@
+ALTER TABLE "site_members" ADD COLUMN "capabilities" text[];
