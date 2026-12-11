@@ -5,23 +5,20 @@ import { z } from "zod";
 import { fieldErrors, line } from "@/features/leads/rules";
 import { recordAudit } from "@/server/audit";
 import { assertSiteAccess, assertSiteContext, NotAllowedError, type SiteContext } from "@/server/auth/guards";
-import { superAdminEmails } from "@/server/env";
 import { UploadError } from "@/server/files";
 import { revokeSignUpTicket } from "@/server/invitations";
-import { sendEmail } from "@/server/services/email";
-import { primaryAddress } from "@/server/tenancy/sites";
 import type { SwitchResult } from "@/ui/Switch";
 import { inviteAdvisor } from "./invite";
 import { pageChangeSchema, profileSchema, type PageDoc } from "./rules";
 import {
   AdvisorError,
   approveChanges,
-  askToBeVerified,
   changePage,
   discardChanges,
   newMembersKey,
   publishPage,
   removeAdvisor,
+  requestVerification,
   saveAdvisorByChair,
   setAdvisorMembersOnly,
   setContactShown,
@@ -67,26 +64,7 @@ export async function askVerifiedAction(slug: string, groupName: string): Promis
       .pipe(z.string().min(1, "Enter the name of your Trusted Advisor group."))
       .safeParse(groupName);
     if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message, errors: { groupName: parsed.error.issues[0].message } };
-    await askToBeVerified({ siteId: context.site.id, groupName: parsed.data, actorUserId: context.viewer.userId });
-    const address = await primaryAddress(context.site);
-    for (const to of superAdminEmails()) {
-      await sendEmail({
-        siteId: context.site.id,
-        kind: "trusted_advisors.verification_requested",
-        to,
-        sender: "noreply",
-        subject: `Trusted Advisor group to verify: ${context.site.name}`,
-        text: [
-          `${context.viewer.name} asked for the Trusted Advisors page on ${address}.`,
-          "",
-          `Site: ${context.site.name} (${address})`,
-          `Asked by: ${context.viewer.name} (${context.viewer.email})`,
-          `Trusted Advisor group: ${parsed.data}`,
-          "",
-          "Confirm with Vistage that this group is assigned to them, then mark it verified on All chair sites.",
-        ].join("\n"),
-      });
-    }
+    await requestVerification({ site: context.site, viewer: context.viewer, groupName: parsed.data });
     refresh(context);
     return { ok: true, message: "Sent. The platform admin will confirm your group with Vistage, then the page opens here." };
   } catch (error) {

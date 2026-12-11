@@ -6,7 +6,9 @@ import { parseVideoInput, watchUrl } from "@/features/front-page/videos";
 import { recordAudit } from "@/server/audit";
 import { schema, siteDb, type SiteTx } from "@/server/db/client";
 import { publicFilePath, saveUpload, UploadError, type FileRecord } from "@/server/files";
-import type { SiteRecord } from "@/server/tenancy/sites";
+import { superAdminEmails } from "@/server/env";
+import { sendEmail } from "@/server/services/email";
+import { primaryAddress, type SiteRecord } from "@/server/tenancy/sites";
 import {
   advisorStatus,
   advisorVisible,
@@ -173,6 +175,40 @@ export async function askToBeVerified(input: { siteId: string; groupName: string
       tx,
     );
   });
+}
+
+/**
+ * "Ask to be verified", with the email to the super admin. It is the
+ * platform's own message, so it goes from the platform's address.
+ */
+export async function requestVerification(input: {
+  site: Pick<SiteRecord, "id" | "slug" | "name">;
+  viewer: { userId: string; name: string; email: string };
+  groupName: string;
+}): Promise<string[]> {
+  const { site, viewer, groupName } = input;
+  await askToBeVerified({ siteId: site.id, groupName, actorUserId: viewer.userId });
+  const address = await primaryAddress(site);
+  const recipients = superAdminEmails();
+  for (const to of recipients) {
+    await sendEmail({
+      siteId: site.id,
+      kind: "trusted_advisors.verification_requested",
+      to,
+      sender: "noreply",
+      subject: `Trusted Advisor group to verify: ${site.name}`,
+      text: [
+        `${viewer.name} asked for the Trusted Advisors page on ${address}.`,
+        "",
+        `Site: ${site.name} (${address})`,
+        `Asked by: ${viewer.name} (${viewer.email})`,
+        `Trusted Advisor group: ${groupName}`,
+        "",
+        "Confirm with Vistage that this group is assigned to them, then mark it verified on All chair sites.",
+      ].join("\n"),
+    });
+  }
+  return recipients;
 }
 
 /** One control on the screen: saved into the draft. Visitors see it once the chair publishes. */
