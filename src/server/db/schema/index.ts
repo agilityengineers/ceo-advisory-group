@@ -7,3 +7,4 @@ export * from "./front-page";
 export * from "./chair-page";
 export * from "./meetings";
 export * from "./leads";
+export * from "./speakers";
