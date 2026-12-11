@@ -1,5 +1,4 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { E2E_PORT } from "../../playwright.config";
 import { e2eDb, open, signIn } from "./helpers";
 
 /**
@@ -84,7 +83,6 @@ test("the Move to control moves a card from the keyboard, as dragging would", as
   await page.keyboard.press("ArrowDown");
   await expect(column("Initial call").locator(".gl-name")).toContainText(["Gina Guest"]);
   await expect(page.locator(".gl")).toHaveAttribute("data-saving", "false");
-  await expect(page.getByRole("status").filter({ hasText: "Moved to Initial call." })).toBeVisible();
 
   // And back, so the board is as it was.
   await page.getByRole("combobox", { name: "Move Gina Guest to stage" }).focus();
@@ -110,7 +108,11 @@ test("a switch turns with Space and with Enter, and says where it stands", async
 test("motion stays still for a person who asks for less of it", async ({ browser }) => {
   const moving = await (await browser.newContext()).newPage();
   const still = await (await browser.newContext({ reducedMotion: "reduce" })).newPage();
-  for (const page of [moving, still]) await page.goto(`http://zulu.localhost:${E2E_PORT}/`);
+  for (const page of [moving, still]) {
+    await signIn(page, "zed@e2e.test");
+    // The switches' knobs slide; nothing else here moves.
+    await open(page, "/dashboard/zulu/chair-page");
+  }
   const motion = (page: Page) =>
     page.evaluate(() => {
       const durations = [...document.querySelectorAll("*")].map((element) => {

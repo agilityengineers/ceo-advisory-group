@@ -1,5 +1,8 @@
 import { createHash, randomBytes, scryptSync } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import type { Pool } from "pg";
+import { E2E_ENV } from "../../playwright.config";
 import { defaultSettings } from "../../src/features/front-page/settings";
 import { startingDoc as eventStartingDoc } from "../../src/features/events/rules";
 import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/rules";
@@ -29,7 +32,13 @@ export const EVERY_PAGE = {
   unsubscribeToken: "every-page-unsubscribe-token-00000000000001",
   membersKey: "zulu-members-key-0000000000000000000001",
   advisorsKey: "zulu-advisors-key-000000000000000000001",
+  /** A picture anyone may see, and a speaker's file that only its own route may send. */
+  publicFile: "00000000-0000-4000-8000-00000000f001",
+  privateFile: "00000000-0000-4000-8000-00000000f002",
 } as const;
+
+// A real one-pixel PNG.
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 
@@ -249,6 +258,21 @@ export async function seedEveryPageWorld(pool: Pool) {
     `insert into landing_pages (site_id, slug, status, draft, published, published_at) values ($1, 'manufacturing-north-atlanta', 'published', $2, $2, now())`,
     [zulu, JSON.stringify(landing)],
   );
+
+  // Two stored files, kept where the app's local storage keeps them.
+  for (const [id, visibility, purpose, name, type, body] of [
+    [EVERY_PAGE.publicFile, "public", "profile_photo", "zed.png", "image/png", PNG],
+    [EVERY_PAGE.privateFile, "private", "resource", "notes.pdf", "application/pdf", Buffer.from("%PDF-1.7\n%private notes\n")],
+  ] as const) {
+    const key = `${zulu}/${purpose}/${id}/${name}`;
+    const file = path.resolve(E2E_ENV.STORAGE_LOCAL_DIR, key);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, body);
+    await pool.query(
+      `insert into files (id, site_id, storage_key, filename, content_type, size_bytes, visibility, purpose) values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [id, zulu, key, name, type, body.length, visibility, purpose],
+    );
+  }
 
   /* ---------------------------------------------------------------- yankee: empty and off */
   const yankee = await site("yankee", "Yankee CEO Group");
