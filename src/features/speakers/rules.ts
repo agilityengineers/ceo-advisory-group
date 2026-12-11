@@ -586,7 +586,7 @@ export function resourcePath(slug: string, resourceId: string, key?: string | nu
 }
 
 /** The `from` value a speaker page's "Book a CEO interview" carries. */
-export function interviewFrom(slug: string): string {
+export function interviewFrom(slug: string): `speaker-${string}` {
   return `speaker-${slug}`;
 }
 

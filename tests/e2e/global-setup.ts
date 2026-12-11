@@ -21,6 +21,9 @@ import { PROGRAMS } from "../../src/features/programs/programs.data";
  *             leads tests change
  *   golf      chair gus, with a booking link, on a Midnight front page
  *   hotel     chair hal, with no booking link
+ *   india     chair ivy, co-chair ian, assistant iris; a Modern front page
+ *             and three published meeting pages (two coming up, one that
+ *             has taken place); the site the Speakers tests change
  *   owner     the super admin, with no site of their own
  *
  * People are recorded as invitations; each becomes a member the first
@@ -187,6 +190,55 @@ export default async function globalSetup() {
       phone: "(555) 010-8000",
       shortBio: "Hal chairs a group of small business owners.",
     });
+
+    const india = await site("india", "India CEO Group");
+    await pool.query(`update sites set chairs_mode = 'co' where id = $1`, [india]);
+    await frontPage(india, { ...defaultSettings(), template: "modern", chairsMode: "co" });
+    await inviteChair(india, "ivy@e2e.test", "chair", "Ivy Chair", {
+      firstName: "Ivy",
+      lastName: "Chair",
+      title: "Vistage Chair",
+      phone: "(555) 010-9000",
+      shortBio: "Ivy has chaired groups of chief executives for twelve years.",
+      bookingUrl: "https://calendly.com/ivy-chair/15-minute-call",
+    });
+    await inviteChair(india, "ian@e2e.test", "co_chair", "Ian Cochair", {
+      firstName: "Ian",
+      lastName: "Cochair",
+      title: "Vistage Chair",
+      phone: "(555) 010-9500",
+      shortBio: "Ian ran a logistics company before he became a chair.",
+    });
+    await invite(india, "iris@e2e.test", "assistant", "Iris Assistant");
+    // Published meeting pages for speakers to be attached to, dated from today.
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const meetingPage = (slug: string, programId: string, date: string, where: string) => {
+      const doc = {
+        programId,
+        slug,
+        headline: `Speaker day ${slug}`,
+        lead: "A morning with a guest speaker.",
+        who: "",
+        format: "",
+        date,
+        startTime: "08:00",
+        endTime: "12:00",
+        attend: "in_person",
+        where,
+        guestSeats: null,
+        sections: { location: false, about: true, agenda: false, speaker: true, program: false, chair: true },
+        agenda: [],
+        sendTo: [],
+        ask: { phone: true, company: true, title: true, employees: true, revenue: true, message: true },
+      };
+      return pool.query(
+        `insert into meeting_pages (site_id, program_id, slug, status, draft, published, published_at) values ($1, $2, $3, 'published', $4, $4, now())`,
+        [india, programId, slug, JSON.stringify(doc)],
+      );
+    };
+    await meetingPage("ce-coming", "ce", day(21), "Alpharetta Conference Center, 100 Main St");
+    await meetingPage("ce-later", "ce", day(49), "Alpharetta Conference Center, 100 Main St");
+    await meetingPage("ce-past", "ce", day(-14), "Alpharetta Conference Center, 100 Main St");
   } finally {
     await pool.end();
   }

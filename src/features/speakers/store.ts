@@ -228,7 +228,7 @@ export async function loadSpeaker(site: Site, id: string, now: Date = new Date()
     const usedAt: Record<string, string> = {};
     for (const attachment of [...attachments].sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"))) {
       const talk = talkFor(draft, attachment.talkId);
-      if (talk && !usedAt[talk.id]) usedAt[talk.id] = dateLine(attachment) || attachment.title;
+      if (talk && !usedAt[talk.id]) usedAt[talk.id] = [attachment.title, formatShortDay(attachment.date)].filter(Boolean).join(" · ");
     }
     const videoLink = draft.video ? watchUrl(draft.video) : "";
     const submission = readSubmission(row.submission);
