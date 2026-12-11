@@ -803,3 +803,57 @@ test.describe("AI landing pages at 390 pixels wide", () => {
     await expectAccessible(page);
   });
 });
+
+test.describe("Add-ons and Chair outreach at 390 pixels wide", () => {
+  test.describe.configure({ mode: "serial" });
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the Add-ons page stacks its cards into one column", async ({ page }) => {
+    await signIn(page, "alice@e2e.test");
+    await open(page, "/dashboard/alpha/add-ons");
+    await expect(page.getByRole("heading", { level: 1, name: "Add-ons" })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".ao-card, .ao-card .btn, .ao-name, .ao-desc");
+    const lefts = await page.locator(".ao-card").evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().left)));
+    expect(new Set(lefts).size).toBe(1);
+    for (const button of await page.locator(".ao-card .btn").all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  });
+
+  test("Chair outreach folds to one column, and its links open pages that fit a phone", async ({ page, browser }) => {
+    await signIn(page, "owner@e2e.test");
+    await open(page, "/admin/outreach");
+    await expect(page.getByRole("heading", { level: 1, name: "Chair outreach" })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".co-stage, .co-message, .co-msg, .co-kind, .co-brand-info, .co-who, .co-preview, .co-proposed");
+    // The chairs table scrolls inside its card.
+    expect(await page.locator(".co-chairs .t-scroll").evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+    for (const control of await page.locator(".co-kind, #message .btn, .co-brand .sw, .co-who").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+    }
+
+    // An invitation that carries all three links.
+    await page.getByLabel("Chairs to invite").fill("phone@prospect.test");
+    const body = page.getByRole("textbox", { name: "Message", exact: true });
+    await body.fill(`${await body.inputValue()}\n\nOr tell me what you think: [Feedback form link]`);
+    await page.getByRole("button", { name: "Review and send" }).click();
+    const review = page.getByRole("dialog", { name: "Review and send" });
+    await expect(review).toContainText("goes to 1 chair");
+    await expectNoSidewaysScroll(page);
+    await review.getByRole("button", { name: "Send to 1 chair" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Sent to 1 chair." })).toBeVisible();
+
+    const sent = (await (await page.request.get("/api/test-services")).json()) as { sent: { to: string; text?: string }[] };
+    const text = sent.sent.filter((mail) => mail.to === "phone@prospect.test").at(-1)?.text ?? "";
+    const chair = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+    for (const purpose of ["join", "feedback", "unsubscribe"]) {
+      const link = text.match(new RegExp(`http://localhost:${E2E_PORT}/outreach/${purpose}/[A-Za-z0-9_-]+`))?.[0];
+      expect(link, purpose).toBeTruthy();
+      await chair.goto(link!);
+      await expect(chair.locator(".auth-card h2")).toBeVisible();
+      await expectNoSidewaysScroll(chair);
+      await expectWithinScreen(chair, ".auth-card, .auth-card input:not([name=website]), .auth-card textarea, .auth-submit");
+      await expectAccessible(chair);
+    }
+    await chair.context().close();
+  });
+});

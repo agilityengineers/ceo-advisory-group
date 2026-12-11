@@ -21,7 +21,8 @@ The build brief holds the rules the screens cannot show.
 | 8 | Events: event pages with sign-up, seats and a waitlist, partners, and co-hosts from other groups | Done |
 | 9 | Trusted Advisors: the page, each advisor's profile, introductions, and the advisor's own sign-in and screen | Done |
 | 10 | AI landing pages: a page for one industry in the chair's area, drafted with the chair's own AI key | Done. Tested with stand-ins only: the first real draft needs a chair's own Anthropic or OpenAI key |
-| 11 to 12 | Add-ons through launch | To come |
+| 11 | Add-ons and Chair outreach: the add-ons on every chair's dashboard, and the super admin's outreach to other chairs | Done. Tested with stand-ins only |
+| 12 | Launch | To come |
 
 Screens that are not built yet show a short "being built" notice. Their
 access rules are already enforced.
@@ -321,6 +322,66 @@ leads to `/interview?from=landing-<page name>`: the lead's source reads
 interview clicks. A visit is counted each time a person reads the
 published page; nothing is stored about the visitor, there are no
 cookies, and programs that read pages (by their user agent) are left out.
+
+## Add-ons
+
+Dashboard, Add-ons lists the products the super admin promotes to chairs
+(`src/features/add-ons/`): a picture, a logo, a name, a description, a
+link to the add-on's own site, and Ask about this. An add-on is sold
+outside the platform; nothing here has a price. The list is the
+platform's own data (`add_ons`), not a site's: the super admin edits it
+on Chair outreach, and a chair's page reads it through the narrow
+functions in `src/server/add-ons.ts`. The four the platform starts with
+are seeded once (`catalogue.data.ts`) and never overwritten.
+
+Each add-on has its own switch, "Promote to chairs", and its own
+audience: every chair site, or only sites one of whose chairs is at the
+Gave feedback stage of Chair outreach, worked out when the page is read.
+Ask about this emails the `SUPER_ADMIN_EMAILS` addresses from the
+no-reply address, with replies going to whoever asked, says when an
+assistant asked, and is in the audit log. One ask per add-on, per site,
+per day.
+
+## Chair outreach
+
+The super admin's screen for telling other Vistage chairs about the
+platform, at `/admin/outreach` (`src/features/admin/outreach/`). Nobody
+else has the link or can open the address.
+
+Chairs are added one at a time or imported from a CSV file (name, email,
+city, state; up to 2,000 rows and 1 MB). Each stands at Invited, Joined
+(once someone with their email holds a chair or co-chair membership, or
+they made a site through their join link) or Gave feedback (once they
+answer the questions), worked out when the list is read. The More button
+sets a stage by hand, which holds until the chair moves on past it
+themselves; it also unsubscribes a chair or takes them off the list.
+
+Send a message offers an invitation, a feedback request and an add-on
+introduction, each starting from the drawn wording. One message goes to
+each chair, from the chair-invite address in the super admin's name, at
+most 500 at a time, and each is logged against the chair. `[First name]`,
+`[Join link]` and `[Feedback form link]` are filled in for each chair.
+Every message ends with an unsubscribe link and carries `List-Unsubscribe`
+and `List-Unsubscribe-Post` headers, so a mail program can offer its own
+button. An unsubscribed chair stays on the list and the server never sends
+them outreach again.
+
+The links live on the app's own address, never a chair's domain:
+
+- `/outreach/join/<token>`: the chair names themselves and their site and
+  chooses its address. The site is made exactly as "Add a chair site"
+  makes one (`src/server/chair-sites.ts`), and they go on to set their
+  password. One link makes one site.
+- `/outreach/feedback/<token>`: the current questions, one answer each.
+  The latest answers are kept, with when they were sent.
+- `/outreach/unsubscribe/<token>`: one Unsubscribe button, and
+  `/outreach/unsubscribe/<token>/one-click` for a mail program's own
+  button. Opening a link changes nothing, so mail scanners unsubscribe
+  nobody.
+
+Each token is random, kept only as a hash, and stops working after 60
+days. The join and feedback forms carry the hidden robot field and the
+same limit as every public form.
 
 ## Guests & leads
 
