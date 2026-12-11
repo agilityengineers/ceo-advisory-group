@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { E2E_ENV, E2E_PORT } from "../../playwright.config";
-import { acceptDialogs, expectAccessible, expectNotFound, expectToMatchDesign, fakeServices, open, sidebarLinks, signIn, type DesignPart } from "./helpers";
+import { acceptDialogs, answered, expectAccessible, expectNotFound, expectToMatchDesign, fakeServices, open, sidebarLinks, signIn, type DesignPart } from "./helpers";
 
 /**
  * Trusted Advisors, end to end: the chair's screen, the public page and
@@ -44,16 +44,14 @@ async function person(browser: Browser, email: string) {
 
 async function setSwitch(page: Page, name: string, on: boolean) {
   const control = page.getByRole("switch", { name, exact: true });
-  if ((await control.getAttribute("aria-checked")) !== String(on)) await control.click();
+  if ((await control.getAttribute("aria-checked")) !== String(on)) await answered(page, () => control.click());
   await expect(control).toHaveAttribute("aria-checked", String(on));
   await expect(control).not.toHaveAttribute("data-busy", "true");
 }
 
 /** Clicks, and waits for the server to answer the action it sends. */
 async function act(page: Page, click: () => Promise<void>) {
-  const answered = page.waitForResponse((response) => response.request().method() === "POST");
-  await click();
-  await answered;
+  await answered(page, click);
 }
 
 async function publish(page: Page) {
@@ -65,7 +63,7 @@ async function switchFeature(browser: Browser, site: string, on: boolean) {
   const owner = await person(browser, "owner@e2e.test");
   await open(owner, "/admin/sites");
   const feature = owner.getByRole("switch", { name: `Trusted Advisors page for ${site}.localhost` }).last();
-  if ((await feature.getAttribute("aria-checked")) !== String(on)) await feature.click();
+  if ((await feature.getAttribute("aria-checked")) !== String(on)) await answered(owner, () => feature.click());
   await expect(feature).toHaveAttribute("aria-checked", String(on));
   await expect(feature).not.toHaveAttribute("data-busy", "true");
   await owner.context().close();

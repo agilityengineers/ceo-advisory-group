@@ -69,7 +69,7 @@ async function switchFeature(browser: Browser, name: string, site: string, on: b
   await signIn(owner, "owner@e2e.test");
   await open(owner, "/admin/sites");
   const feature = owner.getByRole("switch", { name: `${name} for ${site}.localhost` });
-  if ((await feature.getAttribute("aria-checked")) !== String(on)) await feature.click();
+  if ((await feature.getAttribute("aria-checked")) !== String(on)) await answered(owner, () => feature.click());
   await expect(feature).toHaveAttribute("aria-checked", String(on));
   await expect(feature).not.toHaveAttribute("data-busy", "true");
   await admin.close();

@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import path from "node:path";
 import { E2E_PORT } from "../../playwright.config";
 import {
+  answered,
   drawnWith,
   expectAccessible,
   expectNoSidewaysScroll,
@@ -88,7 +89,7 @@ async function switchFeature(browser: Browser, on: boolean) {
   await signIn(owner, "owner@e2e.test");
   await open(owner, "/admin/sites");
   const feature = owner.getByRole("switch", { name: "Chair page for echo.localhost" });
-  if ((await feature.getAttribute("aria-checked")) !== String(on)) await feature.click();
+  if ((await feature.getAttribute("aria-checked")) !== String(on)) await answered(owner, () => feature.click());
   await expect(feature).toHaveAttribute("aria-checked", String(on));
   await expect(feature).not.toHaveAttribute("data-busy", "true");
   await admin.close();

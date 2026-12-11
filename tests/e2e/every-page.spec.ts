@@ -314,7 +314,7 @@ async function hiddenFocus(page: Page): Promise<string[]> {
       ),
     ].filter((element) => !(element as HTMLElement).closest("[inert], [aria-hidden='true']") && (element as HTMLElement).tabIndex >= 0);
     const missing: string[] = [];
-    for (const element of focusable.slice(0, 80)) {
+    for (const element of focusable) {
       const rect = element.getBoundingClientRect();
       const hidden = rect.width <= 1 || rect.height <= 1;
       // A field hidden from sight shows its focus on the label drawn for it.
