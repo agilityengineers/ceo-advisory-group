@@ -123,12 +123,6 @@ export async function loadEditorChoices(door: EventDoor): Promise<EditorChoices>
   return door.run(async (tx) => ({ chairs: await siteChairs(tx), groups: await siteGroups(tx), speakers: await speakerPages(tx) }));
 }
 
-/** Whether a page name is free for an event, for the editor's own check as the chair types. */
-export async function isSlugFree(door: EventDoor, slug: string, exceptId: string | null): Promise<boolean> {
-  if (!SLUG.test(slug)) return false;
-  return door.run(async (tx) => !(await slugTaken(tx, slug, exceptId)));
-}
-
 /* ------------------------------------------------------------------ the Events screen */
 
 export type SignupCounts = { confirmed: number; requested: number; waitlist: number };
@@ -761,16 +755,6 @@ export async function coHostEmails(siteId: string, eventId: string): Promise<str
       .where(and(eq(schema.eventHosts.eventId, eventId), eq(schema.eventHosts.status, "accepted"))),
   );
   return rows.map((row) => row.email);
-}
-
-/** The site's events that visitors can open and that have not ended, soonest first. */
-export async function upcomingEvents(site: Site, now: Date = new Date()): Promise<{ id: string; slug: string; name: string; startDate: string }[]> {
-  const rows = await siteDb(site.id, (tx) => tx.select().from(schema.events).where(eq(schema.events.status, "published")));
-  return rows
-    .map((row) => ({ row, doc: readDoc(row.published) }))
-    .filter(({ doc }) => doc.startDate && !hasEnded(doc, site.timeZone, now))
-    .sort((a, b) => a.doc.startDate.localeCompare(b.doc.startDate))
-    .map(({ row, doc }) => ({ id: row.id, slug: row.slug, name: doc.name, startDate: doc.startDate }));
 }
 
 export { siteDoor, UploadError };

@@ -34,6 +34,8 @@ export default async function DashboardEntry() {
   if (viewer.isSuperAdmin) redirect("/admin/sites");
   // A chair from another group whose only business here is the events they co-host.
   if (staff.length === 0 && coHosting.events.length > 0) redirect("/co-host");
+  // A Trusted Advisor has their own screen, and no dashboard of the site.
+  if (staff.length === 0 && viewer.memberships.some((m) => m.role === "advisor")) redirect("/advisor");
 
   // An assistant whose chair has switched every screen off still belongs to the site.
   const waitingForAccess = staff.length > 0;

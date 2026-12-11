@@ -23,6 +23,10 @@ export function Sidebar(props: {
   logo: SidebarLogo;
   nav: NavGroup[];
   who: ReactNode;
+  /** The navigation's name for screen readers. "Dashboard" unless said otherwise. */
+  navLabel?: string;
+  /** Anything that ends the navigation, such as a Trusted Advisor's Sign out. */
+  navEnd?: ReactNode;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -51,10 +55,10 @@ export function Sidebar(props: {
           {open ? "Close menu" : "Menu"}
         </button>
       </div>
-      <nav className="nav" id="dash-nav" aria-label="Dashboard">
+      <nav className="nav" id="dash-nav" aria-label={props.navLabel ?? "Dashboard"}>
         {props.nav.map((group) => (
-          <div key={group.label} role="group" aria-label={group.label} style={{ display: "contents" }}>
-            <div className={group.admin ? "nav-group is-admin" : "nav-group"}>{group.label}</div>
+          <div key={group.label} role={group.label ? "group" : undefined} aria-label={group.label || undefined} style={{ display: "contents" }}>
+            {group.label ? <div className={group.admin ? "nav-group is-admin" : "nav-group"}>{group.label}</div> : null}
             {group.links.map((link) => (
               <Fragment key={link.href}>
                 <Link
@@ -76,6 +80,7 @@ export function Sidebar(props: {
             ))}
           </div>
         ))}
+        {props.navEnd}
       </nav>
       <div className="dash-who">{props.who}</div>
     </aside>

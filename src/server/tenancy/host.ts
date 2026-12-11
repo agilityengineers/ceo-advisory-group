@@ -78,7 +78,7 @@ export function isHostingAddress(host: string): boolean {
  * own endpoints), whichever address they are opened on. No public site
  * page may start with one of these.
  */
-const APP_PATHS = ["/sign-in", "/accept-invitation", "/dashboard", "/admin", "/preview", "/api", "/files", "/__clerk"];
+const APP_PATHS = ["/sign-in", "/accept-invitation", "/dashboard", "/admin", "/preview", "/co-host", "/advisor", "/api", "/files", "/__clerk"];
 
 export function isAppPath(pathname: string): boolean {
   return APP_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));

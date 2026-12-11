@@ -34,11 +34,16 @@ export async function createInvitation(
     role: SiteRole;
     invitedByUserId: string;
     meta?: Record<string, unknown>;
+    /** Where someone who needs no new account signs in. A Trusted Advisor has their own sign-in. */
+    signInPath?: string;
+    /** Where the sign-up ticket leads. A Trusted Advisor has their own page for it. */
+    acceptPath?: string;
   },
   db: Db | SiteTx = platformDb(),
 ): Promise<CreatedInvitation> {
   const email = input.email.trim().toLowerCase();
-  const ticket = await signUpTicket(email);
+  const signInPath = input.signInPath ?? "/sign-in";
+  const ticket = await signUpTicket(email, signInPath, input.acceptPath);
   let acceptUrl = ticket.url;
   const clerkInvitationId = ticket.clerkInvitationId;
 
@@ -57,7 +62,9 @@ export async function createInvitation(
     .returning({ id: schema.invitations.id });
 
   if (env().AUTH_PROVIDER === "test") {
-    acceptUrl = `${appOrigin()}/sign-in?invited=${encodeURIComponent(email)}`;
+    const url = new URL(signInPath, appOrigin());
+    url.searchParams.set("invited", email);
+    acceptUrl = url.toString();
   }
   return { id: rows[0].id, acceptUrl };
 }
@@ -67,24 +74,28 @@ export async function createInvitation(
  * uses it. Without Clerk, or when Clerk will not make one (the person may
  * already have an account), the link is the sign-in page.
  */
-export async function signUpTicket(email: string): Promise<{ url: string; clerkInvitationId: string | null }> {
+export async function signUpTicket(
+  email: string,
+  signInPath = "/sign-in",
+  acceptPath = "/accept-invitation",
+): Promise<{ url: string; clerkInvitationId: string | null }> {
   const origin = appOrigin();
-  if (env().AUTH_PROVIDER !== "clerk") return { url: `${origin}/sign-in`, clerkInvitationId: null };
+  if (env().AUTH_PROVIDER !== "clerk") return { url: `${origin}${signInPath}`, clerkInvitationId: null };
   const { clerkClient } = await import("@clerk/nextjs/server");
   try {
     const client = await clerkClient();
     const created = await client.invitations.createInvitation({
       emailAddress: email,
-      redirectUrl: `${origin}/accept-invitation`,
+      redirectUrl: `${origin}${acceptPath}`,
       notify: false,
       ignoreExisting: true,
     });
-    return { url: created.url || `${origin}/sign-in`, clerkInvitationId: created.id };
+    return { url: created.url || `${origin}${signInPath}`, clerkInvitationId: created.id };
   } catch (error) {
     // The person may already have an account; signing in is then enough,
     // because waiting invitations are claimed by email address.
     console.warn("Clerk did not create a sign-up ticket:", error instanceof Error ? error.message : error);
-    return { url: `${origin}/sign-in`, clerkInvitationId: null };
+    return { url: `${origin}${signInPath}`, clerkInvitationId: null };
   }
 }
 
