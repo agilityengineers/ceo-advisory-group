@@ -72,6 +72,38 @@ export function isHostingAddress(host: string): boolean {
   return /\.(replit\.app|replit\.dev|repl\.co)$/.test(bare);
 }
 
+/**
+ * Paths that always belong to the app (sign-in, dashboards and the app's
+ * own endpoints), whichever address they are opened on. No public site
+ * page may start with one of these.
+ */
+const APP_PATHS = ["/sign-in", "/accept-invitation", "/dashboard", "/admin", "/preview", "/api", "/files", "/__clerk"];
+
+export function isAppPath(pathname: string): boolean {
+  return APP_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
+/**
+ * Before Cloudflare is set up, a chair site has no address of its own that
+ * reaches the app. With HOSTING_ADDRESS_SITE set to a site's slug, the
+ * hosting service's own address (for example your-app.replit.app) shows
+ * that site's public pages, as if the visitor had used its starter address,
+ * while sign-in and the dashboards stay on their usual paths.
+ *
+ * Returns the starter address to show, or null to carry on as normal.
+ */
+export function hostingAddressSite(
+  host: string,
+  pathname: string,
+  siteSlug: string | undefined,
+  rootDomain: string,
+): string | null {
+  const slug = siteSlug?.trim().toLowerCase();
+  if (!slug || !/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(slug)) return null;
+  if (!isHostingAddress(host) || isAppPath(pathname)) return null;
+  return `${slug}.${stripPort(rootDomain.trim().toLowerCase())}`;
+}
+
 /** App hosts serve sign-in and dashboards. Every other host is a chair site. */
 export function classifyHost(host: string, appHosts: readonly string[]): HostKind {
   return appHosts.includes(host) || isHostingAddress(host) ? "app" : "site";
