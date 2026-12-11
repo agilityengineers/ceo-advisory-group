@@ -671,11 +671,12 @@
   border-radius: 10px;
   background: #fff;
 }
+/* A logo fills its slot, whole and uncropped, whatever size it was uploaded at. */
 .evt-presenting-logo img,
 .evt-supporter-logo img {
   display: block;
-  max-width: 100%;
-  max-height: 100%;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
 }
 .evt-presenting-text {
