@@ -63,7 +63,7 @@ export async function emailAttendee(input: { site: Site; to: string; name: strin
       kind: `event.signup_${input.status}`,
       to: input.to,
       sender: "noreply",
-      subject: `${SUBJECT[input.status]}: ${eventName}`,
+      subject: `${input.decided && input.status === "confirmed" ? "Your seat is confirmed" : SUBJECT[input.status]}: ${eventName}`,
       text: lines.join("\n"),
     });
   } catch (error) {
