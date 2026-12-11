@@ -374,7 +374,7 @@ export default async function globalSetup() {
         about: "Ann has advised family-owned companies on tax for twenty years.",
         services: ["Tax planning", "Audits", "Succession planning"],
         referral: { kind: "Family-owned companies", size: "$5M to $50M in revenue", situation: "Planning a sale or a handover" },
-        contact: { email: "ann@adamscpa.example", phone: "(404) 555-0110", booking: "https://cal.example/ann-adams", website: "https://adamscpa.example", linkedin: "https://www.linkedin.com/in/ann-adams-example" },
+        contact: { email: "ann@adamscpa.example", phone: "(404) 555-0110", booking: "https://cal.example/ann-adams", website: "https://adamscpa.example/", linkedin: "https://www.linkedin.com/in/ann-adams-example" },
         resources: [{ id: "annlink01", title: "Year-end tax checklist", type: "article", url: "https://adamscpa.example/checklist" }],
         quote: { text: "Ann found savings our old firm missed for years.", by: "Sam Lee, CEO, Lee Logistics" },
       },
@@ -392,7 +392,7 @@ export default async function globalSetup() {
         firm: "Brooks Law",
         line: "Contracts and deals for growing companies.",
         referral: { kind: "Companies raising money or buying a business" },
-        contact: { email: "ben.secret@brookslaw.example", phone: "(404) 555-0142", booking: "https://cal.example/ben-secret", website: "https://brookslaw.example", linkedin: "https://www.linkedin.com/in/ben-secret-example" },
+        contact: { email: "ben.secret@brookslaw.example", phone: "(404) 555-0142", booking: "https://cal.example/ben-secret", website: "https://brookslaw.example/", linkedin: "https://www.linkedin.com/in/ben-secret-example" },
       },
     });
     await advisor({

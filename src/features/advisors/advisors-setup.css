@@ -493,3 +493,10 @@
 .ap-group-text strong {
   color: var(--ink);
 }
+/* Edit is a link here, drawn as the grey icon button. */
+.dash .as-edit a.iconbtn {
+  color: var(--mute);
+}
+.dash .as-edit a.iconbtn:hover {
+  color: var(--ink);
+}
