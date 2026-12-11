@@ -79,7 +79,21 @@ export function rssFeed(title: string, posts: { title: string; date: string; exc
 
 export async function expectNoSidewaysScroll(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  expect(overflow, "the page itself must not scroll sideways").toBeLessThanOrEqual(1);
+  if (overflow <= 1) return;
+  // Name what sticks out, leaving aside anything inside a part that scrolls by itself.
+  const culprits = await page.evaluate(() => {
+    const found: string[] = [];
+    for (const element of document.querySelectorAll("body *")) {
+      if (element.getBoundingClientRect().right <= window.innerWidth + 1) continue;
+      let contained = false;
+      for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+        if (["auto", "scroll", "hidden"].includes(getComputedStyle(parent).overflowX)) contained = true;
+      }
+      if (!contained) found.push(`${element.tagName.toLowerCase()}.${String(element.className).replace(/\s+/g, ".")}: ${(element.textContent ?? "").trim().slice(0, 40)}`);
+    }
+    return found.slice(0, 12);
+  });
+  expect(overflow, `the page itself must not scroll sideways. Sticking out:\n${culprits.join("\n")}`).toBeLessThanOrEqual(1);
 }
 
 const WCAG_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];

@@ -387,8 +387,6 @@ test("a Chief Executive page is a private draft until it is published", async ({
     "href",
     "https://vistage.com/membership/programs/chief-executive-program/",
   );
-  // No overview has been uploaded for this program, so there is no download button.
-  await expect(program.getByRole("link", { name: /Download the program overview/ })).toHaveCount(0);
   // No speaker is attached yet: the section is not drawn at all.
   await expect(guest.locator('[data-section="speaker"]')).toHaveCount(0);
   await expect(guest.locator(".mtg-foot a")).toHaveText(["Contact Us", "Terms of Service", "Privacy Policy"]);
@@ -452,8 +450,11 @@ test("a chair can replace a program PDF for their own site, and the page then of
   await page.getByRole("link", { name: "Edit Join us as a guest at our spring Chief Executive meeting" }).click();
   await page.waitForLoadState("networkidle");
   const row = page.locator(".ms-pdfs tbody tr").filter({ hasText: "Chief Executive Program" });
-  await expect(row).toContainText("None yet");
-  await expect(row).toContainText("Missing");
+  // A program nobody has given an overview is marked, and its pages carry no download button.
+  const missing = page.locator(".ms-pdfs tbody tr").filter({ hasText: "Key Executive Program" });
+  await expect(missing).toContainText("None yet");
+  await expect(missing).toContainText("Missing");
+  await expect(row).not.toContainText("Yours");
 
   await page.getByRole("button", { name: "Replace a PDF" }).click();
   const dialog = page.getByRole("dialog");
@@ -495,7 +496,9 @@ test("a chair can replace a program PDF for their own site, and the page then of
   const other = await (await browser.newContext()).newPage();
   await signIn(other, "hal@e2e.test");
   await open(other, "/dashboard/hotel/meetings/new");
-  await expect(other.locator(".ms-pdfs tbody tr").filter({ hasText: "Chief Executive Program" })).toContainText("None yet");
+  const elsewhere = other.locator(".ms-pdfs tbody tr").filter({ hasText: "Chief Executive Program" });
+  await expect(elsewhere).not.toContainText("Foxtrot-CE-Overview.pdf");
+  await expect(elsewhere).not.toContainText("Yours");
   await other.context().close();
 
   // A link works too, and the standard file can be taken back.
@@ -711,6 +714,9 @@ test("a page whose date has passed stays up without its form", async ({ page, br
   await expect(guest.getByRole("button", { name: "Request my seat" })).toHaveCount(0);
   await expect(guest.getByRole("link", { name: "Request a seat" })).toHaveCount(0);
   await expect(guest.locator("#rsvp").getByRole("link", { name: "Book a CEO Interview" })).toHaveAttribute("href", "/interview?from=meeting");
+  // Nobody has given the Key Executive program an overview, so there is no download button.
+  await expect(guest.getByRole("link", { name: "Explore the Key Executive Program" })).toBeVisible();
+  await expect(guest.getByRole("link", { name: /Download the program overview/ })).toHaveCount(0);
   await expect(guest.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
   await expectAccessible(guest);
   await guest.context().close();
@@ -810,6 +816,23 @@ test("the list takes a page down and removes one, and the time zone names the ti
   await expect(guest.locator('[data-fact="time"] .mtg-fact-value')).toHaveText("9:00 AM to 12:30 PM CDT");
   await open(page, "/dashboard/golf/meetings/new");
   await expect(page.getByText("Times are in Central Time.")).toBeVisible();
+
+  // Sections switched off are left off the page: What to expect, Agenda, About the program and the hosts.
+  await open(page, "/dashboard/golf/meetings");
+  await page.getByRole("row", { name: /Small Business group meeting/ }).getByRole("link", { name: /^Edit / }).click();
+  await page.waitForLoadState("networkidle");
+  for (const name of ["What to expect", "Agenda", "About the program", "Chair profiles"]) await setSection(page, name, false);
+  await publish(page);
+  await guest.reload();
+  await expect(guest.getByRole("heading", { level: 2 })).toHaveText(["Request a guest seat"]);
+  await expect(guest.locator(".mtg-hosted")).toHaveCount(0);
+  await expect(guest.locator('[data-section="about"], [data-section="agenda"], [data-section="program"]')).toHaveCount(0);
+  // The date and the form are always there.
+  await expect(guest.locator('[data-fact="date"] .mtg-fact-value')).toHaveText("Thursday, July 15, 2027");
+  await expect(guest.getByRole("button", { name: "Request my seat" })).toBeVisible();
+  await expectAccessible(guest);
+  for (const name of ["What to expect", "Agenda", "About the program", "Chair profiles"]) await setSection(page, name, true);
+  await publish(page);
 
   // Taken down: a draft again, and "not found" for visitors.
   await open(page, "/dashboard/golf/meetings");

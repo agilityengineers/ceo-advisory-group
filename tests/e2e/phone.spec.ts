@@ -328,3 +328,143 @@ for (const width of [412, 390]) {
     });
   });
 }
+
+/**
+ * Group meeting pages, the Guests & leads board and the CEO interview
+ * form on a phone. They happen on "hotel" and make what they need, in order.
+ */
+test.describe("group meeting pages, the board and the interview form at 390 pixels wide", () => {
+  test.describe.configure({ mode: "serial" });
+  test.use({ viewport: { width: 390, height: 844 } });
+  const dateIn = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
+  test("the meeting page form stacks into one column, and a page is made and published from it", async ({ page }) => {
+    await signIn(page, "hal@e2e.test");
+    await open(page, "/dashboard/hotel/meetings/new");
+    await expect(page.getByRole("heading", { level: 1, name: "New group meeting page" })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".ms-head-actions .btn, .ms .card, .ms-type, .ms .field, .ms-section, .ms-check, .ms-agenda-row, .ms .t-scroll");
+    // One column: the types sit under one another, and the side cards come after the main ones.
+    const types = await page.locator(".ms-type").evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().left)));
+    expect(new Set(types).size).toBe(1);
+    const sections = await page.locator('[aria-labelledby="s-h"]').boundingBox();
+    const added = await page.locator(".ms-auto").boundingBox();
+    expect(added!.y).toBeGreaterThan(sections!.y + sections!.height - 1);
+    for (const control of await page.locator(".ms-head-actions .btn, .ms-sections .sw, .ms-type").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+
+    await page.getByLabel("Date").fill(dateIn(25));
+    await page.getByLabel("Start time").fill("08:30");
+    await page.getByLabel("Guest seats").fill("5");
+    await page.locator("#u-slug").fill("phone-guest-day");
+    await page.getByRole("button", { name: "Publish page" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Published. This is now what visitors see." })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+
+    // "Replace a PDF" opens within the screen.
+    await page.getByRole("button", { name: "Replace a PDF" }).click();
+    const sheet = await page.getByRole("dialog").boundingBox();
+    expect(sheet!.x).toBeGreaterThanOrEqual(0);
+    expect(sheet!.x + sheet!.width).toBeLessThanOrEqual(390);
+    await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+
+    // The list: its table scrolls inside the card.
+    await open(page, "/dashboard/hotel/meetings");
+    await expectNoSidewaysScroll(page);
+    expect(await page.locator(".t-scroll").first().evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+    await expectWithinScreen(page, ".ms .card, #tz-zone, .ml-zone .btn");
+  });
+
+  test("the public meeting page folds to one column with nothing cut off, and its form can be sent", async ({ page }) => {
+    await page.setExtraHTTPHeaders({ "x-forwarded-for": "203.0.113.90" });
+    await page.goto(at("hotel", "/meetings/phone-guest-day"));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Join us as a guest at our next Chief Executive group meeting");
+    await page.waitForLoadState("networkidle");
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(
+      page,
+      ".mtg h1, .mtg h2, .mtg h3, .mtg p, .mtg-btn, .mtg-pill, .mtg-brand, .mtg-phone, .mtg-fact, .mtg-hosted, .mtg-form-card, .mtg-input, .mtg-consent, .mtg-card, .mtg-agenda li, .mtg-program, .mtg-foot",
+    );
+    // As drawn, the headline is set smaller on a narrow screen.
+    expect(await page.locator(".mtg-h1").evaluate((element) => getComputedStyle(element).fontSize)).toBe("32px");
+    // One column: the form under the meeting's details, the facts and the cards under one another.
+    const hosted = await page.locator(".mtg-hosted").boundingBox();
+    const form = await page.locator("#rsvp").boundingBox();
+    expect(form!.y).toBeGreaterThan(hosted!.y + hosted!.height - 1);
+    for (const selector of [".mtg-fact", ".mtg-card"]) {
+      const lefts = await page.locator(selector).evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().left)));
+      expect(new Set(lefts).size, selector).toBe(1);
+    }
+    for (const control of await page.locator(".mtg-btn, .mtg-phone, .mtg-input").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    // "Request a seat" in the header brings the form into view.
+    await page.locator(".mtg-header").getByRole("link", { name: "Request a seat" }).click();
+    await expect(page.getByLabel("Full name")).toBeInViewport();
+
+    await page.getByLabel("Full name").fill("Phoebe Phone");
+    await page.getByLabel("Email").fill("phoebe@example.com");
+    await page.getByLabel("Mobile phone").fill("(404) 555-0190");
+    await page.getByLabel("Company").fill("Pocket Co");
+    await page.getByLabel("Title").fill("Founder");
+    await page.getByLabel("Number of employees").selectOption("1 to 10");
+    await page.getByLabel("Annual revenue").selectOption("Under $1M");
+    await page.getByLabel("I agree to be contacted about this meeting.").check();
+    await page.getByRole("button", { name: "Request my seat" }).click();
+    await expect(page.getByRole("heading", { level: 2, name: "Request received" })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".mtg-thanks h2, .mtg-thanks p, .mtg-thanks .mtg-btn");
+  });
+
+  test("the board stacks its stages, a card moves with its Move to control, and the person view fits", async ({ page }) => {
+    await signIn(page, "hal@e2e.test");
+    await open(page, "/dashboard/hotel/leads");
+    await expect(page.getByRole("heading", { level: 1, name: "Guests & leads" })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".gl-head-actions .btn, .gl-filters .field, .gl-col, .gl-card, .gl-empty, .gl-stage-row, .gl-days, .gl .card, .gl-check");
+    // One stage under another, each the full width.
+    const columns = await page.locator(".gl-col").evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().left)));
+    expect(new Set(columns).size).toBe(1);
+    for (const control of await page.locator(".gl-head-actions .btn, .gl-stage-row .iconbtn, .gl-stage-handle, .gl-stage-row input").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+
+    // Without dragging: the Move to control on the card.
+    const card = page.locator(".gl-card").filter({ has: page.locator(".gl-name", { hasText: "Phoebe Phone" }) });
+    await expect(card.locator(".gl-source")).toHaveText("Group meeting page · Chief Executive");
+    await page.getByRole("combobox", { name: "Move Phoebe Phone to stage" }).selectOption({ label: "Initial call" });
+    const moved = page.locator(".gl-col").filter({ has: page.getByRole("heading", { level: 2, name: "Initial call", exact: true }) });
+    await expect(moved.locator(".gl-name")).toContainText(["Phoebe Phone"]);
+    await expect(page.locator(".gl")).toHaveAttribute("data-saving", "false");
+
+    // The person view and the Add a person form open within the screen.
+    await card.getByRole("link", { name: "Open Phoebe Phone" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("heading", { level: 2, name: "Phoebe Phone" })).toBeVisible();
+    const sheet = await dialog.boundingBox();
+    expect(sheet!.x).toBeGreaterThanOrEqual(0);
+    expect(sheet!.x + sheet!.width).toBeLessThanOrEqual(390);
+    await expectWithinScreen(page, ".gl-person .field, .gl-person .btn, .gl-facts dd, .gl-history li, .gl-seat");
+    await expect(dialog.getByRole("switch", { name: "Seat confirmed for this meeting" })).toBeVisible();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await page.getByRole("button", { name: "Add a person" }).click();
+    await expect(dialog.getByLabel("Full name")).toBeVisible();
+    await expectWithinScreen(page, "dialog[open] .field, dialog[open] .btn");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expectNoSidewaysScroll(page);
+  });
+
+  test("the CEO interview form fits, with fields big enough to tap", async ({ page }) => {
+    await page.goto(at("hotel", "/interview"));
+    await expect(page.getByRole("heading", { level: 1, name: "Start with a 15-minute call" })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".sp h1, .sp p, .sp-brand, .iv-steps li, .iv-card, .iv-input, .iv-consent, .iv-button, .sp-foot");
+    // One field under another.
+    const fields = await page.locator(".iv-input").evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().left)));
+    expect(new Set(fields).size).toBe(1);
+    for (const control of await page.locator(".iv-input, .iv-button").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+  });
+});

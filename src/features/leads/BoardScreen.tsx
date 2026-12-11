@@ -237,6 +237,8 @@ export function BoardScreen(props: Props) {
     startWork(async () => {
       const result = await loadPersonAction(slug, id);
       if (result.ok && result.person) {
+        // What the last change said belongs to the board, not to this person.
+        setNotice(null);
         setPerson(result.person);
         window.history.replaceState(null, "", `?person=${id}`);
       } else {

@@ -79,11 +79,37 @@ outline of every design file.
   link by hand.
 - A link to a page from a later step shows only once that page exists and
   its feature is on. For the chair page, `src/features/chair-page/targets.ts`
-  is the one place that knows: group meeting pages fill in
-  `nextMeetingPages`, Trusted Advisors fills in `trustedAdvisorsPage`.
+  is the one place that knows: `nextMeetingPages` gives the next published
+  meeting of a group's program, and Trusted Advisors fills in
+  `trustedAdvisorsPage`.
 - The groups a chair leads are rows in `groups` (one per group, owned by a
-  chair's membership). Meeting pages and the Trusted Advisors page attach
-  to those rows rather than keeping their own list.
+  chair's membership). A meeting page belongs to a program, and a group
+  finds its next meeting through its own program; the Trusted Advisors
+  page attaches to these rows rather than keeping its own list.
+
+- Group meeting pages follow the front page: Save writes the draft,
+  Publish page copies it over the published copy, visitors read only the
+  published copy (`src/features/meetings/store.ts`). The preview lives at
+  `/preview/<site>/meetings/<id>`.
+- A person reaches the Guests & leads board through `createLead`
+  (`src/features/leads/store.ts`) and nothing else, and the team is told
+  with `notifyNewLead` (`notify.ts`). Do not insert into `leads` by hand.
+- Stages belong to the site and can be renamed: find the "not a fit" stage
+  by `lead_stages.is_not_a_fit`, never by its name. New people start in
+  `firstStage(...)`.
+- A form anyone can send keeps its work in a plain server module
+  (`requests.ts`) that takes the visitor's host and address, so it can be
+  tested without a request; the server action only reads the headers. It
+  takes the site from the host, never from a field, and uses
+  `honeypotTripped` and `allowPublicForm` from `src/features/leads/protect.ts`.
+- Dates and times on a site's pages and dashboard are shown in the site's
+  time zone (`site.timeZone`) with `src/features/time/zones.ts`. A
+  meeting's date and times are stored as typed, not as a moment.
+- Where an interview request came from travels as `/interview?from=...`.
+  `interviewSource` (`src/features/interview/rules.ts`) is the one place
+  that reads it; a new source is added there and looked up on the server.
+- "Meet the speaker" on a meeting page is fed by `loadMeetingSpeaker`
+  (`src/features/meetings/speaker.ts`), which speaker pages fill in.
 
 ### Decisions made by the owner
 
@@ -105,6 +131,8 @@ outline of every design file.
 | Event co-hosts | A chair from another group gets access to that one event only |
 | Footer and legal pages | Per site and editable: business name, address, Contact Us, Terms of Service, Privacy Policy |
 | Program PDFs | The super admin uploads the default per program; a chair can replace one for their own site |
+| New-person email | Sent from the platform's no-reply address to everyone ticked under "Email when someone new arrives". A group meeting page's own "Send requests to" decides which chairs get that page's requests |
+| Meeting pages over time | A draft is "not found" for visitors. A page whose date has passed stays up without its form |
 | Keep me signed in | Left off the sign-in screen: Clerk sets one session length for everyone |
 | Clerk | Make no changes in the owner's Clerk account until asked. Build against the existing sign-in layer; tests use `AUTH_PROVIDER=test` |
 

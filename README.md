@@ -16,8 +16,9 @@ The build brief holds the rules the screens cannot show.
 | 3 | Profile & integrations, Team & access, domain and email | Done. Own domains need the Cloudflare for SaaS set-up in [`worker/README.md`](worker/README.md) |
 | 4 | Front page: three templates, settings with draft, preview and publish, footer and legal pages | Done. The first site's articles need a real RSS feed address: its newsletter address is a web page, not a feed |
 | 5 | Chair page: a page on the chair's own site or a link to their Vistage page, one per chair | Done. Group cards and "See my next meeting" link once meeting pages (step 6) and the Trusted Advisors page (step 9) exist |
-| 6 | Group meeting pages, Guests & leads | Next |
-| 7 to 12 | Speakers through launch | To come |
+| 6 | Group meeting pages, Guests & leads and the CEO interview form | Done. "Meet the speaker" on a meeting page shows once speaker pages (step 7) attach a speaker |
+| 7 | Speaker pages | Next |
+| 8 to 12 | Events through launch | To come |
 
 Screens that are not built yet show a short "being built" notice. Their
 access rules are already enforced.
@@ -133,6 +134,58 @@ host" on meeting pages, events, speaker pages, landing pages, Trusted
 Advisors) use the same two. A group card's link, and "See my next meeting",
 show only once the page they lead to exists: `targets.ts` holds the two
 functions the meeting pages and Trusted Advisors steps fill in.
+
+## Group meeting pages
+
+A chair makes a page for each meeting on Dashboard, Group meeting pages
+(`src/features/meetings/`): the meeting type, the details, which sections
+show, who gets the requests and what guests are asked. Like the front
+page, a page is kept twice: the draft and the published copy. Save draft
+and Preview page change only the draft, shown at
+`/preview/<site>/meetings/<id>` behind sign-in; Publish page makes it what
+visitors see at `/meetings/<page name>`. A page that has never been
+published is "not found" for visitors. A page whose date has passed stays
+up without its form.
+
+The date always shows. The venue or Zoom link shows only while the chair
+has Location switched on. Meeting times are written in the site's time
+zone (`sites.time_zone`, set on the Group meeting pages screen), and
+`src/features/time/zones.ts` prints every date on these screens in it.
+
+Each program has one overview PDF: the super admin's default, or the
+site's own where the chair replaced it (`src/server/program-pdfs.ts`).
+
+## Guests & leads
+
+Everyone who asks for something lands on one board per site
+(`src/features/leads/`). `createLead` in `store.ts` is the one way a
+person arrives, whichever page they came from; `notifyNewLead` then
+emails the team. Speaker pages, events, Trusted Advisor introductions and
+landing pages use the same two.
+
+Each site has its own stages. One stage carries the "not a fit" flag, so
+it can be renamed freely: people placed in it leave the board after the
+site's number of days. Nothing runs in the background and nobody is
+deleted: who still shows is worked out when the board is read, and people
+who have left can be listed and brought back.
+
+Cards move by dragging, with a mouse or a finger, and with the "Move to"
+control on each card for the keyboard and screen readers.
+
+## Public forms
+
+The guest request form and the CEO interview form are open to anyone, so
+each is checked on the server, carries a hidden field that only a robot
+fills in, and is limited to five good requests per address in ten minutes
+(`src/features/leads/protect.ts`). There is no captcha. Both work with
+scripts switched off.
+
+"Book a CEO Interview" leads to `/interview`: a short form framed as an
+information exchange, whose goal is a 15-minute call. Sending it makes a
+lead, emails the team, and hands the visitor to the chair's booking link,
+with their name and email filled in when that link is a Calendly one.
+With Guests & leads switched off for a site there is no form: the button
+goes straight to the booking link, or shows the number to call.
 
 ## Publish on Replit
 

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
 import { memberCan } from "@/server/auth/permissions";
 import { recordAudit } from "@/server/audit";
 import { schema, siteDb, type SiteTx } from "@/server/db/client";
@@ -660,12 +660,4 @@ export async function setNotify(siteId: string, memberId: string, on: boolean, a
       tx,
     );
   });
-}
-
-/** How many people a stage holds, for a message. Used by tests and the stage editor. */
-export async function stageCounts(siteId: string): Promise<Map<string, number>> {
-  const rows = await siteDb(siteId, (tx) =>
-    tx.select({ stageId: schema.leads.stageId, people: sql<number>`count(*)::int` }).from(schema.leads).groupBy(schema.leads.stageId),
-  );
-  return new Map(rows.map((row) => [row.stageId, row.people]));
 }
