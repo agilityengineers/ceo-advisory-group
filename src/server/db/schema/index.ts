@@ -11,3 +11,4 @@ export * from "./speakers";
 export * from "./events";
 export * from "./advisors";
 export * from "./landing-pages";
+export * from "./outreach";

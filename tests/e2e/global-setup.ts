@@ -2,6 +2,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "../../playwright.config";
+import { STARTING_ADD_ONS } from "../../src/features/add-ons/catalogue.data";
 import { defaultSettings, FIRST_SITE_CHAIR, firstSiteSettings } from "../../src/features/front-page/settings";
 import { PROGRAMS } from "../../src/features/programs/programs.data";
 import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/rules";
@@ -62,7 +63,8 @@ export default async function globalSetup() {
         site_features, invitations, site_members, users, site_feed_cache, site_front_pages,
         groups, chair_pages, public_form_hits, lead_events, leads, lead_board_settings, lead_stages,
         meeting_pages, speaker_attachments, speakers, speaker_access_tries, speaker_list_settings,
-        event_signups, event_hosts, events, advisors, advisor_pages, landing_pages, landing_ai_keys, sites
+        event_signups, event_hosts, events, advisors, advisor_pages, landing_pages, landing_ai_keys,
+        add_on_asks, add_ons, outreach_messages, outreach_tokens, outreach_chairs, outreach_settings, platform_form_hits, sites
       restart identity cascade
     `);
     // The meeting types, exactly as the platform seeds them.
@@ -93,6 +95,13 @@ export default async function globalSetup() {
         ('cloudflare', 'Cloudflare', 'Connect Cloudflare', 'Integration. The chair can connect their own Cloudflare account so their domain records are added for them.', 'Adds the records your domain needs, so you do not have to.', 'Cloudflare API token', 'Create a token in your own Cloudflare account that covers your domain and paste it here.', 'available', false, 20),
         ('call_flow_tracker', 'Call Flow Tracker', 'Connect Call Flow Tracker', 'Add-on integration. The chair can connect a Call Flow Tracker account to their site.', 'Add-on. Tracks the phone calls your site brings in.', null, null, 'coming_soon', true, 30)
     `);
+    // The add-ons the platform starts with, exactly as it seeds them.
+    for (const addOn of STARTING_ADD_ONS) {
+      await pool.query(
+        `insert into add_ons (seed_key, name, description, link, picture_path, promoted, audience, sort) values ($1, $2, $3, $4, $5, true, 'joined', $6)`,
+        [addOn.seedKey, addOn.name, addOn.description, addOn.link, addOn.picturePath, addOn.sort],
+      );
+    }
     const site = async (slug: string, name: string) => {
       const created = await pool.query(`insert into sites (slug, name) values ($1, $2) returning id`, [slug, name]);
       const id = created.rows[0].id as string;

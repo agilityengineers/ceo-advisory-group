@@ -120,6 +120,20 @@
       "when": 1797019421291,
       "tag": "0016_step10_landing_pages_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797024792122,
+      "tag": "0017_step11_addons_outreach",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797024795362,
+      "tag": "0018_step11_addons_outreach_lock",
+      "breakpoints": true
     }
   ]
 }

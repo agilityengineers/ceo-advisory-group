@@ -5,13 +5,12 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { recordAudit } from "@/server/audit";
 import { assertSuperAdmin, NotAllowedError } from "@/server/auth/guards";
+import { ChairSiteError, createChairSite } from "@/server/chair-sites";
 import { platformDb, schema } from "@/server/db/client";
 import { FeatureSwitchError, setSiteFeature } from "@/server/features";
 import { saveLink, saveUpload, UploadError } from "@/server/files";
-import { createInvitation } from "@/server/invitations";
 import { sendEmail } from "@/server/services/email";
-import { checkSlug, slugProblemMessage } from "@/server/tenancy/slugs";
-import { forgetSiteCache, starterAddress } from "@/server/tenancy/sites";
+import { starterAddress } from "@/server/tenancy/sites";
 import type { SwitchResult } from "@/ui/Switch";
 
 /**
@@ -171,52 +170,15 @@ export async function createChairSiteAction(_prev: FormState, formData: FormData
     return { ok: false, errors };
   }
   const input = parsed.data;
-  const problem = checkSlug(input.slug);
-  if (problem) return { ok: false, errors: { slug: slugProblemMessage(problem) } };
-
-  const db = platformDb();
-  const taken = await db
-    .select({ id: schema.sites.id })
-    .from(schema.sites)
-    .where(eq(schema.sites.slug, input.slug))
-    .limit(1);
-  if (taken[0]) {
-    return { ok: false, errors: { slug: "Another site already uses that address. Choose another." } };
-  }
 
   try {
-    const { site, acceptUrl } = await db.transaction(async (tx) => {
-      const created = await tx
-        .insert(schema.sites)
-        .values({ slug: input.slug, name: input.siteName, createdByUserId: viewer.userId })
-        .returning();
-      const newSite = created[0];
-      await tx.insert(schema.siteEmailSettings).values({ siteId: newSite.id });
-      await tx.insert(schema.taVerifications).values({ siteId: newSite.id });
-      const invitation = await createInvitation(
-        {
-          siteId: newSite.id,
-          email: input.chairEmail,
-          name: input.chairName,
-          role: "chair",
-          invitedByUserId: viewer.userId,
-        },
-        tx,
-      );
-      await recordAudit(
-        {
-          siteId: newSite.id,
-          actorUserId: viewer.userId,
-          action: "site.created",
-          targetType: "site",
-          targetId: newSite.id,
-          metadata: { slug: newSite.slug, chairEmail: input.chairEmail },
-        },
-        tx,
-      );
-      return { site: newSite, acceptUrl: invitation.acceptUrl };
+    const { site, acceptUrl } = await createChairSite({
+      siteName: input.siteName,
+      slug: input.slug,
+      chairName: input.chairName,
+      chairEmail: input.chairEmail,
+      createdByUserId: viewer.userId,
     });
-    forgetSiteCache();
 
     const firstName = input.chairName.split(/\s+/)[0];
     const address = starterAddress(site.slug);
@@ -255,6 +217,7 @@ export async function createChairSiteAction(_prev: FormState, formData: FormData
       message: `${site.name} was created at ${address}. An invitation is on its way to ${input.chairEmail}.`,
     };
   } catch (error) {
+    if (error instanceof ChairSiteError && error.field) return { ok: false, errors: { [error.field]: error.message } };
     return { ok: false, message: friendly(error) };
   }
 }

@@ -32,7 +32,7 @@ export async function createInvitation(
     email: string;
     name?: string | null;
     role: SiteRole;
-    invitedByUserId: string;
+    invitedByUserId: string | null;
     meta?: Record<string, unknown>;
     /** Where someone who needs no new account signs in. A Trusted Advisor has their own sign-in. */
     signInPath?: string;

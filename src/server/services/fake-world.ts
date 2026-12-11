@@ -37,6 +37,9 @@ export type FakeSentEmail = {
   replyTo: string | null;
   to: string;
   subject: string;
+  /** The plain text, so a test can follow the links in it. */
+  text?: string;
+  headers?: Record<string, string>;
 };
 
 export type FakeAiAnswer = "fail" | "timeout" | "refuse" | "invalid" | { output: unknown };

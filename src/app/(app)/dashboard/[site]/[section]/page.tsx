@@ -9,9 +9,7 @@ import { PageHeader } from "@/ui/DashboardShell";
  * open it and whether its feature is on; the screen itself arrives in the
  * step named here.
  */
-const SCREENS: Record<string, { title: string; capability?: Capability; step: number }> = {
-  "add-ons": { title: "Add-ons", capability: "addons.view", step: 11 },
-};
+const SCREENS: Record<string, { title: string; capability?: Capability; step: number }> = {};
 
 export async function generateMetadata(props: { params: Promise<{ section: string }> }) {
   const { section } = await props.params;
