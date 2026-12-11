@@ -46,6 +46,7 @@ import { claimInvitations, type Viewer } from "@/server/auth/viewer";
 import { advisorDb, platformDb, schema, siteDb } from "@/server/db/client";
 import { getSiteFeatures, setSiteFeature } from "@/server/features";
 import { fakeWorld, resetFakeWorld } from "@/server/services/fake-world";
+import { hostingAddressSite, isAppPath } from "@/server/tenancy/host";
 import { findSiteBySlug, forgetSiteCache } from "@/server/tenancy/sites";
 import { buildNav } from "@/ui/nav";
 import { makeMember, makeSite, makeUser, resetDatabase, switchOn } from "./helpers";
@@ -166,6 +167,16 @@ describe("Trusted Advisors rules, on their own", () => {
     expect(advisorVisible({ pageMembersOnly: false, advisorMembersOnly: true, member: false })).toBe(false);
     expect(advisorVisible({ pageMembersOnly: true, advisorMembersOnly: false, member: false })).toBe(false);
     expect(advisorVisible({ pageMembersOnly: true, advisorMembersOnly: true, member: true })).toBe(true);
+  });
+
+  it("keeps the advisor's sign-in and screens on the app's own address, and the page on the site's", () => {
+    expect(isAppPath("/advisor")).toBe(true);
+    expect(isAppPath("/advisor/sign-in")).toBe(true);
+    expect(isAppPath("/advisor/mike/preview")).toBe(true);
+    expect(isAppPath("/trusted-advisors")).toBe(false);
+    expect(isAppPath("/advisors")).toBe(false);
+    expect(hostingAddressSite("my-app.replit.app", "/advisor/sign-in", "clarence", "example.com")).toBeNull();
+    expect(hostingAddressSite("my-app.replit.app", "/trusted-advisors", "clarence", "example.com")).toBe("clarence.example.com");
   });
 
   it("names the parts of a profile an advisor changed", () => {

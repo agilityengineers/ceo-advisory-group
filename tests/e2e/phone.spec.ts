@@ -662,3 +662,76 @@ test.describe("events at 390 pixels wide", () => {
     await expect(page.getByRole("status").filter({ hasText: "Cancelled." })).toBeVisible();
   });
 });
+
+/**
+ * Trusted Advisors at 390 pixels wide, on "mike": the public page and a
+ * profile fold to one column with nothing cut off, and the chair's
+ * screen, the advisor sign-in and the advisor's own dashboard fit a phone.
+ */
+test.describe("Trusted Advisors at 390 pixels wide", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the page and a profile fold to one column, and the introduction form can be sent", async ({ page }) => {
+    await page.setExtraHTTPHeaders({ "x-forwarded-for": "203.0.113.96" });
+    await page.goto(at("mike", "/trusted-advisors"));
+    await expect(page.getByRole("heading", { level: 1, name: "Trusted Advisors" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".ta h1, .ta h2, .ta h3, .ta p, .ta-btn, .ta-pill, .ta-brand, .ta-chip, .ta-card, .ta-group-card, .ta-form-card, .ta-input, .ta-foot");
+    // As drawn, the title is set smaller on a narrow screen, and the cards stack.
+    expect(await page.locator(".ta-h1").evaluate((element) => getComputedStyle(element).fontSize)).toBe("34px");
+    const lefts = await page.locator(".ta-card").evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().left)));
+    expect(new Set(lefts).size).toBe(1);
+    for (const control of await page.locator(".ta-btn, .ta-chip, .ta-input, .ta-head-link").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.getByLabel("Full name").fill("Penny Phone");
+    await page.getByLabel("Email", { exact: true }).fill("penny@phone.example");
+    await page.getByLabel("What do you need help with?").fill("An accountant for a small firm.");
+    await page.getByRole("button", { name: "Request an introduction" }).last().click();
+    await expect(page.getByRole("heading", { name: "Request received" })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+
+    for (const slug of ["ann-adams", "ben-brooks"]) {
+      await page.goto(at("mike", `/trusted-advisors/${slug}`));
+      await page.waitForLoadState("networkidle");
+      await expectNoSidewaysScroll(page);
+      await expectWithinScreen(page, ".ta h1, .ta h2, .ta h3, .ta p, .ta-btn, .ta-member-of, .ta-photo, .ta-referral, .ta-contact-row, .ta-form-card, .ta-input, .ta-foot");
+      const photo = await page.locator(".ta-photo").boundingBox();
+      const title = await page.locator(".ta-profile-h1").boundingBox();
+      expect(photo!.y, "the photo comes under the name").toBeGreaterThan(title!.y);
+    }
+  });
+
+  test("the chair's screen, an advisor open for editing, the advisor sign-in and the advisor's dashboard fit a phone", async ({ page, browser }) => {
+    await signIn(page, "mia@e2e.test");
+    await open(page, "/dashboard/mike/trusted-advisors");
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".page-head .btn, .dash-main .card, .dash-main .field:not(.t .field)");
+    // The advisors table scrolls inside its card.
+    expect(await page.locator(".as-table").evaluate((table) => table.parentElement!.scrollWidth > table.parentElement!.clientWidth)).toBe(true);
+    await page.getByRole("link", { name: "Edit Ann Adams" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Ann Adams" })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".page-head .btn, .dash-main .card, .dash-main .field:not(.t .field)");
+
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const advisor = await context.newPage();
+    await advisor.goto("/advisor/sign-in?site=mike");
+    await expect(advisor.getByRole("heading", { name: "Your Trusted Advisor profile" })).toBeVisible();
+    await expectNoSidewaysScroll(advisor);
+    await advisor.getByLabel("Email").fill("ann@e2e.test");
+    await advisor.getByRole("button", { name: "Sign in" }).click();
+    await advisor.waitForURL(/\/advisor\/mike$/);
+    await expect(advisor.getByRole("heading", { level: 1, name: "My profile" })).toBeVisible();
+    await expectNoSidewaysScroll(advisor);
+    await expectWithinScreen(advisor, ".page-head .btn, .dash-main .card, .dash-main .field, .ap-status");
+    // The advisor's own small navigation folds behind Menu.
+    const nav = advisor.getByRole("navigation", { name: "Your profile" });
+    await expect(nav).toBeHidden();
+    await advisor.getByRole("button", { name: "Menu" }).click();
+    await expect(nav.getByRole("link", { name: "My profile" })).toBeVisible();
+    await expect(nav.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await context.close();
+  });
+});
