@@ -19,7 +19,8 @@ The build brief holds the rules the screens cannot show.
 | 6 | Group meeting pages, Guests & leads and the CEO interview form | Done |
 | 7 | Speaker pages, the Speakers page, and the speaker's own page | Done |
 | 8 | Events: event pages with sign-up, seats and a waitlist, partners, and co-hosts from other groups | Done |
-| 9 to 12 | Trusted Advisors through launch | To come |
+| 9 | Trusted Advisors: the page, each advisor's profile, introductions, and the advisor's own sign-in and screen | Done |
+| 10 to 12 | Landing pages through launch | To come |
 
 Screens that are not built yet show a short "being built" notice. Their
 access rules are already enforced.
@@ -232,6 +233,50 @@ name, its published speaker pages) come from database functions that
 return only those. Only the host site's chair or co-chair can invite or
 remove a co-host; a co-host can leave.
 
+## Trusted Advisors
+
+Only a chair whose Trusted Advisor group the super admin has verified has
+this page (`src/features/advisors/`). Until then Dashboard, Trusted
+Advisors shows "Ask to be verified": it records the group's name in
+`ta_verifications` and emails the `SUPER_ADMIN_EMAILS` addresses. Once
+verified, the super admin switches the page on from All chair sites.
+
+The page is `/trusted-advisors` on the site's address, and each advisor's
+profile `/trusted-advisors/<page name>`. Like the front page, the page's
+settings (Page content, Who can see the page, Introduction requests,
+Brands on the page, the disclaimer) save into a draft as they are used;
+Preview page shows it at `/preview/<site>/trusted-advisors`, and Publish
+makes it what visitors see. The advisors themselves are live: the chair's
+two controls in Your advisors (contact details Shown or Private, Who can
+see) and the two rules in What an advisor can do act at once.
+
+An advisor is invited by email (`createInvitation`, role `advisor`), and
+their profile exists from that moment, so the chair can edit it before
+they sign in. They sign in at `/advisor/sign-in` on the app's own address
+and work at `/advisor/<site>`, never in the chair's dashboard: an
+advisor's membership is not one of the site's team (`makeSiteContext`
+leaves it out), and their way into the database (`advisorDb`, role
+`app_advisor`) shows only their own row and the files they uploaded. The
+few facts their screen needs come from two database functions. With
+"Review changes before they go live" on, what they save waits in
+`advisors.pending` until the chair approves or discards it; with it off,
+it is live at once. The chair can edit any advisor's page in full, live
+at once. Removing an advisor deletes their profile and ends their sign-in.
+
+Contact details show by default. Private details are never sent to a
+visitor: `publicContact` replaces them, on the server, with fixed
+placeholder text. A members-only page or advisor needs the private link
+(`?key=`); without it the list shows its notice and the profile is "not
+found". Articles and files are reached only through
+`/trusted-advisors/<page name>/resources/<id>`, which checks the same
+rules each time.
+
+"Request an introduction" puts the person on the board (`createLead`,
+kind Introduction). Where it goes is the chair's choice: the advisor gets
+their own email in the chair's name (`sendSiteEmail`), and the chair's
+team is told with `notifyNewLead`. A request with no advisor chosen goes
+to the chair whatever the setting.
+
 ## Guests & leads
 
 Everyone who asks for something lands on one board per site
@@ -251,8 +296,9 @@ control on each card for the keyboard and screen readers.
 
 ## Public forms
 
-The guest request form, the CEO interview form and the form on a speaker
-page are open to anyone, so each is checked on the server, carries a
+The guest request form, the CEO interview form, the form on a speaker
+page, the event sign-up and "Request an introduction" on the Trusted
+Advisors page are open to anyone, so each is checked on the server, carries a
 hidden field that only a robot fills in, and is limited to five good
 requests per address in ten minutes (`src/features/leads/protect.ts`).
 There is no captcha. All work with scripts switched off.

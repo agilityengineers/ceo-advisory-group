@@ -68,6 +68,8 @@ export async function inviteAdvisor(input: {
         invitedByUserId: actor.userId,
         meta: { profession },
         signInPath: `/advisor/sign-in?site=${encodeURIComponent(site.slug)}`,
+        // A path, not a query: Clerk adds its own query to this address.
+        acceptPath: `/advisor/accept-invitation/${site.slug}`,
       },
       tx,
     );

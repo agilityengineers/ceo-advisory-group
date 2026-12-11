@@ -279,13 +279,14 @@ export function AdvisorsScreen(props: {
             </thead>
             <tbody>
               {setup.advisors.map((advisor) => (
-                <AdvisorRow key={advisor.id} slug={slug} advisor={advisor} onNote={(notice) => note(`row-${advisor.id}`, notice)} />
+                <AdvisorRow key={advisor.id} slug={slug} advisor={advisor} onNote={(notice) => note("table", notice)} />
               ))}
             </tbody>
           </table>
         </div>
       )}
-      {setup.advisors.map((advisor) => (notes[`row-${advisor.id}`] ? <Note key={advisor.id} notice={notes[`row-${advisor.id}`]} /> : null))}
+      {/* Kept outside the table: a removed advisor's row is gone, its message is not. */}
+      <Note notice={notes.table ?? null} />
     </section>
   );
 

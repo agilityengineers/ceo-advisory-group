@@ -89,7 +89,7 @@ export function AdvisorProfilePage(props: {
       <section className="ta-band">
         <div className="ta-tint" />
         <div className="ta-wrap ta-rel">
-          <AdvisorsHeader view={view} page={page} pageHref={listHref} introHref={introOn || direct ? "#contact" : null} />
+          <AdvisorsHeader view={view} page={page} pageHref={listHref} introHref={introOn ? "#contact" : null} />
           <div className="ta-g2 ta-profile-grid">
             <div className="ta-min">
               <a className="ta-all" href={listHref}>
