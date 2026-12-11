@@ -95,11 +95,15 @@ export function scheduleDays(doc: EventDoc, context: PageContext): ScheduleDay[]
   const days = dayCount(doc);
   const out: ScheduleDay[] = [];
   for (let n = 1; n <= days; n += 1) {
+    let last = "";
     const sessions = doc.sessions
-      .map((session, index) => ({ session, index }))
-      .filter(({ session }) => Math.min(session.day, days) === n)
-      // A session with no time keeps its place among the others.
-      .sort((a, b) => (a.session.time && b.session.time ? a.session.time.localeCompare(b.session.time) || a.index - b.index : a.index - b.index));
+      .filter((session) => Math.min(session.day, days) === n)
+      // A session with no time stays just after the one listed before it.
+      .map((session, index) => {
+        if (session.time) last = session.time;
+        return { session, index, at: session.time || last };
+      })
+      .sort((a, b) => a.at.localeCompare(b.at) || a.index - b.index);
     if (sessions.length === 0) continue;
     out.push({
       n,

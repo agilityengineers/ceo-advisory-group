@@ -460,9 +460,8 @@ export function EventScreen(props: Props) {
                     {doc.sessions.map((session) => (
                       <tr key={session.id}>
                         <th scope="row">
-                          <button type="button" className="es-row-title" onClick={() => setEditingSession(session)}>
+                          <button type="button" className="es-row-title" aria-label={`Edit ${session.title}`} onClick={() => setEditingSession(session)}>
                             {session.title}
-                            <span className="sr-only">, edit</span>
                           </button>
                         </th>
                         <td>
@@ -553,9 +552,8 @@ export function EventScreen(props: Props) {
                         <tr key={partner.id}>
                           <th scope="row">
                             <div>
-                              <button type="button" className="es-row-title" onClick={() => setEditingPartner(partner)}>
+                              <button type="button" className="es-row-title" aria-label={`Edit ${partner.name}`} onClick={() => setEditingPartner(partner)}>
                                 {partner.name}
-                                <span className="sr-only">, edit</span>
                               </button>
                               <div className="es-partner-site">{partner.website || "No website yet"}</div>
                               {errors[`partners.${index}.website`] ? <p className="form-error">{errors[`partners.${index}.website`]}</p> : null}

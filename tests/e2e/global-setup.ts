@@ -29,8 +29,8 @@ import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/r
  *             and assistant jill (given Events); Events switched on, Event
  *             partners off; a Modern front page and one published speaker
  *             page; the site the Events tests change
- *   kilo      chair kim, with a chair page of her own; Events switched on;
- *             the chair from another group who co-hosts juliet's event
+ *   kilo      chair kim, with a Vistage page; Events switched on; the chair
+ *             from another group who co-hosts juliet's event
  *   owner     the super admin, with no site of their own
  *
  * lou@e2e.test belongs to no site: a chair invited to co-host who has no
