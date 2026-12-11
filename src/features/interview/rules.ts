@@ -21,25 +21,39 @@ export const INTERVIEW = {
 /**
  * Where the visitor came from, carried by the `from` value on the link
  * that brought them: `/interview?from=chair`. Anything unknown counts as
- * the front page. A later step adds its own value here (landing pages
- * give "Landing page · <industry>"), looked up on the server rather than
- * taken from the address.
+ * the front page. Names are looked up on the server, never taken from
+ * the address.
  *
  * A speaker page sends `from=speaker-<page name>`; the speaker's name is
  * looked up on the server from that page name (`speakerSlug`). The site's
  * Speakers page sends `from=speakers`.
+ *
+ * A landing page sends `from=landing-<page name>`; the page's industry is
+ * looked up on the server (`landingSlug`), for "Landing page · <industry>",
+ * and the request counts as one of the page's interview clicks.
  */
-export function interviewSource(from: string | null | undefined): { from: string; source: Source; detail?: string; speakerSlug?: string } {
+export function interviewSource(from: string | null | undefined): {
+  from: string;
+  source: Source;
+  detail?: string;
+  speakerSlug?: string;
+  landingSlug?: string;
+} {
   if (from === "chair") return { from, source: "chair" };
   if (from === "meeting") return { from, source: "meeting" };
   if (from === "speakers") return { from, source: "speaker" };
   const speaker = /^speaker-([a-z0-9]([a-z0-9-]{0,58}[a-z0-9])?)$/.exec(from ?? "");
   if (speaker) return { from: speaker[0], source: "speaker", speakerSlug: speaker[1] };
+  const landing = /^landing-([a-z0-9]([a-z0-9-]{0,58}[a-z0-9])?)$/.exec(from ?? "");
+  if (landing) return { from: landing[0], source: "landing", landingSlug: landing[1] };
   return { from: "front", source: "front" };
 }
 
 /** The address of the interview form, saying where the link was. */
-export function interviewPath(base: string, from: "front" | "chair" | "meeting" | "speakers" | `speaker-${string}`): string {
+export function interviewPath(
+  base: string,
+  from: "front" | "chair" | "meeting" | "speakers" | `speaker-${string}` | `landing-${string}`,
+): string {
   return from === "front" ? base : `${base}?from=${from}`;
 }
 

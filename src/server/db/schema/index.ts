@@ -10,3 +10,4 @@ export * from "./leads";
 export * from "./speakers";
 export * from "./events";
 export * from "./advisors";
+export * from "./landing-pages";
