@@ -11,7 +11,7 @@ export async function resetDatabase() {
       site_features, invitations, site_members, users, site_feed_cache, site_front_pages,
       groups, chair_pages, public_form_hits, lead_events, leads, lead_board_settings, lead_stages,
       meeting_pages, speaker_attachments, speakers, speaker_access_tries, speaker_list_settings,
-      event_signups, event_hosts, events, sites
+      event_signups, event_hosts, events, advisors, advisor_pages, sites
     restart identity cascade
   `);
 }

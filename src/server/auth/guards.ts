@@ -65,7 +65,9 @@ export async function assertSuperAdmin(): Promise<Viewer> {
  * there. Kept apart from the database so the rules can be tested directly.
  */
 export function makeSiteContext(viewer: Viewer, site: SiteRecord, features: SiteFeatures): SiteContext | null {
-  const membership = viewer.memberships.find((m) => m.siteId === site.id);
+  // A Trusted Advisor is not one of the site's team: their own door is
+  // advisor-access.ts, and no dashboard address of the site opens to them.
+  const membership = viewer.memberships.find((m) => m.siteId === site.id && m.role !== "advisor");
   if (!membership && !viewer.isSuperAdmin) return null;
   if (site.status !== "active" && !viewer.isSuperAdmin) return null;
 
@@ -96,7 +98,7 @@ async function buildSiteContext(viewer: Viewer, siteSlug: string): Promise<SiteC
   const site = await findSiteBySlug(siteSlug);
   if (!site) return null;
   // Checked before the features are read, so a stranger costs one query.
-  if (!viewer.isSuperAdmin && !viewer.memberships.some((m) => m.siteId === site.id)) return null;
+  if (!viewer.isSuperAdmin && !viewer.memberships.some((m) => m.siteId === site.id && m.role !== "advisor")) return null;
   return makeSiteContext(viewer, site, await getSiteFeatures(site.id));
 }
 
@@ -119,5 +121,18 @@ export async function assertSiteAccess(siteSlug: string, capability: Capability)
   if (!viewer) throw new NotAllowedError("Sign in to continue.");
   const context = await buildSiteContext(viewer, siteSlug);
   if (!context || !context.can(capability)) throw new NotAllowedError();
+  return context;
+}
+
+/**
+ * For the few actions that work before a feature is on, such as asking
+ * for the Trusted Advisors page: the viewer must belong to the site, and
+ * the action checks what they hold itself.
+ */
+export async function assertSiteContext(siteSlug: string): Promise<SiteContext> {
+  const viewer = await getViewer();
+  if (!viewer) throw new NotAllowedError("Sign in to continue.");
+  const context = await buildSiteContext(viewer, siteSlug);
+  if (!context) throw new NotAllowedError();
   return context;
 }
