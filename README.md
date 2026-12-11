@@ -19,7 +19,9 @@ The build brief holds the rules the screens cannot show.
 | 6 | Group meeting pages, Guests & leads and the CEO interview form | Done |
 | 7 | Speaker pages, the Speakers page, and the speaker's own page | Done |
 | 8 | Events: event pages with sign-up, seats and a waitlist, partners, and co-hosts from other groups | Done |
-| 9 to 12 | Trusted Advisors through launch | To come |
+| 9 | Trusted Advisors: the page, each advisor's profile, introductions, and the advisor's own sign-in and screen | Done |
+| 10 | AI landing pages: a page for one industry in the chair's area, drafted with the chair's own AI key | Done. Tested with stand-ins only: the first real draft needs a chair's own Anthropic or OpenAI key |
+| 11 to 12 | Add-ons through launch | To come |
 
 Screens that are not built yet show a short "being built" notice. Their
 access rules are already enforced.
@@ -232,6 +234,94 @@ name, its published speaker pages) come from database functions that
 return only those. Only the host site's chair or co-chair can invite or
 remove a co-host; a co-host can leave.
 
+## Trusted Advisors
+
+Only a chair whose Trusted Advisor group the super admin has verified has
+this page (`src/features/advisors/`). Until then Dashboard, Trusted
+Advisors shows "Ask to be verified": it records the group's name in
+`ta_verifications` and emails the `SUPER_ADMIN_EMAILS` addresses. Once
+verified, the super admin switches the page on from All chair sites.
+
+The page is `/trusted-advisors` on the site's address, and each advisor's
+profile `/trusted-advisors/<page name>`. Like the front page, the page's
+settings (Page content, Who can see the page, Introduction requests,
+Brands on the page, the disclaimer) save into a draft as they are used;
+Preview page shows it at `/preview/<site>/trusted-advisors`, and Publish
+makes it what visitors see. The advisors themselves are live: the chair's
+two controls in Your advisors (contact details Shown or Private, Who can
+see) and the two rules in What an advisor can do act at once.
+
+An advisor is invited by email (`createInvitation`, role `advisor`), and
+their profile exists from that moment, so the chair can edit it before
+they sign in. They sign in at `/advisor/sign-in` on the app's own address
+and work at `/advisor/<site>`, never in the chair's dashboard: an
+advisor's membership is not one of the site's team (`makeSiteContext`
+leaves it out), and their way into the database (`advisorDb`, role
+`app_advisor`) shows only their own row and the files they uploaded. The
+few facts their screen needs come from two database functions. With
+"Review changes before they go live" on, what they save waits in
+`advisors.pending` until the chair approves or discards it; with it off,
+it is live at once. The chair can edit any advisor's page in full, live
+at once. Removing an advisor deletes their profile and ends their sign-in.
+
+Contact details show by default. Private details are never sent to a
+visitor: `publicContact` replaces them, on the server, with fixed
+placeholder text. A members-only page or advisor needs the private link
+(`?key=`); without it the list shows its notice and the profile is "not
+found". Articles and files are reached only through
+`/trusted-advisors/<page name>/resources/<id>`, which checks the same
+rules each time.
+
+"Request an introduction" puts the person on the board (`createLead`,
+kind Introduction). Where it goes is the chair's choice: the advisor gets
+their own email in the chair's name (`sendSiteEmail`), and the chair's
+team is told with `notifyNewLead`. A request with no advisor chosen goes
+to the chair whatever the setting.
+
+## AI landing pages
+
+A chair makes a page for one industry in their area on Dashboard, Landing
+pages (`src/features/landing-pages/`), and sends it to prospects. The
+page lives at `/for/<page name>` on the site's address.
+
+Pages are drafted with the chair's own AI account: Claude (Anthropic) or
+ChatGPT (OpenAI). Each key is tested against its service before it is
+saved, stored encrypted for that site only (`landing_ai_keys`), and never
+shown again, not even its last four characters: the screen says
+Connected or Not connected. Only a chair, a co-chair or the super admin
+can connect or remove a key; an assistant given the screen can generate
+drafts with it but cannot see or change it. Every connect and remove is
+in the audit log. Until a key is connected, the generate form is greyed
+out. The services sit behind one interface with stand-ins
+(`src/server/services/ai-writers.ts`); with `SERVICES_MODE=fake`, and in
+every test, no AI service is called.
+
+The AI writes only the parts in `LandingCopy` (`rules.ts`): the
+headline and introduction, who the page is for and the area's name, the
+industry challenges, the questions and answers, the towns, the sentence
+about the area, and the page title and description. It is asked for a
+fixed JSON shape, and what comes back is checked by `checkAiCopy`:
+markup taken out, plain text only, no links, every length and count
+held. A draft that fails is asked for once more, then refused; nothing
+is saved. Everything else on the page comes from the site: the program
+facts, Explore link and PDF, the chairs (printed with `ChairNameLink`),
+the front page's member videos, the meeting card and the buttons.
+
+"Generate draft" saves a draft. Like a meeting page, a page is kept
+twice: the review screen's Save draft and Preview page
+(`/preview/<site>/landing-pages/<id>`) change only the draft, and
+Publish page makes it what visitors see. A draft is "not found".
+
+The meeting card shows, as the chair chose, the next published meeting
+of the page's group type, one meeting chosen by name, or none (then the
+card says "Start with a CEO interview"). A meeting that has taken place
+drops off when the page is read. Every "Book a CEO Interview" button
+leads to `/interview?from=landing-<page name>`: the lead's source reads
+"Landing page · <industry>", and the request counts as one of the page's
+interview clicks. A visit is counted each time a person reads the
+published page; nothing is stored about the visitor, there are no
+cookies, and programs that read pages (by their user agent) are left out.
+
 ## Guests & leads
 
 Everyone who asks for something lands on one board per site
@@ -251,8 +341,9 @@ control on each card for the keyboard and screen readers.
 
 ## Public forms
 
-The guest request form, the CEO interview form and the form on a speaker
-page are open to anyone, so each is checked on the server, carries a
+The guest request form, the CEO interview form, the form on a speaker
+page, the event sign-up and "Request an introduction" on the Trusted
+Advisors page are open to anyone, so each is checked on the server, carries a
 hidden field that only a robot fills in, and is limited to five good
 requests per address in ten minutes (`src/features/leads/protect.ts`).
 There is no captcha. All work with scripts switched off.
@@ -263,8 +354,9 @@ lead, emails the team, and hands the visitor to the chair's booking link,
 with their name and email filled in when that link is a Calendly one.
 With Guests & leads switched off for a site there is no form: the button
 goes straight to the booking link, or shows the number to call. The link
-says where it was (`/interview?from=speaker-<page name>`), and
-`interviewSource` looks the speaker's name up on the server.
+says where it was (`/interview?from=speaker-<page name>`,
+`/interview?from=landing-<page name>`), and `interviewSource` looks the
+speaker's name, or the landing page's industry, up on the server.
 
 ## Publish on Replit
 
@@ -314,3 +406,4 @@ to. Open it on any hostname that points at the app.
 | Domains and DNS | Cloudflare, with a Worker in front of the app |
 | Database | PostgreSQL (Replit's built-in database) |
 | Files | Any S3-compatible store: AWS S3 or Cloudflare R2 |
+| AI landing pages | The chair's own Anthropic or OpenAI key, per site |

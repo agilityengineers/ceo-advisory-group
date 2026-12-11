@@ -1,0 +1,502 @@
+/*
+ * Dashboard, Trusted Advisors, and an advisor's own profile screen.
+ * Ported from AdvisorsSetup.dc.html and AdvisorDashboard.dc.html. The
+ * shared parts (card, btn, sw, field, t, h2, help, lbl, the switch rows)
+ * come from dashboard.css and speaker-setup.css.
+ */
+
+.as-head-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.page-lead.as-lead {
+  margin-top: 8px;
+}
+.as-publish-state {
+  margin-top: 10px;
+}
+
+/* "Your Trusted Advisor group is verified." */
+.as-ok {
+  display: flex;
+  margin-top: 18px;
+  gap: 12px;
+  align-items: center;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--ok-bg);
+  color: var(--ok-fg);
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+.as-ok-icon {
+  display: flex;
+  flex: 0 0 auto;
+}
+
+/* Locked until the super admin verifies the group. */
+.card.as-lock {
+  margin-top: 18px;
+  max-width: 760px;
+}
+.as-lock-top {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.as-lock-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+}
+.help.as-lock-help {
+  font-size: 14px;
+}
+.as-lock-row {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+.as-lock-field {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.as-closed {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.as-cols {
+  margin-top: 22px;
+}
+
+/* Your advisors */
+.as-table {
+  min-width: 700px;
+}
+.as-col-name {
+  width: 30%;
+}
+.as-col-contact {
+  width: 24%;
+}
+.as-col-who {
+  width: 18%;
+}
+.as-col-status {
+  width: 16%;
+}
+.t thead th.as-col-edit {
+  width: 12%;
+  text-align: right;
+}
+.as-row-line {
+  font-size: 13px;
+  color: var(--body);
+}
+.as-contact {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.as-contact-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.field.as-who {
+  padding: 6px 8px;
+}
+.as-pill-review {
+  background: #e1eef6;
+  color: #0a4f78;
+}
+.as-edit {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+/* Invite a Trusted Advisor */
+.as-invite {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+.as-invite-name {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.as-invite-email {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.as-invite-field {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+/* Page content */
+.as-fields {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.as-fields > div {
+  min-width: 0;
+}
+.as-f-group {
+  flex: 1 1 240px;
+}
+.as-f-head {
+  flex: 1 1 320px;
+}
+.as-f-wide {
+  flex: 1 1 100%;
+}
+.field.as-area {
+  resize: vertical;
+}
+.as-rows {
+  margin-top: 8px;
+}
+
+/* Who can see the page */
+.as-copy {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+}
+.as-copy-field {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.as-copied {
+  flex-basis: 100%;
+  margin: 0;
+}
+.help.as-members-note {
+  margin-top: 10px;
+}
+
+/* What an advisor can do */
+.as-can {
+  margin: 10px 0 0;
+  padding: 0 0 0 18px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--body);
+}
+.help.as-can-help {
+  margin-top: 8px;
+}
+
+.as-route {
+  margin-top: 12px;
+}
+.as-address {
+  margin-top: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- an advisor's profile: the advisor's screen and the chair's ---------- */
+
+.ap-status {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #e1eef6;
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 600;
+  color: #0a4f78;
+}
+.ap-fields {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.ap-fields > div {
+  min-width: 0;
+}
+.ap-f-240 {
+  flex: 1 1 240px;
+}
+.ap-f-200 {
+  flex: 1 1 200px;
+}
+.ap-f-320 {
+  flex: 1 1 320px;
+}
+.ap-f-wide {
+  flex: 1 1 100%;
+}
+.ap-photo-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.ap-photo {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid var(--line);
+  flex: 0 0 auto;
+}
+.ap-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ap-photo-empty {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: #e6edf2;
+  color: var(--mute);
+  font-size: 11px;
+  font-weight: 600;
+}
+.ap-photo-help {
+  font-size: 13px;
+  color: var(--mute);
+}
+.ap-services {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ap-service {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.ap-service .field {
+  flex: 1 1 auto;
+}
+.ap-switch {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 8px 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f7fafc;
+}
+.ap-switch-locked {
+  opacity: 0.45;
+}
+.ap-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.ap-section-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ap-resources {
+  min-width: 480px;
+}
+.ap-res-title {
+  width: 62%;
+}
+.ap-res-type {
+  width: 22%;
+}
+.t thead th.ap-res-edit {
+  width: 16%;
+  text-align: right;
+}
+.ap-cell {
+  font-size: 13px;
+  color: var(--body);
+}
+
+/* Your page */
+.ap-page-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ap-page-address {
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.ap-page-copy {
+  margin-top: 12px;
+}
+
+/* What a visitor sees */
+.ap-sees {
+  margin-top: 10px;
+  padding: 6px 14px 10px;
+  border: 1px dashed #b9c8d3;
+  border-radius: 12px;
+  background: #fff;
+}
+.ap-sees-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.ap-sees-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: #eaf3f9;
+  color: var(--link);
+}
+.ap-sees-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mute);
+}
+.ap-sees-value {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.ap-sees-hidden {
+  letter-spacing: 1px;
+  filter: blur(3px);
+  user-select: none;
+}
+.ap-sees-note {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--body);
+}
+
+/* Your group */
+.ap-group {
+  margin-top: 12px;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ap-group-logo {
+  flex: 0 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 6px 10px;
+}
+.ap-group-logo img {
+  display: block;
+  width: 96px;
+  height: auto;
+}
+.ap-group-text {
+  flex: 1 1 200px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--body);
+}
+
+/* The chair's review of an advisor's changes. */
+.ap-review {
+  margin-top: 16px;
+}
+.ap-review ul {
+  margin: 8px 0 0;
+  padding: 0 0 0 18px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--body);
+}
+.ap-review-actions {
+  margin-top: 12px;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ap-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.help.ap-locked-help {
+  margin-top: 10px;
+}
+
+/* Sign out, drawn as the last link of an advisor's navigation. */
+.ap-signout-form {
+  display: contents;
+}
+.dash .nav .ap-signout {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: #d7e3eb;
+  text-align: left;
+  cursor: pointer;
+}
+.dash .nav .ap-signout:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+.ap-group-text strong {
+  color: var(--ink);
+}
+/* Edit is a link here, drawn as the grey icon button. */
+.dash .as-edit a.iconbtn {
+  color: var(--mute);
+}
+.dash .as-edit a.iconbtn:hover {
+  color: var(--ink);
+}

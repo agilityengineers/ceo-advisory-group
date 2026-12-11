@@ -56,6 +56,13 @@ const schema = z.object({
    */
   SERVICES_MODE: z.enum(["live", "fake"]).default("live"),
 
+  /**
+   * The models AI landing pages are drafted with, on the chair's own key.
+   * Unset means the current default in src/server/services/ai-writers.ts.
+   */
+  AI_ANTHROPIC_MODEL: z.string().optional(),
+  AI_OPENAI_MODEL: z.string().optional(),
+
   /** S3-compatible storage: AWS S3 or Cloudflare R2. Unset means local disk. */
   STORAGE_BUCKET: z.string().optional(),
   STORAGE_REGION: z.string().default("auto"),

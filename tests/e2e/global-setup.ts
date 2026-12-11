@@ -31,6 +31,18 @@ import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/r
  *             page; the site the Events tests change
  *   kilo      chair kim, with a Vistage page; Events switched on; the chair
  *             from another group who co-hosts juliet's event
+ *   lima      chair lee; has not asked for Trusted Advisor verification
+ *   mike      chair mia (already signed up, with a chair page and a
+ *             Trusted Advisor group card); Trusted Advisors verified, on and
+ *             published, with advisors ann (contact shown), ben (contact
+ *             private) and cal (members only), all invited
+ *   november  chair nina (already signed up, with a city and a LinkedIn
+ *             link), assistant nora (given Landing pages) and assistant ned
+ *             (the usual two screens); AI landing pages switched on, no key
+ *             yet; a Modern front page and one published Chief Executive
+ *             meeting coming up; the site the Landing pages tests change
+ *   oscar     chair oli; AI landing pages switched on, no key yet; the site
+ *             the phone tests of Landing pages change
  *   owner     the super admin, with no site of their own
  *
  * lou@e2e.test belongs to no site: a chair invited to co-host who has no
@@ -50,7 +62,7 @@ export default async function globalSetup() {
         site_features, invitations, site_members, users, site_feed_cache, site_front_pages,
         groups, chair_pages, public_form_hits, lead_events, leads, lead_board_settings, lead_stages,
         meeting_pages, speaker_attachments, speakers, speaker_access_tries, speaker_list_settings,
-        event_signups, event_hosts, events, sites
+        event_signups, event_hosts, events, advisors, advisor_pages, landing_pages, landing_ai_keys, sites
       restart identity cascade
     `);
     // The meeting types, exactly as the platform seeds them.
@@ -300,6 +312,158 @@ export default async function globalSetup() {
       vistageUrl: "https://www.vistage.com/chairs/kim.chair",
     });
     await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, 'events', true)`, [kilo]);
+
+    // Trusted Advisors. lima has not asked to be verified; mike is verified,
+    // switched on and published, with three advisors waiting to sign in.
+    const lima = await site("lima", "Lima CEO Group");
+    await frontPage(lima, { ...defaultSettings(), template: "modern" });
+    await inviteChair(lima, "lee@e2e.test", "chair", "Lee Chair", {
+      firstName: "Lee",
+      lastName: "Chair",
+      title: "Vistage Chair",
+      phone: "(555) 013-1000",
+      shortBio: "Lee chairs a group of chief executives.",
+    });
+
+    const mike = await site("mike", "Mike CEO Group");
+    await frontPage(mike, { ...defaultSettings(), template: "modern" });
+    const mia = (await pool.query(`insert into users (email, first_name, last_name) values ('mia@e2e.test', 'Mia', 'Chair') returning id`)).rows[0].id as string;
+    const miaMember = (await pool.query(`insert into site_members (site_id, user_id, role) values ($1, $2, 'chair') returning id`, [mike, mia])).rows[0].id as string;
+    await pool.query(
+      `insert into chair_profiles (site_id, member_id, first_name, last_name, title, phone, short_bio, city_state) values ($1, $2, 'Mia', 'Chair', 'Vistage Chair', '(555) 014-1000', 'Mia chairs two groups.', 'Atlanta, Georgia')`,
+      [mike, miaMember],
+    );
+    await pool.query(`insert into chair_pages (site_id, member_id, mode, slug, tagline) values ($1, $2, 'own', 'mia-chair', 'Chair of two groups')`, [mike, miaMember]);
+    await pool.query(
+      `insert into groups (site_id, member_id, name, program_id, description, links_to, sort) values ($1, $2, 'Mike Advisors', 'ta', 'Professional service leaders.', 'advisors', 0)`,
+      [mike, miaMember],
+    );
+    await pool.query(`update ta_verifications set status = 'verified', group_name = 'Mike Trusted Advisors', requested_at = now(), verified_at = now(), how_verified = 'Confirmed with Vistage' where site_id = $1`, [mike]);
+    await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, 'trusted_advisors', true)`, [mike]);
+    const taPage = {
+      groupName: "Mike Trusted Advisors",
+      headline: "",
+      intro: "",
+      professions: ["Accounting and tax", "Business law", "Banking and lending", "HR and benefits", "Marketing", "Insurance and risk"],
+      sections: { why: true, filter: true, intro: true },
+      membersOnly: false,
+      introTo: "both",
+      brands: { vistage: true, own: true },
+      disclaimer: "Trusted Advisors are independent professionals and are responsible for their own services.",
+    };
+    await pool.query(`insert into advisor_pages (site_id, draft, published, published_at, members_key) values ($1, $2, $2, now(), 'mike-members-key-000000000000000001')`, [mike, JSON.stringify(taPage)]);
+    const advisor = async (input: { email: string; slug: string; name: string; profession: string; contactShown: boolean; membersOnly: boolean; sort: number; profile: object }) => {
+      const invitation = (
+        await pool.query(`insert into invitations (site_id, email, role, name, meta) values ($1, $2, 'advisor', $3, $4) returning id`, [
+          mike,
+          input.email,
+          input.name,
+          JSON.stringify({ profession: input.profession }),
+        ])
+      ).rows[0].id as string;
+      await pool.query(
+        `insert into advisors (site_id, slug, email, invitation_id, profile, contact_shown, members_only, sort) values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [mike, input.slug, input.email, invitation, JSON.stringify({ name: input.name, profession: input.profession, ...input.profile }), input.contactShown, input.membersOnly, input.sort],
+      );
+    };
+    await advisor({
+      email: "ann@e2e.test",
+      slug: "ann-adams",
+      name: "Ann Adams",
+      profession: "Accounting and tax",
+      contactShown: true,
+      membersOnly: false,
+      sort: 1,
+      profile: {
+        title: "Partner",
+        firm: "Adams CPA",
+        line: "Helps owners keep more of what they earn.",
+        about: "Ann has advised family-owned companies on tax for twenty years.",
+        services: ["Tax planning", "Audits", "Succession planning"],
+        referral: { kind: "Family-owned companies", size: "$5M to $50M in revenue", situation: "Planning a sale or a handover" },
+        contact: { email: "ann@adamscpa.example", phone: "(404) 555-0110", booking: "https://cal.example/ann-adams", website: "https://adamscpa.example/", linkedin: "https://www.linkedin.com/in/ann-adams-example" },
+        resources: [{ id: "annlink01", title: "Year-end tax checklist", type: "article", url: "https://adamscpa.example/checklist" }],
+        quote: { text: "Ann found savings our old firm missed for years.", by: "Sam Lee, CEO, Lee Logistics" },
+      },
+    });
+    await advisor({
+      email: "ben@e2e.test",
+      slug: "ben-brooks",
+      name: "Ben Brooks",
+      profession: "Business law",
+      contactShown: false,
+      membersOnly: false,
+      sort: 2,
+      profile: {
+        title: "Founding partner",
+        firm: "Brooks Law",
+        line: "Contracts and deals for growing companies.",
+        referral: { kind: "Companies raising money or buying a business" },
+        contact: { email: "ben.secret@brookslaw.example", phone: "(404) 555-0142", booking: "https://cal.example/ben-secret", website: "https://brookslaw.example/", linkedin: "https://www.linkedin.com/in/ben-secret-example" },
+      },
+    });
+    await advisor({
+      email: "cal@e2e.test",
+      slug: "cal-carter",
+      name: "Cal Carter",
+      profession: "Insurance and risk",
+      contactShown: true,
+      membersOnly: true,
+      sort: 3,
+      profile: { title: "Principal", firm: "Carter Risk", line: "Keeps owners covered.", contact: { email: "cal@carterrisk.example" } },
+    });
+
+    // AI landing pages: switched on for november, with no key connected yet.
+    const november = await site("november", "November CEO Group");
+    await frontPage(november, { ...defaultSettings(), template: "modern" });
+    const nina = (await pool.query(`insert into users (email, first_name, last_name) values ('nina@e2e.test', 'Nina', 'Chair') returning id`)).rows[0].id as string;
+    const ninaMember = (await pool.query(`insert into site_members (site_id, user_id, role) values ($1, $2, 'chair') returning id`, [november, nina])).rows[0].id as string;
+    await pool.query(
+      `insert into chair_profiles (site_id, member_id, first_name, last_name, title, phone, short_bio, city_state, linkedin_url, booking_url)
+       values ($1, $2, 'Nina', 'Chair', 'Vistage Chair', '(404) 555-0123', 'Nina brings together chief executives from non-competing companies.', 'Alpharetta, GA', 'https://www.linkedin.com/in/nina-chair-example', 'https://calendly.com/nina-chair/15-minute-call')`,
+      [november, ninaMember],
+    );
+    await pool.query(`insert into invitations (site_id, email, role, name, meta) values ($1, $2, 'assistant', $3, $4)`, [
+      november,
+      "nora@e2e.test",
+      "Nora Assistant",
+      JSON.stringify({ capabilities: ["landing_pages.edit", "leads.work"] }),
+    ]);
+    await invite(november, "ned@e2e.test", "assistant", "Ned Assistant");
+    await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, 'ai_landing_pages', true)`, [november]);
+    const ceDoc = {
+      programId: "ce",
+      slug: "ce-november",
+      headline: "Join us as a guest at our next Chief Executive group meeting",
+      lead: "Spend a day with a confidential group of CEOs.",
+      who: "",
+      format: "",
+      date: day(21),
+      startTime: "08:00",
+      endTime: "16:00",
+      attend: "in_person",
+      where: "Alpharetta Conference Center, 100 Main St",
+      guestSeats: 6,
+      sections: { location: false, about: true, agenda: false, speaker: false, program: true, chair: true },
+      agenda: [],
+      sendTo: [ninaMember],
+      ask: { phone: true, company: true, title: true, employees: true, revenue: true, message: true },
+    };
+    await pool.query(
+      `insert into meeting_pages (site_id, program_id, slug, status, draft, published, published_at) values ($1, 'ce', 'ce-november', 'published', $2, $2, now())`,
+      [november, JSON.stringify(ceDoc)],
+    );
+
+    const oscar = await site("oscar", "Oscar CEO Group");
+    await frontPage(oscar, { ...defaultSettings(), template: "midnight" });
+    await inviteChair(oscar, "oli@e2e.test", "chair", "Oli Chair", {
+      firstName: "Oli",
+      lastName: "Chair",
+      title: "Vistage Chair",
+      phone: "(404) 555-0177",
+      shortBio: "Oli chairs a group of chief executives.",
+    });
+    await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, 'ai_landing_pages', true)`, [oscar]);
   } finally {
     await pool.end();
   }

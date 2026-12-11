@@ -328,7 +328,8 @@ test("people register, fill the seats, then join the waitlist; the hosts work th
   await expect(page.locator("tbody tr").filter({ hasText: "Cal Three" }).locator(".pill")).toHaveText("Confirmed");
   await expect(page.locator("tbody tr").filter({ hasText: "Ann One" }).locator(".pill")).toHaveText("Cancelled");
   const after = (await fakeServices(page.request)).sent;
-  expect(after.filter((mail) => mail.to === "cal@example.com").map((mail) => mail.subject)).toContain("You are registered: Leadership Summit");
+  expect(after.filter((mail) => mail.to === "cal@example.com").map((mail) => mail.subject)).toContain("Your seat is confirmed: Leadership Summit");
+  expect(after.filter((mail) => mail.to === "ann@example.com").map((mail) => mail.subject)).toContain("Your seat is cancelled: Leadership Summit");
 
   // Every sign-up is on the Guests & leads board too.
   await open(page, "/dashboard/juliet/leads");
@@ -373,7 +374,7 @@ test("a one-day event takes requests that a host approves", async ({ page, brows
   await expect(page.getByRole("status").filter({ hasText: "Approved." })).toBeVisible();
   await expect(row.locator(".pill")).toHaveText("Confirmed");
   const sent = (await fakeServices(page.request)).sent;
-  expect(sent.filter((mail) => mail.to === "dee@example.com").map((mail) => mail.subject).slice(-2)).toEqual(["Request received: Members Breakfast", "You are registered: Members Breakfast"]);
+  expect(sent.filter((mail) => mail.to === "dee@example.com").map((mail) => mail.subject).slice(-2)).toEqual(["Request received: Members Breakfast", "Your seat is confirmed: Members Breakfast"]);
 });
 
 /* ------------------------------------------------------------------ after the event */

@@ -116,6 +116,25 @@ outline of every design file.
   `assertEventAccess`. Never give a co-host the site's door, a site
   membership, or anything outside `src/features/events/` and `/co-host`.
 
+- A Trusted Advisor is not one of a site's team: `makeSiteContext` leaves
+  their membership out, so no dashboard address opens to them. Their own
+  screen uses `requireAdvisorAccess` / `assertAdvisorAccess`
+  (`src/server/auth/advisor-access.ts`) and their own database door,
+  `advisorDb`. Do not give the advisor's screen the site's door.
+- An advisor's contact details reach a visitor only through
+  `toPublicAdvisor` / `publicContact` (`src/features/advisors/`). Never
+  send a stored profile to a public page or a public action's answer.
+- The Trusted Advisors page's settings are a draft until Publish
+  (`advisor_pages`); the advisors and their two controls are live.
+
+- An AI landing page's wording is the AI's draft as the chair reviewed
+  it. The AI writes only `LandingCopy` (`src/features/landing-pages/rules.ts`),
+  and what it sends back passes `checkAiCopy` before anything is saved;
+  program facts, chairs, videos, the meeting card and the buttons come
+  from the site's own data, never from the AI. Calls go through
+  `aiWriter` (`src/server/services/ai-writers.ts`) with the key from
+  `aiKeyFor` (`keys.ts`): never return, show or log a key, or any part of it.
+
 ### Decisions made by the owner
 
 | Topic | Decision |

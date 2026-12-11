@@ -11,8 +11,10 @@ type Step = "password" | "code" | "reset-request" | "reset-finish";
  * is the one drawn rather than Clerk's own. Covers the extra code Clerk
  * asks for on a new device, and "Forgot your password?".
  */
-export function ClerkSignIn() {
+export function ClerkSignIn({ advisor }: { advisor?: boolean } = {}) {
   const { signIn, errors, fetchStatus } = useSignIn();
+  // A Trusted Advisor lands on their own screen, never the chair's dashboard.
+  const destination = advisor ? "/advisor" : "/dashboard";
   const [step, setStep] = useState<Step>("password");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState<string | null>(null);
@@ -21,7 +23,7 @@ export function ClerkSignIn() {
   const finish = async () => {
     await signIn.finalize({
       navigate: ({ decorateUrl }) => {
-        window.location.href = decorateUrl("/dashboard");
+        window.location.href = decorateUrl(destination);
       },
     });
   };
@@ -171,7 +173,7 @@ export function ClerkSignIn() {
   return (
     <>
       <h2>Sign in</h2>
-      <p className="auth-sub">Use the email address you were invited with.</p>
+      <p className="auth-sub">{advisor ? "Use the email address your chair invited." : "Use the email address you were invited with."}</p>
       <form action={submitPassword} className="auth-fields">
         {alert}
         <div>
@@ -192,9 +194,10 @@ export function ClerkSignIn() {
         </button>
       </form>
       <div className="auth-foot">
-        <strong>First time here?</strong> Open your invitation email and use its link to set your password.
+        <strong>First time here?</strong>{" "}
+        {advisor ? "Open the invitation email from your chair and use its link to set your password." : "Open your invitation email and use its link to set your password."}
       </div>
-      <p className="auth-note">Only people who have been invited can sign in.</p>
+      <p className="auth-note">{advisor ? "Only Trusted Advisors invited by the chair can sign in." : "Only people who have been invited can sign in."}</p>
     </>
   );
 }
