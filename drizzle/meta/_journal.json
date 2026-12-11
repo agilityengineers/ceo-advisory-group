@@ -92,6 +92,48 @@
       "when": 1797008824341,
       "tag": "0012_step8_events_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797014909829,
+      "tag": "0013_step9_trusted_advisors",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797014914140,
+      "tag": "0014_step9_trusted_advisors_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797019419987,
+      "tag": "0015_step10_landing_pages",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797019421291,
+      "tag": "0016_step10_landing_pages_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797024792122,
+      "tag": "0017_step11_addons_outreach",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797024795362,
+      "tag": "0018_step11_addons_outreach_lock",
+      "breakpoints": true
     }
   ]
 }

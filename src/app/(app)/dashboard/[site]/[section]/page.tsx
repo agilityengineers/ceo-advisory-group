@@ -9,11 +9,7 @@ import { PageHeader } from "@/ui/DashboardShell";
  * open it and whether its feature is on; the screen itself arrives in the
  * step named here.
  */
-const SCREENS: Record<string, { title: string; capability?: Capability; step: number; advisorsSetup?: boolean }> = {
-  "trusted-advisors": { title: "Trusted Advisors", advisorsSetup: true, step: 9 },
-  "landing-pages": { title: "Landing pages", capability: "landing_pages.edit", step: 10 },
-  "add-ons": { title: "Add-ons", capability: "addons.view", step: 11 },
-};
+const SCREENS: Record<string, { title: string; capability?: Capability; step: number }> = {};
 
 export async function generateMetadata(props: { params: Promise<{ section: string }> }) {
   const { section } = await props.params;
@@ -25,8 +21,6 @@ export default async function SectionPage(props: { params: Promise<{ site: strin
   const screen = SCREENS[section];
   if (!screen) notFound();
   const context = await requireSiteAccess(site, screen.capability);
-  // Open before the feature is on, because this is where a chair asks for it.
-  if (screen.advisorsSetup && !context.holds("advisors.manage")) notFound();
 
   return (
     <>

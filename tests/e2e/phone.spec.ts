@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_PORT } from "../../playwright.config";
-import { expectNoSidewaysScroll, open, signIn } from "./helpers";
+import { expectAccessible, expectNoSidewaysScroll, open, signIn } from "./helpers";
 
 /** A chair site's public address in this test world. */
 const at = (slug: string, pathname = "/") => `http://${slug}.localhost:${E2E_PORT}${pathname}`;
@@ -660,5 +660,200 @@ test.describe("events at 390 pixels wide", () => {
     await expectWithinScreen(page, ".es .card, .el-counts, .es .t-scroll");
     await page.getByRole("button", { name: "Cancel seat: Phoebe Phone" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Cancelled." })).toBeVisible();
+  });
+});
+
+/**
+ * Trusted Advisors at 390 pixels wide, on "mike": the public page and a
+ * profile fold to one column with nothing cut off, and the chair's
+ * screen, the advisor sign-in and the advisor's own dashboard fit a phone.
+ */
+test.describe("Trusted Advisors at 390 pixels wide", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the page and a profile fold to one column, and the introduction form can be sent", async ({ page }) => {
+    await page.setExtraHTTPHeaders({ "x-forwarded-for": "203.0.113.96" });
+    await page.goto(at("mike", "/trusted-advisors"));
+    await expect(page.getByRole("heading", { level: 1, name: "Trusted Advisors" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".ta h1, .ta h2, .ta h3, .ta p, .ta-btn, .ta-pill, .ta-brand, .ta-chip, .ta-card, .ta-group-card, .ta-form-card, .ta-input, .ta-foot");
+    // As drawn, the title is set smaller on a narrow screen, and the cards stack.
+    expect(await page.locator(".ta-h1").evaluate((element) => getComputedStyle(element).fontSize)).toBe("34px");
+    const lefts = await page.locator(".ta-card").evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().left)));
+    expect(new Set(lefts).size).toBe(1);
+    for (const control of await page.locator(".ta-btn, .ta-chip, .ta-input, .ta-head-link").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.getByLabel("Full name").fill("Penny Phone");
+    await page.getByLabel("Email", { exact: true }).fill("penny@phone.example");
+    await page.getByLabel("What do you need help with?").fill("An accountant for a small firm.");
+    await page.getByRole("button", { name: "Request an introduction" }).last().click();
+    await expect(page.getByRole("heading", { name: "Request received" })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+
+    for (const slug of ["ann-adams", "ben-brooks"]) {
+      await page.goto(at("mike", `/trusted-advisors/${slug}`));
+      await page.waitForLoadState("networkidle");
+      await expectNoSidewaysScroll(page);
+      await expectWithinScreen(page, ".ta h1, .ta h2, .ta h3, .ta p, .ta-btn, .ta-member-of, .ta-photo, .ta-referral, .ta-contact-row, .ta-form-card, .ta-input, .ta-foot");
+      const photo = await page.locator(".ta-photo").boundingBox();
+      const title = await page.locator(".ta-profile-h1").boundingBox();
+      expect(photo!.y, "the photo comes under the name").toBeGreaterThan(title!.y);
+    }
+  });
+
+  test("the chair's screen, an advisor open for editing, the advisor sign-in and the advisor's dashboard fit a phone", async ({ page, browser }) => {
+    await signIn(page, "mia@e2e.test");
+    await open(page, "/dashboard/mike/trusted-advisors");
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".page-head .btn, .dash-main .card, .dash-main .field:not(.t .field)");
+    // The advisors table scrolls inside its card.
+    expect(await page.locator(".as-table").evaluate((table) => table.parentElement!.scrollWidth > table.parentElement!.clientWidth)).toBe(true);
+    await page.getByRole("link", { name: "Edit Ann Adams" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Ann Adams" })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".page-head .btn, .dash-main .card, .dash-main .field:not(.t .field)");
+
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const advisor = await context.newPage();
+    await advisor.goto("/advisor/sign-in?site=mike");
+    await expect(advisor.getByRole("heading", { name: "Your Trusted Advisor profile" })).toBeVisible();
+    await expectNoSidewaysScroll(advisor);
+    await advisor.getByLabel("Email").fill("ann@e2e.test");
+    await advisor.getByRole("button", { name: "Sign in" }).click();
+    await advisor.waitForURL(/\/advisor\/mike$/);
+    await expect(advisor.getByRole("heading", { level: 1, name: "My profile" })).toBeVisible();
+    await expectNoSidewaysScroll(advisor);
+    await expectWithinScreen(advisor, ".page-head .btn, .dash-main .card, .dash-main .field, .ap-status");
+    // The advisor's own small navigation folds behind Menu.
+    const nav = advisor.getByRole("navigation", { name: "Your profile" });
+    await expect(nav).toBeHidden();
+    await advisor.getByRole("button", { name: "Menu" }).click();
+    await expect(nav.getByRole("link", { name: "My profile" })).toBeVisible();
+    await expect(nav.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await context.close();
+  });
+});
+
+test.describe("AI landing pages at 390 pixels wide", () => {
+  test.describe.configure({ mode: "serial" });
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the Landing pages screen and the review screen stack into one column, and a page is made and published", async ({ page }) => {
+    await signIn(page, "oli@e2e.test");
+    await open(page, "/dashboard/oscar/landing-pages");
+    await expect(page.getByRole("heading", { level: 1, name: "Landing pages" })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".lp .card, .lp .field, .lp-lock, .lp-provider");
+    // One column: the AI connection card comes after the generate card.
+    const generate = await page.locator('[aria-labelledby="gen-h"]').boundingBox();
+    const connection = await page.locator('[aria-labelledby="ai-h"]').boundingBox();
+    expect(connection!.y).toBeGreaterThan(generate!.y);
+
+    await page.getByLabel("Anthropic API key").fill("sk-ant-e2e-key-for-the-phone-0001");
+    await page.getByRole("button", { name: "Connect" }).first().click();
+    await expect(page.locator('[data-provider="anthropic"] .lp-pill')).toHaveText("Connected");
+    await page.getByLabel("Industry").fill("Logistics");
+    await page.getByLabel("Local area").fill("Buckhead");
+    for (const control of await page.locator(".lp .field, .lp-gen-actions .btn").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.getByRole("button", { name: "Generate draft" }).click();
+    await page.waitForURL(/\/dashboard\/oscar\/landing-pages\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Review landing page" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".lp-head-actions .btn, .lp .card, .lp .field, .lp-section, .lp-row");
+    for (const control of await page.locator(".lp-head-actions .btn, .lp-sections .sw, .lp-row .iconbtn").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.getByRole("button", { name: "Publish page" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Published. This is now what visitors see." })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+
+    // The list: its table scrolls inside the card.
+    await open(page, "/dashboard/oscar/landing-pages");
+    expect(await page.locator(".t-scroll").first().evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+    await expectNoSidewaysScroll(page);
+  });
+
+  test("the public landing page, on a Midnight site, folds to one column with nothing cut off", async ({ page }) => {
+    await page.goto(at("oscar", "/for/logistics-buckhead"));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("A confidential peer group for Buckhead logistics CEOs");
+    await page.waitForLoadState("networkidle");
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(
+      page,
+      ".lpg h1, .lpg h2, .lpg h3, .lpg p, .lpg-btn, .lpg-pill, .lpg-brand, .lpg-phone, .lpg-card, .lpg-steps li, .lpg-box, .lpg-program, .lpg-chair, .lpg-video, .lpg-town, .lpg-faq, .lpg-foot",
+    );
+    // As drawn, the headline is set smaller on a narrow screen.
+    expect(await page.locator(".lpg-h1").evaluate((element) => getComputedStyle(element).fontSize)).toBe("32px");
+    // One column: the card under the headline, the challenges and the videos under one another.
+    const lead = await page.locator(".lpg-hero-buttons").boundingBox();
+    const card = await page.locator("#interview").boundingBox();
+    expect(card!.y).toBeGreaterThan(lead!.y + lead!.height - 1);
+    for (const selector of [".lpg-box", ".lpg-video"]) {
+      const lefts = await page.locator(selector).evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().left)));
+      expect(new Set(lefts).size, selector).toBe(1);
+    }
+    for (const control of await page.locator(".lpg-btn, .lpg-phone").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await expectAccessible(page);
+  });
+});
+
+test.describe("Add-ons and Chair outreach at 390 pixels wide", () => {
+  test.describe.configure({ mode: "serial" });
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the Add-ons page stacks its cards into one column", async ({ page }) => {
+    await signIn(page, "alice@e2e.test");
+    await open(page, "/dashboard/alpha/add-ons");
+    await expect(page.getByRole("heading", { level: 1, name: "Add-ons" })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".ao-card, .ao-card .btn, .ao-name, .ao-desc");
+    const lefts = await page.locator(".ao-card").evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().left)));
+    expect(new Set(lefts).size).toBe(1);
+    for (const button of await page.locator(".ao-card .btn").all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  });
+
+  test("Chair outreach folds to one column, and its links open pages that fit a phone", async ({ page, browser }) => {
+    await signIn(page, "owner@e2e.test");
+    await open(page, "/admin/outreach");
+    await expect(page.getByRole("heading", { level: 1, name: "Chair outreach" })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".co-stage, .co-message, .co-msg, .co-kind, .co-brand-info, .co-who, .co-preview, .co-proposed");
+    // The chairs table scrolls inside its card.
+    expect(await page.locator(".co-chairs .t-scroll").evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+    for (const control of await page.locator(".co-kind, #message .btn, .co-brand .sw, .co-who").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+    }
+
+    // An invitation that carries all three links.
+    await page.getByLabel("Chairs to invite").fill("phone@prospect.test");
+    const body = page.getByRole("textbox", { name: "Message", exact: true });
+    await body.fill(`${await body.inputValue()}\n\nOr tell me what you think: [Feedback form link]`);
+    await page.getByRole("button", { name: "Review and send" }).click();
+    const review = page.getByRole("dialog", { name: "Review and send" });
+    await expect(review).toContainText("goes to 1 chair");
+    await expectNoSidewaysScroll(page);
+    await review.getByRole("button", { name: "Send to 1 chair" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Sent to 1 chair." })).toBeVisible();
+
+    const sent = (await (await page.request.get("/api/test-services")).json()) as { sent: { to: string; text?: string }[] };
+    const text = sent.sent.filter((mail) => mail.to === "phone@prospect.test").at(-1)?.text ?? "";
+    const chair = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+    for (const purpose of ["join", "feedback", "unsubscribe"]) {
+      const link = text.match(new RegExp(`http://localhost:${E2E_PORT}/outreach/${purpose}/[A-Za-z0-9_-]+`))?.[0];
+      expect(link, purpose).toBeTruthy();
+      await chair.goto(link!);
+      await expect(chair.locator(".auth-card h2")).toBeVisible();
+      await expectNoSidewaysScroll(chair);
+      await expectWithinScreen(chair, ".auth-card, .auth-card input:not([name=website]), .auth-card textarea, .auth-submit");
+      await expectAccessible(chair);
+    }
+    await chair.context().close();
   });
 });

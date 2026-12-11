@@ -1,0 +1,143 @@
+/* Dashboard, Add-ons. Ported from the design file AddOns.dc.html. */
+.ao-admin {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ao-admin-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+.ao-lead {
+  margin: 8px 0 0;
+  max-width: 860px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--body);
+}
+.ao-grid {
+  margin-top: 22px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 24px;
+  align-items: stretch;
+}
+.ao-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 6px 18px rgba(0, 20, 40, 0.05);
+}
+.ao-pic {
+  border-bottom: 1px solid var(--line);
+}
+.ao-pic img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  object-position: top;
+}
+.ao-slot {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: var(--line-soft);
+  color: var(--mute);
+  font-weight: 600;
+}
+.ao-pic .ao-slot {
+  aspect-ratio: 16 / 9;
+  font-size: 13px;
+}
+.ao-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  padding: 20px 22px 22px;
+}
+.ao-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ao-logo {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.ao-logo .ao-slot {
+  aspect-ratio: 1 / 1;
+  font-size: 10px;
+}
+.ao-logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #fff;
+}
+.ao-name {
+  margin: 0;
+  min-width: 0;
+  font-size: 19px;
+  line-height: 1.3;
+  font-weight: 800;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.ao-desc {
+  margin: 12px 0 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--body);
+}
+.ao-actions {
+  margin-top: auto;
+  padding-top: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ao-actions .btn {
+  white-space: normal;
+  text-align: left;
+}
+.dash .ao-actions a.btn-primary,
+.dash .ao-actions a.btn-primary:hover {
+  color: var(--accent-ink);
+}
+.ao-said {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.ao-said-ok {
+  color: var(--ok-fg);
+  font-weight: 600;
+}
+.ao-empty {
+  margin-top: 22px;
+  max-width: 760px;
+}
+
+@media (max-width: 420px) {
+  .ao-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
