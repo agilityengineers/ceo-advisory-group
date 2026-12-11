@@ -262,7 +262,7 @@ export function SpeakerPage(props: {
                     ) : null}
                     {page.meetingHref ? (
                       <a className="spk-btn spk-btn-outline" href={onSite(page.meetingHref)}>
-                        See the meeting page
+                        {page.current?.kind === "event" ? "See the event page" : "See the meeting page"}
                       </a>
                     ) : null}
                   </div>

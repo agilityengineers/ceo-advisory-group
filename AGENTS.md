@@ -110,6 +110,11 @@ outline of every design file.
   that reads it; a new source is added there and looked up on the server.
 - "Meet the speaker" on a meeting page is fed by `loadMeetingSpeaker`
   (`src/features/meetings/speaker.ts`), which speaker pages fill in.
+- Work on one event goes through an `EventDoor` (`src/features/events/door.ts`):
+  the site's door for its own people, `eventDb` for a co-host from another
+  group. Event pages and actions start with `requireEventAccess` /
+  `assertEventAccess`. Never give a co-host the site's door, a site
+  membership, or anything outside `src/features/events/` and `/co-host`.
 
 ### Decisions made by the owner
 

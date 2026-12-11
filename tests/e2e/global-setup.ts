@@ -4,6 +4,7 @@ import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "../../playwright.config";
 import { defaultSettings, FIRST_SITE_CHAIR, firstSiteSettings } from "../../src/features/front-page/settings";
 import { PROGRAMS } from "../../src/features/programs/programs.data";
+import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/rules";
 
 /**
  * Starts every run from the same small world:
@@ -24,7 +25,16 @@ import { PROGRAMS } from "../../src/features/programs/programs.data";
  *   india     chair ivy, co-chair ian, assistant iris; a Modern front page
  *             and three published meeting pages (two coming up, one that
  *             has taken place); the site the Speakers tests change
+ *   juliet    chair jo, co-chair jay, assistant jen (the usual two screens)
+ *             and assistant jill (given Events); Events switched on, Event
+ *             partners off; a Modern front page and one published speaker
+ *             page; the site the Events tests change
+ *   kilo      chair kim, with a Vistage page; Events switched on; the chair
+ *             from another group who co-hosts juliet's event
  *   owner     the super admin, with no site of their own
+ *
+ * lou@e2e.test belongs to no site: a chair invited to co-host who has no
+ * site on the platform.
  *
  * People are recorded as invitations; each becomes a member the first
  * time they sign in, exactly as in real use.
@@ -39,7 +49,8 @@ export default async function globalSetup() {
         site_email_settings, site_domains, chair_profiles, files, ta_verifications,
         site_features, invitations, site_members, users, site_feed_cache, site_front_pages,
         groups, chair_pages, public_form_hits, lead_events, leads, lead_board_settings, lead_stages,
-        meeting_pages, speaker_attachments, speakers, speaker_access_tries, speaker_list_settings, sites
+        meeting_pages, speaker_attachments, speakers, speaker_access_tries, speaker_list_settings,
+        event_signups, event_hosts, events, sites
       restart identity cascade
     `);
     // The meeting types, exactly as the platform seeds them.
@@ -239,6 +250,56 @@ export default async function globalSetup() {
     await meetingPage("ce-coming", "ce", day(21), "Alpharetta Conference Center, 100 Main St");
     await meetingPage("ce-later", "ce", day(49), "Alpharetta Conference Center, 100 Main St");
     await meetingPage("ce-past", "ce", day(-14), "Alpharetta Conference Center, 100 Main St");
+
+    const juliet = await site("juliet", "Juliet CEO Group");
+    await pool.query(`update sites set chairs_mode = 'co' where id = $1`, [juliet]);
+    await frontPage(juliet, { ...defaultSettings(), template: "modern", chairsMode: "co" });
+    await inviteChair(juliet, "jo@e2e.test", "chair", "Jo Chair", {
+      firstName: "Jo",
+      lastName: "Chair",
+      title: "Vistage Chair",
+      phone: "(555) 011-1000",
+      shortBio: "Jo has chaired chief executive groups for nine years.",
+    });
+    await inviteChair(juliet, "jay@e2e.test", "co_chair", "Jay Cochair", {
+      firstName: "Jay",
+      lastName: "Cochair",
+      title: "Vistage Chair",
+      phone: "(555) 011-2000",
+      shortBio: "Jay ran a software company before he became a chair.",
+    });
+    await invite(juliet, "jen@e2e.test", "assistant", "Jen Assistant");
+    await pool.query(`insert into invitations (site_id, email, role, name, meta) values ($1, $2, 'assistant', $3, $4)`, [
+      juliet,
+      "jill@e2e.test",
+      "Jill Assistant",
+      JSON.stringify({ capabilities: ["events.edit", "leads.work"] }),
+    ]);
+    await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, 'events', true)`, [juliet]);
+    const talk = { id: "talkone01", title: "Leading through change", summary: "How leaders keep a team steady when the market moves.", about: "", takeaways: [], bestFor: "" };
+    const speakerDoc = {
+      ...speakerStartingDoc("Sam Speaker", []),
+      slug: "sam-speaker",
+      role: "Founder, Steady Co",
+      talks: [talk],
+      next: { seat: false, meetingLink: true, interview: false, sendTo: [] },
+    };
+    await pool.query(
+      `insert into speakers (site_id, slug, status, draft, published, published_at, members_key, access_secret) values ($1, 'sam-speaker', 'published', $2, $2, now(), $3, $4)`,
+      [juliet, JSON.stringify(speakerDoc), "members-key-for-sam-speaker-0001", "access-secret-for-sam-speaker-0000000001"],
+    );
+
+    const kilo = await site("kilo", "Kilo Leaders");
+    await frontPage(kilo, { ...defaultSettings(), template: "modern" });
+    await inviteChair(kilo, "kim@e2e.test", "chair", "Kim Chair", {
+      firstName: "Kim",
+      lastName: "Chair",
+      title: "Vistage Chair",
+      phone: "(555) 012-1000",
+      shortBio: "Kim leads a group of owners of growing companies.",
+      vistageUrl: "https://www.vistage.com/chairs/kim.chair",
+    });
+    await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, 'events', true)`, [kilo]);
   } finally {
     await pool.end();
   }

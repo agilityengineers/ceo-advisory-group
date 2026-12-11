@@ -10,7 +10,6 @@ import { PageHeader } from "@/ui/DashboardShell";
  * step named here.
  */
 const SCREENS: Record<string, { title: string; capability?: Capability; step: number; advisorsSetup?: boolean }> = {
-  events: { title: "Events", capability: "events.edit", step: 8 },
   "trusted-advisors": { title: "Trusted Advisors", advisorsSetup: true, step: 9 },
   "landing-pages": { title: "Landing pages", capability: "landing_pages.edit", step: 10 },
   "add-ons": { title: "Add-ons", capability: "addons.view", step: 11 },

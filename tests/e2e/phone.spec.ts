@@ -559,3 +559,106 @@ test.describe("speakers at 390 pixels wide", () => {
     }
   });
 });
+
+/**
+ * Events at 390 pixels wide, on "juliet": an event is made and published
+ * from the phone, then its page is read and signed up for the way a phone
+ * shows it, and its sign-ups are worked from the phone.
+ */
+test.describe("events at 390 pixels wide", () => {
+  test.describe.configure({ mode: "serial" });
+  test.use({ viewport: { width: 390, height: 844 } });
+  const dateIn = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
+  test("the event form stacks into one column, and an event is made and published from it", async ({ page }) => {
+    await signIn(page, "jo@e2e.test");
+    await open(page, "/dashboard/juliet/events/new");
+    await expect(page.getByRole("heading", { level: 1, name: "New event" })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".es-head-actions .btn, .es .card, .es .field, .es-check, .es-mode, .es-section, .es .t-scroll");
+    // One column: the side cards come after the main ones.
+    const sessions = await page.locator('[aria-labelledby="se-h"]').boundingBox();
+    const hosts = await page.locator('[aria-labelledby="ho-h"]').boundingBox();
+    expect(hosts!.y).toBeGreaterThan(sessions!.y + sessions!.height - 1);
+    for (const control of await page.locator(".es-head-actions .btn, .es .sw, .es .field").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    // The sessions table scrolls inside its card.
+    expect(await page.locator('[aria-labelledby="se-h"] .t-scroll').evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+
+    await page.getByLabel("Event name").fill("Phone Forum");
+    await page.getByLabel("Start date").fill(dateIn(45));
+    await page.getByLabel("Start time").fill("09:00");
+    await page.getByLabel("End time").fill("12:00");
+    await page.getByLabel("Venue address or Zoom link").fill("Alpharetta Conference Center, 100 Main St");
+    await page.getByLabel("Number of seats").fill("30");
+    await page.getByRole("button", { name: "Add a session" }).click();
+    const sheet = page.getByRole("dialog", { name: "Add a session" });
+    await expectWithinScreen(page, "dialog[open] .field, dialog[open] .btn");
+    await sheet.getByLabel("Session title").fill("Leading from your phone");
+    await sheet.getByLabel("Speaker", { exact: true }).selectOption({ label: "Sam Speaker" });
+    await sheet.getByRole("button", { name: "Add the session" }).click();
+    await page.getByRole("button", { name: "Publish event" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Published. This is now what visitors see." })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+
+    // The list: its table scrolls inside the card.
+    await open(page, "/dashboard/juliet/events");
+    await expectNoSidewaysScroll(page);
+    expect(await page.locator(".t-scroll").first().evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  });
+
+  test("the public event page folds to one column with nothing cut off, and its form can be sent", async ({ page }) => {
+    await page.setExtraHTTPHeaders({ "x-forwarded-for": "203.0.113.95" });
+    await page.goto(at("juliet", "/events/phone-forum"));
+    await expect(page.getByRole("heading", { level: 1, name: "Phone Forum" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(
+      page,
+      ".evt h1, .evt h2, .evt h3, .evt p, .evt-btn, .evt-pill, .evt-brand, .evt-phone, .evt-chip, .evt-fact, .evt-hosted, .evt-form-card, .evt-input, .evt-consent, .evt-day, .evt-speaker, .evt-foot",
+    );
+    // As drawn, the name is set smaller on a narrow screen.
+    expect(await page.locator(".evt-h1").evaluate((element) => getComputedStyle(element).fontSize)).toBe("32px");
+    // One column: the form under the event's details, the facts and the cards under one another.
+    const hosted = await page.locator(".evt-hosted").boundingBox();
+    const form = await page.locator("#signup").boundingBox();
+    expect(form!.y).toBeGreaterThan(hosted!.y + hosted!.height - 1);
+    for (const selector of [".evt-fact", ".evt-input"]) {
+      const lefts = await page.locator(selector).evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().left)));
+      expect(new Set(lefts).size, selector).toBe(1);
+    }
+    for (const control of await page.locator(".evt-btn, .evt-phone, .evt-input, .evt-speaker-link").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    // "Register" in the header brings the form into view.
+    await page.locator(".evt-header").getByRole("link", { name: "Register" }).click();
+    await expect(page.getByLabel("Full name")).toBeInViewport();
+
+    await page.getByLabel("Full name").fill("Phoebe Phone");
+    await page.getByLabel("Email").fill("phoebe@example.com");
+    await page.getByLabel("Mobile phone").fill("(404) 555-0190");
+    await page.getByLabel("Company").fill("Pocket Co");
+    await page.getByLabel("Title").fill("Founder");
+    await page.getByLabel("I am a").selectOption("Guest");
+    await page.getByLabel("My group or chair").selectOption("I am not a member yet");
+    await page.getByLabel("I agree to be contacted about this event.").check();
+    await page.getByRole("button", { name: "Register" }).last().click();
+    await expect(page.getByRole("heading", { level: 2, name: "You are registered" })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".evt-thanks h2, .evt-thanks p, .evt-thanks .evt-btn");
+  });
+
+  test("an event's sign-ups fit a phone, and a seat can be cancelled from it", async ({ page }) => {
+    page.on("dialog", (dialog) => void dialog.accept());
+    await signIn(page, "jo@e2e.test");
+    await open(page, "/dashboard/juliet/events");
+    await page.getByRole("link", { name: /^Sign-ups for Phone Forum/ }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Sign-ups for Phone Forum" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".es .card, .el-counts, .es .t-scroll");
+    await page.getByRole("button", { name: "Cancel seat: Phoebe Phone" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Cancelled." })).toBeVisible();
+  });
+});

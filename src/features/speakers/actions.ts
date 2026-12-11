@@ -9,6 +9,7 @@ import { hashCode } from "./access";
 import { codeProblem, speakerSchema, SUBMISSION_PARTS } from "./rules";
 import {
   approveSubmission,
+  attachEvent,
   attachMeeting,
   createSpeaker,
   detachSpeaker,
@@ -147,16 +148,29 @@ export async function uploadSpeakerFileAction(slug: string, formData: FormData):
   }
 }
 
-export async function attachMeetingAction(slug: string, speakerId: string, meetingPageId: string, chosenTalk: string | null): Promise<SpeakerState> {
+/** "Attach to a meeting or event". An event only takes speakers while Events is switched on for the site. */
+export async function attachMeetingAction(
+  slug: string,
+  speakerId: string,
+  targetId: string,
+  chosenTalk: string | null,
+  kind: "meeting" | "event" = "meeting",
+): Promise<SpeakerState> {
   try {
     const context = await editor(slug);
-    await attachMeeting({
+    const base = {
       siteId: context.site.id,
       speakerId: uuid.parse(speakerId),
-      meetingPageId: uuid.parse(meetingPageId),
       talkId: chosenTalk ? talkId.parse(chosenTalk) : null,
       actorUserId: context.viewer.userId,
-    });
+    };
+    if (z.enum(["meeting", "event"]).parse(kind) === "event") {
+      if (!context.features.isOn("events")) throw new NotAllowedError("Events are not switched on for your site.");
+      await attachEvent({ ...base, eventId: uuid.parse(targetId) });
+      refresh(context);
+      return { ok: true, message: "Attached. The event page shows this speaker once this page is published." };
+    }
+    await attachMeeting({ ...base, meetingPageId: uuid.parse(targetId) });
     refresh(context);
     return { ok: true, message: "Attached. The meeting page shows Meet the speaker once this page is published." };
   } catch (error) {

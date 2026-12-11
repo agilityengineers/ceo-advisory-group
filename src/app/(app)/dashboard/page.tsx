@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { landingPath } from "@/features/settings/landing";
 import { requireSiteAccess, requireViewer } from "@/server/auth/guards";
 import { claimInvitations } from "@/server/auth/viewer";
+import { loadCoHosting } from "@/server/event-hosts";
 
 export const metadata = { title: "Dashboard" };
 
@@ -20,6 +21,10 @@ export default async function DashboardEntry() {
   const claimed = await claimInvitations(viewer);
   if (claimed > 0) redirect("/dashboard");
 
+  // An invitation to co-host an event waits for an answer first.
+  const coHosting = await loadCoHosting(viewer);
+  if (coHosting.invitations.length > 0) redirect("/co-host");
+
   const staff = viewer.memberships.filter((m) => m.role !== "advisor");
   if (staff[0]) {
     const context = await requireSiteAccess(staff[0].siteSlug);
@@ -27,6 +32,8 @@ export default async function DashboardEntry() {
     if (target) redirect(target);
   }
   if (viewer.isSuperAdmin) redirect("/admin/sites");
+  // A chair from another group whose only business here is the events they co-host.
+  if (staff.length === 0 && coHosting.events.length > 0) redirect("/co-host");
 
   // An assistant whose chair has switched every screen off still belongs to the site.
   const waitingForAccess = staff.length > 0;

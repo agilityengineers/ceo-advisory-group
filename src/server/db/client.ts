@@ -12,6 +12,9 @@ import * as schema from "./schema";
  * transaction that is locked to one site by row-level security, so a
  * forgotten filter cannot leak another site's rows.
  *
+ * `eventDb(siteId, eventId, fn)` is narrower still: one event of one
+ * site, for a chair from another group who co-hosts it.
+ *
  * `platformDb()` is the unlocked door. It is for the few things that must
  * cross sites: working out which site an address belongs to, loading the
  * signed-in person's memberships, and the super admin's screens. ESLint
@@ -58,6 +61,24 @@ export async function siteDb<T>(siteId: string, fn: (tx: SiteTx) => Promise<T>):
   return platformDb().transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.site_id', ${siteId}, true)`);
     await tx.execute(sql`set local role app_site`);
+    return fn(tx);
+  });
+}
+
+/**
+ * The door for a chair from another group who co-hosts one event. Locked
+ * to the site and to that one event: the database lets it see the event,
+ * its co-hosts, its sign-ups and its speakers, and nothing else of the
+ * site. See drizzle/0012_step8_events_rls.sql.
+ */
+export async function eventDb<T>(siteId: string, eventId: string, fn: (tx: SiteTx) => Promise<T>): Promise<T> {
+  if (!UUID.test(siteId) || !UUID.test(eventId)) {
+    throw new Error("eventDb needs a site id and an event id.");
+  }
+  return platformDb().transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.site_id', ${siteId}, true)`);
+    await tx.execute(sql`select set_config('app.event_id', ${eventId}, true)`);
+    await tx.execute(sql`set local role app_event`);
     return fn(tx);
   });
 }
