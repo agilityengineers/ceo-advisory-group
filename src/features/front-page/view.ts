@@ -1,6 +1,7 @@
 import "server-only";
 import { getSiteFeatures } from "@/server/features";
 import type { SiteRecord } from "@/server/tenancy/sites";
+import { chairLink, type ChairLink } from "@/features/chair-page/links";
 import { loadArticles } from "./articles";
 import { loadPublicChairs, type PublicChair } from "./chairs";
 import type { FeedArticle } from "./feed-parser";
@@ -14,11 +15,22 @@ import { loadFrontPage } from "./store";
  */
 
 export type PageLinks = {
+  /**
+   * The site's own address with its scheme, for pages shown somewhere
+   * else (the preview): a chair page only exists on the site itself.
+   */
+  siteOrigin?: string;
   home: string;
   interview: string;
   contact: string;
   terms: string;
   privacy: string;
+};
+
+/** A chair as a template draws them, with where their name links. */
+export type ViewChair = PublicChair & {
+  /** "About the chair": their chair page, their Vistage page, or null for no link. */
+  about: ChairLink | null;
 };
 
 export type FrontPageView = {
@@ -27,7 +39,7 @@ export type FrontPageView = {
   template: Template;
   /** True when two chairs are shown together. */
   co: boolean;
-  chairs: PublicChair[];
+  chairs: ViewChair[];
   /** The sections to draw after the hero, in order. */
   sections: SectionId[];
   logo: { show: boolean; src: string; whiteBackground: boolean; isDefault: boolean };
@@ -47,9 +59,10 @@ export const PUBLIC_LINKS: PageLinks = {
   privacy: "/privacy",
 };
 
-export function previewLinks(slug: string): PageLinks {
+export function previewLinks(slug: string, siteOrigin?: string): PageLinks {
   const base = `/preview/${slug}`;
   return {
+    siteOrigin,
     home: base,
     interview: `${base}/interview`,
     contact: `${base}/contact`,
@@ -76,12 +89,17 @@ export function buildView(input: {
   links: PageLinks;
   /** The Co-chairs feature is switched on for the site. Left out means on. */
   coChairsOn?: boolean;
+  /** The Chair page feature is switched on for the site. Left out means on. */
+  chairPageOn?: boolean;
   now?: Date;
 }): FrontPageView {
   const { settings, articles } = input;
   // Two chairs are shown only when the feature is on and the site really has two.
   const co = settings.chairsMode === "co" && input.coChairsOn !== false && input.chairs.length >= 2;
-  const chairs = input.chairs.slice(0, co ? 2 : 1);
+  const chairs = input.chairs.slice(0, co ? 2 : 1).map((chair) => ({
+    ...chair,
+    about: chairLink(chair, { chairPageOn: input.chairPageOn !== false, origin: input.links.siteOrigin }),
+  }));
   const at = (placement: Video["placement"]) => settings.videos.filter((video) => video.placement === placement);
   const testimonials = at("testimonials");
 
@@ -145,7 +163,7 @@ export async function loadFrontPageView(
   const [chairs, loaded, features] = await Promise.all([
     loadPublicChairs(site.id),
     wantsArticles ? loadArticles(site.id, settings.feeds, settings.articles.count) : { articles: [], stale: [] },
-    settings.chairsMode === "co" ? getSiteFeatures(site.id) : null,
+    getSiteFeatures(site.id),
   ]);
   return {
     view: buildView({
@@ -154,7 +172,8 @@ export async function loadFrontPageView(
       chairs,
       articles: loaded.articles,
       links,
-      coChairsOn: features ? features.isOn("co_chairs") : true,
+      coChairsOn: features.isOn("co_chairs"),
+      chairPageOn: features.isOn("chair_page"),
     }),
     settings,
     staleFeeds: loaded.stale,

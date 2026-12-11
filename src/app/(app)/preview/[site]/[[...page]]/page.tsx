@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FrontPage } from "@/features/front-page/templates/FrontPage";
 import { bookingLink, InterviewPage, isLegalPage, LegalPage } from "@/features/front-page/templates/pages";
+import { publicOrigin } from "@/features/front-page/metadata";
 import { loadFrontPageView, previewLinks } from "@/features/front-page/view";
 import "@/features/front-page/preview.css";
 import { requireSiteAccess } from "@/server/auth/guards";
@@ -20,7 +21,8 @@ export default async function PreviewPage(props: { params: Promise<{ site: strin
   const name = page[0] ?? "";
   if (name && name !== "interview" && !isLegalPage(name)) notFound();
 
-  const links = previewLinks(context.site.slug);
+  // A chair page is live as soon as it is saved, so the preview links to the real one.
+  const links = previewLinks(context.site.slug, await publicOrigin(context.site));
   const { view, settings } = await loadFrontPageView(context.site, "draft", links, { articles: name === "" });
 
   return (

@@ -69,6 +69,22 @@ outline of every design file.
   titles) is printed as plain text, and pasted embed code is never put on a
   page: keep the id, rebuild the address.
 
+- A chair page has no draft: Save on Dashboard, Chair page is live. Name,
+  city, photo and Vistage link are `chair_profiles` fields, shared with
+  Profile & integrations; never copy them into another table.
+- Wherever a page names a chair, print the name with `ChairNameLink`
+  (`src/features/chair-page/ChairNameLink.tsx`), fed by `chairLink`
+  (`links.ts`): the chair's own page, their Vistage page in a new tab, or
+  plain text when neither exists or the feature is off. Do not build the
+  link by hand.
+- A link to a page from a later step shows only once that page exists and
+  its feature is on. For the chair page, `src/features/chair-page/targets.ts`
+  is the one place that knows: group meeting pages fill in
+  `nextMeetingPages`, Trusted Advisors fills in `trustedAdvisorsPage`.
+- The groups a chair leads are rows in `groups` (one per group, owned by a
+  chair's membership). Meeting pages and the Trusted Advisors page attach
+  to those rows rather than keeping their own list.
+
 ### Decisions made by the owner
 
 | Topic | Decision |

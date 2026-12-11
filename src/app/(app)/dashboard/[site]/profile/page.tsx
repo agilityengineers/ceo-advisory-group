@@ -77,7 +77,12 @@ export default async function ProfilePage(props: {
       chairs={chairs}
       showChairSelect={chairs.length > 1 || (chairs.length > 0 && !own)}
       profile={profile}
-      chairPageHref={context.can("chair_page.edit") ? `${base}/chair-page` : null}
+      chairPageHref={
+        context.can("chair_page.edit")
+          ? // Opens on the chair whose profile this is.
+            `${base}/chair-page${editing && editing.memberId !== own?.memberId ? `?chair=${editing.memberId}` : ""}`
+          : null
+      }
       domain={domain}
       cnameTarget={domainProvider().cnameTarget()}
       cloudflare={

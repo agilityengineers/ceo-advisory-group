@@ -127,6 +127,8 @@ export async function expectToMatchDesign(
   parts: DesignPart[],
   /** Something that is on the drawing once it has finished rendering. */
   ready = "main h1",
+  /** Puts the drawing into the state being compared, such as pressing one of its choices. */
+  prepare?: (designPage: Page) => Promise<void>,
 ) {
   await page.evaluate(() => document.fonts.ready);
   const built = await measure(page, parts, "built");
@@ -135,6 +137,7 @@ export async function expectToMatchDesign(
   await designPage.goto(`http://localhost:${DESIGN_PORT}/${designFile}`);
   await designPage.waitForSelector(ready);
   await designPage.evaluate(() => document.fonts.ready);
+  if (prepare) await prepare(designPage);
   const design = await measure(designPage, parts, "design");
   await designPage.close();
 

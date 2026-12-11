@@ -10,7 +10,15 @@ import { playerUrl, watchUrl } from "../videos";
  * loads only after the visitor presses play. With scripts off the card is
  * a plain link to the video.
  */
-export function VideoCard(props: { video: Video; showTitle?: boolean }) {
+export function VideoCard(props: {
+  video: Pick<Video, "provider" | "videoId" | "hash" | "title" | "channel" | "thumbnail">;
+  showTitle?: boolean;
+  /**
+   * The play button in the site's own accent colour, as the chair page
+   * draws it, with the video's title beneath when there is no picture.
+   */
+  accentPlay?: boolean;
+}) {
   const { video } = props;
   const [playing, setPlaying] = useState(false);
   const title = video.title || "Video";
@@ -65,6 +73,15 @@ export function VideoCard(props: { video: Video; showTitle?: boolean }) {
           </span>
         </span>
       ) : null}
+      {props.accentPlay ? (
+        <span className="yt-accent" aria-hidden="true">
+          <svg width="76" height="54" viewBox="0 0 68 48">
+            <rect width="68" height="48" rx="12" fill="#ffb400" />
+            <path d="M45 24 27 14v20z" fill="#10202d" />
+          </svg>
+          {video.thumbnail ? null : <span className="yt-accent-title">{title}</span>}
+        </span>
+      ) : (
       <span className="yt-play" aria-hidden="true">
         <svg width="68" height="48" viewBox="0 0 68 48">
           <path
@@ -74,6 +91,7 @@ export function VideoCard(props: { video: Video; showTitle?: boolean }) {
           <path d="M45 24 27 14v20" fill="#fff" />
         </svg>
       </span>
+      )}
     </a>
   );
 }

@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { schema, siteDb } from "@/server/db/client";
 import { publicFilePath } from "@/server/files";
+import type { ChairPageRef } from "@/features/chair-page/links";
 
 /**
  * The chair, or chair and co-chair, as visitors see them: only what a
@@ -18,6 +19,12 @@ export type PublicChair = {
   vistageUrl: string;
   bookingUrl: string;
   photoUrl: string | null;
+  /**
+   * What the chair chose on the Chair page screen, or null until they
+   * have saved a choice. Turn it into a link with `chairLink`, which also
+   * asks whether the Chair page feature is on.
+   */
+  page?: ChairPageRef | null;
 };
 
 /** The profile a chair starts with, carried on their invitation until they first sign in. */
@@ -74,16 +81,19 @@ export async function loadPublicChairs(siteId: string): Promise<PublicChair[]> {
         photo: schema.files,
         userFirst: schema.users.firstName,
         userLast: schema.users.lastName,
+        pageMode: schema.chairPages.mode,
+        pageSlug: schema.chairPages.slug,
       })
       .from(schema.siteMembers)
       .innerJoin(schema.users, eq(schema.users.id, schema.siteMembers.userId))
       .leftJoin(schema.chairProfiles, eq(schema.chairProfiles.memberId, schema.siteMembers.id))
       .leftJoin(schema.files, eq(schema.files.id, schema.chairProfiles.photoFileId))
+      .leftJoin(schema.chairPages, eq(schema.chairPages.memberId, schema.siteMembers.id))
       .where(and(eq(schema.siteMembers.status, "active"), inArray(schema.siteMembers.role, ["chair", "co_chair"])))
       .orderBy(asc(schema.siteMembers.role), asc(schema.siteMembers.createdAt));
 
     const chairs = rows
-      .map(({ profile, photo, userFirst, userLast }) => ({
+      .map(({ profile, photo, userFirst, userLast, pageMode, pageSlug }) => ({
         name:
           [profile?.firstName, profile?.lastName].filter(Boolean).join(" ").trim() ||
           [userFirst, userLast].filter(Boolean).join(" ").trim(),
@@ -95,6 +105,7 @@ export async function loadPublicChairs(siteId: string): Promise<PublicChair[]> {
         vistageUrl: link(profile?.vistageUrl),
         bookingUrl: link(profile?.bookingUrl),
         photoUrl: photo && photo.visibility === "public" ? publicFilePath(photo) : null,
+        page: pageMode && pageSlug ? { mode: pageMode, slug: pageSlug } : null,
       }))
       .filter((chair) => chair.name);
     if (rows.length > 0) return chairs;

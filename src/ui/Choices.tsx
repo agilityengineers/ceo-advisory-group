@@ -17,6 +17,8 @@ export function Choices<T extends string>(props: {
   value: T;
   onChange: (value: T) => void;
   options: Choice<T>[];
+  /** Added to the group's class, for a screen that draws the cards larger. */
+  className?: string;
 }) {
   const group = useRef<HTMLDivElement>(null);
   const usable = props.options.filter((o) => !o.disabled);
@@ -34,7 +36,7 @@ export function Choices<T extends string>(props: {
       ref={group}
       role="radiogroup"
       aria-labelledby={props.labelledBy}
-      className="choices"
+      className={props.className ? `choices ${props.className}` : "choices"}
       onKeyDown={(event) => {
         if (event.key === "ArrowRight" || event.key === "ArrowDown") {
           event.preventDefault();

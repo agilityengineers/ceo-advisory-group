@@ -1,7 +1,8 @@
 import type { CSSProperties } from "react";
-import { telHref, type PublicChair } from "../chairs";
+import { ChairNameLink, ChairNames } from "@/features/chair-page/ChairNameLink";
+import { telHref } from "../chairs";
 import { articleDate } from "../feed-parser";
-import type { FrontPageView } from "../view";
+import type { FrontPageView, ViewChair } from "../view";
 import { roboto } from "./fonts";
 import { VideoCard } from "./VideoCard";
 import {
@@ -209,7 +210,7 @@ export function ModernTemplate({ view }: { view: FrontPageView }) {
                   <div className="mo-who-text">
                     <div className="mo-who-label">{who.label}</div>
                     <div className="mo-who-name">
-                      {who.names}
+                      <ChairNames chairs={view.chairs} />
                       {!view.co && who.title ? `, ${who.title}` : ""}
                     </div>
                     {view.co ? <div className="mo-who-title">{who.title}</div> : null}
@@ -441,7 +442,7 @@ export function ModernTemplate({ view }: { view: FrontPageView }) {
   );
 }
 
-function ChairCard({ chair }: { chair: PublicChair }) {
+function ChairCard({ chair }: { chair: ViewChair }) {
   const tel = telHref(chair.phone);
   return (
     <article className="mo-chair">
@@ -451,7 +452,9 @@ function ChairCard({ chair }: { chair: PublicChair }) {
         </div>
       ) : null}
       <div className="mo-chair-body">
-        <h3>{chair.name}</h3>
+        <h3>
+          <ChairNameLink name={chair.name} about={chair.about} />
+        </h3>
         <div className="mo-chair-title">{chair.title}</div>
         {chair.bio ? <p>{chair.bio}</p> : null}
         <div className="mo-chair-links">

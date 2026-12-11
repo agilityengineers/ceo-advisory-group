@@ -10,7 +10,6 @@ import { PageHeader } from "@/ui/DashboardShell";
  * step named here.
  */
 const SCREENS: Record<string, { title: string; capability?: Capability; step: number; advisorsSetup?: boolean }> = {
-  "chair-page": { title: "Chair page", capability: "chair_page.edit", step: 5 },
   meetings: { title: "Group meeting pages", capability: "meetings.edit", step: 6 },
   leads: { title: "Guests & leads", capability: "leads.work", step: 6 },
   speakers: { title: "Speakers", capability: "speakers.edit", step: 7 },

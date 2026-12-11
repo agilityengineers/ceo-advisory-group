@@ -1,6 +1,7 @@
-import { telHref, type PublicChair } from "../chairs";
+import { ChairNameLink, ChairNames } from "@/features/chair-page/ChairNameLink";
+import { telHref } from "../chairs";
 import { articleDate } from "../feed-parser";
-import type { FrontPageView } from "../view";
+import type { FrontPageView, ViewChair } from "../view";
 import { roboto } from "./fonts";
 import { VideoCard } from "./VideoCard";
 import {
@@ -70,7 +71,7 @@ export function ClassicTemplate({ view }: { view: FrontPageView }) {
                 <h2 className="cl-hero-label">{who.label}</h2>
                 {who.names ? (
                   <h3 className="cl-hero-name">
-                    {who.names}
+                    <ChairNames chairs={view.chairs} />
                     {who.title ? `, ${who.title}` : ""}
                   </h3>
                 ) : null}
@@ -276,13 +277,15 @@ function bannerAlt(view: FrontPageView): string {
 }
 
 /** One chair's card in "Meet Your Co-Chairs". Not drawn for Classic; set in its type and colours. */
-function ChairCard({ chair }: { chair: PublicChair }) {
+function ChairCard({ chair }: { chair: ViewChair }) {
   const tel = telHref(chair.phone);
   return (
     <article className="cl-chair">
       {chair.photoUrl ? <img className="cl-chair-photo" src={chair.photoUrl} alt="" /> : null}
       <div className="cl-min">
-        <h3>{chair.name}</h3>
+        <h3>
+          <ChairNameLink name={chair.name} about={chair.about} />
+        </h3>
         <div className="cl-chair-title">{chair.title}</div>
         {chair.bio ? <p>{chair.bio}</p> : null}
         <div className="cl-chair-links">

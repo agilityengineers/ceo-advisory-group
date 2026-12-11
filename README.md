@@ -15,8 +15,9 @@ The build brief holds the rules the screens cannot show.
 | 2 | Super admin: All chair sites | Done |
 | 3 | Profile & integrations, Team & access, domain and email | Done. Own domains need the Cloudflare for SaaS set-up in [`worker/README.md`](worker/README.md) |
 | 4 | Front page: three templates, settings with draft, preview and publish, footer and legal pages | Done. The first site's articles need a real RSS feed address: its newsletter address is a web page, not a feed |
-| 5 | Chair page | Next |
-| 6 to 12 | Group meeting pages through launch | To come |
+| 5 | Chair page: a page on the chair's own site or a link to their Vistage page, one per chair | Done. Group cards and "See my next meeting" link once meeting pages (step 6) and the Trusted Advisors page (step 9) exist |
+| 6 | Group meeting pages, Guests & leads | Next |
+| 7 to 12 | Speakers through launch | To come |
 
 Screens that are not built yet show a short "being built" notice. Their
 access rules are already enforced.
@@ -111,6 +112,27 @@ Articles come from the site's RSS feeds, kept in the database and asked for
 again when a page is read more than half an hour later. Any address a chair
 types is fetched through `src/server/services/outside-fetch.ts`, which
 refuses anything but a public https address.
+
+## The chair page
+
+Each chair and co-chair chooses, on Dashboard, Chair page, where "About the
+chair" goes: a page built here at `/chair/<page name>` on the site's own
+address, or the page Vistage provides, opened in a new tab
+(`src/features/chair-page/`). There is no draft: Save is live. With the
+Chair page feature off, or the Vistage page chosen, nothing answers at
+`/chair/<page name>`.
+
+The chair's name, city, photo and Vistage link are their profile's own
+fields, so this screen and Profile & integrations always agree. The groups
+a chair leads are kept in `groups`, one row each, ready for meeting pages
+to attach to.
+
+Wherever a site names a chair, the name is printed with `ChairNameLink`,
+which asks `chairLink` (`links.ts`) where it leads: later pages ("Your
+host" on meeting pages, events, speaker pages, landing pages, Trusted
+Advisors) use the same two. A group card's link, and "See my next meeting",
+show only once the page they lead to exists: `targets.ts` holds the two
+functions the meeting pages and Trusted Advisors steps fill in.
 
 ## Publish on Replit
 

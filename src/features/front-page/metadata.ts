@@ -1,15 +1,30 @@
 import "server-only";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { getSiteFeatures } from "@/server/features";
+import { RESOLVED_HOST_HEADER } from "@/server/tenancy/host";
 import { primaryAddress, type SiteRecord } from "@/server/tenancy/sites";
 import { loadPublicChairs } from "./chairs";
 import { loadFrontPage } from "./store";
 import { QUOTE } from "./templates/wording";
 
 /** An address with its scheme: plain http only on a developer machine. */
-function origin(host: string): string {
+export function siteOrigin(host: string): string {
   const local = host === "localhost" || host.endsWith(".localhost") || host.startsWith("localhost:") || /\.localhost:\d+$/.test(host);
   return `${local ? "http" : "https"}://${host}`;
+}
+
+/**
+ * Where a site's public pages are, for a link from the dashboard or the
+ * preview to the site itself. On a developer machine the site answers on
+ * the same port as the page being read.
+ */
+export async function publicOrigin(site: Pick<SiteRecord, "id" | "slug">): Promise<string> {
+  const address = await primaryAddress(site);
+  const origin = siteOrigin(address);
+  if (!origin.startsWith("http://") || /:\d+$/.test(address)) return origin;
+  const port = /:\d{1,5}$/.exec((await headers()).get(RESOLVED_HOST_HEADER) ?? "")?.[0] ?? "";
+  return `${origin}${port}`;
 }
 
 function shorten(text: string, max: number): string {
@@ -39,7 +54,7 @@ export async function frontPageMetadata(site: SiteRecord, page?: string): Promis
   const frontTitle = names ? `${site.name} | ${names}${role ? `, ${role}` : ""}` : site.name;
   const title = page ? `${page} | ${site.name}` : frontTitle;
   const description = shorten((!co && shown[0]?.bio) || QUOTE, 160);
-  const base = origin(address);
+  const base = siteOrigin(address);
 
   return {
     metadataBase: new URL(base),

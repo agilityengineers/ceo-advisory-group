@@ -13,6 +13,8 @@ import { defaultSettings, FIRST_SITE_CHAIR, firstSiteSettings } from "../../src/
  *             page as drawn, with its chair's profile waiting on his invitation
  *   delta     chair dana, co-chair dev, assistant drew; the site the Front
  *             page tests change
+ *   echo      chair erin, co-chair eli, assistant ezra; shows both chairs
+ *             on a Modern front page; the site the Chair page tests change
  *   owner     the super admin, with no site of their own
  *
  * People are recorded as invitations; each becomes a member the first
@@ -26,12 +28,14 @@ export default async function globalSetup() {
       truncate table
         audit_log, email_log, site_program_pdfs, programs, site_integrations, integrations,
         site_email_settings, site_domains, chair_profiles, files, ta_verifications,
-        site_features, invitations, site_members, users, site_feed_cache, site_front_pages, sites
+        site_features, invitations, site_members, users, site_feed_cache, site_front_pages,
+        groups, chair_pages, sites
       restart identity cascade
     `);
     const programs = [
       ["ce", "Chief Executive Program", "Chief Executive", true],
       ["sb", "Small Business Program", "Small Business", true],
+      ["ta", "Trusted Advisor Program", "Trusted Advisor", true],
     ];
     for (const [index, [id, name, short, hasProgram]] of programs.entries()) {
       await pool.query(
@@ -106,6 +110,26 @@ export default async function globalSetup() {
       linkedinUrl: "https://www.linkedin.com/in/dev-cochair-example",
     });
     await invite(delta, "drew@e2e.test", "assistant", "Drew Assistant");
+
+    const echo = await site("echo", "Echo CEO Group");
+    await pool.query(`update sites set chairs_mode = 'co' where id = $1`, [echo]);
+    await frontPage(echo, { ...defaultSettings(), template: "modern", chairsMode: "co" });
+    await inviteChair(echo, "erin@e2e.test", "chair", "Erin Chair", {
+      firstName: "Erin",
+      lastName: "Chair",
+      title: "Vistage Chair",
+      phone: "(555) 010-4000",
+      shortBio: "Erin has chaired peer groups of chief executives for a decade.",
+      vistageUrl: "https://www.vistage.com/chairs/erin.chair",
+    });
+    await inviteChair(echo, "eli@e2e.test", "co_chair", "Eli Cochair", {
+      firstName: "Eli",
+      lastName: "Cochair",
+      title: "Vistage Chair",
+      phone: "(555) 010-5000",
+      shortBio: "Eli built and sold two companies before he became a chair.",
+    });
+    await invite(echo, "ezra@e2e.test", "assistant", "Ezra Assistant");
   } finally {
     await pool.end();
   }

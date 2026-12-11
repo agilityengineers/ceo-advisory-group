@@ -8,7 +8,8 @@ export async function resetDatabase() {
     truncate table
       audit_log, email_log, site_program_pdfs, programs, site_integrations, integrations,
       site_email_settings, site_domains, chair_profiles, files, ta_verifications,
-      site_features, invitations, site_members, users, site_feed_cache, site_front_pages, sites
+      site_features, invitations, site_members, users, site_feed_cache, site_front_pages,
+      groups, chair_pages, sites
     restart identity cascade
   `);
 }

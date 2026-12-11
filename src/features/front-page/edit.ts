@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { publicFilePath, saveUpload } from "@/server/files";
 import { checkOutsideUrl, refusalMessage } from "@/server/services/outside-fetch";
-import { videoInfoSource } from "@/server/services/video-info";
 import { feedSource } from "@/server/services/feeds";
 import { forgetFeeds, refreshFeed } from "./articles";
 import { feedLinkInPage } from "./feed-parser";
@@ -21,7 +20,7 @@ import {
   type SectionId,
 } from "./settings";
 import { changeDraft, publishFrontPage, type FrontPage } from "./store";
-import { parseVideoInput, PROVIDER_LABEL } from "./videos";
+import { findVideo, keepVideoPicture, UNREADABLE_VIDEO } from "./video-lookup";
 
 /**
  * The changes the Front page settings screen can make. Every one lands in
@@ -130,47 +129,28 @@ export async function changeFrontPage(editor: Editor, change: Change): Promise<F
 
 /** "Add video": reads the link, asks the video site what the video is, and keeps a copy of its picture. */
 export async function addVideo(editor: Editor, input: string): Promise<FrontPage> {
-  const parsed = parseVideoInput(input);
-  if (!parsed) {
-    throw new FrontPageError("That is not a YouTube or Vimeo link we can read. Paste the video's link or its embed code.");
-  }
-  const source = videoInfoSource();
-  const info = await source.lookup(parsed).catch(() => null);
-  const picture = info?.thumbnailUrl ? await source.picture(info.thumbnailUrl).catch(() => null) : null;
+  const found = await findVideo(input);
+  if (!found) throw new FrontPageError(UNREADABLE_VIDEO);
 
   return changeDraft(editor.siteId, async (draft, tx) => {
-    if (draft.videos.some((v) => v.provider === parsed.provider && v.videoId === parsed.videoId)) {
+    if (draft.videos.some((v) => v.provider === found.provider && v.videoId === found.videoId)) {
       throw new FrontPageError("That video is already in your list.");
     }
     if (draft.videos.length >= MAX_VIDEOS) {
       throw new FrontPageError(`A front page can hold ${MAX_VIDEOS} videos. Remove one to add another.`);
     }
-    let thumbnail = "";
-    if (picture) {
-      const extension = picture.contentType === "image/png" ? "png" : picture.contentType === "image/webp" ? "webp" : "jpg";
-      const file = new File([new Uint8Array(picture.bytes)], `video-${parsed.videoId}.${extension}`, { type: picture.contentType });
-      try {
-        const saved = await saveUpload({
-          siteId: editor.siteId,
-          purpose: "video_thumbnail",
-          file,
-          uploadedByUserId: editor.userId,
-          db: tx,
-        });
-        thumbnail = publicFilePath(saved);
-      } catch {
-        // No picture is fine: the card shows "No preview".
-      }
-    }
+    const thumbnail = await keepVideoPicture(tx, { siteId: editor.siteId, userId: editor.userId, video: found });
     return {
       ...draft,
       videos: [
         ...draft.videos,
         {
           id: randomUUID(),
-          ...parsed,
-          title: info?.title || `${PROVIDER_LABEL[parsed.provider]} video`,
-          channel: info?.channel ?? "",
+          provider: found.provider,
+          videoId: found.videoId,
+          ...(found.hash ? { hash: found.hash } : {}),
+          title: found.title,
+          channel: found.channel,
           thumbnail,
           placement: "testimonials" as const,
         },

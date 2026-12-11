@@ -1,0 +1,198 @@
+/* Dashboard, Chair page: parts drawn only on this screen (ChairPageSetup.dc.html). */
+.cp-head-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* "Where your chair page lives": the two-card choice, drawn larger here than elsewhere. */
+.choices.cp-choices {
+  gap: 14px;
+}
+.cp-choices .choice {
+  flex: 1 1 300px;
+  gap: 12px;
+  padding: 18px 20px;
+  border-color: var(--line);
+  border-radius: 14px;
+  color: var(--body);
+}
+.cp-choices .choice[aria-checked="true"] {
+  border-color: var(--link);
+  background: #eaf3f9;
+}
+.cp-choices .choice-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--switch-off);
+}
+.cp-choices .choice-dot::after {
+  content: "";
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: transparent;
+}
+.cp-choices .choice[aria-checked="true"] .choice-dot {
+  border: 2px solid var(--link);
+}
+.cp-choices .choice[aria-checked="true"] .choice-dot::after {
+  background: var(--link);
+}
+.cp-choices .choice-title {
+  font-size: 17px;
+  font-weight: 800;
+}
+.cp-choices .choice-note {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* "Your Vistage page", shown when the Vistage page is chosen. */
+.card.cp-vistage {
+  margin-top: 24px;
+  max-width: 860px;
+}
+.cp-h3 {
+  margin: 18px 0 6px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.cp-used {
+  margin: 0;
+  padding: 0 0 0 18px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--body);
+}
+
+/* 1. About you */
+.cp-fields {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.cp-fields > div {
+  min-width: 0;
+}
+.cp-name {
+  flex: 1 1 240px;
+}
+.cp-city {
+  flex: 1 1 200px;
+}
+.cp-wide {
+  flex: 1 1 100%;
+}
+.cp-photo-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.cp-photo {
+  flex: 0 0 auto;
+  box-sizing: content-box;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid var(--line);
+}
+.cp-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cp-photo-empty {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: var(--line-soft);
+  color: var(--mute);
+  font-size: 11px;
+  font-weight: 600;
+}
+.cp-photo-help {
+  font-size: 13px;
+  color: var(--mute);
+}
+
+/* 2. Experience */
+.cp-lines {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 3. Groups you chair */
+.cp-card-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.cp-groups {
+  min-width: 560px;
+}
+.cp-row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+/* Page address */
+.cp-address {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cp-address-prefix {
+  font-size: 14px;
+  color: var(--body);
+  overflow-wrap: anywhere;
+}
+.cp-address .field {
+  flex: 1 1 160px;
+  width: auto;
+}
+
+/* Page options */
+.cp-options {
+  margin-top: 8px;
+}
+.cp-option {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.cp-option:last-child {
+  border-bottom: 0;
+}
+.cp-option-text {
+  min-width: 0;
+}
+.cp-option-fields {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
