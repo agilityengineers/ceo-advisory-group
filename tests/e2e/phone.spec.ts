@@ -468,3 +468,94 @@ test.describe("group meeting pages, the board and the interview form at 390 pixe
     }
   });
 });
+
+/**
+ * Speakers at 390 pixels wide, on "india": a speaker is made and
+ * published from the phone, then the public pages and the speaker's own
+ * page are read the way a phone shows them.
+ */
+test.describe("speakers at 390 pixels wide", () => {
+  test.describe.configure({ mode: "serial" });
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the Speakers screen stacks into one column, and a speaker is made and published from it", async ({ page }) => {
+    page.on("dialog", (dialog) => void dialog.accept());
+    await signIn(page, "ivy@e2e.test");
+    await open(page, "/dashboard/india/speakers");
+    await page.getByRole("button", { name: "Add a speaker" }).click();
+    const add = page.getByRole("dialog", { name: "Add a speaker" });
+    await add.getByLabel("Speaker name").fill("Pat Phone");
+    await add.getByRole("button", { name: "Add a speaker" }).click();
+    await expect(page.getByRole("heading", { name: "Editing: Pat Phone" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".ss .card, .ss-head-actions .btn, .ss .field, .ss-row, .ss .t-scroll");
+    // One column: the side cards come after the main ones.
+    const details = await page.locator('[aria-labelledby="sd-h"]').boundingBox();
+    const attached = await page.locator('[aria-labelledby="at-h"]').boundingBox();
+    expect(attached!.y).toBeGreaterThan(details!.y + details!.height - 1);
+    for (const control of await page.locator(".ss-head-actions .btn, .ss .sw").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+
+    await page.getByLabel("Title and company").fill("Chief Executive, Pocket Co");
+    await page.getByRole("button", { name: "Add a talk" }).click();
+    const talk = page.getByRole("dialog", { name: "Add a talk" });
+    await expectWithinScreen(page, "dialog[open] .field, dialog[open] .btn");
+    await talk.getByLabel("Talk title").fill("Leading from your phone");
+    await talk.getByLabel("In one or two sentences").fill("Running a company on the move.");
+    await talk.getByLabel("Takeaway 1").fill("Decide faster");
+    await talk.getByRole("button", { name: "Add the talk" }).click();
+    await page.getByRole("button", { name: "Attach to a meeting or event" }).click();
+    const attach = page.getByRole("dialog", { name: "Attach to a meeting or event" });
+    const options = await attach.getByLabel("Meeting").locator("option:not([disabled])").allTextContents();
+    await attach.getByLabel("Meeting").selectOption({ label: options[0] });
+    await attach.getByRole("button", { name: "Attach" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Attached." })).toBeVisible();
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Published. This is now what visitors see." })).toBeVisible();
+    await page.getByRole("switch", { name: "Let the speaker add to this page" }).click();
+    await page.getByLabel("Access code").fill("pocket-1");
+    await page.getByRole("button", { name: "Set code" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Code saved." })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+  });
+
+  test("the speaker page and the Speakers page fold to one column with nothing cut off", async ({ page }) => {
+    await page.goto(at("india", "/speakers/pat-phone"));
+    await expect(page.getByRole("heading", { level: 1, name: "Pat Phone" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".spk h1, .spk h2, .spk h3, .spk p, .spk-btn, .spk-pill, .spk-brand, .spk-fact, .spk-form-card, .spk-input, .spk-consent, .spk-foot");
+    expect(await page.locator(".spk-h1").evaluate((element) => getComputedStyle(element).fontSize)).toBe("34px");
+    const fields = await page.locator(".spk-input").evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().left)));
+    expect(new Set(fields).size).toBe(1);
+    for (const control of await page.locator(".spk-btn, .spk-input, .spk-head-link").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+
+    await page.goto(at("india", "/speakers"));
+    await expect(page.getByRole("heading", { level: 1, name: "Speakers" })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".spk h1, .spk h2, .spk-person, .spk-closing .spk-btn, .spk-foot");
+    const cards = await page.locator(".spk-person").evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().left)));
+    expect(new Set(cards).size).toBe(1);
+  });
+
+  test("what a speaker sees fits a phone: the code, then their own page", async ({ page }) => {
+    await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.51.100.90" });
+    await page.goto(at("india", "/speakers/pat-phone/edit"));
+    await expect(page.getByRole("heading", { level: 1, name: "Enter your access code" })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".sa-bar, .sa-gate-card, #sk-code, .sa-continue");
+    await page.getByLabel("Access code").fill("pocket-1");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Welcome, Pat" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".sa-page .card, .sa-page .field, .sa-head .btn, .sa-next li");
+    for (const control of await page.locator(".sa-page .btn, .sa-page .field").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+  });
+});
