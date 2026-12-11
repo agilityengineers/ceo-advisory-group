@@ -1,0 +1,797 @@
+/*
+ * Templates 2 and 3, Modern and Midnight. Ported from Modern.dc.html.
+ * The colours arrive as custom properties set on .mo, one set per
+ * template; everything else is shared.
+ */
+
+.mo {
+  --mo-accent: #ffb400;
+  --mo-accent-ink: #10202d;
+  width: 100%;
+  overflow-x: hidden;
+  font-family: var(--font-open-sans), "Open Sans", sans-serif;
+  background: var(--mo-page);
+  color: var(--mo-body);
+}
+.mo a {
+  color: inherit;
+}
+.mo a:hover {
+  opacity: 0.86;
+}
+.mo :focus-visible {
+  outline: 3px solid var(--mo-accent);
+  outline-offset: 2px;
+}
+.mo[data-template="modern"] .mo-sec-platform :focus-visible,
+.mo[data-template="modern"] .mo-sec-chairs :focus-visible,
+.mo[data-template="modern"] .mo-sec-members :focus-visible,
+.mo[data-template="modern"] .mo-sec-articles :focus-visible,
+.mo[data-template="modern"] .mo-trust :focus-visible {
+  outline-color: var(--mo-link);
+}
+
+.mo-wrap {
+  box-sizing: border-box;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+.mo-rel {
+  position: relative;
+}
+.mo-min {
+  min-width: 0;
+}
+.mo-g2,
+.mo-g3 {
+  display: grid;
+}
+.mo-one {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+.mo-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-sizing: border-box;
+  min-height: 52px;
+  padding: 14px 26px;
+  font-size: 17px;
+  line-height: 1.2;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  border-radius: var(--mo-r-btn);
+}
+.mo .mo-btn-accent {
+  background: var(--mo-accent);
+  color: var(--mo-accent-ink);
+}
+.mo .mo-btn-outline {
+  color: #fff;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+}
+.mo-btn-small {
+  min-height: 44px;
+  padding: 10px 18px;
+  font-size: 15px;
+}
+.mo-btn-shadow {
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+}
+.mo-btn-wide {
+  margin-top: 22px;
+  width: 100%;
+}
+
+.mo-bar {
+  width: 56px;
+  height: 4px;
+  background: var(--mo-accent);
+  border-radius: 2px;
+}
+.mo-bar-center {
+  margin: 0 auto;
+}
+.mo-h2 {
+  margin: 18px 0 0;
+  font-size: 34px;
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  color: var(--mo-ink);
+}
+.mo-h2-center {
+  text-align: center;
+}
+
+.mo-video-frame {
+  min-width: 0;
+  border-radius: var(--mo-r);
+  overflow: hidden;
+}
+.mo-video-frame-hero {
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+.mo-video-frame-plain {
+  box-shadow: 0 20px 48px rgba(0, 20, 40, 0.22);
+}
+.mo-video-frame-band {
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+}
+
+/* The logo, with its optional white plate. */
+.mo-logo {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border-radius: var(--mo-r-sm);
+}
+.mo-logo img {
+  display: block;
+  width: auto;
+}
+.mo-logo-head img {
+  height: 48px;
+  max-width: 200px;
+}
+.mo-logo-closing img {
+  height: 63px;
+  max-width: 240px;
+}
+.mo-logo-white {
+  padding: 6px 10px;
+  background: #fff;
+}
+/* The default logo is white artwork, so on the plate it is drawn dark. */
+.mo-logo-white img.mo-logo-default {
+  filter: brightness(0);
+}
+
+/* ---------- header and hero ---------- */
+
+.mo-sec-hero {
+  position: relative;
+  color: #fff;
+  background: url(/front-page/hero-bg.jpg) 50% 0 / cover no-repeat;
+}
+.mo-hero-tint {
+  position: absolute;
+  inset: 0;
+  background: var(--mo-hero-tint);
+}
+.mo-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 18px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+}
+.mo .mo-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  color: #fff;
+  min-height: 48px;
+}
+.mo-brand-name {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+}
+.mo-navlinks {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.mo .mo-navlinks a {
+  text-decoration: none;
+  padding: 12px 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+}
+.mo-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.mo .mo-head-phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+  text-decoration: none;
+}
+.mo-hero-grid {
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 48px 56px;
+  align-items: center;
+  padding: 64px 0 88px;
+}
+.mo-hero-deep {
+  padding-bottom: 128px;
+}
+.mo-hero-text {
+  min-width: 0;
+  text-align: left;
+}
+.mo-who {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  justify-content: flex-start;
+}
+.mo-bubbles {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+.mo-bubble {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
+  width: 96px;
+  height: 96px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3px solid var(--mo-accent);
+  box-shadow:
+    0 0 0 5px rgba(255, 255, 255, 0.16),
+    0 10px 26px rgba(0, 0, 0, 0.35);
+  background: var(--mo-brand);
+}
+/* Two chairs: the bubbles overlap, as drawn. */
+.mo[data-co="true"] .mo-bubble {
+  box-shadow:
+    0 0 0 4px var(--mo-brand),
+    0 10px 26px rgba(0, 0, 0, 0.35);
+}
+.mo-bubble + .mo-bubble {
+  z-index: 1;
+  margin-left: -27px;
+}
+.mo-bubble img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mo-who-text {
+  min-width: 0;
+  text-align: left;
+}
+.mo-who-label {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--mo-accent);
+}
+.mo-who-name {
+  margin-top: 6px;
+  font-size: 22px;
+  line-height: 1.25;
+  font-weight: 700;
+  color: #fff;
+}
+.mo-who-title {
+  margin-top: 2px;
+  font-size: 16px;
+  color: rgba(255, 255, 255, 0.9);
+}
+.mo-h1 {
+  margin: 22px 0 0;
+  font-size: 42px;
+  line-height: 1.22;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  color: #fff;
+}
+.mo-hero-bio {
+  margin: 22px 0 0;
+  font-size: 18px;
+  line-height: 1.65;
+  color: rgba(255, 255, 255, 0.92);
+}
+.mo-hero-buttons {
+  margin-top: 30px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  justify-content: flex-start;
+}
+.mo-hero-video {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  margin: 0 auto;
+}
+/* Hero "Centered": one column, everything in the middle, the video beneath. */
+.mo[data-hero="centered"] .mo-hero-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mo[data-hero="centered"] .mo-hero-text {
+  max-width: 900px;
+  margin: 0 auto;
+  text-align: center;
+}
+.mo[data-hero="centered"] .mo-who,
+.mo[data-hero="centered"] .mo-hero-buttons {
+  justify-content: center;
+}
+.mo[data-hero="centered"] .mo-hero-video {
+  max-width: 860px;
+}
+
+/* ---------- Vistage bar ---------- */
+
+.mo-trust {
+  position: relative;
+  margin-top: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px 36px;
+  flex-wrap: wrap;
+  padding: 26px 34px;
+  background: var(--mo-card);
+  border: 1px solid var(--mo-line);
+  border-radius: var(--mo-r);
+  box-shadow: 0 18px 44px rgba(0, 20, 40, 0.16);
+}
+.mo-trust-overlap {
+  margin-top: -64px;
+}
+.mo-trust-logo {
+  background: #fff;
+  border-radius: var(--mo-r-sm);
+  padding: 6px 14px;
+}
+.mo-trust-logo img {
+  display: block;
+  width: 176px;
+  height: 90px;
+}
+.mo-trust-text {
+  flex: 1 1 320px;
+  min-width: 0;
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--mo-body);
+}
+.mo .mo-trust-text a {
+  color: var(--mo-link);
+  font-weight: 700;
+}
+.mo-trust-linkedin {
+  display: block;
+}
+.mo-trust-linkedin img {
+  display: block;
+  width: 247px;
+  height: 54px;
+}
+
+/* ---------- meet your co-chairs ---------- */
+
+.mo-sec-chairs {
+  padding: 76px 0;
+}
+.mo-sec-chairs-tight {
+  padding-bottom: 0;
+}
+.mo-chairs {
+  margin-top: 40px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+  align-items: stretch;
+}
+.mo-chair {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  box-sizing: border-box;
+  padding: 28px;
+  background: var(--mo-card);
+  border: 1px solid var(--mo-line);
+  border-radius: var(--mo-r);
+  box-shadow: 0 10px 28px rgba(0, 20, 40, 0.08);
+}
+.mo-chair-photo {
+  flex: 0 0 auto;
+  width: 112px;
+  height: 112px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3px solid var(--mo-accent);
+  background: var(--mo-alt);
+}
+.mo-chair-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mo-chair-body {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.mo-chair h3 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.25;
+  font-weight: 800;
+  color: var(--mo-ink);
+}
+.mo-chair-title {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--mo-mute);
+}
+.mo-chair p {
+  margin: 12px 0 0;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--mo-body);
+}
+.mo-chair-links {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+}
+.mo .mo-chair-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  color: var(--mo-link);
+}
+
+/* ---------- how the platform works ---------- */
+
+.mo-sec-platform {
+  padding: 84px 0 80px;
+}
+.mo-platform {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px 56px;
+  align-items: center;
+}
+.mo-h2-platform {
+  font-size: 32px;
+  line-height: 1.28;
+}
+.mo-platform-text {
+  margin: 16px 0 0;
+  font-size: 18px;
+  line-height: 1.65;
+  color: var(--mo-body);
+}
+
+/* ---------- member videos and the promo banner ---------- */
+
+.mo-sec-members {
+  padding: 76px 0 80px;
+  background: var(--mo-alt);
+}
+.mo-members {
+  margin-top: 40px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+}
+.mo-member {
+  display: block;
+  background: var(--mo-card);
+  border: 1px solid var(--mo-line);
+  border-radius: var(--mo-r);
+  overflow: hidden;
+  box-shadow: 0 10px 28px rgba(0, 20, 40, 0.1);
+}
+.mo-member-text {
+  padding: 16px 20px 18px;
+}
+.mo-member-title {
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 700;
+  color: var(--mo-ink);
+}
+.mo-member-chan {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--mo-mute);
+}
+.mo-banner {
+  display: block;
+  width: 760px;
+  max-width: 100%;
+  margin: 48px auto 0;
+  border-radius: var(--mo-r);
+  overflow: hidden;
+  box-shadow: 0 16px 40px rgba(0, 20, 40, 0.18);
+}
+.mo-banner-alone {
+  margin: 0 auto;
+}
+.mo-banner img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* ---------- what happens at a group meeting ---------- */
+
+.mo-sec-meeting {
+  position: relative;
+  color: #fff;
+  background: url(/front-page/meeting-bg.jpg) 50% 30% / cover no-repeat;
+}
+.mo-band-tint {
+  position: absolute;
+  inset: 0;
+  background: var(--mo-band-tint);
+}
+.mo-meeting-wrap {
+  padding-top: 76px;
+  padding-bottom: 84px;
+}
+.mo-h2-meeting {
+  margin: 0;
+  text-align: center;
+  font-size: 44px;
+  line-height: 1.2;
+  letter-spacing: -0.5px;
+  color: #fff;
+}
+.mo-meeting-lead {
+  margin: 14px auto 0;
+  max-width: 850px;
+  text-align: center;
+  font-size: 20px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.94);
+}
+.mo-meeting {
+  margin-top: 44px;
+  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+  gap: 36px 44px;
+  align-items: center;
+}
+.mo-meeting.mo-one .mo-meeting-box {
+  max-width: 420px;
+  margin: 0 auto;
+}
+.mo-meeting-box {
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 30px 28px 32px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: var(--mo-r);
+}
+.mo-meeting-box img {
+  width: 104px;
+  height: 104px;
+}
+.mo-meeting-box p {
+  margin: 14px 0 0;
+  font-size: 18px;
+  line-height: 1.5;
+  color: #fff;
+}
+.mo .mo-meeting-phone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 6px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+  text-decoration: none;
+}
+
+/* ---------- articles ---------- */
+
+.mo-sec-articles {
+  padding: 76px 0 84px;
+}
+.mo-posts {
+  margin: 40px auto 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px 28px;
+}
+.mo-posts-2 {
+  max-width: 800px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.mo-post {
+  display: flex;
+  flex-direction: column;
+  background: var(--mo-card);
+  border: 1px solid var(--mo-line);
+  border-radius: var(--mo-r);
+  overflow: hidden;
+  box-shadow: 0 10px 28px rgba(0, 20, 40, 0.08);
+}
+.mo-post-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+.mo-post-noimg {
+  background: var(--mo-alt);
+}
+.mo-post-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 22px 20px;
+}
+.mo-post-date {
+  font-size: 13px;
+  font-weight: 600;
+  font-style: italic;
+  color: var(--mo-mute);
+}
+.mo-post h3 {
+  margin: 10px 0 0;
+  font-size: 20px;
+  line-height: 1.32;
+  font-weight: 700;
+  color: var(--mo-ink);
+}
+.mo-post h3 a {
+  text-decoration: none;
+}
+.mo-post p {
+  margin: 10px 0 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--mo-body);
+}
+.mo .mo-post-more {
+  margin-top: auto;
+  padding-top: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  box-sizing: border-box;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-decoration: none;
+  color: var(--mo-link);
+}
+.mo-clamp2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mo-clamp3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ---------- closing call to action ---------- */
+
+.mo-sec-closing {
+  background: var(--mo-brand);
+  color: #fff;
+}
+.mo-closing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px 40px;
+  flex-wrap: wrap;
+  padding-top: 44px;
+  padding-bottom: 44px;
+}
+.mo-closing-who {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+}
+.mo-closing-name {
+  font-size: 26px;
+  line-height: 1.25;
+  font-weight: 800;
+  color: #fff;
+}
+.mo-closing-line {
+  margin-top: 4px;
+  font-size: 17px;
+  color: rgba(255, 255, 255, 0.92);
+}
+.mo-closing-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+/* ---------- footer ---------- */
+
+.mo-foot {
+  background: var(--mo-foot);
+  color: var(--mo-foot-text);
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: center;
+  padding: 26px 24px 28px;
+}
+
+/* ---------- narrow screens ---------- */
+
+@media (max-width: 980px) {
+  .mo-g2,
+  .mo-g3 {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .mo-navlinks {
+    display: none;
+  }
+  .mo-trust {
+    flex-direction: column;
+    text-align: center;
+  }
+  /* In a column the text takes only the room it needs. */
+  .mo-trust-text {
+    flex: 0 1 auto;
+  }
+  .mo-h1 {
+    font-size: 32px;
+    line-height: 1.25;
+  }
+  .mo-h2 {
+    font-size: 28px;
+  }
+}
+@media (max-width: 520px) {
+  .mo-btn {
+    white-space: normal;
+    text-align: center;
+  }
+  .mo-trust {
+    padding: 22px 18px;
+  }
+  .mo-trust-linkedin img {
+    max-width: 100%;
+    height: auto;
+  }
+  .mo-closing-who {
+    flex-wrap: wrap;
+  }
+}

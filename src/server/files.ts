@@ -20,6 +20,12 @@ export const UPLOAD_RULES = {
     types: ["image/jpeg", "image/png"],
     label: "JPG or PNG image",
   },
+  /** A video's picture, copied from the video site when the video is added. */
+  video_thumbnail: {
+    maxBytes: 2 * 1024 * 1024,
+    types: ["image/jpeg", "image/png", "image/webp"],
+    label: "JPG, PNG or WebP image",
+  },
   resource: {
     maxBytes: 25 * 1024 * 1024,
     types: [

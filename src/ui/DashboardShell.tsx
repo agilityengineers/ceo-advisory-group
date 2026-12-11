@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { Viewer } from "@/server/auth/viewer";
 import { env } from "@/server/env";
 import type { NavGroup } from "./nav";
-import { Sidebar } from "./Sidebar";
+import { Sidebar, type SidebarLogo } from "./Sidebar";
 import { SignOut } from "./SignOut";
 import "./dashboard.css";
 
@@ -12,7 +12,8 @@ export function DashboardShell(props: {
   /** "Super admin", "Chair", "Co-chair" or "Assistant". */
   roleLabel: string;
   brandName: string;
-  logoSrc?: string;
+  /** The site's own logo, as set on Front page. Left out, the platform's logo shows. */
+  logo?: SidebarLogo;
   nav: NavGroup[];
   children: ReactNode;
 }) {
@@ -20,7 +21,7 @@ export function DashboardShell(props: {
     <div className="dash">
       <Sidebar
         brandName={props.brandName}
-        logoSrc={props.logoSrc ?? "/brand/cag-logo.png"}
+        logo={props.logo ?? { src: "/brand/cag-logo.png", show: true, whiteBackground: false, isDefault: true }}
         nav={props.nav}
         who={
           <>

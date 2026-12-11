@@ -56,6 +56,27 @@ export async function fakeServices(request: APIRequestContext) {
   };
 }
 
+/** Publishes a pretend RSS feed at an address, for the stand-in feed reader to find. */
+export async function setFeed(request: APIRequestContext, url: string, body: string) {
+  const response = await request.post("/api/test-services", { data: { action: "set-feed", url, body } });
+  expect(response.ok()).toBe(true);
+}
+
+/** An RSS feed with the given posts. Text is escaped the way a real feed escapes it. */
+export function rssFeed(title: string, posts: { title: string; date: string; excerpt: string; link: string; image?: string }[]): string {
+  const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const items = posts
+    .map(
+      (post) =>
+        `<item><title>${escape(post.title)}</title><link>${escape(post.link)}</link><pubDate>${post.date}</pubDate>` +
+        `<description>${escape(post.excerpt)}</description>` +
+        (post.image ? `<enclosure url="${escape(post.image)}" type="image/jpeg" length="1000"/>` : "") +
+        `</item>`,
+    )
+    .join("");
+  return `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${escape(title)}</title>${items}</channel></rss>`;
+}
+
 export async function expectNoSidewaysScroll(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow, "the page itself must not scroll sideways").toBeLessThanOrEqual(1);
@@ -99,13 +120,20 @@ async function measure(page: Page, parts: DesignPart[], side: "design" | "built"
  * drawing holds placeholder data), this measures the same parts in both
  * and requires the same colours, type and sizes.
  */
-export async function expectToMatchDesign(page: Page, browser: Browser, designFile: string, parts: DesignPart[]) {
+export async function expectToMatchDesign(
+  page: Page,
+  browser: Browser,
+  designFile: string,
+  parts: DesignPart[],
+  /** Something that is on the drawing once it has finished rendering. */
+  ready = "main h1",
+) {
   await page.evaluate(() => document.fonts.ready);
   const built = await measure(page, parts, "built");
 
   const designPage = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await designPage.goto(`http://localhost:${DESIGN_PORT}/${designFile}`);
-  await designPage.waitForSelector("main h1");
+  await designPage.waitForSelector(ready);
   await designPage.evaluate(() => document.fonts.ready);
   const design = await measure(designPage, parts, "design");
   await designPage.close();

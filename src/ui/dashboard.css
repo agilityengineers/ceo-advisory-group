@@ -44,13 +44,25 @@
   gap: 10px;
   padding: 0 6px;
 }
+.dash-logo {
+  flex: 0 0 auto;
+  border-radius: 8px;
+}
+/* "Logo background: White", as set on Front page. */
+.dash-logo-white {
+  padding: 4px 6px;
+  background: #fff;
+}
 .dash-brand img {
   display: block;
   height: 38px;
   width: auto;
   max-width: 120px;
 }
-.dash-brand span {
+.dash-logo-white img.dash-logo-default {
+  filter: brightness(0);
+}
+.dash-brand-name {
   font-size: 16px;
   line-height: 1.2;
   font-weight: 700;

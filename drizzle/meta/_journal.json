@@ -22,6 +22,20 @@
       "when": 1796952454312,
       "tag": "0002_step3_assistant_access",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796955862438,
+      "tag": "0003_step4_front_page",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796955869023,
+      "tag": "0004_step4_front_page_rls",
+      "breakpoints": true
     }
   ]
 }

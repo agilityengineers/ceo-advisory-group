@@ -1,3 +1,5 @@
+import { DEFAULT_LOGO } from "@/features/front-page/settings";
+import { loadFrontPage } from "@/features/front-page/store";
 import { requireSiteAccess } from "@/server/auth/guards";
 import { DashboardShell } from "@/ui/DashboardShell";
 import { shellForSite } from "@/ui/shell";
@@ -10,8 +12,16 @@ export default async function SiteDashboardLayout(props: {
   const { site } = await props.params;
   const context = await requireSiteAccess(site);
   const { nav, roleLabel } = shellForSite(context);
+  // The sidebar wears the logo the chair is working on, as the Front page screen draws it.
+  const { logo } = (await loadFrontPage(context.site.id)).draft;
   return (
-    <DashboardShell viewer={context.viewer} roleLabel={roleLabel} brandName={context.site.name} nav={nav}>
+    <DashboardShell
+      viewer={context.viewer}
+      roleLabel={roleLabel}
+      brandName={context.site.name}
+      logo={{ src: logo.src, show: logo.show, whiteBackground: logo.background === "white", isDefault: logo.src === DEFAULT_LOGO }}
+      nav={nav}
+    >
       {props.children}
     </DashboardShell>
   );

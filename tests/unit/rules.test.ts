@@ -117,7 +117,29 @@ describe("sidebar", () => {
       { href: "/dashboard/alpha/profile#email", label: "Email" },
       { href: "/dashboard/alpha/profile#integrations", label: "Integrations" },
     ]);
-    expect(nav.flatMap((g) => g.links).filter((l) => l.parts)).toHaveLength(1);
+    // Only screens with parts list them: Profile & integrations and Front page.
+    expect(nav.flatMap((g) => g.links).filter((l) => l.parts).map((l) => l.label)).toEqual([
+      "Profile & integrations",
+      "Front page",
+    ]);
+  });
+
+  it("lists the five parts of Front page beneath its link, as drawn", () => {
+    const nav = buildNav({
+      siteSlug: "alpha",
+      can: all,
+      managesAdvisors: true,
+      trustedAdvisorsOn: true,
+      taVerified: true,
+      isSuperAdmin: false,
+    });
+    expect(nav[0].links[1].parts).toEqual([
+      { href: "/dashboard/alpha/front-page#templates", label: "Template" },
+      { href: "/dashboard/alpha/front-page#logo", label: "Logo" },
+      { href: "/dashboard/alpha/front-page#videos", label: "Videos" },
+      { href: "/dashboard/alpha/front-page#feeds", label: "Articles & RSS feeds" },
+      { href: "/dashboard/alpha/front-page#banner", label: "Promo banner" },
+    ]);
   });
 
   it("shows Trusted Advisors only to someone who holds that screen", () => {

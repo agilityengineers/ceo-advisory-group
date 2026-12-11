@@ -1,0 +1,162 @@
+import "server-only";
+import { getSiteFeatures } from "@/server/features";
+import type { SiteRecord } from "@/server/tenancy/sites";
+import { loadArticles } from "./articles";
+import { loadPublicChairs, type PublicChair } from "./chairs";
+import type { FeedArticle } from "./feed-parser";
+import { DEFAULT_LOGO, isSectionOn, type FrontPageSettings, type SectionId, type Template, type Video } from "./settings";
+import { loadFrontPage } from "./store";
+
+/**
+ * Everything a template needs to draw one site's front page, worked out
+ * once on the server: which sections show and in what order, the chairs,
+ * the videos by place, and the articles.
+ */
+
+export type PageLinks = {
+  home: string;
+  interview: string;
+  contact: string;
+  terms: string;
+  privacy: string;
+};
+
+export type FrontPageView = {
+  siteName: string;
+  year: number;
+  template: Template;
+  /** True when two chairs are shown together. */
+  co: boolean;
+  chairs: PublicChair[];
+  /** The sections to draw after the hero, in order. */
+  sections: SectionId[];
+  logo: { show: boolean; src: string; whiteBackground: boolean; isDefault: boolean };
+  videos: { hero: Video | null; platform: Video | null; testimonials: Video[]; meeting: Video | null };
+  articles: FeedArticle[];
+  articleColumns: 2 | 3;
+  banner: { image: string; link: string };
+  footer: { businessLine: string; address: string };
+  links: PageLinks;
+};
+
+export const PUBLIC_LINKS: PageLinks = {
+  home: "/",
+  interview: "/interview",
+  contact: "/contact",
+  terms: "/terms",
+  privacy: "/privacy",
+};
+
+export function previewLinks(slug: string): PageLinks {
+  const base = `/preview/${slug}`;
+  return {
+    home: base,
+    interview: `${base}/interview`,
+    contact: `${base}/contact`,
+    terms: `${base}/terms`,
+    privacy: `${base}/privacy`,
+  };
+}
+
+/** A banner link is only used if it is a web link. */
+function safeLink(raw: string): string {
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : "";
+  } catch {
+    return "";
+  }
+}
+
+export function buildView(input: {
+  siteName: string;
+  settings: FrontPageSettings;
+  chairs: PublicChair[];
+  articles: FeedArticle[];
+  links: PageLinks;
+  /** The Co-chairs feature is switched on for the site. Left out means on. */
+  coChairsOn?: boolean;
+  now?: Date;
+}): FrontPageView {
+  const { settings, articles } = input;
+  // Two chairs are shown only when the feature is on and the site really has two.
+  const co = settings.chairsMode === "co" && input.coChairsOn !== false && input.chairs.length >= 2;
+  const chairs = input.chairs.slice(0, co ? 2 : 1);
+  const at = (placement: Video["placement"]) => settings.videos.filter((video) => video.placement === placement);
+  const testimonials = at("testimonials");
+
+  const shows: Record<SectionId, boolean> = {
+    vistage: true,
+    cochairs: co,
+    platform: true,
+    testimonials: testimonials.length > 0,
+    banner: settings.banner.image !== "",
+    meeting: true,
+    articles: articles.length > 0,
+    closing: true,
+  };
+  const sections = settings.sections.filter((section) => section.on && shows[section.id]).map((section) => section.id);
+
+  return {
+    siteName: input.siteName,
+    year: (input.now ?? new Date()).getFullYear(),
+    template: settings.template,
+    co,
+    chairs,
+    sections,
+    logo: {
+      show: settings.logo.show,
+      src: settings.logo.src,
+      whiteBackground: settings.logo.background === "white",
+      isDefault: settings.logo.src === DEFAULT_LOGO,
+    },
+    videos: {
+      hero: at("hero")[0] ?? null,
+      platform: at("platform")[0] ?? null,
+      testimonials,
+      meeting: at("meeting")[0] ?? null,
+    },
+    articles,
+    articleColumns: settings.articles.columns,
+    banner: { image: settings.banner.image, link: safeLink(settings.banner.link) },
+    footer: settings.footer,
+    links: input.links,
+  };
+}
+
+export type LoadedView = {
+  view: FrontPageView;
+  settings: FrontPageSettings;
+  /** Feeds to ask again once the page has been sent. */
+  staleFeeds: string[];
+};
+
+/** Loads one site's front page: the published copy for visitors, the draft for a preview. */
+export async function loadFrontPageView(
+  site: Pick<SiteRecord, "id" | "name">,
+  which: "published" | "draft",
+  links: PageLinks,
+  /** The smaller pages have no articles to show, so they skip the feeds. */
+  options: { articles?: boolean } = {},
+): Promise<LoadedView> {
+  const frontPage = await loadFrontPage(site.id);
+  const settings = frontPage[which];
+  const wantsArticles = options.articles !== false && isSectionOn(settings, "articles") && settings.feeds.length > 0;
+  const [chairs, loaded, features] = await Promise.all([
+    loadPublicChairs(site.id),
+    wantsArticles ? loadArticles(site.id, settings.feeds, settings.articles.count) : { articles: [], stale: [] },
+    settings.chairsMode === "co" ? getSiteFeatures(site.id) : null,
+  ]);
+  return {
+    view: buildView({
+      siteName: site.name,
+      settings,
+      chairs,
+      articles: loaded.articles,
+      links,
+      coChairsOn: features ? features.isOn("co_chairs") : true,
+    }),
+    settings,
+    staleFeeds: loaded.stale,
+  };
+}

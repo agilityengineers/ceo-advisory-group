@@ -2,13 +2,18 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "../../playwright.config";
+import { defaultSettings, FIRST_SITE_CHAIR, firstSiteSettings } from "../../src/features/front-page/settings";
 
 /**
  * Starts every run from the same small world:
  *
- *   alpha   chair alice, assistant amy; set to show co-chairs
- *   bravo   chair bob; has asked for Trusted Advisor verification
- *   owner   the super admin, with no site of their own
+ *   alpha     chair alice, assistant amy; set to show co-chairs
+ *   bravo     chair bob; has asked for Trusted Advisor verification
+ *   clarence  the first site as the platform makes it: the Classic front
+ *             page as drawn, with its chair's profile waiting on his invitation
+ *   delta     chair dana, co-chair dev, assistant drew; the site the Front
+ *             page tests change
+ *   owner     the super admin, with no site of their own
  *
  * People are recorded as invitations; each becomes a member the first
  * time they sign in, exactly as in real use.
@@ -21,7 +26,7 @@ export default async function globalSetup() {
       truncate table
         audit_log, email_log, site_program_pdfs, programs, site_integrations, integrations,
         site_email_settings, site_domains, chair_profiles, files, ta_verifications,
-        site_features, invitations, site_members, users, sites
+        site_features, invitations, site_members, users, site_feed_cache, site_front_pages, sites
       restart identity cascade
     `);
     const programs = [
@@ -62,6 +67,45 @@ export default async function globalSetup() {
       `update ta_verifications set status = 'requested', group_name = 'Bravo Trusted Advisors', requested_at = now() where site_id = $1`,
       [bravo],
     );
+
+    const frontPage = (siteId: string, settings: object) =>
+      pool.query(`insert into site_front_pages (site_id, draft, published, published_at) values ($1, $2, $2, now())`, [
+        siteId,
+        JSON.stringify(settings),
+      ]);
+    const inviteChair = (siteId: string, email: string, role: string, name: string, profile: object) =>
+      pool.query(`insert into invitations (site_id, email, role, name, meta) values ($1, $2, $3, $4, $5)`, [
+        siteId,
+        email,
+        role,
+        name,
+        JSON.stringify({ profile }),
+      ]);
+
+    const clarence = await site("clarence", "CEO Advisory Group");
+    await frontPage(clarence, firstSiteSettings());
+    await inviteChair(clarence, "clarence@e2e.test", "chair", "Clarence Williams", FIRST_SITE_CHAIR);
+
+    const delta = await site("delta", "Delta CEO Group");
+    await frontPage(delta, defaultSettings());
+    await inviteChair(delta, "dana@e2e.test", "chair", "Dana Chair", {
+      firstName: "Dana",
+      lastName: "Chair",
+      title: "Vistage Chair",
+      phone: "(555) 010-2000",
+      shortBio: "Dana brings leaders together to solve their hardest problems.",
+      linkedinUrl: "https://www.linkedin.com/in/dana-chair-example",
+      vistageUrl: "https://vistage.com/chairs/dana.chair",
+    });
+    await inviteChair(delta, "dev@e2e.test", "co_chair", "Dev Cochair", {
+      firstName: "Dev",
+      lastName: "Cochair",
+      title: "Vistage Chair",
+      phone: "(555) 010-3000",
+      shortBio: "Dev spent twenty years running companies before becoming a chair.",
+      linkedinUrl: "https://www.linkedin.com/in/dev-cochair-example",
+    });
+    await invite(delta, "drew@e2e.test", "assistant", "Drew Assistant");
   } finally {
     await pool.end();
   }

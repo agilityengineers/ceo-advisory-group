@@ -14,8 +14,9 @@ The build brief holds the rules the screens cannot show.
 | 1 | Foundations: database, sign-in, roles, feature switches, uploads, email, dashboard shell | Done |
 | 2 | Super admin: All chair sites | Done |
 | 3 | Profile & integrations, Team & access, domain and email | Done. Own domains need the Cloudflare for SaaS set-up in [`worker/README.md`](worker/README.md) |
-| 4 | Front page | Next |
-| 5 to 12 | Chair page through launch | To come |
+| 4 | Front page: three templates, settings with draft, preview and publish, footer and legal pages | Done. The first site's articles need a real RSS feed address: its newsletter address is a web page, not a feed |
+| 5 | Chair page | Next |
+| 6 to 12 | Group meeting pages through launch | To come |
 
 Screens that are not built yet show a short "being built" notice. Their
 access rules are already enforced.
@@ -91,8 +92,25 @@ npm run test:e2e
 runs the browser tests against a real copy of the app with its own database,
 `cag_e2e`. They cover who can reach what, the super admin screen, WCAG AA,
 phone layout, and a measurement of each built screen against its design file.
-SendGrid and Cloudflare are replaced by stand-ins (`SERVICES_MODE=fake`), so
-no test calls a real service.
+SendGrid, Cloudflare, RSS feeds and video look-ups are replaced by stand-ins
+(`SERVICES_MODE=fake`), so no test calls a real service.
+
+## The front page
+
+Each site has one set of front page settings, kept twice: the draft a chair
+is working on and the published copy visitors see
+(`src/features/front-page/`). Every control on Front page settings saves into
+the draft; Preview shows the draft at `/preview/<site>` on the app's own
+address, behind sign-in; Publish changes copies the draft over the published
+copy. The three templates are `templates/Classic.tsx` (the original page,
+kept exactly as drawn) and `templates/Modern.tsx` (Modern and Midnight are
+one design with two sets of colours).
+
+Videos load nothing from YouTube or Vimeo until a visitor presses play.
+Articles come from the site's RSS feeds, kept in the database and asked for
+again when a page is read more than half an hour later. Any address a chair
+types is fetched through `src/server/services/outside-fetch.ts`, which
+refuses anything but a public https address.
 
 ## Publish on Replit
 

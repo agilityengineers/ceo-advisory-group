@@ -5,7 +5,7 @@ import { recordAudit } from "@/server/audit";
 import { platformDb, schema, type SiteTx } from "@/server/db/client";
 import type { SiteRole } from "@/server/db/schema";
 import { superAdminEmails } from "@/server/env";
-import { cleanGrants } from "./permissions";
+import { cleanGrants, isChairRole } from "./permissions";
 import { currentIdentity, type Identity } from "./identity";
 
 export type Membership = {
@@ -29,6 +29,20 @@ export type Viewer = {
 
 type UserRow = typeof schema.users.$inferSelect;
 
+const STARTER_FIELDS = ["firstName", "lastName", "title", "phone", "shortBio", "linkedinUrl", "vistageUrl", "bookingUrl"] as const;
+
+/** The profile fields an invitation carries under `meta.profile`, if any. */
+function starterProfile(meta: Record<string, unknown>): Partial<Record<(typeof STARTER_FIELDS)[number], string>> | null {
+  const raw = meta.profile;
+  if (!raw || typeof raw !== "object") return null;
+  const found: Partial<Record<(typeof STARTER_FIELDS)[number], string>> = {};
+  for (const field of STARTER_FIELDS) {
+    const value = (raw as Record<string, unknown>)[field];
+    if (typeof value === "string" && value.trim()) found[field] = value.trim().slice(0, 1000);
+  }
+  return Object.keys(found).length > 0 ? found : null;
+}
+
 /** Turns invitations waiting for an email address into site memberships. */
 async function claimWaitingInvitations(tx: SiteTx, userId: string, email: string): Promise<number> {
   const waiting = await tx
@@ -48,13 +62,23 @@ async function claimWaitingInvitations(tx: SiteTx, userId: string, email: string
       invitation.role === "assistant" && Array.isArray(chosen)
         ? cleanGrants(chosen.filter((c): c is string => typeof c === "string"))
         : null;
-    await tx
+    const member = await tx
       .insert(schema.siteMembers)
       .values({ siteId: invitation.siteId, userId, role: invitation.role, capabilities })
       .onConflictDoUpdate({
         target: [schema.siteMembers.siteId, schema.siteMembers.userId],
         set: { role: invitation.role, status: "active", removedAt: null, capabilities },
-      });
+      })
+      .returning({ id: schema.siteMembers.id });
+    // A chair's invitation can carry the profile their site was set up
+    // with. It becomes their own profile now, unless they already have one.
+    const starter = isChairRole(invitation.role) ? starterProfile(invitation.meta) : null;
+    if (starter) {
+      await tx
+        .insert(schema.chairProfiles)
+        .values({ siteId: invitation.siteId, memberId: member[0].id, ...starter })
+        .onConflictDoNothing();
+    }
     await tx
       .update(schema.invitations)
       .set({ status: "accepted", acceptedAt: new Date() })

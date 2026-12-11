@@ -61,6 +61,13 @@ outline of every design file.
   reply address. `sendEmail` is for the platform's own messages.
 - Every outside service sits behind an interface with a stand-in. Tests run
   with `SERVICES_MODE=fake` and never call a real service.
+- What visitors see changes only on Publish. Front page settings are a draft
+  until then (`src/features/front-page/store.ts`); public pages read the
+  published copy, and the preview at `/preview/<site>` reads the draft.
+- An address somebody typed is fetched only through `fetchOutside`
+  (`src/server/services/outside-fetch.ts`). Text from outside (feeds, video
+  titles) is printed as plain text, and pasted embed code is never put on a
+  page: keep the id, rebuild the address.
 
 ### Decisions made by the owner
 

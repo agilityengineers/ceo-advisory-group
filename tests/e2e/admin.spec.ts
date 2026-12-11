@@ -15,6 +15,8 @@ test("shows the feature table as drawn, with one column per chair site", async (
     "New sites start with",
     "alpha.localhost",
     "bravo.localhost",
+    "clarence.localhost",
+    "delta.localhost",
   ]);
   await expect(table.locator("tbody .row-title")).toHaveText([
     "Front page and templates",

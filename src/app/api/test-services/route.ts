@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { env } from "@/server/env";
-import { fakeAddDns, fakeWorld, resetFakeWorld } from "@/server/services/fake-world";
+import { fakeAddDns, fakeSetFeed, fakeWorld, resetFakeWorld } from "@/server/services/fake-world";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Lets an automated test play the outside world: add a record "at the
- * chair's domain host", or look at what the stand-in services were asked
+ * chair's domain host", publish a pretend RSS feed, or look at what the stand-in services were asked
  * to do. Exists only when SERVICES_MODE=fake, which production refuses.
  */
 function available(): boolean {
@@ -21,6 +21,11 @@ const command = z.discriminatedUnion("action", [
     type: z.enum(["CNAME", "TXT", "A"]),
     name: z.string().min(1).max(255),
     content: z.string().min(1).max(500),
+  }),
+  z.object({
+    action: z.literal("set-feed"),
+    url: z.string().min(1).max(500),
+    body: z.string().max(500_000),
   }),
   z.object({ action: z.literal("reset") }),
 ]);
@@ -36,6 +41,7 @@ export async function POST(request: Request) {
   const parsed = command.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Unknown command" }, { status: 400 });
   if (parsed.data.action === "reset") resetFakeWorld();
+  else if (parsed.data.action === "set-feed") fakeSetFeed(parsed.data.url, parsed.data.body);
   else fakeAddDns(parsed.data);
   return NextResponse.json({ ok: true });
 }

@@ -1,0 +1,632 @@
+/*
+ * Template 1, Classic. Ported value for value from Main.dc.html, the
+ * replica of the owner's current site. Its colours and sizes are the
+ * original's and are kept as they are.
+ */
+
+.cl {
+  width: 100%;
+  background: #fff;
+  font-family: var(--font-open-sans), "Open Sans", sans-serif;
+  color: #333;
+  overflow-x: hidden;
+}
+.cl a {
+  color: #337ab7;
+}
+.cl a:hover {
+  color: #23527c;
+}
+.cl :focus-visible {
+  outline: 3px solid #ffb400;
+  outline-offset: 2px;
+}
+.cl-sec-plain :focus-visible,
+.cl-sec-vistage :focus-visible {
+  outline-color: #003f5e;
+}
+
+.cl-wrap {
+  box-sizing: border-box;
+  max-width: 1170px;
+  margin: 0 auto;
+  padding: 0 10px;
+}
+.cl-min {
+  min-width: 0;
+}
+.cl-two {
+  display: grid;
+  gap: 0;
+  align-items: start;
+}
+.cl-one {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cl-divider {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-left: auto;
+  margin-right: auto;
+}
+.cl-divider-top {
+  width: 1123px;
+}
+.cl-divider-bottom {
+  width: 1084px;
+  margin-top: 28px;
+}
+.cl-tint {
+  position: absolute;
+  inset: 0;
+}
+
+/* The picture frame around a video: light on the blue bands, dark elsewhere. */
+.cl-frame {
+  box-sizing: border-box;
+  border: 10px solid #383839;
+  border-radius: 2px;
+  background: #000;
+}
+.cl-frame-light {
+  border-color: #e8e8e8;
+}
+.cl .yt-name {
+  font-size: 17px;
+}
+.cl .yt-avatar {
+  letter-spacing: 0.2px;
+}
+
+/* The yellow button. */
+.cl-cta,
+.cl a.cl-cta {
+  display: block;
+  box-sizing: border-box;
+  text-align: center;
+  text-decoration: none;
+  color: #fff;
+  background: linear-gradient(#ffcc56 0%, #ffb400 100%);
+  border-radius: 10px;
+  font-weight: 700;
+}
+.cl a.cl-cta:hover {
+  color: #fff;
+  filter: brightness(1.05);
+}
+
+/* ---------- 1: hero ---------- */
+
+.cl-sec-hero {
+  position: relative;
+  color: #fff;
+  background: url(/front-page/hero-bg.jpg) 50% 0 / cover no-repeat;
+}
+.cl-tint-hero {
+  background: rgba(0, 63, 94, 0.64);
+}
+.cl-hero-wrap {
+  position: relative;
+  padding-top: 18px;
+  padding-bottom: 35px;
+}
+.cl-hero-grid {
+  grid-template-columns: 662fr 488fr;
+}
+.cl-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-left: 8px;
+}
+.cl-logo {
+  flex: 0 0 auto;
+  display: block;
+}
+.cl-logo img {
+  display: block;
+  height: 79px;
+  width: auto;
+  max-width: 316px;
+}
+.cl-logo img.cl-logo-default {
+  width: 83px;
+}
+/* "Logo background: White": a white plate behind the logo. */
+.cl-logo-white {
+  padding: 6px 10px;
+  background: #fff;
+  border-radius: 8px;
+}
+/* The default logo is white artwork, so on the plate it is drawn dark. */
+.cl-logo-white img.cl-logo-default {
+  filter: brightness(0);
+}
+.cl-brand h1 {
+  margin: 0;
+  font-size: 44px;
+  line-height: 60px;
+  font-weight: 700;
+  color: #fff;
+}
+.cl-divider-hero {
+  width: 100%;
+  margin-top: 28px;
+}
+.cl-hero-label {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 40px;
+  line-height: 56px;
+  font-weight: 700;
+  color: #fff;
+}
+.cl-hero-name {
+  margin: 9px 0 0;
+  text-align: center;
+  font-size: 32px;
+  line-height: 43px;
+  font-weight: 700;
+  color: #fff;
+}
+.cl-hero-bio {
+  margin: 16px 0 0;
+  padding: 0 6px;
+  text-align: center;
+  font-size: 20px;
+  line-height: 28.8px;
+  color: #fff;
+}
+.cl-hero-right {
+  min-width: 0;
+  padding-left: 20px;
+  padding-top: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.cl-cta-hero {
+  width: 360px;
+  max-width: 100%;
+  height: 40px;
+  font-size: 30px;
+  line-height: 39px;
+}
+.cl-hero-phone {
+  margin-top: 7px;
+  font-size: 18px;
+  line-height: 24px;
+  color: #fff;
+}
+.cl .cl-hero-phone a,
+.cl .cl-hero-phone a:hover {
+  color: #fff;
+  text-decoration: none;
+}
+.cl-hero-video {
+  width: 451px;
+  max-width: 100%;
+  margin-top: 48px;
+}
+
+/* ---------- 2: Vistage and LinkedIn ---------- */
+
+.cl-sec-vistage {
+  border-top: 1px solid #000;
+  background: #fff;
+}
+.cl-halves {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.cl-vistage-left {
+  padding: 55px 20px 44px 0;
+  text-align: center;
+}
+.cl-vistage-logo {
+  width: 235px;
+  height: 120px;
+}
+.cl-vistage-more {
+  margin-top: 18px;
+  font-size: 18px;
+  line-height: 18px;
+  color: #333;
+}
+.cl-vistage-more a {
+  text-decoration: none;
+}
+.cl-vistage-right {
+  padding: 46px 0 44px 20px;
+  text-align: center;
+}
+.cl-quote {
+  font-size: 24px;
+  line-height: 28.8px;
+  font-style: italic;
+  color: #333;
+  max-width: 560px;
+  margin: 0 auto;
+}
+.cl-linkedin {
+  display: inline-block;
+  margin-top: 23px;
+}
+.cl-linkedin img {
+  display: block;
+  width: 274px;
+  height: 60px;
+}
+
+/* ---------- 3: how the platform works ---------- */
+
+.cl-sec-platform {
+  position: relative;
+  color: #fff;
+  background: url(/front-page/platform-bg.jpg) 50% 0 / cover no-repeat;
+}
+.cl-tint-platform {
+  background: rgba(0, 0, 0, 0.8);
+}
+.cl-platform-wrap {
+  position: relative;
+  padding-top: 60px;
+  padding-bottom: 25px;
+}
+.cl-platform-grid {
+  grid-template-columns: 585fr 565fr;
+}
+.cl-platform-video {
+  min-width: 0;
+  padding: 15px 28px 0 8px;
+}
+.cl-platform-text {
+  min-width: 0;
+  background: rgba(0, 0, 0, 0.5);
+  padding: 15px 15px 16px;
+  text-align: center;
+}
+.cl-platform-text h2 {
+  margin: 0;
+  font-size: 30px;
+  line-height: 42px;
+  font-weight: 700;
+  color: #fff;
+}
+.cl-platform-text p {
+  margin: 5px 0 0;
+  font-size: 20px;
+  line-height: 28px;
+  color: #fff;
+}
+
+/* ---------- 4: member videos and the promo banner ---------- */
+
+.cl-sec-plain {
+  background: #fff;
+}
+.cl-members-wrap {
+  padding-top: 15px;
+  padding-bottom: 15px;
+}
+.cl-h2-dark {
+  margin: 2px 0 0;
+  text-align: center;
+  font-size: 30px;
+  line-height: 42px;
+  font-weight: 700;
+  color: #333;
+}
+.cl-three {
+  margin: 28px 8px 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 36px;
+}
+.cl-banner {
+  display: block;
+  width: 714px;
+  max-width: 100%;
+  margin: 47px auto 0;
+}
+.cl-banner-alone {
+  margin-top: 28px;
+}
+.cl-banner img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* ---------- 5: what happens at a group meeting ---------- */
+
+.cl-sec-meeting {
+  position: relative;
+  color: #fff;
+  background: url(/front-page/meeting-bg.jpg) 50% 0 / cover no-repeat;
+}
+.cl-tint-meeting {
+  background: rgba(0, 63, 94, 0.78);
+}
+.cl-meeting-wrap {
+  position: relative;
+  padding-top: 34px;
+  padding-bottom: 44px;
+}
+.cl-meeting-wrap h2 {
+  margin: 0;
+  text-align: center;
+  font-size: 48px;
+  line-height: 57.6px;
+  font-weight: 700;
+  color: #fff;
+}
+.cl-meeting-lead {
+  margin: 12px auto 0;
+  max-width: 850px;
+  text-align: center;
+  font-size: 20px;
+  line-height: 28px;
+  color: #fff;
+}
+.cl-meeting-grid {
+  margin: 38px 8px 0;
+  grid-template-columns: 744fr 354fr;
+  column-gap: 36px;
+}
+.cl-meeting-grid.cl-one {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cl-meeting-side {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.cl-meeting-icon {
+  width: 177px;
+  height: 177px;
+}
+.cl-meeting-side p {
+  margin: 18px 0 0;
+  max-width: 340px;
+  font-size: 18px;
+  line-height: 25.2px;
+  color: #fff;
+}
+.cl-cta-meeting {
+  margin-top: 28px;
+  width: 354px;
+  max-width: 100%;
+  padding: 6px 10px 4px;
+}
+.cl-cta-big {
+  display: block;
+  font-size: 30px;
+  line-height: 30px;
+  max-width: 190px;
+  margin: 0 auto;
+}
+.cl-cta-small {
+  display: block;
+  font-size: 14px;
+  line-height: 14px;
+  font-weight: 400;
+}
+
+/* ---------- 6: articles ---------- */
+
+.cl-articles-wrap {
+  padding-top: 25px;
+  padding-bottom: 25px;
+}
+.cl-posts {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(2, 351px);
+  justify-content: center;
+  gap: 31px 35px;
+}
+.cl-posts-3 {
+  grid-template-columns: repeat(3, 351px);
+}
+.cl-post {
+  box-sizing: border-box;
+  border: 1px solid #eaeaea;
+  border-radius: 2px;
+  background: #fff;
+  overflow: hidden;
+}
+.cl-post-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 349 / 196;
+  object-fit: cover;
+}
+.cl-post-noimg {
+  background: #e8eef2;
+}
+.cl-post-body {
+  padding: 13px 20px 11px;
+  display: flex;
+  flex-direction: column;
+}
+.cl-post-date {
+  font-size: 12px;
+  line-height: 17px;
+  font-weight: 600;
+  font-style: italic;
+  color: #a4a4a4;
+  margin-top: 2px;
+  min-height: 17px;
+}
+.cl-post h3 {
+  margin: 19px 0 0;
+  font-family: "Times New Roman", Times, serif;
+  font-size: 23px;
+  line-height: 24px;
+  font-weight: 400;
+  height: 48px;
+}
+.cl .cl-post h3 a {
+  color: #419edd;
+  text-decoration: none;
+}
+.cl-post p {
+  margin: 11px 0 0;
+  font-size: 16px;
+  line-height: 22px;
+  color: #000;
+  height: 88px;
+}
+.cl .cl-post-more {
+  align-self: flex-end;
+  margin-top: 5px;
+  width: 140px;
+  text-align: center;
+  font-size: 16px;
+  line-height: 32px;
+  font-weight: 700;
+  color: #222;
+  text-decoration: none;
+}
+.cl-post-more span {
+  color: #419edd;
+}
+.cl-clamp2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.cl-clamp4 {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.cl-divider-articles {
+  margin-top: 44px;
+}
+
+/* ---------- meet your co-chairs (not in the original; set in its style) ---------- */
+
+.cl-chairs {
+  margin: 28px 8px 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 36px;
+}
+.cl-chair {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  box-sizing: border-box;
+  padding: 20px;
+  border: 1px solid #eaeaea;
+  border-radius: 2px;
+}
+.cl-chair-photo {
+  flex: 0 0 auto;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.cl-chair h3 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 700;
+  color: #333;
+}
+.cl-chair-title {
+  font-size: 16px;
+  line-height: 22px;
+  font-style: italic;
+  color: #595959;
+}
+.cl-chair p {
+  margin: 10px 0 0;
+  font-size: 16px;
+  line-height: 22px;
+  color: #333;
+}
+.cl-chair-links {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+}
+.cl-chair-links a,
+.cl-chair-links span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.cl .cl-chair-links a {
+  color: #23527c;
+}
+
+/* ---------- 7: footer ---------- */
+
+.cl-foot {
+  background: #003f5e;
+  border-top: 1px solid #fff;
+  color: #999;
+  font-size: 12px;
+  line-height: 17px;
+  text-align: center;
+  padding: 27px 15px 28px;
+}
+.cl .cl-foot a,
+.cl .cl-foot a:hover {
+  color: #999;
+  text-decoration: none;
+}
+.cl .cl-foot a:hover {
+  text-decoration: underline;
+}
+
+/* ---------- narrow screens, as the original folds ---------- */
+
+@media (max-width: 960px) {
+  .cl-two {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 28px;
+  }
+  .cl-three {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cl-posts,
+  .cl-posts-3 {
+    grid-template-columns: minmax(0, 351px);
+  }
+  .cl-hero-right {
+    padding-left: 0;
+  }
+  /* Stacked, the side gaps that kept two columns apart would push things off centre. */
+  .cl-vistage-left {
+    padding-right: 0;
+  }
+  .cl-vistage-right {
+    padding-left: 0;
+  }
+  .cl-platform-video {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+/* Three columns of posts need the full width; fold to two before they would spill. */
+@media (min-width: 961px) and (max-width: 1160px) {
+  .cl-posts-3 {
+    grid-template-columns: repeat(2, 351px);
+  }
+}
+@media (max-width: 520px) {
+  .cl-chair {
+    flex-direction: column;
+  }
+}

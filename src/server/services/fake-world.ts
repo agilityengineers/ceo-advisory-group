@@ -14,6 +14,10 @@ import "server-only";
  *   "nosend"   a SendGrid key that may not send mail
  *   "nodns"    a Cloudflare token that cannot read DNS records
  *   "nozone"   a Cloudflare token that cannot see any domain
+ *
+ * It also holds pretend RSS feeds, and answers video look-ups by the
+ * video's id: an id containing "nopreview" has no picture, and one
+ * containing "unknown" is a video the site knows nothing about.
  */
 
 export type FakeDnsRecord = { id: string; type: string; name: string; content: string };
@@ -34,6 +38,8 @@ export type FakeWorld = {
   customHostnames: { id: string; hostname: string }[];
   sendgridDomains: { id: string; domain: string }[];
   sent: FakeSentEmail[];
+  /** Pretend RSS feeds: what each address answers with. Any other address is "not found". */
+  feeds: Record<string, string>;
   /** Every call a fake service received, for tests that assert "was not called". */
   calls: string[];
   nextId: number;
@@ -42,7 +48,7 @@ export type FakeWorld = {
 const holder = globalThis as unknown as { cagFakeWorld?: FakeWorld };
 
 function empty(): FakeWorld {
-  return { dns: [], customHostnames: [], sendgridDomains: [], sent: [], calls: [], nextId: 1 };
+  return { dns: [], customHostnames: [], sendgridDomains: [], sent: [], feeds: {}, calls: [], nextId: 1 };
 }
 
 export function fakeWorld(): FakeWorld {
@@ -80,4 +86,11 @@ export function fakeHasDns(record: { type: string; name: string; content: string
   return fakeWorld().dns.some(
     (r) => r.type === record.type.toUpperCase() && r.name === name && r.content.toLowerCase() === content,
   );
+}
+
+/** Publishes a pretend RSS feed at an address, or takes it down again with an empty body. */
+export function fakeSetFeed(url: string, body: string) {
+  const world = fakeWorld();
+  if (body) world.feeds[url] = body;
+  else delete world.feeds[url];
 }

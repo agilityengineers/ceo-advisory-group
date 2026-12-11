@@ -41,6 +41,8 @@ export const chairProfiles = pgTable(
     cityState: text("city_state"),
     linkedinUrl: text("linkedin_url"),
     bookingUrl: text("booking_url"),
+    /** The chair's page on vistage.com, behind "Click HERE for More Information About Vistage". */
+    vistageUrl: text("vistage_url"),
     shortBio: text("short_bio"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

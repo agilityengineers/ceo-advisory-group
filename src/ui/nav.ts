@@ -49,7 +49,16 @@ export function buildNav(input: NavInput): NavGroup[] {
             { href: `${profile.href}#integrations`, label: "Integrations" },
           ],
         })),
-        ...link(input.can("front_page.edit"), "front-page", "Front page"),
+        ...link(input.can("front_page.edit"), "front-page", "Front page").map((frontPage) => ({
+          ...frontPage,
+          parts: [
+            { href: `${frontPage.href}#templates`, label: "Template" },
+            { href: `${frontPage.href}#logo`, label: "Logo" },
+            { href: `${frontPage.href}#videos`, label: "Videos" },
+            { href: `${frontPage.href}#feeds`, label: "Articles & RSS feeds" },
+            { href: `${frontPage.href}#banner`, label: "Promo banner" },
+          ],
+        })),
         ...link(input.can("chair_page.edit"), "chair-page", "Chair page"),
         ...link(input.can("site.team"), "team", "Team & access"),
       ],
