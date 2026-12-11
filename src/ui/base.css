@@ -125,3 +125,33 @@ body {
   margin: 0;
   padding: 24px 0;
 }
+
+/*
+ * Links and labels drawn as plain text that stand on their own: each keeps
+ * its look and its place, with a target at least 24 pixels tall laid over
+ * it (WCAG 2.2, target size). A link inside a sentence is left alone.
+ */
+a.chair-link,
+.ml-address a,
+.el-address a,
+.co-brand-links a,
+.sa-preview a,
+.mtg-consent,
+.evt-consent,
+.iv-consent,
+.spk-consent {
+  position: relative;
+}
+a.chair-link::after,
+.ml-address a::after,
+.el-address a::after,
+.co-brand-links a::after,
+.sa-preview a::after,
+.mtg-consent::after,
+.evt-consent::after,
+.iv-consent::after,
+.spk-consent::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
