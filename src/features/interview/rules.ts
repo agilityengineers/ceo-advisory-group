@@ -24,15 +24,22 @@ export const INTERVIEW = {
  * the front page. A later step adds its own value here (landing pages
  * give "Landing page · <industry>"), looked up on the server rather than
  * taken from the address.
+ *
+ * A speaker page sends `from=speaker-<page name>`; the speaker's name is
+ * looked up on the server from that page name (`speakerSlug`). The site's
+ * Speakers page sends `from=speakers`.
  */
-export function interviewSource(from: string | null | undefined): { from: string; source: Source; detail?: string } {
+export function interviewSource(from: string | null | undefined): { from: string; source: Source; detail?: string; speakerSlug?: string } {
   if (from === "chair") return { from, source: "chair" };
   if (from === "meeting") return { from, source: "meeting" };
+  if (from === "speakers") return { from, source: "speaker" };
+  const speaker = /^speaker-([a-z0-9]([a-z0-9-]{0,58}[a-z0-9])?)$/.exec(from ?? "");
+  if (speaker) return { from: speaker[0], source: "speaker", speakerSlug: speaker[1] };
   return { from: "front", source: "front" };
 }
 
 /** The address of the interview form, saying where the link was. */
-export function interviewPath(base: string, from: "front" | "chair" | "meeting"): string {
+export function interviewPath(base: string, from: "front" | "chair" | "meeting" | "speakers" | `speaker-${string}`): string {
   return from === "front" ? base : `${base}?from=${from}`;
 }
 

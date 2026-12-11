@@ -4,6 +4,7 @@ import { notifyNewLead } from "@/features/leads/notify";
 import { allowPublicForm, honeypotTripped, TOO_MANY } from "@/features/leads/protect";
 import { fieldErrors } from "@/features/leads/rules";
 import { createLead } from "@/features/leads/store";
+import { speakerNameForSource } from "@/features/speakers/store";
 import { getSiteFeatures } from "@/server/features";
 import { findSiteByHost } from "@/server/tenancy/sites";
 import { bookingHandOff, interviewSchema, interviewSource } from "./rules";
@@ -65,11 +66,13 @@ export async function submitInterviewRequest(
     if (!(await allowPublicForm({ siteId: site.id, form: "interview", address }))) return refused(TOO_MANY);
 
     const came = interviewSource(typed("from"));
+    // A speaker's name comes from their published page, never from the address.
+    const detail = came.speakerSlug && features.isOn("speakers") ? await speakerNameForSource(site.id, came.speakerSlug) : came.detail;
     const lead = await createLead({
       siteId: site.id,
       kind: "lead",
       source: came.source,
-      sourceDetail: came.detail,
+      sourceDetail: detail,
       name: request.name,
       email: request.email,
       phone: request.phone,

@@ -1,11 +1,12 @@
 import "server-only";
+import { speakerForMeeting } from "@/features/speakers/store";
 
 /**
- * "Meet the speaker" on a group meeting page.
- *
- * Speaker pages are built in the next step. This is the one place that
- * step fills in: return the speaker attached to the meeting and the page
- * draws the section; return null and the section is left out.
+ * "Meet the speaker" on a group meeting page: the published speaker page
+ * attached to this meeting (under Speakers, Attached to), with the talk
+ * chosen for it. Null leaves the section out: no speaker attached, the
+ * speaker's page is not published, or it has been taken down after the
+ * meeting. The caller checks that Speaker pages is switched on.
  */
 
 export type MeetingSpeaker = {
@@ -20,7 +21,6 @@ export type MeetingSpeaker = {
   href: string;
 };
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export async function loadMeetingSpeaker(siteId: string, meetingPageId: string): Promise<MeetingSpeaker | null> {
-  return null;
+export async function loadMeetingSpeaker(site: { id: string; timeZone: string }, meetingPageId: string): Promise<MeetingSpeaker | null> {
+  return speakerForMeeting(site, meetingPageId);
 }

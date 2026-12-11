@@ -56,7 +56,7 @@ export default async function SiteMeetingPage({ params }: Props) {
   const [{ view }, pdfHref, speaker] = await Promise.all([
     loadFrontPageView(site, "published", PUBLIC_LINKS, { articles: false }),
     meeting.program.hasProgram ? programPdfHref(site.id, meeting.program.id) : null,
-    features.isOn("speakers") ? loadMeetingSpeaker(site.id, meeting.id) : null,
+    features.isOn("speakers") ? loadMeetingSpeaker(site, meeting.id) : null,
   ]);
   return <MeetingPage view={view} meeting={meeting} timeZone={site.timeZone} pdfHref={pdfHref} speaker={speaker} />;
 }
