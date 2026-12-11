@@ -3,6 +3,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "../../playwright.config";
 import { defaultSettings, FIRST_SITE_CHAIR, firstSiteSettings } from "../../src/features/front-page/settings";
+import { PROGRAMS } from "../../src/features/programs/programs.data";
 
 /**
  * Starts every run from the same small world:
@@ -15,6 +16,11 @@ import { defaultSettings, FIRST_SITE_CHAIR, firstSiteSettings } from "../../src/
  *             page tests change
  *   echo      chair erin, co-chair eli, assistant ezra; shows both chairs
  *             on a Modern front page; the site the Chair page tests change
+ *   foxtrot   chair fay, co-chair finn, assistant flo; shows both chairs on
+ *             a Modern front page; the site the meeting page and Guests &
+ *             leads tests change
+ *   golf      chair gus, with a booking link, on a Midnight front page
+ *   hotel     chair hal, with no booking link
  *   owner     the super admin, with no site of their own
  *
  * People are recorded as invitations; each becomes a member the first
@@ -29,19 +35,30 @@ export default async function globalSetup() {
         audit_log, email_log, site_program_pdfs, programs, site_integrations, integrations,
         site_email_settings, site_domains, chair_profiles, files, ta_verifications,
         site_features, invitations, site_members, users, site_feed_cache, site_front_pages,
-        groups, chair_pages, sites
+        groups, chair_pages, public_form_hits, lead_events, leads, lead_board_settings, lead_stages,
+        meeting_pages, sites
       restart identity cascade
     `);
-    const programs = [
-      ["ce", "Chief Executive Program", "Chief Executive", true],
-      ["sb", "Small Business Program", "Small Business", true],
-      ["ta", "Trusted Advisor Program", "Trusted Advisor", true],
-    ];
-    for (const [index, [id, name, short, hasProgram]] of programs.entries()) {
+    // The meeting types, exactly as the platform seeds them.
+    for (const [index, program] of PROGRAMS.entries()) {
       await pool.query(
         `insert into programs (id, name, short, label, headline, lead, who, format, blurb, explore_url, has_program, ask_revenue, sort)
-         values ($1, $2, $3, '', '', '', '', '', '', '', $4, true, $5)`,
-        [id, name, short, hasProgram, index],
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+        [
+          program.id,
+          program.name,
+          program.short,
+          program.label,
+          program.headline,
+          program.lead,
+          program.who,
+          program.format,
+          program.blurb,
+          program.url,
+          program.hasProgram,
+          program.askRevenue,
+          index,
+        ],
       );
     }
     await pool.query(`
@@ -130,6 +147,46 @@ export default async function globalSetup() {
       shortBio: "Eli built and sold two companies before he became a chair.",
     });
     await invite(echo, "ezra@e2e.test", "assistant", "Ezra Assistant");
+
+    const foxtrot = await site("foxtrot", "Foxtrot CEO Group");
+    await pool.query(`update sites set chairs_mode = 'co' where id = $1`, [foxtrot]);
+    await frontPage(foxtrot, { ...defaultSettings(), template: "modern", chairsMode: "co" });
+    await inviteChair(foxtrot, "fay@e2e.test", "chair", "Fay Chair", {
+      firstName: "Fay",
+      lastName: "Chair",
+      title: "Vistage Chair",
+      phone: "(555) 010-6000",
+      shortBio: "Fay has led chief executive groups since 2014.",
+    });
+    await inviteChair(foxtrot, "finn@e2e.test", "co_chair", "Finn Cochair", {
+      firstName: "Finn",
+      lastName: "Cochair",
+      title: "Vistage Chair",
+      phone: "(555) 010-6500",
+      shortBio: "Finn ran a manufacturing company for fifteen years.",
+    });
+    await invite(foxtrot, "flo@e2e.test", "assistant", "Flo Assistant");
+
+    const golf = await site("golf", "Golf Leaders");
+    await frontPage(golf, { ...defaultSettings(), template: "midnight" });
+    await inviteChair(golf, "gus@e2e.test", "chair", "Gus Chair", {
+      firstName: "Gus",
+      lastName: "Chair",
+      title: "Vistage Chair",
+      phone: "(555) 010-7000",
+      shortBio: "Gus works with owners of growing companies.",
+      bookingUrl: "https://calendly.com/gus-chair/15-minute-call",
+    });
+
+    const hotel = await site("hotel", "Hotel Peer Group");
+    await frontPage(hotel, defaultSettings());
+    await inviteChair(hotel, "hal@e2e.test", "chair", "Hal Chair", {
+      firstName: "Hal",
+      lastName: "Chair",
+      title: "Vistage Chair",
+      phone: "(555) 010-8000",
+      shortBio: "Hal chairs a group of small business owners.",
+    });
   } finally {
     await pool.end();
   }

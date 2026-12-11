@@ -282,7 +282,7 @@ test("a chair builds their page, saves, and it is live at /chair/<page name>", a
   // The buttons: the top ones bring the closing section into view, and its button books the interview.
   await expect(guest.locator(".chp-header").getByRole("link", { name: "Book a CEO interview" })).toHaveAttribute("href", "#next");
   await expect(guest.locator(".chp-buttons").getByRole("link", { name: "Book a CEO interview" })).toHaveAttribute("href", "#next");
-  await expect(guest.locator("#next").getByRole("link", { name: "Book a CEO interview" })).toHaveAttribute("href", "/interview");
+  await expect(guest.locator("#next").getByRole("link", { name: "Book a CEO interview" })).toHaveAttribute("href", "/interview?from=chair");
   await expect(guest.locator("#next p")).toHaveText(
     "A CEO interview is a conversation about your business and what you want from a peer group. It is how every member starts.",
   );
@@ -308,7 +308,7 @@ test("a chair builds their page, saves, and it is live at /chair/<page name>", a
   // "Book a CEO interview" at the bottom leads to the booking page.
   await guest.goto(at("echo", "/chair/erin-chair"));
   await guest.locator("#next").getByRole("link", { name: "Book a CEO interview" }).click();
-  await expect(guest).toHaveURL(at("echo", "/interview"));
+  await expect(guest).toHaveURL(at("echo", "/interview?from=chair"));
 
   // On the front page, Erin's name now leads to her page; Eli has not chosen yet.
   await guest.goto(at("echo"));
@@ -418,7 +418,16 @@ test("groups are added, edited and removed", async ({ page, browser }) => {
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "Edit group" })).toBeVisible();
   await expect(dialog.getByLabel("Group name")).toHaveValue("CEO Peer Group 42");
-  await expect(dialog.getByLabel("Type", { exact: true }).locator("option")).toHaveText(["Chief Executive", "Small Business", "Trusted Advisor", "Another type"]);
+  await expect(dialog.getByLabel("Type", { exact: true }).locator("option")).toHaveText([
+    "Chief Executive",
+    "Small Business",
+    "Trusted Advisor",
+    "Key Executive",
+    "Advancing Leader",
+    "Emerging Leader",
+    "Vistage Inside",
+    "Another type",
+  ]);
   await expect(dialog.getByLabel("Links to").locator("option")).toHaveText(["Next meeting page", "Trusted Advisors page"]);
   await dialog.getByLabel("Group name").fill("CEO Group 4200");
   await dialog.getByLabel("Type", { exact: true }).selectOption({ label: "Small Business" });

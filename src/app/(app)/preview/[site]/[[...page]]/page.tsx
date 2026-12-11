@@ -4,6 +4,7 @@ import { FrontPage } from "@/features/front-page/templates/FrontPage";
 import { bookingLink, InterviewPage, isLegalPage, LegalPage } from "@/features/front-page/templates/pages";
 import { publicOrigin } from "@/features/front-page/metadata";
 import { loadFrontPageView, previewLinks } from "@/features/front-page/view";
+import { InterviewFormPage } from "@/features/interview/InterviewFormPage";
 import "@/features/front-page/preview.css";
 import { requireSiteAccess } from "@/server/auth/guards";
 
@@ -36,7 +37,12 @@ export default async function PreviewPage(props: { params: Promise<{ site: strin
       {name === "" ? (
         <FrontPage view={view} />
       ) : name === "interview" ? (
-        <InterviewPage view={view} previewOf={bookingLink(view)} />
+        // With Guests & leads on, visitors get the form; without it, the booking link or the number to call.
+        context.features.isOn("leads") ? (
+          <InterviewFormPage view={view} from="front" preview previewBooking={bookingLink(view)} />
+        ) : (
+          <InterviewPage view={view} previewOf={bookingLink(view)} />
+        )
       ) : isLegalPage(name) ? (
         <LegalPage view={view} settings={settings} page={name} />
       ) : null}

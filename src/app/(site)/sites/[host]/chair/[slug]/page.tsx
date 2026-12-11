@@ -7,6 +7,7 @@ import { loadPublicChairPage } from "@/features/chair-page/store";
 import { groupLink, loadTargets, mainButton } from "@/features/chair-page/targets";
 import { frontPageMetadata } from "@/features/front-page/metadata";
 import { loadFrontPageView, PUBLIC_LINKS } from "@/features/front-page/view";
+import { interviewPath } from "@/features/interview/rules";
 import { getSiteFeatures } from "@/server/features";
 import { findSiteByHost } from "@/server/tenancy/sites";
 
@@ -51,7 +52,8 @@ export default async function SiteChairPage({ params }: Props) {
   if (!found) notFound();
   const { site, features, page } = found;
   const [{ view }, targets] = await Promise.all([
-    loadFrontPageView(site, "published", PUBLIC_LINKS, { articles: false }),
+    // The interview form is told the visitor came from a chair page.
+    loadFrontPageView(site, "published", { ...PUBLIC_LINKS, interview: interviewPath(PUBLIC_LINKS.interview, "chair") }, { articles: false }),
     loadTargets(site, features),
   ]);
   return (

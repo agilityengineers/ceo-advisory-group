@@ -171,9 +171,9 @@ for (const width of [412, 390]) {
       expect(new Set(cards).size).toBe(1);
 
       await page.goto("/preview/delta/interview");
-      await expect(page.getByRole("heading", { level: 1, name: "Book a CEO Interview" })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: "Start with a 15-minute call" })).toBeVisible();
       await expectNoSidewaysScroll(page);
-      await expectWithinScreen(page, ".preview-bar, .sp h1, .sp p, .sp-brand, .sp-foot");
+      await expectWithinScreen(page, ".preview-bar, .sp h1, .sp p, .sp-brand, .sp-foot, .iv-steps li, .iv-card, .iv-input, .iv-button");
 
       await open(page, "/dashboard/delta/front-page");
       await page.getByRole("group", { name: "Chairs" }).getByRole("button", { name: "Single chair" }).click();

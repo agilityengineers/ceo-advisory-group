@@ -57,7 +57,8 @@ export function LegalPage(props: { view: FrontPageView; settings: FrontPageSetti
 }
 
 /**
- * Where "Book a CEO Interview" leads until the interview form is built.
+ * Where "Book a CEO Interview" leads on a site with Guests & leads
+ * switched off, where the interview form has no board to put anyone on.
  * A visitor with a booking link to go to never sees this page; they are
  * sent straight there. Without one, the page gives the number to call.
  */
@@ -100,7 +101,4 @@ export function InterviewPage(props: { view: FrontPageView; previewOf?: string |
   );
 }
 
-/** The booking link visitors are sent to: the first chair shown who has one. */
-export function bookingLink(view: FrontPageView): string | null {
-  return view.chairs.find((chair) => chair.bookingUrl)?.bookingUrl ?? null;
-}
+export { bookingLink } from "../view";

@@ -1,4 +1,7 @@
 import "server-only";
+import { meetingPath } from "@/features/meetings/rules";
+import { upcomingMeetings } from "@/features/meetings/store";
+import { schema, siteDb } from "@/server/db/client";
 import type { SiteFeatures } from "@/server/features";
 import type { SiteRecord } from "@/server/tenancy/sites";
 import { GROUP_LINK_LABEL, MAIN_BUTTON_LABEL, type LinkTarget, type MainButton } from "./rules";
@@ -8,9 +11,9 @@ import { GROUP_LINK_LABEL, MAIN_BUTTON_LABEL, type LinkTarget, type MainButton }
  *
  * A group's card links to its next meeting page or to the Trusted
  * Advisors page, and "See my next meeting" links to the chair's next
- * meeting. Those pages are built in later steps, so each link shows only
- * once its target exists and its feature is on. The two functions at the
- * bottom of this file are the only things those steps need to fill in.
+ * meeting. Each link shows only once its target exists and its feature is
+ * on. The Trusted Advisors page is built in a later step: the function at
+ * the bottom of this file is the only thing that step needs to fill in.
  */
 
 export type GroupForTarget = { id: string; memberId: string; programId: string | null; linksTo: LinkTarget };
@@ -62,9 +65,9 @@ export function mainButton(
 }
 
 /** The targets for one site: nothing from a feature that is switched off. */
-export async function loadTargets(site: Pick<SiteRecord, "id">, features: Pick<SiteFeatures, "isOn">): Promise<Targets> {
+export async function loadTargets(site: Pick<SiteRecord, "id" | "timeZone">, features: Pick<SiteFeatures, "isOn">): Promise<Targets> {
   const [meetings, advisorsPage] = await Promise.all([
-    features.isOn("meetings") ? nextMeetingPages(site.id) : null,
+    features.isOn("meetings") ? nextMeetingPages(site) : null,
     features.isOn("trusted_advisors") ? trustedAdvisorsPage(site.id) : null,
   ]);
   return {
@@ -75,15 +78,33 @@ export async function loadTargets(site: Pick<SiteRecord, "id">, features: Pick<S
 }
 
 /**
- * Group meeting pages (step 6) supply this: for the site, the address of
- * the next published meeting page of a group, and of a chair.
+ * Group meeting pages supply this: for the site, the address of the next
+ * published meeting page of a group, and of a chair.
+ *
+ * A group's next meeting is the soonest published meeting of the group's
+ * program that has not happened yet. A chair's is the soonest such
+ * meeting of any program they lead a group of; a chair who has listed no
+ * groups gets the site's next meeting.
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-async function nextMeetingPages(siteId: string): Promise<{
+async function nextMeetingPages(site: Pick<SiteRecord, "id" | "timeZone">): Promise<{
   forGroup: Targets["nextMeetingForGroup"];
   forChair: Targets["nextMeetingForChair"];
 } | null> {
-  return null;
+  const upcoming = await upcomingMeetings(site);
+  if (upcoming.length === 0) return null;
+  const groups = await siteDb(site.id, (tx) => tx.select({ memberId: schema.groups.memberId, programId: schema.groups.programId }).from(schema.groups));
+  const nextOf = (programIds: ReadonlySet<string>) => upcoming.find((meeting) => programIds.has(meeting.programId));
+  return {
+    forGroup: (group) => {
+      const next = group.programId ? nextOf(new Set([group.programId])) : undefined;
+      return next ? meetingPath(next.slug) : null;
+    },
+    forChair: (memberId) => {
+      const own = groups.filter((group) => group.memberId === memberId);
+      const next = own.length === 0 ? upcoming[0] : nextOf(new Set(own.flatMap((group) => (group.programId ? [group.programId] : []))));
+      return next ? meetingPath(next.slug) : null;
+    },
+  };
 }
 
 /**

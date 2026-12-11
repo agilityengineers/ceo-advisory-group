@@ -286,13 +286,16 @@ test.describe("the first site comes out as drawn in Main.dc.html", () => {
     await page.context().close();
   });
 
-  test("its booking button sends visitors to the booking link the current site uses", async ({ request }) => {
+  test("its booking button leads to the CEO interview form", async ({ request }) => {
     const response = await request.get("/interview", {
       headers: { "x-site-host": "clarence.localhost", "x-edge-secret": E2E_ENV.EDGE_SHARED_SECRET },
       maxRedirects: 0,
     });
-    expect(response.status()).toBe(307);
-    expect(response.headers().location).toBe("https://calendly.com/clarencewilliams/ceo-private-peer-advisory-group-interview-15-mins");
+    // The form comes first; the booking link is where a visitor goes once it is sent.
+    expect(response.status()).toBe(200);
+    const body = await response.text();
+    expect(body).toContain("Start with a 15-minute call");
+    expect(body).not.toContain("calendly.com");
   });
 
   test("meets WCAG AA apart from the colours the original itself uses", async ({ browser }) => {
@@ -982,31 +985,34 @@ test("an address shows its own site's page and nothing of another's", async ({ b
   expect((await request.get("/sites/delta.localhost")).status()).toBe(404);
 });
 
-test("with a booking link on the chair's profile, the booking button sends visitors straight there", async ({ page, browser, request }) => {
+test("the booking button leads to the CEO interview form, and the preview says where the form hands off", async ({ page, browser, request }) => {
   const guest = await visitor(browser);
   await guest.goto(at("delta", "/interview"));
-  await expect(guest.getByRole("heading", { level: 1, name: "Book a CEO Interview" })).toBeVisible();
-  await expect(guest.getByRole("link", { name: "(555) 010-2000" })).toHaveAttribute("href", "tel:+15550102000");
-  await expect(guest.getByRole("link", { name: "(555) 010-3000" })).toHaveAttribute("href", "tel:+15550103000");
-  await expect(guest.locator("main")).toContainText("Dana Chair, Vistage Chair");
+  await expect(guest.getByRole("heading", { level: 1, name: "Start with a 15-minute call" })).toBeVisible();
+  await expect(guest.getByRole("button", { name: "Continue to pick a time" })).toBeVisible();
   await expectAccessible(guest);
 
+  // No booking link yet: the preview says so.
   await signIn(page, "dana@e2e.test");
+  await page.goto(`${PREVIEW}/interview`);
+  await expect(page.locator("main")).toContainText("You have no booking link yet, so a visitor who sends this form is told you will be in touch.");
+
   await open(page, "/dashboard/delta/profile");
   await page.getByLabel("Booking link").fill("https://booking.example.com/dana");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
 
+  // The form still comes first: nobody is sent to the booking link before they have said who they are.
   const response = await request.get("/interview", {
     headers: { "x-site-host": "delta.localhost", "x-edge-secret": E2E_ENV.EDGE_SHARED_SECRET },
     maxRedirects: 0,
   });
-  expect(response.status()).toBe(307);
-  expect(response.headers().location).toBe("https://booking.example.com/dana");
+  expect(response.status()).toBe(200);
+  expect(await response.text()).not.toContain("booking.example.com");
 
-  // The preview tells the chair where the button leads, instead of leaving the dashboard.
+  // The preview tells the chair where the form hands off, instead of leaving the dashboard.
   await page.goto(`${PREVIEW}/interview`);
-  await expect(page.locator("main")).toContainText("On your site, this button sends visitors straight to your booking link:");
+  await expect(page.locator("main")).toContainText("On your site, a visitor who sends this form goes on to your booking link:");
   await expect(page.getByRole("link", { name: "https://booking.example.com/dana" })).toBeVisible();
 
   await guest.goto(at("delta"));

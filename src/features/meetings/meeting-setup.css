@@ -1,0 +1,311 @@
+/*
+ * Dashboard, Group meeting pages: the list and the new/edit form. Ported
+ * from MeetingSetup.dc.html; the shared parts (card, btn, sw, field, t)
+ * come from the dashboard's own stylesheet.
+ */
+
+.ms-head-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ms .page-kicker a,
+.ms .page-kicker a:hover {
+  color: inherit;
+  text-decoration: none;
+}
+.ms .page-kicker a:hover {
+  text-decoration: underline;
+}
+.ms-state {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.ms-state .pill {
+  margin-right: 6px;
+}
+
+/* The right-hand column is a little wider here than on other screens. */
+.ms-side {
+  flex: 2 1 380px;
+}
+
+/* 1. meeting type */
+.ms-types {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+}
+.ms-type {
+  box-sizing: border-box;
+  min-height: 84px;
+  padding: 12px 14px;
+  text-align: left;
+  border-radius: 12px;
+  border: 2px solid #dde6ec;
+  background: #ffffff;
+  font: inherit;
+  cursor: pointer;
+}
+.ms-type[aria-pressed="true"] {
+  border-color: #0a679e;
+  background: #eaf3f9;
+}
+.ms-type-name {
+  display: block;
+  font-size: 15px;
+  line-height: 1.3;
+  font-weight: 800;
+  color: #12283a;
+}
+.ms-type-label {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #3b4d5c;
+}
+
+/* 2. meeting details */
+.ms-details {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.ms-details > div {
+  min-width: 0;
+}
+
+/* 3. page sections */
+.ms-sections {
+  margin-top: 14px;
+  border: 1px solid #dde6ec;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.ms-section {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px 8px 16px;
+  border-bottom: 1px solid #e6edf2;
+  background: #fff;
+}
+.ms-section:last-child {
+  border-bottom: 0;
+}
+.ms-section-text {
+  flex: 1;
+  min-width: 0;
+}
+.ms-section-name {
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 700;
+  color: #12283a;
+}
+.ms-section-desc {
+  font-size: 13px;
+  line-height: 1.4;
+  color: #5a6a77;
+}
+.ms-section-status {
+  font-size: 13px;
+  font-weight: 600;
+  color: #3b4d5c;
+  text-align: right;
+}
+.ms-section-gap {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 56px;
+  height: 44px;
+}
+
+/* 4. wording and agenda */
+.ms-wording {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ms-wording textarea,
+.ms .field[rows] {
+  resize: vertical;
+}
+.ms-agenda {
+  margin: 18px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.ms-agenda legend {
+  padding: 0;
+}
+.ms-agenda-rows {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ms-agenda-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.ms-agenda-row .field {
+  min-width: 0;
+}
+.ms-agenda-row .ms-agenda-time {
+  flex: 0 0 132px;
+  width: 132px;
+}
+
+/* added automatically */
+.card.ms-auto {
+  border: 2px solid #0a679e;
+}
+.ms-auto-list {
+  margin: 14px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ms-auto-list dd {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #3b4d5c;
+}
+.ms-auto-list dd.ms-auto-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: #12283a;
+}
+.ms-custom-note {
+  margin: 14px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #3b4d5c;
+}
+
+/* guest requests */
+.ms-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.ms-fieldset legend {
+  padding: 0;
+}
+.ms-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 14px;
+  color: #12283a;
+}
+.ms-check input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+.ms-check-name {
+  font-weight: 700;
+}
+.ms-check-small {
+  min-height: 40px;
+}
+.ms-ask {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+}
+
+/* program PDFs */
+.ms-pdfs th[scope="row"] {
+  text-align: left;
+  font-weight: 400;
+}
+.ms-pdf-file {
+  font-size: 13px;
+  color: #3b4d5c;
+  word-break: break-all;
+}
+.ms-pdf-own {
+  font-weight: 700;
+  color: #12283a;
+  white-space: nowrap;
+}
+.ms-pdf-status {
+  display: flex;
+  justify-content: flex-end;
+}
+.ms-file {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--body);
+}
+
+/* the list of meeting pages */
+.ml-table th[scope="row"] {
+  text-align: left;
+  font-weight: 400;
+}
+.ml-address {
+  font-size: 13px;
+  color: var(--mute);
+  word-break: break-all;
+}
+.ml-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+}
+.ml-actions .btn-small {
+  margin-right: 6px;
+}
+.ml-zone {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+}
+.ml-zone > div {
+  flex: 0 1 340px;
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .ms-ask {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ms-section {
+    flex-wrap: wrap;
+  }
+  .ms-section-text {
+    flex-basis: 100%;
+  }
+  .ms-section-status {
+    flex: 1;
+    text-align: left;
+  }
+  .ms-agenda-row {
+    flex-wrap: wrap;
+  }
+  .ms-agenda-row .ms-agenda-time {
+    flex: 1 1 100%;
+    width: auto;
+  }
+  .ms-agenda-row .field:not(.ms-agenda-time) {
+    flex: 1 1 0;
+  }
+}
