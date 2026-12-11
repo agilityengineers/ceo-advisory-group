@@ -146,6 +146,8 @@ export function ReviewScreen(props: Props) {
     "aria-describedby": errors[key] ? `r-${key.replace(/\./g, "-")}-error` : undefined,
   });
 
+  // A problem with one town is shown under the whole list.
+  const townsError = Object.keys(errors).find((key) => key.startsWith("copy.towns")) ?? "copy.towns";
   const liveUrl = `${props.siteOrigin}/for/${liveSlug}`;
   const meetingLabel = doc.meeting.mode === "specific" ? (props.meetingChoices.find((m) => m.id === doc.meeting.meetingId)?.label ?? "") : "";
 
@@ -387,12 +389,12 @@ export function ReviewScreen(props: Props) {
                 <textarea
                   id="r-towns"
                   className="field lp-textarea"
-                  rows={6}
+                  rows={8}
                   value={copy.towns.join("\n")}
                   onChange={(event) => setCopy("towns", event.target.value.split("\n").slice(0, E.towns))}
-                  {...invalid("copy.towns")}
+                  {...invalid(townsError)}
                 />
-                {errorLine("copy.towns")}
+                {errorLine(townsError)}
               </div>
             </div>
           </section>
@@ -434,7 +436,7 @@ export function ReviewScreen(props: Props) {
           {/* SECTION: who the page is for (as set when it was generated) */}
           <section className="card" aria-labelledby="r-who-h">
             <h2 className="h2" id="r-who-h">
-              Who the page is for
+              About this page
             </h2>
             <p className="help">As you set it when the page was drafted. To change these, generate a new page.</p>
             <dl className="lp-facts">
@@ -462,7 +464,7 @@ export function ReviewScreen(props: Props) {
           {/* SECTION: the meeting the page promotes */}
           <section className="card" aria-labelledby="r-meet-h">
             <h2 className="h2" id="r-meet-h">
-              Meeting to promote
+              Next meeting card
             </h2>
             <p className="help">Shown in the card at the top of the page. A meeting that has taken place drops off by itself.</p>
             <div className="lp-form">

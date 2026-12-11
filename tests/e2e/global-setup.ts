@@ -36,6 +36,13 @@ import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/r
  *             Trusted Advisor group card); Trusted Advisors verified, on and
  *             published, with advisors ann (contact shown), ben (contact
  *             private) and cal (members only), all invited
+ *   november  chair nina (already signed up, with a city and a LinkedIn
+ *             link), assistant nora (given Landing pages) and assistant ned
+ *             (the usual two screens); AI landing pages switched on, no key
+ *             yet; a Modern front page and one published Chief Executive
+ *             meeting coming up; the site the Landing pages tests change
+ *   oscar     chair oli; AI landing pages switched on, no key yet; the site
+ *             the phone tests of Landing pages change
  *   owner     the super admin, with no site of their own
  *
  * lou@e2e.test belongs to no site: a chair invited to co-host who has no
@@ -405,6 +412,58 @@ export default async function globalSetup() {
       sort: 3,
       profile: { title: "Principal", firm: "Carter Risk", line: "Keeps owners covered.", contact: { email: "cal@carterrisk.example" } },
     });
+
+    // AI landing pages: switched on for november, with no key connected yet.
+    const november = await site("november", "November CEO Group");
+    await frontPage(november, { ...defaultSettings(), template: "modern" });
+    const nina = (await pool.query(`insert into users (email, first_name, last_name) values ('nina@e2e.test', 'Nina', 'Chair') returning id`)).rows[0].id as string;
+    const ninaMember = (await pool.query(`insert into site_members (site_id, user_id, role) values ($1, $2, 'chair') returning id`, [november, nina])).rows[0].id as string;
+    await pool.query(
+      `insert into chair_profiles (site_id, member_id, first_name, last_name, title, phone, short_bio, city_state, linkedin_url, booking_url)
+       values ($1, $2, 'Nina', 'Chair', 'Vistage Chair', '(404) 555-0123', 'Nina brings together chief executives from non-competing companies.', 'Alpharetta, GA', 'https://www.linkedin.com/in/nina-chair-example', 'https://calendly.com/nina-chair/15-minute-call')`,
+      [november, ninaMember],
+    );
+    await pool.query(`insert into invitations (site_id, email, role, name, meta) values ($1, $2, 'assistant', $3, $4)`, [
+      november,
+      "nora@e2e.test",
+      "Nora Assistant",
+      JSON.stringify({ capabilities: ["landing_pages.edit", "leads.work"] }),
+    ]);
+    await invite(november, "ned@e2e.test", "assistant", "Ned Assistant");
+    await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, 'ai_landing_pages', true)`, [november]);
+    const ceDoc = {
+      programId: "ce",
+      slug: "ce-november",
+      headline: "Join us as a guest at our next Chief Executive group meeting",
+      lead: "Spend a day with a confidential group of CEOs.",
+      who: "",
+      format: "",
+      date: day(21),
+      startTime: "08:00",
+      endTime: "16:00",
+      attend: "in_person",
+      where: "Alpharetta Conference Center, 100 Main St",
+      guestSeats: 6,
+      sections: { location: false, about: true, agenda: false, speaker: false, program: true, chair: true },
+      agenda: [],
+      sendTo: [ninaMember],
+      ask: { phone: true, company: true, title: true, employees: true, revenue: true, message: true },
+    };
+    await pool.query(
+      `insert into meeting_pages (site_id, program_id, slug, status, draft, published, published_at) values ($1, 'ce', 'ce-november', 'published', $2, $2, now())`,
+      [november, JSON.stringify(ceDoc)],
+    );
+
+    const oscar = await site("oscar", "Oscar CEO Group");
+    await frontPage(oscar, { ...defaultSettings(), template: "midnight" });
+    await inviteChair(oscar, "oli@e2e.test", "chair", "Oli Chair", {
+      firstName: "Oli",
+      lastName: "Chair",
+      title: "Vistage Chair",
+      phone: "(404) 555-0177",
+      shortBio: "Oli chairs a group of chief executives.",
+    });
+    await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, 'ai_landing_pages', true)`, [oscar]);
   } finally {
     await pool.end();
   }

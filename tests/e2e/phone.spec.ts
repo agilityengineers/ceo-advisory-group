@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_PORT } from "../../playwright.config";
-import { expectNoSidewaysScroll, open, signIn } from "./helpers";
+import { expectAccessible, expectNoSidewaysScroll, open, signIn } from "./helpers";
 
 /** A chair site's public address in this test world. */
 const at = (slug: string, pathname = "/") => `http://${slug}.localhost:${E2E_PORT}${pathname}`;
@@ -733,5 +733,73 @@ test.describe("Trusted Advisors at 390 pixels wide", () => {
     await expect(nav.getByRole("link", { name: "My profile" })).toBeVisible();
     await expect(nav.getByRole("button", { name: "Sign out" })).toBeVisible();
     await context.close();
+  });
+});
+
+test.describe("AI landing pages at 390 pixels wide", () => {
+  test.describe.configure({ mode: "serial" });
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the Landing pages screen and the review screen stack into one column, and a page is made and published", async ({ page }) => {
+    await signIn(page, "oli@e2e.test");
+    await open(page, "/dashboard/oscar/landing-pages");
+    await expect(page.getByRole("heading", { level: 1, name: "Landing pages" })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".lp .card, .lp .field, .lp-lock, .lp-provider");
+    // One column: the AI connection card comes after the generate card.
+    const generate = await page.locator('[aria-labelledby="gen-h"]').boundingBox();
+    const connection = await page.locator('[aria-labelledby="ai-h"]').boundingBox();
+    expect(connection!.y).toBeGreaterThan(generate!.y);
+
+    await page.getByLabel("Anthropic API key").fill("sk-ant-e2e-key-for-the-phone-0001");
+    await page.getByRole("button", { name: "Connect" }).first().click();
+    await expect(page.locator('[data-provider="anthropic"] .lp-pill')).toHaveText("Connected");
+    await page.getByLabel("Industry").fill("Logistics");
+    await page.getByLabel("Local area").fill("Buckhead");
+    for (const control of await page.locator(".lp .field, .lp-gen-actions .btn").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.getByRole("button", { name: "Generate draft" }).click();
+    await page.waitForURL(/\/dashboard\/oscar\/landing-pages\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Review landing page" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".lp-head-actions .btn, .lp .card, .lp .field, .lp-section, .lp-row");
+    for (const control of await page.locator(".lp-head-actions .btn, .lp-sections .sw, .lp-row .iconbtn").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.getByRole("button", { name: "Publish page" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Published. This is now what visitors see." })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+
+    // The list: its table scrolls inside the card.
+    await open(page, "/dashboard/oscar/landing-pages");
+    expect(await page.locator(".t-scroll").first().evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+    await expectNoSidewaysScroll(page);
+  });
+
+  test("the public landing page, on a Midnight site, folds to one column with nothing cut off", async ({ page }) => {
+    await page.goto(at("oscar", "/for/logistics-buckhead"));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("A confidential peer group for Buckhead logistics CEOs");
+    await page.waitForLoadState("networkidle");
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(
+      page,
+      ".lpg h1, .lpg h2, .lpg h3, .lpg p, .lpg-btn, .lpg-pill, .lpg-brand, .lpg-phone, .lpg-card, .lpg-steps li, .lpg-box, .lpg-program, .lpg-chair, .lpg-video, .lpg-town, .lpg-faq, .lpg-foot",
+    );
+    // As drawn, the headline is set smaller on a narrow screen.
+    expect(await page.locator(".lpg-h1").evaluate((element) => getComputedStyle(element).fontSize)).toBe("32px");
+    // One column: the card under the headline, the challenges and the videos under one another.
+    const lead = await page.locator(".lpg-hero-buttons").boundingBox();
+    const card = await page.locator("#interview").boundingBox();
+    expect(card!.y).toBeGreaterThan(lead!.y + lead!.height - 1);
+    for (const selector of [".lpg-box", ".lpg-video"]) {
+      const lefts = await page.locator(selector).evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().left)));
+      expect(new Set(lefts).size, selector).toBe(1);
+    }
+    for (const control of await page.locator(".lpg-btn, .lpg-phone").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await expectAccessible(page);
   });
 });
