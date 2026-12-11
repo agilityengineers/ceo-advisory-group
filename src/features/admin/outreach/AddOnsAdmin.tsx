@@ -183,7 +183,7 @@ export function AddOnsAdmin(props: { addOns: AddOnRowView[]; ownAddOnsPage: stri
       <p className="help" style={{ maxWidth: 820 }}>
         These are the products on the Add-ons page in every chair&apos;s dashboard. Switch one off to hide it. Edit a name, description, link, logo or picture, or add another add-on, tool or system.
       </p>
-      <p role="status" className={said ? "help co-ok" : "sr-only"}>
+      <p role="status" id="co-brands-said" className={said ? "help co-ok" : "sr-only"}>
         {said}
       </p>
       <div className="co-brands-cols">

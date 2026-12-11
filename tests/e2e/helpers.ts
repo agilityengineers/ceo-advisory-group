@@ -51,7 +51,17 @@ export async function fakeServices(request: APIRequestContext) {
   const response = await request.get("/api/test-services");
   return (await response.json()) as {
     dns: { type: string; name: string; content: string }[];
-    sent: { via: string; keyLast4: string | null; from: string; fromName: string | null; to: string; subject: string }[];
+    sent: {
+      via: string;
+      keyLast4: string | null;
+      from: string;
+      fromName: string | null;
+      replyTo: string | null;
+      to: string;
+      subject: string;
+      text?: string;
+      headers?: Record<string, string>;
+    }[];
     calls: string[];
   };
 }
