@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { devices, expect, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { DESIGN_PORT, E2E_DATABASE_URL } from "../../playwright.config";
 
@@ -208,4 +208,35 @@ export async function expectToMatchDesign(
   await designPage.close();
 
   expect(built).toEqual(design);
+}
+
+/**
+ * A phone, as the phone tests use it (a Pixel 7), at a given width. For a
+ * group of tests inside a file that runs on a wide screen.
+ */
+export function phoneAt(width: number) {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- a group of tests cannot change the browser
+  const { defaultBrowserType, ...pixel7 } = devices["Pixel 7"];
+  return { ...pixel7, viewport: { width, height: 844 } };
+}
+
+/**
+ * Every one of these is fully on the screen: nothing hangs off either
+ * edge, where a template that hides its overflow would silently cut it.
+ */
+export async function expectWithinScreen(page: Page, selector: string) {
+  const width = page.viewportSize()!.width;
+  const boxes = await page.locator(selector).evaluateAll((elements) =>
+    elements
+      .filter((element) => (element as HTMLElement).offsetParent !== null)
+      .map((element) => {
+        const rect = element.getBoundingClientRect();
+        return { left: rect.left, right: rect.right, what: element.tagName + "." + element.className };
+      }),
+  );
+  expect(boxes.length, `nothing matched ${selector}`).toBeGreaterThan(0);
+  for (const box of boxes) {
+    expect(box.left, `${box.what} starts off screen`).toBeGreaterThanOrEqual(-1);
+    expect(box.right, `${box.what} ends off screen`).toBeLessThanOrEqual(width + 1);
+  }
 }

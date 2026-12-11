@@ -3,11 +3,14 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import path from "node:path";
 import { DESIGN_PORT, E2E_ENV, E2E_PORT } from "../../playwright.config";
 import {
-  expectAccessible,
-  expectNotFound,
   drawnWith,
+  expectAccessible,
+  expectNoSidewaysScroll,
+  expectNotFound,
   expectToMatchDesign,
+  expectWithinScreen,
   open,
+  phoneAt,
   rssFeed,
   setFeed,
   signIn,
@@ -1341,3 +1344,80 @@ test.describe("matches the design", () => {
     await expectAccessible(page);
   });
 });
+
+/**
+ * The public front pages on a phone, and at 390 pixels wide, as the tests
+ * above leave them: clarence with its articles, delta published as
+ * Midnight with a Modern draft.
+ */
+for (const width of [412, 390]) {
+  test.describe(`at ${width} pixels wide`, () => {
+    test.use(phoneAt(width));
+
+    test("the Classic front page folds to one column with nothing cut off", async ({ page }) => {
+      await page.goto(at("clarence"));
+      await expect(page.getByRole("heading", { level: 1, name: "CEO Advisory Group" })).toBeVisible();
+      await expectNoSidewaysScroll(page);
+      await expectWithinScreen(page, ".cl h1, .cl h2, .cl h3, .cl p, .cl img, .cl-cta, .cl-frame, .cl-post, .cl-hero-phone, .cl-quote, .cl-foot");
+
+      // One column: the booking button sits under the chair's words, and the posts under one another.
+      const bio = await page.locator(".cl-hero-bio").boundingBox();
+      const button = await page.locator(".cl-cta-hero").boundingBox();
+      expect(button!.y).toBeGreaterThan(bio!.y + bio!.height - 1);
+      const posts = await page.locator(".cl-post").evaluateAll((items) => items.map((item) => item.getBoundingClientRect().left));
+      expect(new Set(posts.map((left) => Math.round(left))).size).toBe(1);
+      const videos = await page.locator(".cl-three .cl-frame").evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().left)));
+      expect(new Set(videos).size).toBe(1);
+
+      // The smaller pages fit too. (The booking page is checked in the preview: here it sends visitors on to the booking link.)
+      for (const pathname of ["/contact", "/terms", "/privacy"]) {
+        await page.goto(at("clarence", pathname));
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await expectNoSidewaysScroll(page);
+        await expectWithinScreen(page, ".sp h1, .sp p, .sp-brand, .sp-foot");
+      }
+    });
+
+    test("the Midnight front page folds to one column, with buttons big enough to tap", async ({ page }) => {
+      await page.goto(at("delta"));
+      await expect(page.locator(".mo")).toHaveAttribute("data-template", "midnight");
+      await expectNoSidewaysScroll(page);
+      await expectWithinScreen(page, ".mo h1, .mo h2, .mo h3, .mo p, .mo img, .mo-btn, .mo-trust, .mo-member, .mo-post, .mo-meeting-box, .mo-video-frame, .mo-foot");
+      // The menu of page parts is for wide screens; the phone and booking button stay.
+      await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden();
+      await expect(page.locator(".mo-header").getByRole("link", { name: "Book a CEO Interview" })).toBeVisible();
+      for (const button of await page.locator(".mo-btn, .mo-head-phone, .mo-meeting-phone, .mo-post-more").all()) {
+        expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      }
+      const cards = await page.locator(".mo-member").evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().left)));
+      expect(new Set(cards).size).toBe(1);
+    });
+
+    test("the Modern front page with co-chairs fits, in the preview of the draft", async ({ page }) => {
+      await signIn(page, "dana@e2e.test");
+      await open(page, "/dashboard/delta/front-page");
+      const coChairs = page.getByRole("group", { name: "Chairs" }).getByRole("button", { name: "Co-chairs" });
+      await coChairs.click();
+      await expect(coChairs).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator(".fp-state")).toHaveAttribute("data-saving", "false");
+
+      await page.goto("/preview/delta");
+      await expect(page.locator(".mo")).toHaveAttribute("data-template", "modern");
+      await expect(page.locator(".mo")).toHaveAttribute("data-co", "true");
+      await expect(page.getByText("Preview of your draft.")).toBeVisible();
+      await expectNoSidewaysScroll(page);
+      await expectWithinScreen(page, ".preview-bar, .mo h1, .mo h2, .mo h3, .mo p, .mo img, .mo-btn, .mo-bubbles, .mo-who, .mo-chair, .mo-closing-who, .mo-foot");
+      const cards = await page.locator(".mo-chair").evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().left)));
+      expect(new Set(cards).size).toBe(1);
+
+      await page.goto("/preview/delta/interview");
+      await expect(page.getByRole("heading", { level: 1, name: "Start with a 15-minute call" })).toBeVisible();
+      await expectNoSidewaysScroll(page);
+      await expectWithinScreen(page, ".preview-bar, .sp h1, .sp p, .sp-brand, .sp-foot, .iv-steps li, .iv-card, .iv-input, .iv-button");
+
+      await open(page, "/dashboard/delta/front-page");
+      await page.getByRole("group", { name: "Chairs" }).getByRole("button", { name: "Single chair" }).click();
+      await expect(page.locator(".fp-state")).toHaveAttribute("data-saving", "false");
+    });
+  });
+}

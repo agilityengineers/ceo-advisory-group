@@ -135,6 +135,26 @@ outline of every design file.
   `aiWriter` (`src/server/services/ai-writers.ts`) with the key from
   `aiKeyFor` (`keys.ts`): never return, show or log a key, or any part of it.
 
+- A new server action starts with its guard, and a new page behind sign-in
+  with its `require...` guard: `tests/unit/guards-scan.test.ts` reads them
+  all. A form anyone can send is listed there and only hands over to its
+  `requests.ts`.
+- A new page goes into the inventory in `tests/e2e/every-page.spec.ts`,
+  with its main states; that walk checks it on a phone and at WCAG 2.2 AA.
+  Targets are at least 24 by 24 pixels (44 where drawn), and focus is
+  always visible.
+- Pages get their Content-Security-Policy from the proxy
+  (`src/server/security-headers.ts`). No inline script; anything new loaded
+  or framed from another site is added there, on purpose.
+- A stored file is sent only through `fileResponse` (`src/server/files.ts`),
+  and its type comes from its bytes (`sniffContentType`).
+- The log is written only through `src/server/log.ts` (`logError`,
+  `logWarning`, `logInfo`); lint refuses `console`. Error pages show plain
+  words.
+- A limit per address reads the address with `visitorAddress`
+  (`src/features/leads/protect.ts`), which the proxy works out; never read
+  `X-Forwarded-For` yourself.
+
 - Add-ons and Chair outreach are the platform's own data. Their tables
   have no `site_id` and are granted to no role but the owner (never
   `app_site`, `app_event` or `app_advisor`). The super admin's side lives

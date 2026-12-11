@@ -1,0 +1,268 @@
+import { createHash, randomBytes, scryptSync } from "node:crypto";
+import type { Pool } from "pg";
+import { defaultSettings } from "../../src/features/front-page/settings";
+import { startingDoc as eventStartingDoc } from "../../src/features/events/rules";
+import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/rules";
+
+/**
+ * The sites every-page.spec.ts walks, made at the start of each run and
+ * touched by no other test, so the walk sees the same pages whatever ran
+ * before it.
+ *
+ *   zulu     chair zed, co-chair zoe, assistant zack; every feature on, and
+ *            something on every screen: a chair page, meeting pages (one
+ *            coming up, one past, one draft), a speaker with an access code,
+ *            an event with sign-ups and a co-host (cora, who has no site),
+ *            a Trusted Advisors page with one advisor (abe), and a
+ *            published landing page
+ *   yankee   chair yara; the features a new site starts with, and nothing
+ *            made yet: the empty states, and the screens and pages of the
+ *            features that start off
+ *
+ * olga@chairs.test is on Chair outreach with a join, a feedback and an
+ * unsubscribe link, whose raw tokens are below.
+ */
+export const EVERY_PAGE = {
+  speakerCode: "zulu-code-1",
+  joinToken: "every-page-join-token-000000000000000000001",
+  feedbackToken: "every-page-feedback-token-0000000000000001",
+  unsubscribeToken: "every-page-unsubscribe-token-00000000000001",
+  membersKey: "zulu-members-key-0000000000000000000001",
+  advisorsKey: "zulu-advisors-key-000000000000000000001",
+} as const;
+
+const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+
+/** The speaker code's stored form, as src/features/speakers/access.ts writes it. */
+function hashCode(code: string): string {
+  const salt = randomBytes(16);
+  const key = scryptSync(code.normalize("NFKC"), salt, 32, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+  return ["s1", salt.toString("base64url"), key.toString("base64url")].join("$");
+}
+
+const hashToken = (token: string) => createHash("sha256").update(token, "utf8").digest("hex");
+
+export async function seedEveryPageWorld(pool: Pool) {
+  const one = async <T = string>(sql: string, values: unknown[] = []) => (await pool.query(sql, values)).rows[0] as T;
+  const site = async (slug: string, name: string) => {
+    const { id } = await one<{ id: string }>(`insert into sites (slug, name) values ($1, $2) returning id`, [slug, name]);
+    await pool.query(`insert into site_email_settings (site_id) values ($1)`, [id]);
+    await pool.query(`insert into ta_verifications (site_id) values ($1)`, [id]);
+    return id;
+  };
+  const member = async (siteId: string, email: string, first: string, last: string, role: string, profile = true) => {
+    const user = await one<{ id: string }>(`insert into users (email, first_name, last_name) values ($1, $2, $3) returning id`, [email, first, last]);
+    const row = await one<{ id: string }>(`insert into site_members (site_id, user_id, role) values ($1, $2, $3) returning id`, [siteId, user.id, role]);
+    if (profile) {
+      await pool.query(
+        `insert into chair_profiles (site_id, member_id, first_name, last_name, title, phone, short_bio, city_state, booking_url)
+         values ($1, $2, $3, $4, 'Vistage Chair', '(404) 555-0170', $5, 'Alpharetta, GA', 'https://calendly.com/zed-chair/15-minute-call')`,
+        [siteId, row.id, first, last, `${first} chairs a group of chief executives.`],
+      );
+    }
+    return { userId: user.id, memberId: row.id };
+  };
+
+  /* ---------------------------------------------------------------- zulu: everything */
+  const zulu = await site("zulu", "Zulu CEO Group");
+  await pool.query(`update sites set chairs_mode = 'co' where id = $1`, [zulu]);
+  for (const feature of ["events", "event_partners", "speaker_prework", "ai_landing_pages", "trusted_advisors"]) {
+    await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, $2, true)`, [zulu, feature]);
+  }
+  const settings = { ...defaultSettings(), template: "modern", chairsMode: "co" };
+  await pool.query(`insert into site_front_pages (site_id, draft, published, published_at) values ($1, $2, $2, now())`, [zulu, JSON.stringify(settings)]);
+  const zed = await member(zulu, "zed@e2e.test", "Zed", "Chair", "chair");
+  const zoe = await member(zulu, "zoe@e2e.test", "Zoe", "Cochair", "co_chair");
+  await member(zulu, "zack@e2e.test", "Zack", "Assistant", "assistant", false);
+
+  // The chair page, and the groups it lists.
+  await pool.query(
+    `insert into chair_pages (site_id, member_id, mode, slug, tagline, story, experience, show_quote, quote_text, quote_name, quote_title, quote_company)
+     values ($1, $2, 'own', 'zed-chair', 'Chair of two groups', 'Zed ran a distribution company for twenty years.', $3, true, 'Zed made our group what it is.', 'Pat Lee', 'CEO', 'Lee Logistics')`,
+    [zulu, zed.memberId, JSON.stringify(["Ran a distribution company", "Vistage Chair since 2015"])],
+  );
+  await pool.query(`insert into chair_pages (site_id, member_id, mode, slug) values ($1, $2, 'own', 'zoe')`, [zulu, zoe.memberId]);
+  await pool.query(
+    `insert into groups (site_id, member_id, name, program_id, description, links_to, sort) values
+       ($1, $2, 'Zulu Chief Executives', 'ce', 'Chief executives of companies over $5M.', 'meeting', 0),
+       ($1, $2, 'Zulu Advisors', 'ta', 'Professional service leaders.', 'advisors', 1)`,
+    [zulu, zed.memberId],
+  );
+
+  // Meeting pages: one coming up, one that has taken place, one never published.
+  const meeting = (slug: string, date: string) => ({
+    programId: "ce",
+    slug,
+    headline: "Join us as a guest at our next Chief Executive group meeting",
+    lead: "Spend a morning with a confidential group of chief executives.",
+    who: "",
+    format: "",
+    date,
+    startTime: "08:00",
+    endTime: "12:00",
+    attend: "in_person",
+    where: "Alpharetta Conference Center, 100 Main St",
+    guestSeats: 6,
+    sections: { location: true, about: true, agenda: true, speaker: true, program: true, chair: true },
+    agenda: [{ time: "08:00", text: "Welcome" }],
+    sendTo: [zed.memberId],
+    ask: { phone: true, company: true, title: true, employees: true, revenue: true, message: true },
+  });
+  const coming = await one<{ id: string }>(
+    `insert into meeting_pages (site_id, program_id, slug, status, draft, published, published_at) values ($1, 'ce', 'zulu-coming', 'published', $2, $2, now()) returning id`,
+    [zulu, JSON.stringify(meeting("zulu-coming", day(21)))],
+  );
+  await pool.query(`insert into meeting_pages (site_id, program_id, slug, status, draft, published, published_at) values ($1, 'ce', 'zulu-past', 'published', $2, $2, now())`, [
+    zulu,
+    JSON.stringify(meeting("zulu-past", day(-14))),
+  ]);
+  await pool.query(`insert into meeting_pages (site_id, program_id, slug, status, draft) values ($1, 'ce', 'zulu-draft', 'draft', $2)`, [
+    zulu,
+    JSON.stringify(meeting("zulu-draft", day(35))),
+  ]);
+
+  // A speaker, published, attached to the meeting coming up, with access on.
+  const talk = { id: "zulutalk01", title: "Pricing with confidence", summary: "How to raise prices without losing customers.", about: "", takeaways: ["Know your value"], bestFor: "" };
+  const speakerDoc = { ...speakerStartingDoc("Sky Speaker", [zed.memberId]), slug: "sky-speaker", role: "Founder, Sky Co", talks: [talk] };
+  const speaker = await one<{ id: string }>(
+    `insert into speakers (site_id, slug, status, draft, published, published_at, members_key, access_on, access_code_hash, access_code_set_at, access_secret)
+     values ($1, 'sky-speaker', 'published', $2, $2, now(), $3, true, $4, now(), $5) returning id`,
+    [zulu, JSON.stringify(speakerDoc), EVERY_PAGE.membersKey, hashCode(EVERY_PAGE.speakerCode), randomBytes(24).toString("base64url")],
+  );
+  await pool.query(`insert into speaker_attachments (site_id, speaker_id, meeting_page_id, talk_id) values ($1, $2, $3, 'zulutalk01')`, [zulu, speaker.id, coming.id]).catch(() => undefined);
+
+  // An event, published, with sign-ups and a co-host from outside the site.
+  const eventDoc = {
+    ...eventStartingDoc([zed.memberId]),
+    slug: "zulu-summit",
+    name: "Zulu Leadership Summit",
+    description: "A day for chief executives and their leadership teams.",
+    startDate: day(30),
+    endDate: day(30),
+    startTime: "09:00",
+    endTime: "16:00",
+    where: "Alpharetta Conference Center, 100 Main St",
+    signup: { mode: "instant", limitSeats: true, seats: 40, waitlist: true },
+  };
+  const event = await one<{ id: string }>(
+    `insert into events (site_id, slug, status, draft, published, published_at) values ($1, 'zulu-summit', 'published', $2, $2, now()) returning id`,
+    [zulu, JSON.stringify(eventDoc)],
+  );
+  await pool.query(
+    `insert into event_signups (site_id, event_id, name, email, phone, company, title, attendee_type, status, consent_at) values
+       ($1, $2, 'Sam Signup', 'sam@example.com', '(404) 555-0181', 'Signup Co', 'CEO', 'guest', 'confirmed', now()),
+       ($1, $2, 'Wren Waiting', 'wren@example.com', '(404) 555-0182', 'Waiting Co', 'President', 'guest', 'requested', now())`,
+    [zulu, event.id],
+  );
+  const cora = await one<{ id: string }>(`insert into users (email, first_name, last_name) values ('cora@e2e.test', 'Cora', 'Cohost') returning id`);
+  await pool.query(
+    `insert into event_hosts (site_id, event_id, email, user_id, name, status, invited_by_user_id, accepted_at) values ($1, $2, 'cora@e2e.test', $3, 'Cora Cohost', 'accepted', $4, now())`,
+    [zulu, event.id, cora.id, zed.userId],
+  );
+
+  // Guests & leads: the stages every board starts with, and two people on it.
+  const stages: string[] = [];
+  for (const [index, name] of ["New request", "Initial call", "Information exchange", "Invited to a meeting", "Selection interview", "Signed member", "Holding pattern", "Not a fit"].entries()) {
+    stages.push((await one<{ id: string }>(`insert into lead_stages (site_id, name, sort, is_not_a_fit) values ($1, $2, $3, $4) returning id`, [zulu, name, index, name === "Not a fit"])).id);
+  }
+  await pool.query(
+    `insert into leads (site_id, kind, stage_id, name, email, phone, company, title, employees, revenue, source, source_label, program_id, meeting_page_id, consent_at) values
+       ($1, 'guest', $2, 'Gina Guest', 'gina@example.com', '(404) 555-0183', 'Guest Co', 'CEO', '11 to 50', '$5M to $20M', 'meeting', 'Group meeting page · Chief Executive', 'ce', $4, now()),
+       ($1, 'lead', $3, 'Lou Lead', 'lou.lead@example.com', '(404) 555-0184', 'Lead Co', 'President', '51 to 200', 'Over $20M', 'front', 'Front page', null, null, now())`,
+    [zulu, stages[0], stages[1], coming.id],
+  );
+
+  // Trusted Advisors: verified, on, published, with one advisor invited.
+  await pool.query(
+    `update ta_verifications set status = 'verified', group_name = 'Zulu Trusted Advisors', requested_at = now(), verified_at = now(), how_verified = 'Confirmed with Vistage' where site_id = $1`,
+    [zulu],
+  );
+  const taPage = {
+    groupName: "Zulu Trusted Advisors",
+    headline: "",
+    intro: "",
+    professions: ["Accounting and tax", "Business law"],
+    sections: { why: true, filter: true, intro: true },
+    membersOnly: false,
+    introTo: "both",
+    brands: { vistage: true, own: true },
+    disclaimer: "Trusted Advisors are independent professionals and are responsible for their own services.",
+  };
+  await pool.query(`insert into advisor_pages (site_id, draft, published, published_at, members_key) values ($1, $2, $2, now(), $3)`, [
+    zulu,
+    JSON.stringify(taPage),
+    EVERY_PAGE.advisorsKey,
+  ]);
+  const invitation = await one<{ id: string }>(`insert into invitations (site_id, email, role, name, meta) values ($1, 'abe@e2e.test', 'advisor', 'Abe Abbott', $2) returning id`, [
+    zulu,
+    JSON.stringify({ profession: "Accounting and tax" }),
+  ]);
+  const abeProfile = {
+    name: "Abe Abbott",
+    profession: "Accounting and tax",
+    title: "Partner",
+    firm: "Abbott CPA",
+    line: "Helps owners keep more of what they earn.",
+    about: "Abe has advised family-owned companies for fifteen years.",
+    services: ["Tax planning", "Audits"],
+    contact: { email: "abe@abbottcpa.example", phone: "(404) 555-0190", website: "https://abbottcpa.example/" },
+  };
+  await pool.query(
+    `insert into advisors (site_id, slug, email, invitation_id, profile, contact_shown, members_only, sort) values ($1, 'abe-abbott', 'abe@e2e.test', $2, $3, true, false, 1)`,
+    [zulu, invitation.id, JSON.stringify(abeProfile)],
+  );
+
+  // A landing page, published.
+  const landing = {
+    slug: "manufacturing-north-atlanta",
+    industry: "Manufacturing",
+    programId: "ce",
+    area: "North Atlanta",
+    revenue: "$5M to $20M",
+    employees: "51 to 200",
+    angle: "Growth without losing the family culture",
+    provider: "anthropic",
+    meeting: { mode: "next", meetingId: "" },
+    sections: { challenges: true, chair: true, videos: true, faq: true },
+    copy: {
+      audience: "manufacturing CEOs",
+      areaName: "North Atlanta",
+      headline: "A peer group for manufacturing CEOs in North Atlanta",
+      intro: "Running a manufacturing company is lonely work. Meet other chief executives who face the same questions every month.",
+      challenges: [
+        { title: "Finding people", text: "Skilled workers are hard to find and harder to keep in a tight market." },
+        { title: "Rising costs", text: "Materials and energy cost more every quarter, and customers push back on price." },
+        { title: "Planning ahead", text: "Long lead times make every decision about capacity a bet on the future." },
+      ],
+      faqs: [
+        { question: "Who is in the group?", answer: "Chief executives of companies that do not compete with each other." },
+        { question: "How often does it meet?", answer: "Once a month for a full day, with a one-to-one session in between." },
+        { question: "What does it cost?", answer: "Ask the chair on a short call; it depends on the group." },
+      ],
+      towns: ["Alpharetta", "Roswell", "Marietta"],
+      areaIntro: "Members run companies across the northern suburbs of Atlanta.",
+      seoTitle: "Manufacturing CEO peer group in North Atlanta",
+      seoDescription: "A confidential peer group for manufacturing chief executives in North Atlanta.",
+    },
+  };
+  await pool.query(
+    `insert into landing_pages (site_id, slug, status, draft, published, published_at) values ($1, 'manufacturing-north-atlanta', 'published', $2, $2, now())`,
+    [zulu, JSON.stringify(landing)],
+  );
+
+  /* ---------------------------------------------------------------- yankee: empty and off */
+  const yankee = await site("yankee", "Yankee CEO Group");
+  await pool.query(`insert into site_front_pages (site_id, draft, published, published_at) values ($1, $2, $2, now())`, [yankee, JSON.stringify(defaultSettings())]);
+  await member(yankee, "yara@e2e.test", "Yara", "Chair", "chair");
+
+  /* ---------------------------------------------------------------- Chair outreach links */
+  const olga = await one<{ id: string }>(`insert into outreach_chairs (name, email, city, state) values ('Olga Outreach', 'olga@chairs.test', 'Macon', 'GA') returning id`);
+  const expires = new Date(Date.now() + 30 * 86_400_000);
+  for (const [purpose, token] of [
+    ["join", EVERY_PAGE.joinToken],
+    ["feedback", EVERY_PAGE.feedbackToken],
+    ["unsubscribe", EVERY_PAGE.unsubscribeToken],
+  ]) {
+    await pool.query(`insert into outreach_tokens (chair_id, purpose, token_hash, expires_at) values ($1, $2, $3, $4)`, [olga.id, purpose, hashToken(token), expires]);
+  }
+}

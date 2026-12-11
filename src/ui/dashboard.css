@@ -178,6 +178,15 @@
   font-weight: 600;
   color: var(--mute);
 }
+/* The link back to a list: a target at least 24 pixels tall, without moving anything. */
+.page-kicker a {
+  position: relative;
+}
+.page-kicker a::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
 .page-title {
   margin: 2px 0 0;
   font-size: 28px;

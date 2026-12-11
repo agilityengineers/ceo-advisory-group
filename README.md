@@ -22,10 +22,7 @@ The build brief holds the rules the screens cannot show.
 | 9 | Trusted Advisors: the page, each advisor's profile, introductions, and the advisor's own sign-in and screen | Done |
 | 10 | AI landing pages: a page for one industry in the chair's area, drafted with the chair's own AI key | Done. Tested with stand-ins only: the first real draft needs a chair's own Anthropic or OpenAI key |
 | 11 | Add-ons and Chair outreach: the add-ons on every chair's dashboard, and the super admin's outreach to other chairs | Done. Tested with stand-ins only |
-| 12 | Launch | To come |
-
-Screens that are not built yet show a short "being built" notice. Their
-access rules are already enforced.
+| 12 | Launch: every page on a phone and at WCAG AA, the security pass, ready to publish | Done. Follow "Before you publish" below |
 
 ## How it is put together
 
@@ -100,6 +97,44 @@ runs the browser tests against a real copy of the app with its own database,
 phone layout, and a measurement of each built screen against its design file.
 SendGrid, Cloudflare, RSS feeds and video look-ups are replaced by stand-ins
 (`SERVICES_MODE=fake`), so no test calls a real service.
+
+`tests/e2e/every-page.spec.ts` walks every page the app has, in its main
+states, at 390 and at 1440 pixels wide: an accessibility scan (WCAG 2.2 A
+and AA), no sideways scroll on a phone, every target at least 24 by 24
+pixels, a visible focus on everything the keyboard reaches, one main
+heading and a page title. A new page under `src/app` fails it until it is
+added to the list there. It walks two sites of its own, zulu and yankee
+(`tests/e2e/every-page-world.ts`).
+
+The type is Open Sans (and Roboto for video titles), kept in `src/ui/fonts`:
+the files Google Fonts serves to Chrome on Windows and Linux. The design
+server hands the drawings the same files, so a screen and its drawing are
+measured with the same letters on any machine.
+
+## Security
+
+- **Every way in starts with its check.** `tests/unit/guards-scan.test.ts`
+  reads every server action and every page behind sign-in, and fails when
+  the first thing one waits on is not its guard. Public forms only read the
+  request and hand over to their `requests.ts`.
+- **The browser's rules.** The proxy (`src/proxy.ts`) gives each page a
+  Content-Security-Policy with a nonce made for that request
+  (`src/server/security-headers.ts`): scripts only with the nonce, frames
+  only from YouTube and Vimeo (and the sign-in service on the app's own
+  address), no plugins, no framing by other sites. Every response also
+  carries `nosniff`, `X-Frame-Options`, a `Permissions-Policy`, and in
+  production `Strict-Transport-Security`.
+- **Uploads.** What a file is comes from its bytes, never its name: only
+  PDF, JPEG, PNG, WebP and Office files are kept, so SVG and HTML never
+  are. Files are sent with their own type, `nosniff`, and as a download
+  unless they are a picture or a PDF (`fileResponse` in `src/server/files.ts`).
+  A private file is only reached through a route that checks who is asking.
+- **Limits per address.** The visitor's address is worked out by the proxy,
+  so a typed `X-Forwarded-For` cannot dodge the limits on public forms,
+  codes and links.
+- **The log.** Every line goes through `src/server/log.ts`, which leaves out
+  emails, phone numbers, keys, codes and the values of a failed query. A
+  lint rule refuses `console` anywhere else. Error pages show plain words.
 
 ## The front page
 
@@ -418,6 +453,67 @@ goes straight to the booking link, or shows the number to call. The link
 says where it was (`/interview?from=speaker-<page name>`,
 `/interview?from=landing-<page name>`), and `interviewSource` looks the
 speaker's name, or the landing page's industry, up on the server.
+
+## Before you publish
+
+Work through this list once, before the first publish, in this order.
+
+1. **Secrets.** In Replit, Secrets (or your host's environment settings), add:
+
+   | Secret | Needed | What it is |
+   | --- | --- | --- |
+   | `DATABASE_URL` | Yes | Set for you when the app has a Replit database |
+   | `PLATFORM_ROOT_DOMAIN` | Yes | The main domain, such as `ceo-advisory-group.com` |
+   | `APP_HOSTS` | Yes | The address for sign-in and dashboards, such as `app.ceo-advisory-group.com` |
+   | `SUPER_ADMIN_EMAILS` | Yes | Your own email address. It is invited to the first site and becomes the super admin |
+   | `SECRETS_ENCRYPTION_KEY` | Yes | Encrypts the keys chairs connect. Make one with `openssl rand -base64 32` and keep a copy somewhere safe: if it is lost, every stored key must be connected again |
+   | `EDGE_SHARED_SECRET` | Yes | Shared with the Cloudflare Worker. Make one with `openssl rand -hex 32` |
+   | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Yes | Clerk's production keys (step 2) |
+   | `NEXT_PUBLIC_CLERK_SIGN_IN_URL` | Yes | `/sign-in` |
+   | `SENDGRID_API_KEY` | Yes | The platform's SendGrid key (step 3). Without it, no email is sent |
+   | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_CNAME_TARGET` | For chairs' own domains | Step 4 |
+   | `STORAGE_BUCKET`, `STORAGE_REGION`, `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` | Yes | Step 5 |
+   | `HOSTING_ADDRESS_SITE` | Only until Cloudflare is set up | See below |
+   | `FIRST_SITE_NAME`, `FIRST_SITE_SLUG` | No | The first site, made on the first publish |
+   | `AI_ANTHROPIC_MODEL`, `AI_OPENAI_MODEL` | No | Which models draft landing pages |
+
+   Never set `AUTH_PROVIDER=test` or `SERVICES_MODE=fake`: they are for the
+   automated tests, and a published app refuses to start with either.
+
+2. **Clerk.** In the Clerk dashboard, application "CEO Advisory Group
+   Platform", create the production instance and add its DNS records for
+   your domain. Copy the production keys (they start `pk_live_` and
+   `sk_live_`) into Secrets. Sign-in is email and password, by invitation
+   only. The test sign-in used on a developer's machine does not exist in
+   production.
+3. **SendGrid.** In SendGrid, Settings, Sender Authentication, authenticate
+   your main domain and add the records it lists in Cloudflare, so mail from
+   `noreply@`, `invite@` and `chair-invite@` your domain is delivered. In
+   Settings, Tracking, leave **Subscription Tracking off**: Chair outreach
+   puts its own unsubscribe link and header in every message, and a second
+   link from SendGrid would confuse chairs.
+4. **Cloudflare for SaaS and the Worker.** Follow
+   [`worker/README.md`](worker/README.md): the Worker in front of the app,
+   the fallback origin, and the API token for chairs' own domains.
+5. **A storage bucket.** Make a private bucket in Cloudflare R2 (or AWS
+   S3) and an access key for it, and add the `STORAGE_` Secrets. Without a
+   bucket, uploads go to the app's own disk, and **every publish erases
+   them**: photos, logos, PDFs and speakers' files would all be lost.
+6. **Backups.** Replit's database keeps its own history; check in the
+   Database tool that it is on, and how far back it goes. For more, run
+   `pg_dump "$DATABASE_URL" > backup.sql` on a schedule and keep the file
+   outside Replit. Keep `SECRETS_ENCRYPTION_KEY` with the backups: without
+   it, the keys in a restored database cannot be read. Turn on versioning
+   for the bucket.
+7. **Time for AI drafts.** Drafting a landing page can take up to two
+   minutes, in one request. Replit's documentation names no time limit for
+   a request: after the first publish, generate one draft and see it
+   arrive. (On Vercel a request may run five minutes by default, which is
+   enough; but Vercel takes uploads of 4.5 MB at most, against the 25 MB a
+   speaker's file may be, so publishing there would first need uploads to
+   go straight to the bucket.)
+8. **Publish**, then open `/api/health` (it answers `{"ok":true}`) and sign
+   in with the `SUPER_ADMIN_EMAILS` address.
 
 ## Publish on Replit
 

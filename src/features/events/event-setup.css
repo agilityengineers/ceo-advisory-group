@@ -130,6 +130,15 @@
 .es-row-title:hover {
   text-decoration: underline;
 }
+/* A target at least 24 pixels tall around the title, without moving anything. */
+.es-row-title {
+  position: relative;
+}
+.es-row-title::after {
+  content: "";
+  position: absolute;
+  inset: -3px 0;
+}
 .es-cell-select {
   box-sizing: border-box;
   width: 100%;

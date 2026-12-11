@@ -21,7 +21,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <a href="#main" className="sr-only">
           Skip to main content
         </a>
-        {useClerk ? <ClerkProvider>{children}</ClerkProvider> : children}
+        {/* dynamic: the sign-in service's scripts carry this request's nonce (see src/proxy.ts). */}
+        {useClerk ? <ClerkProvider dynamic>{children}</ClerkProvider> : children}
       </body>
     </html>
   );

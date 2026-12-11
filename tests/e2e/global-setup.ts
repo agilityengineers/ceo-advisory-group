@@ -6,6 +6,7 @@ import { STARTING_ADD_ONS } from "../../src/features/add-ons/catalogue.data";
 import { defaultSettings, FIRST_SITE_CHAIR, firstSiteSettings } from "../../src/features/front-page/settings";
 import { PROGRAMS } from "../../src/features/programs/programs.data";
 import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/rules";
+import { seedEveryPageWorld } from "./every-page-world";
 
 /**
  * Starts every run from the same small world:
@@ -48,6 +49,8 @@ import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/r
  *
  * lou@e2e.test belongs to no site: a chair invited to co-host who has no
  * site on the platform.
+ *
+ * zulu and yankee are every-page.spec.ts's own (see every-page-world.ts).
  *
  * People are recorded as invitations; each becomes a member the first
  * time they sign in, exactly as in real use.
@@ -473,6 +476,9 @@ export default async function globalSetup() {
       shortBio: "Oli chairs a group of chief executives.",
     });
     await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, 'ai_landing_pages', true)`, [oscar]);
+
+    // zulu, yankee and the outreach links that every-page.spec.ts walks.
+    await seedEveryPageWorld(pool);
   } finally {
     await pool.end();
   }
