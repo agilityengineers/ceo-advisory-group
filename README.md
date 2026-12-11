@@ -20,7 +20,8 @@ The build brief holds the rules the screens cannot show.
 | 7 | Speaker pages, the Speakers page, and the speaker's own page | Done |
 | 8 | Events: event pages with sign-up, seats and a waitlist, partners, and co-hosts from other groups | Done |
 | 9 | Trusted Advisors: the page, each advisor's profile, introductions, and the advisor's own sign-in and screen | Done |
-| 10 to 12 | Landing pages through launch | To come |
+| 10 | AI landing pages: a page for one industry in the chair's area, drafted with the chair's own AI key | Done. Tested with stand-ins only: the first real draft needs a chair's own Anthropic or OpenAI key |
+| 11 to 12 | Add-ons through launch | To come |
 
 Screens that are not built yet show a short "being built" notice. Their
 access rules are already enforced.
@@ -277,6 +278,50 @@ their own email in the chair's name (`sendSiteEmail`), and the chair's
 team is told with `notifyNewLead`. A request with no advisor chosen goes
 to the chair whatever the setting.
 
+## AI landing pages
+
+A chair makes a page for one industry in their area on Dashboard, Landing
+pages (`src/features/landing-pages/`), and sends it to prospects. The
+page lives at `/for/<page name>` on the site's address.
+
+Pages are drafted with the chair's own AI account: Claude (Anthropic) or
+ChatGPT (OpenAI). Each key is tested against its service before it is
+saved, stored encrypted for that site only (`landing_ai_keys`), and never
+shown again, not even its last four characters: the screen says
+Connected or Not connected. Only a chair, a co-chair or the super admin
+can connect or remove a key; an assistant given the screen can generate
+drafts with it but cannot see or change it. Every connect and remove is
+in the audit log. Until a key is connected, the generate form is greyed
+out. The services sit behind one interface with stand-ins
+(`src/server/services/ai-writers.ts`); with `SERVICES_MODE=fake`, and in
+every test, no AI service is called.
+
+The AI writes only the parts in `LandingCopy` (`rules.ts`): the
+headline and introduction, who the page is for and the area's name, the
+industry challenges, the questions and answers, the towns, the sentence
+about the area, and the page title and description. It is asked for a
+fixed JSON shape, and what comes back is checked by `checkAiCopy`:
+markup taken out, plain text only, no links, every length and count
+held. A draft that fails is asked for once more, then refused; nothing
+is saved. Everything else on the page comes from the site: the program
+facts, Explore link and PDF, the chairs (printed with `ChairNameLink`),
+the front page's member videos, the meeting card and the buttons.
+
+"Generate draft" saves a draft. Like a meeting page, a page is kept
+twice: the review screen's Save draft and Preview page
+(`/preview/<site>/landing-pages/<id>`) change only the draft, and
+Publish page makes it what visitors see. A draft is "not found".
+
+The meeting card shows, as the chair chose, the next published meeting
+of the page's group type, one meeting chosen by name, or none (then the
+card says "Start with a CEO interview"). A meeting that has taken place
+drops off when the page is read. Every "Book a CEO Interview" button
+leads to `/interview?from=landing-<page name>`: the lead's source reads
+"Landing page · <industry>", and the request counts as one of the page's
+interview clicks. A visit is counted each time a person reads the
+published page; nothing is stored about the visitor, there are no
+cookies, and programs that read pages (by their user agent) are left out.
+
 ## Guests & leads
 
 Everyone who asks for something lands on one board per site
@@ -309,8 +354,9 @@ lead, emails the team, and hands the visitor to the chair's booking link,
 with their name and email filled in when that link is a Calendly one.
 With Guests & leads switched off for a site there is no form: the button
 goes straight to the booking link, or shows the number to call. The link
-says where it was (`/interview?from=speaker-<page name>`), and
-`interviewSource` looks the speaker's name up on the server.
+says where it was (`/interview?from=speaker-<page name>`,
+`/interview?from=landing-<page name>`), and `interviewSource` looks the
+speaker's name, or the landing page's industry, up on the server.
 
 ## Publish on Replit
 
@@ -360,3 +406,4 @@ to. Open it on any hostname that points at the app.
 | Domains and DNS | Cloudflare, with a Worker in front of the app |
 | Database | PostgreSQL (Replit's built-in database) |
 | Files | Any S3-compatible store: AWS S3 or Cloudflare R2 |
+| AI landing pages | The chair's own Anthropic or OpenAI key, per site |

@@ -127,6 +127,14 @@ outline of every design file.
 - The Trusted Advisors page's settings are a draft until Publish
   (`advisor_pages`); the advisors and their two controls are live.
 
+- An AI landing page's wording is the AI's draft as the chair reviewed
+  it. The AI writes only `LandingCopy` (`src/features/landing-pages/rules.ts`),
+  and what it sends back passes `checkAiCopy` before anything is saved;
+  program facts, chairs, videos, the meeting card and the buttons come
+  from the site's own data, never from the AI. Calls go through
+  `aiWriter` (`src/server/services/ai-writers.ts`) with the key from
+  `aiKeyFor` (`keys.ts`): never return, show or log a key, or any part of it.
+
 ### Decisions made by the owner
 
 | Topic | Decision |
