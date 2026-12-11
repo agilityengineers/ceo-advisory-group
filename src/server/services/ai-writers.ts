@@ -257,5 +257,10 @@ class FakeAiWriter implements AiWriter {
 
 export function aiWriter(provider: AiProvider, apiKey: string): AiWriter {
   if (env().SERVICES_MODE === "fake") return new FakeAiWriter(provider, apiKey);
+  return liveAiWriter(provider, apiKey);
+}
+
+/** The real service, whatever SERVICES_MODE says. Only for tests that answer in the service's place. */
+export function liveAiWriter(provider: AiProvider, apiKey: string): AiWriter {
   return provider === "anthropic" ? new LiveAnthropicWriter(apiKey) : new LiveOpenAiWriter(apiKey);
 }
