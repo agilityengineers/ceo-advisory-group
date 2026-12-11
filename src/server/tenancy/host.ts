@@ -62,14 +62,15 @@ export function effectiveHost(
 export type HostKind = "app" | "site";
 
 /**
- * Replit's own addresses for the app (its preview and its published
- * address). They are never a chair's site, so they always count as the
+ * The hosting service's own addresses for the app: Replit's preview and
+ * published addresses, and Vercel's production, branch and per-deployment
+ * addresses. They are never a chair's site, so they always count as the
  * app. This also keeps Replit's health check, which calls the published
  * address directly, on a page that answers.
  */
 export function isHostingAddress(host: string): boolean {
   const bare = stripPort(host);
-  return /\.(replit\.app|replit\.dev|repl\.co)$/.test(bare);
+  return /\.(replit\.app|replit\.dev|repl\.co|vercel\.app)$/.test(bare);
 }
 
 /**
