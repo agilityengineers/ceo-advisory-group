@@ -117,6 +117,25 @@ export async function expectAccessible(page: Page) {
   expect(summary, summary.join("\n")).toEqual([]);
 }
 
+/**
+ * The fonts the browser really drew an element's text with, as opposed to
+ * what its CSS asks for: a missing font file would fall back silently.
+ */
+export async function drawnWith(page: Page, selector: string) {
+  await page.evaluate(() => document.fonts.ready);
+  const client = await page.context().newCDPSession(page);
+  try {
+    await client.send("DOM.enable");
+    await client.send("CSS.enable");
+    const { root } = await client.send("DOM.getDocument");
+    const { nodeId } = await client.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+    const { fonts } = await client.send("CSS.getPlatformFontsForNode", { nodeId });
+    return fonts.map((font) => (font.isCustomFont ? font.familyName : `${font.familyName} (a font on this machine)`));
+  } finally {
+    await client.detach();
+  }
+}
+
 /** One part of a screen, found in the drawing and in the built page, and what to compare. */
 export type DesignPart = { name: string; design: string; built: string; props: string[] };
 

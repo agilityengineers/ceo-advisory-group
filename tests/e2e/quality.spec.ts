@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { DESIGN_PORT } from "../../playwright.config";
-import { expectAccessible, signIn } from "./helpers";
+import { drawnWith, expectAccessible, signIn } from "./helpers";
 
 test.describe("accessibility: WCAG AA", () => {
   test("sign-in", async ({ page }) => {
@@ -89,7 +89,7 @@ test.describe("matches the design: SuperAdmin.dc.html", () => {
     await page.goto("/admin/sites");
     await page.evaluate(() => document.fonts.ready);
     const built = await measure(page, "built");
-    const builtFont = await page.evaluate(() => getComputedStyle(document.querySelector(".page-title")!).fontFamily);
+    const builtFont = await drawnWith(page, ".page-title");
 
     const designPage = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
     await designPage.goto(`http://localhost:${DESIGN_PORT}/SuperAdmin.dc.html`);
@@ -98,6 +98,6 @@ test.describe("matches the design: SuperAdmin.dc.html", () => {
     await designPage.close();
 
     expect(built).toEqual(design);
-    expect(builtFont).toContain("Open Sans");
+    expect(builtFont).toEqual(["Open Sans"]);
   });
 });

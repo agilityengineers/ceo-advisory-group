@@ -5,6 +5,7 @@ import {
   addDnsRecord,
   expectAccessible,
   expectNotFound,
+  drawnWith,
   expectToMatchDesign,
   fakeServices,
   open,
@@ -520,7 +521,6 @@ test.describe("matches the design: ChairAdmin.dc.html", () => {
     await expect(page.getByRole("button", { name: "Add the records for me" })).toBeVisible();
 
     await expectToMatchDesign(page, browser, "ChairAdmin.dc.html", PARTS);
-    const font = await page.evaluate(() => getComputedStyle(document.querySelector(".page-title")!).fontFamily);
-    expect(font).toContain("Open Sans");
+    expect(await drawnWith(page, ".page-title")).toEqual(["Open Sans"]);
   });
 });

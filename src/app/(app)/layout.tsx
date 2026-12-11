@@ -1,15 +1,7 @@
 import type { Metadata } from "next";
-import { Open_Sans } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
+import { openSans } from "@/ui/fonts";
 import "@/ui/base.css";
-
-const openSans = Open_Sans({
-  subsets: ["latin"],
-  weight: ["400", "600", "700", "800"],
-  style: ["normal", "italic"],
-  variable: "--font-open-sans",
-  display: "swap",
-});
 
 // Every page here depends on who is signed in, so none is built ahead of time.
 export const dynamic = "force-dynamic";

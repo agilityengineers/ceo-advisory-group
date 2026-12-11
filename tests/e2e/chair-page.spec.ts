@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import path from "node:path";
 import { E2E_PORT } from "../../playwright.config";
-import { expectAccessible, expectNotFound, expectToMatchDesign, open, sidebarLinks, signIn, type DesignPart } from "./helpers";
+import { drawnWith, expectAccessible, expectNotFound, expectToMatchDesign, open, sidebarLinks, signIn, type DesignPart } from "./helpers";
 
 /**
  * The chair page, end to end: the Chair page screen in the dashboard, the
@@ -927,7 +927,7 @@ test.describe("matches the design", () => {
       { name: "main button card", design: 'section[aria-labelledby="ct-h"]', built: 'section[aria-labelledby="ct-h"]', props: ["width", "height"] },
     ];
     await expectToMatchDesign(page, browser, "ChairPageSetup.dc.html", parts);
-    expect(await page.locator(".page-title").evaluate((element) => getComputedStyle(element).fontFamily)).toContain("Open Sans");
+    expect(await drawnWith(page, ".page-title")).toEqual(["Open Sans"]);
   });
 
   test("ChairPageSetup.dc.html: the page Vistage provides", async ({ page, browser }) => {
@@ -1032,7 +1032,7 @@ test.describe("matches the design", () => {
       { name: "footer link", design: "footer a", built: ".chp-foot a", props: ["color", "textDecorationLine"] },
     ];
     await expectToMatchDesign(guest, browser, "ChairPage.dc.html", parts, "footer");
-    expect(await guest.locator(".chp-h1").evaluate((element) => getComputedStyle(element).fontFamily)).toContain("Open Sans");
+    expect(await drawnWith(guest, ".chp-h1")).toEqual(["Open Sans"]);
     await guest.context().close();
   });
 });

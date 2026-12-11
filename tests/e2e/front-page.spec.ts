@@ -5,6 +5,7 @@ import { DESIGN_PORT, E2E_ENV, E2E_PORT } from "../../playwright.config";
 import {
   expectAccessible,
   expectNotFound,
+  drawnWith,
   expectToMatchDesign,
   open,
   rssFeed,
@@ -144,7 +145,10 @@ test.describe("the first site comes out as drawn in Main.dc.html", () => {
         pictures: all("img").map((element) => ({ alt: element.getAttribute("alt"), ...box(element) })),
         posts: all("article").map((element) => ({ ...box(element), ...style(element, ["borderTopColor", "borderTopWidth", "borderTopLeftRadius", "backgroundColor"]) })),
         footer: { text: words(document.querySelector("footer")!), ...style(document.querySelector("footer")!, [...type, "paddingTop", "paddingBottom"]) },
-        fontsLoaded: document.fonts.check('700 44px "Open Sans"') && document.fonts.check('500 17px Roboto'),
+        // The drawing calls the family "Open Sans" and the app "OpenSans"; the files are the same.
+        fontsLoaded: ["OpenSans 700 normal", "Roboto 500 normal"].every((wanted) =>
+          [...document.fonts].some((face) => `${face.family.replace(/["' ]/g, "")} ${face.weight} ${face.style}` === wanted && face.status === "loaded"),
+        ),
       };
     });
   }
@@ -225,7 +229,7 @@ test.describe("the first site comes out as drawn in Main.dc.html", () => {
 
     // The post titles are set in the original's serif face.
     expect(await page.locator(".cl-post h3").first().evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Times New Roman");
-    expect(await page.locator(".cl-hero-label").evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Open Sans");
+    expect(await drawnWith(page, ".cl-hero-label")).toEqual(["Open Sans"]);
     await page.context().close();
   });
 
@@ -1187,7 +1191,7 @@ test.describe("matches the design", () => {
     await expect(guest.locator(".mo-closing-line")).toHaveText("Group Facilitator: Dana Chair, Vistage Chair");
     await expect(guest.locator(".mo-bubble img")).toHaveCount(1);
     await expectToMatchDesign(guest, browser, "Modern.dc.html", [...MODERN, ...SINGLE], "footer");
-    expect(await guest.locator(".mo-h1").evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Open Sans");
+    expect(await drawnWith(guest, ".mo-h1")).toEqual(["Open Sans"]);
     await expectAccessible(guest);
     await guest.context().close();
   });
@@ -1329,7 +1333,7 @@ test.describe("matches the design", () => {
     await expect(page.getByLabel("Add a video")).toHaveAttribute("placeholder", "Paste a YouTube or Vimeo link, or an embed code");
     await expect(page.getByLabel("Add an RSS feed")).toHaveAttribute("placeholder", "https://example.com/feed.xml");
     await expect(page.getByLabel("Link when clicked")).toHaveAttribute("placeholder", "https://");
-    expect(await page.locator(".page-title").evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Open Sans");
+    expect(await drawnWith(page, ".page-title")).toEqual(["Open Sans"]);
 
     await expectAccessible(page);
     // The preview frame, with its strip, is accessible too.
