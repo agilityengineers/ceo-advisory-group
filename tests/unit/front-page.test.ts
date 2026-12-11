@@ -454,7 +454,7 @@ describe("the first site", () => {
         bio: FIRST_SITE_CHAIR.shortBio,
         vistageUrl: "https://vistage.com/chairs/clarence.williams",
         linkedinUrl: "https://www.linkedin.com/in/clarencewilliams/",
-        bookingUrl: "https://calendly.com/clarencewilliams/ceo-advisory-group-interview",
+        bookingUrl: "https://calendly.com/clarencewilliams/ceo-private-peer-advisory-group-interview-15-mins",
       },
     ]);
   });

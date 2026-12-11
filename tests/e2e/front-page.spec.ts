@@ -292,7 +292,7 @@ test.describe("the first site comes out as drawn in Main.dc.html", () => {
       maxRedirects: 0,
     });
     expect(response.status()).toBe(307);
-    expect(response.headers().location).toBe("https://calendly.com/clarencewilliams/ceo-advisory-group-interview");
+    expect(response.headers().location).toBe("https://calendly.com/clarencewilliams/ceo-private-peer-advisory-group-interview-15-mins");
   });
 
   test("meets WCAG AA apart from the colours the original itself uses", async ({ browser }) => {

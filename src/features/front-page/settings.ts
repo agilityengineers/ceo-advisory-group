@@ -278,7 +278,7 @@ export const FIRST_SITE_CHAIR = {
   vistageUrl: "https://vistage.com/chairs/clarence.williams",
   // As linked from the current site: the LinkedIn button and the booking button.
   linkedinUrl: "https://www.linkedin.com/in/clarencewilliams/",
-  bookingUrl: "https://calendly.com/clarencewilliams/ceo-advisory-group-interview",
+  bookingUrl: "https://calendly.com/clarencewilliams/ceo-private-peer-advisory-group-interview-15-mins",
 };
 
 /**
