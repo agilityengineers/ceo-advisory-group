@@ -1,0 +1,17 @@
+/*
+ * A chair's name where it links to "About the chair". It keeps the type
+ * and colour of the text it sits in, on every template, with a fine
+ * underline to show it can be followed.
+ */
+a.chair-link,
+.cl a.chair-link,
+.cl a.chair-link:hover,
+.mo a.chair-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.16em;
+}
+a.chair-link:hover {
+  text-decoration-thickness: 2px;
+}

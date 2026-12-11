@@ -1,0 +1,206 @@
+import "server-only";
+import { and, asc, eq, inArray } from "drizzle-orm";
+import { FEATURES, integrationFeatureKey, type FeatureDefault } from "@/features/access/registry";
+import { platformDb, schema } from "@/server/db/client";
+import { platformSenders } from "@/server/env";
+import { getFeaturesForSites, listIntegrations } from "@/server/features";
+import { publicFilePath } from "@/server/files";
+import { starterAddress } from "@/server/tenancy/sites";
+
+/**
+ * Everything the super admin's "All chair sites" screen shows. These
+ * queries cross sites on purpose; the page that calls them has already
+ * proved the viewer is the super admin.
+ */
+
+export type AdminSite = {
+  id: string;
+  slug: string;
+  name: string;
+  /** The address shown as the column heading: own domain, else starter address. */
+  address: string;
+  /** "Clarence Williams" or "Jane Doe & John Roe". */
+  chairs: string;
+};
+
+export type FeatureRow = {
+  key: string;
+  name: string;
+  description: string;
+  startsWith: FeatureDefault;
+  needsVerifiedTaGroup: boolean;
+  /** site id -> on/off */
+  states: Record<string, boolean>;
+};
+
+export type TaRow = {
+  site: AdminSite;
+  groupName: string | null;
+  status: "none" | "requested" | "verified";
+  requestedAt: Date | null;
+  verifiedAt: Date | null;
+  howVerified: string | null;
+  pageOn: boolean;
+};
+
+export type ProgramPdfRow = {
+  programId: string;
+  programName: string;
+  file: { name: string; href: string; isLink: boolean } | null;
+};
+
+export async function loadAdminSites(): Promise<AdminSite[]> {
+  const db = platformDb();
+  const sites = await db.select().from(schema.sites).orderBy(asc(schema.sites.createdAt));
+  if (sites.length === 0) return [];
+  const ids = sites.map((s) => s.id);
+
+  const [domains, members, pending] = await Promise.all([
+    db
+      .select()
+      .from(schema.siteDomains)
+      .where(
+        and(
+          inArray(schema.siteDomains.siteId, ids),
+          eq(schema.siteDomains.status, "active"),
+          eq(schema.siteDomains.isPrimary, true),
+        ),
+      ),
+    db
+      .select({
+        siteId: schema.siteMembers.siteId,
+        role: schema.siteMembers.role,
+        email: schema.users.email,
+        firstName: schema.users.firstName,
+        lastName: schema.users.lastName,
+        profileFirst: schema.chairProfiles.firstName,
+        profileLast: schema.chairProfiles.lastName,
+      })
+      .from(schema.siteMembers)
+      .innerJoin(schema.users, eq(schema.users.id, schema.siteMembers.userId))
+      .leftJoin(schema.chairProfiles, eq(schema.chairProfiles.memberId, schema.siteMembers.id))
+      .where(
+        and(
+          inArray(schema.siteMembers.siteId, ids),
+          eq(schema.siteMembers.status, "active"),
+          inArray(schema.siteMembers.role, ["chair", "co_chair"]),
+        ),
+      )
+      .orderBy(asc(schema.siteMembers.role), asc(schema.siteMembers.createdAt)),
+    db
+      .select({
+        siteId: schema.invitations.siteId,
+        name: schema.invitations.name,
+        email: schema.invitations.email,
+      })
+      .from(schema.invitations)
+      .where(
+        and(
+          inArray(schema.invitations.siteId, ids),
+          eq(schema.invitations.status, "pending"),
+          inArray(schema.invitations.role, ["chair", "co_chair"]),
+        ),
+      ),
+  ]);
+
+  return sites.map((site) => {
+    const names = members
+      .filter((m) => m.siteId === site.id)
+      .map((m) => {
+        const fromProfile = [m.profileFirst, m.profileLast].filter(Boolean).join(" ").trim();
+        const fromUser = [m.firstName, m.lastName].filter(Boolean).join(" ").trim();
+        return fromProfile || fromUser || m.email;
+      });
+    const invited = pending
+      .filter((p) => p.siteId === site.id)
+      .map((p) => `${p.name || p.email} (invited)`);
+    return {
+      id: site.id,
+      slug: site.slug,
+      name: site.name,
+      address: domains.find((d) => d.siteId === site.id)?.hostname ?? starterAddress(site.slug),
+      chairs: [...names, ...invited].join(" & ") || "No chair yet",
+    };
+  });
+}
+
+export async function loadFeatureAccess(sites: AdminSite[]): Promise<FeatureRow[]> {
+  const [bySite, catalogue] = await Promise.all([
+    getFeaturesForSites(sites.map((s) => s.id)),
+    listIntegrations(),
+  ]);
+  const states = (key: string) =>
+    Object.fromEntries(sites.map((s) => [s.id, bySite.get(s.id)?.all[key] === true]));
+
+  const rows: FeatureRow[] = FEATURES.map((feature) => ({
+    key: feature.key,
+    name: feature.name,
+    description: feature.description,
+    startsWith: feature.startsWith,
+    needsVerifiedTaGroup: "needsVerifiedTaGroup" in feature && feature.needsVerifiedTaGroup === true,
+    states: states(feature.key),
+  }));
+  for (const integration of catalogue) {
+    const key = integrationFeatureKey(integration.key);
+    rows.push({
+      key,
+      name: integration.switchName,
+      description: integration.switchDescription,
+      startsWith: "off",
+      needsVerifiedTaGroup: false,
+      states: states(key),
+    });
+  }
+  return rows;
+}
+
+export async function loadTaRows(sites: AdminSite[]): Promise<TaRow[]> {
+  if (sites.length === 0) return [];
+  const [verifications, bySite] = await Promise.all([
+    platformDb().select().from(schema.taVerifications),
+    getFeaturesForSites(sites.map((s) => s.id)),
+  ]);
+  return sites.map((site) => {
+    const v = verifications.find((row) => row.siteId === site.id);
+    return {
+      site,
+      groupName: v?.groupName ?? null,
+      status: v?.status ?? "none",
+      requestedAt: v?.requestedAt ?? null,
+      verifiedAt: v?.verifiedAt ?? null,
+      howVerified: v?.howVerified ?? null,
+      pageOn: bySite.get(site.id)?.all.trusted_advisors === true,
+    };
+  });
+}
+
+export async function loadProgramPdfs(): Promise<ProgramPdfRow[]> {
+  const rows = await platformDb()
+    .select({ program: schema.programs, file: schema.files })
+    .from(schema.programs)
+    .leftJoin(schema.files, eq(schema.files.id, schema.programs.defaultPdfFileId))
+    .where(eq(schema.programs.hasProgram, true))
+    .orderBy(asc(schema.programs.sort));
+  return rows.map(({ program, file }) => ({
+    programId: program.id,
+    programName: program.name,
+    file: file
+      ? { name: file.filename, href: publicFilePath(file), isLink: Boolean(file.sourceUrl) }
+      : null,
+  }));
+}
+
+export function loadPlatformEmail() {
+  const senders = platformSenders();
+  return [
+    { address: senders.chairInvite, use: "Invitations to chairs, sent from Chair outreach." },
+    {
+      address: senders.invite,
+      use: "Every other invitation: co-chairs, assistants, Trusted Advisors and speakers.",
+    },
+    {
+      address: senders.noreply,
+      use: "Anything that needs no reply, such as a notice that a new guest or lead has arrived.",
+    },
+  ];
+}

@@ -1,0 +1,118 @@
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
+
+## Project rules: CEO Advisory Group platform
+
+Read `README.md` first. The design files in `design/` are the source of truth
+for every screen; the build brief holds the rules the screens cannot show.
+`python3 -I scripts/design-outline.py design <folder>` writes a readable
+outline of every design file.
+
+### Rules that hold everywhere
+
+- **Match the design.** Keep layout, wording, colours and type as drawn. Text in
+  square brackets is placeholder data. `Main.dc.html` (Template 1) is an exact
+  replica of the current site: reproduce it, do not restyle it.
+- **One site never sees another site's data.** Site-owned tables carry
+  `site_id` and get `SELECT app_enable_site_rls('<table>')` in the migration
+  that creates them. Feature code uses `siteDb(siteId, tx => ...)`.
+  `platformDb()` is for `src/server` and `src/features/admin` only.
+- **Enforce roles on the server.** Pages start with `requireSiteAccess`,
+  actions with `assertSiteAccess` (or the super admin equivalents).
+- **Every feature has a switch.** Off means no sidebar link, no page, no
+  working address, and the server refuses the write.
+- **Chairs are chairs.** Never call a chair a partner. "Partner" only means an
+  event partner or sponsor.
+- No pricing, no billing, no paid events. Partners are listed only.
+- Keys and tokens: encrypt at rest (`src/server/crypto.ts`), test before
+  saving, show only the last four characters, never log, record who connected
+  or disconnected and when.
+- Private Trusted Advisor contact details must never reach the browser.
+- Always show a meeting's date. Show its location only on an event, or when
+  the chair chooses to.
+- Every public and dashboard page must work on a phone and meet WCAG AA.
+- Time rules (Not a fit after N days, resources after the meeting, event
+  ended) are worked out when a page is read. There are no background timers.
+- Check each service's current documentation before building against it
+  (Clerk, SendGrid, Cloudflare, Replit, and Next.js in
+  `node_modules/next/dist/docs/`).
+- Plain wording in the product: short sentences, no jargon, no arrows or
+  emoji, sentence case.
+- An assistant's screens are their own: check `context.can(...)`, never the
+  role. Use `context.isChair` for what only a chair, co-chair or the super
+  admin may do (keys, other people's access).
+- Email a site sends in its chair's name (invitations, confirmations,
+  notices) goes through `sendSiteEmail`, which decides the sender and the
+  reply address. `sendEmail` is for the platform's own messages.
+- Every outside service sits behind an interface with a stand-in. Tests run
+  with `SERVICES_MODE=fake` and never call a real service.
+- What visitors see changes only on Publish. Front page settings are a draft
+  until then (`src/features/front-page/store.ts`); public pages read the
+  published copy, and the preview at `/preview/<site>` reads the draft.
+- An address somebody typed is fetched only through `fetchOutside`
+  (`src/server/services/outside-fetch.ts`). Text from outside (feeds, video
+  titles) is printed as plain text, and pasted embed code is never put on a
+  page: keep the id, rebuild the address.
+
+- A chair page has no draft: Save on Dashboard, Chair page is live. Name,
+  city, photo and Vistage link are `chair_profiles` fields, shared with
+  Profile & integrations; never copy them into another table.
+- Wherever a page names a chair, print the name with `ChairNameLink`
+  (`src/features/chair-page/ChairNameLink.tsx`), fed by `chairLink`
+  (`links.ts`): the chair's own page, their Vistage page in a new tab, or
+  plain text when neither exists or the feature is off. Do not build the
+  link by hand.
+- A link to a page from a later step shows only once that page exists and
+  its feature is on. For the chair page, `src/features/chair-page/targets.ts`
+  is the one place that knows: group meeting pages fill in
+  `nextMeetingPages`, Trusted Advisors fills in `trustedAdvisorsPage`.
+- The groups a chair leads are rows in `groups` (one per group, owned by a
+  chair's membership). Meeting pages and the Trusted Advisors page attach
+  to those rows rather than keeping their own list.
+
+### Decisions made by the owner
+
+| Topic | Decision |
+| --- | --- |
+| Starter address | A subdomain per chair: `<slug>.<root domain>`. Reserved names in `src/server/tenancy/slugs.ts` |
+| Many domains on one app | Cloudflare for SaaS plus the Worker in `worker/`. Sign-in and dashboards live on the app host only; chair domains are public only |
+| Database and files | PostgreSQL; any S3-compatible store (AWS S3 or Cloudflare R2). A file may also be kept as a link, such as a Google Drive link |
+| Call Flow Tracker | Switch plus the Not available and Coming soon states only. No connection yet |
+| After sign-in | Front page once the chair's profile has a first and last name; before that, Profile & integrations |
+| Assistants | The chair chooses, per assistant, which screens the assistant can use. Group meeting pages and Guests & leads are on by default. Any screen can be granted, including Profile & integrations and Team & access. Keys stay hidden from assistants. Only a chair, co-chair or the super admin can change what an assistant may use |
+| Co-chair profiles | Each chair and co-chair has their own profile; domain, email and integrations are shared by the site |
+| Removing a chair | Only the super admin can remove a chair or co-chair. Chairs can remove assistants and Trusted Advisors |
+| Not a fit | People leave the board after the set number of days and stay in the records (hidden, not deleted) |
+| Speaker codes | Five wrong tries lock the link for 15 minutes. A code stops working 30 days after the speaker's last attached meeting or event, or when the chair changes it. Codes are stored hashed |
+| Vistage name and logo | The owner has permission. The Vistage brand switch on Trusted Advisor pages starts on. The disclaimer is the chair's own editable text, starting from the design's example |
+| Ask about this | Emails the super admin with the chair's name, site and add-on, and is logged |
+| Book a CEO Interview | A short form framed as an information exchange, whose goal is a 15-minute call to decide whether a full CEO interview makes sense. It creates a lead, then hands off to the chair's booking link |
+| Event co-hosts | A chair from another group gets access to that one event only |
+| Footer and legal pages | Per site and editable: business name, address, Contact Us, Terms of Service, Privacy Policy |
+| Program PDFs | The super admin uploads the default per program; a chair can replace one for their own site |
+| Keep me signed in | Left off the sign-in screen: Clerk sets one session length for everyone |
+| Clerk | Make no changes in the owner's Clerk account until asked. Build against the existing sign-in layer; tests use `AUTH_PROVIDER=test` |
+
+### How work is organised
+
+- One branch per step of the build order, named `claude/step-<n>-<topic>`,
+  each starting from the step before it.
+- A step is done when `npm run check` and `npm run test:e2e` pass, its screens
+  are compared with their design files, and the work is committed and pushed.
+- Each step adds its own tables in a new migration (`npm run db:generate`),
+  its own folder under `src/features/`, and its own tests.

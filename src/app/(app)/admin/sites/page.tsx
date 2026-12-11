@@ -1,0 +1,129 @@
+import { AddChairSite } from "@/features/admin/AddChairSite";
+import { FeatureAccessTable } from "@/features/admin/FeatureAccessTable";
+import { ProgramPdfs } from "@/features/admin/ProgramPdfs";
+import {
+  loadAdminSites,
+  loadFeatureAccess,
+  loadPlatformEmail,
+  loadProgramPdfs,
+  loadTaRows,
+} from "@/features/admin/queries";
+import { TaGroupsTable } from "@/features/admin/TaGroupsTable";
+import { requireSuperAdmin } from "@/server/auth/guards";
+import { env } from "@/server/env";
+import { PageHeader } from "@/ui/DashboardShell";
+
+export const metadata = { title: "All chair sites" };
+
+/** Super admin: All chair sites. Design file: SuperAdmin.dc.html. */
+export default async function AllChairSitesPage() {
+  await requireSuperAdmin();
+  const sites = await loadAdminSites();
+  const [featureRows, taRows, programPdfs] = await Promise.all([
+    loadFeatureAccess(sites),
+    loadTaRows(sites),
+    loadProgramPdfs(),
+  ]);
+  const platformEmail = loadPlatformEmail();
+
+  return (
+    <>
+      <PageHeader
+        kicker="Super admin"
+        title="All chair sites"
+        action={<AddChairSite rootDomain={env().PLATFORM_ROOT_DOMAIN} />}
+      />
+
+      <section className="card" aria-labelledby="fa-h" style={{ marginTop: 22 }}>
+        <h2 className="h2" id="fa-h">
+          Feature access
+        </h2>
+        <p className="help" style={{ maxWidth: 860 }}>
+          Every feature is built in and can be switched on or off for each chair site. &quot;New sites
+          start with&quot; is what a chair gets on day one. A feature that is off does not appear in
+          that chair&apos;s dashboard. The last three rows are integrations: a chair can only connect a
+          service you have switched on for their site.
+        </p>
+        {sites.length === 0 ? (
+          <p className="prose">There are no chair sites yet. Add the first one with Add a chair site.</p>
+        ) : null}
+        <FeatureAccessTable sites={sites} rows={featureRows} taRows={taRows} />
+      </section>
+
+      <section className="card card-gap" aria-labelledby="ta-h">
+        <h2 className="h2" id="ta-h">
+          Trusted Advisor groups
+        </h2>
+        <p className="help" style={{ maxWidth: 860 }}>
+          Only a chair with a Trusted Advisor group assigned by Vistage can have a /trusted-advisors
+          page. Confirm the assignment with Vistage yourself, mark the chair verified, then turn the
+          page on. The switch stays locked until you have verified.
+        </p>
+        <TaGroupsTable rows={taRows} />
+      </section>
+
+      <section className="card card-gap" aria-labelledby="pe-h" style={{ maxWidth: 860 }}>
+        <h2 className="h2" id="pe-h">
+          Platform email
+        </h2>
+        <p className="help">Sent through SendGrid. Each kind of message goes out from its own address.</p>
+        <dl style={{ margin: "12px 0 0", display: "flex", flexDirection: "column", gap: 12 }}>
+          {platformEmail.map((item) => (
+            <div key={item.address}>
+              <dt style={{ fontSize: 14, fontWeight: 700, color: "var(--ink)" }}>{item.address}</dt>
+              <dd style={{ margin: "2px 0 0", fontSize: 14, lineHeight: 1.5, color: "var(--body)" }}>
+                {item.use}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section className="card card-gap" aria-labelledby="pp-h">
+        <h2 className="h2" id="pp-h">
+          Program PDFs
+        </h2>
+        <p className="help" style={{ maxWidth: 860 }}>
+          One overview per program, used by the download button on group meeting pages. Upload a PDF
+          of up to 10 MB, or paste a link to one, such as a Google Drive link. A chair can replace a
+          PDF for their own site.
+        </p>
+        <ProgramPdfs rows={programPdfs} />
+      </section>
+
+      <section className="card card-gap" aria-labelledby="ai-h" style={{ maxWidth: 760 }}>
+        <h2 className="h2" id="ai-h">
+          About AI landing pages
+        </h2>
+        <p className="prose">
+          With this on, a chair can generate industry landing pages with AI. It still needs the
+          chair&apos;s own OpenAI or Anthropic key. Until they add one, the feature shows in their
+          dashboard but is greyed out.
+        </p>
+      </section>
+
+      <section className="card card-gap" aria-labelledby="pn-h" style={{ maxWidth: 760 }}>
+        <h2 className="h2" id="pn-h">
+          About event partners and sponsors
+        </h2>
+        <p className="prose">
+          A partner and a sponsor are the same thing here. With this on, a chair can list them on an
+          event: a logo, a short description and a link, a presenting or supporting level, and whether
+          the partner speaks or co-hosts. With it off, the Partners step and the Partners and sponsors
+          section are hidden for that site.
+        </p>
+      </section>
+
+      <section className="card card-gap" aria-labelledby="pw-h" style={{ maxWidth: 760 }}>
+        <h2 className="h2" id="pw-h">
+          About Speaker pre-work
+        </h2>
+        <p className="prose">
+          Off for every site at launch. With this on, a chair can add a Before the meeting section to
+          a speaker page: questions, reading or items the speaker wants members to prepare. With it
+          off, chairs do not see the option and no speaker page shows the section.
+        </p>
+      </section>
+    </>
+  );
+}

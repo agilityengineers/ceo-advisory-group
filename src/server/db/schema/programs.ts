@@ -1,0 +1,46 @@
+import { boolean, integer, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { files } from "./files";
+import { sites } from "./platform";
+
+/**
+ * The Vistage programs a group meeting can belong to, plus "custom".
+ * Platform-wide reference data, seeded from the design. The super admin
+ * uploads the default overview PDF for each program; a chair may replace
+ * one for their own site.
+ */
+export const programs = pgTable("programs", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  short: text("short").notNull(),
+  label: text("label").notNull(),
+  headline: text("headline").notNull(),
+  lead: text("lead").notNull(),
+  who: text("who").notNull(),
+  format: text("format").notNull(),
+  blurb: text("blurb").notNull(),
+  exploreUrl: text("explore_url").notNull(),
+  hasProgram: boolean("has_program").notNull(),
+  askRevenue: boolean("ask_revenue").notNull(),
+  defaultPdfFileId: uuid("default_pdf_file_id").references(() => files.id, {
+    onDelete: "set null",
+  }),
+  sort: integer("sort").notNull().default(0),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const siteProgramPdfs = pgTable(
+  "site_program_pdfs",
+  {
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    programId: text("program_id")
+      .notNull()
+      .references(() => programs.id, { onDelete: "cascade" }),
+    fileId: uuid("file_id")
+      .notNull()
+      .references(() => files.id, { onDelete: "cascade" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.siteId, t.programId] })],
+);

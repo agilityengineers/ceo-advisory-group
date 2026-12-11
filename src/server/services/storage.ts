@@ -1,0 +1,120 @@
+import "server-only";
+import { createReadStream } from "node:fs";
+import { mkdir, rm, stat, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { Readable } from "node:stream";
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { env } from "@/server/env";
+
+/**
+ * Where uploaded files live.
+ *
+ * Written against the S3 interface, so the same code stores files in
+ * AWS S3 or Cloudflare R2: only the settings differ. With no bucket set
+ * (a developer machine, the tests) files go to a local folder instead.
+ * The bucket is private; public files are served through the app.
+ */
+export interface FileStore {
+  put(key: string, body: Buffer, contentType: string): Promise<void>;
+  read(key: string): Promise<{ stream: ReadableStream<Uint8Array>; size: number | undefined }>;
+  remove(key: string): Promise<void>;
+  /** A short-lived direct link, or null when the store cannot make one. */
+  signedUrl(key: string, seconds: number): Promise<string | null>;
+}
+
+class S3Store implements FileStore {
+  private client: S3Client;
+  constructor(
+    private bucket: string,
+    options: { region: string; endpoint?: string; accessKeyId?: string; secretAccessKey?: string },
+  ) {
+    this.client = new S3Client({
+      region: options.region,
+      endpoint: options.endpoint,
+      // Cloudflare R2 and most S3-compatible stores want path-style addressing.
+      forcePathStyle: Boolean(options.endpoint),
+      credentials:
+        options.accessKeyId && options.secretAccessKey
+          ? { accessKeyId: options.accessKeyId, secretAccessKey: options.secretAccessKey }
+          : undefined,
+    });
+  }
+  async put(key: string, body: Buffer, contentType: string) {
+    await this.client.send(
+      new PutObjectCommand({ Bucket: this.bucket, Key: key, Body: body, ContentType: contentType }),
+    );
+  }
+  async read(key: string) {
+    const result = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+    if (!result.Body) throw new Error("File has no content.");
+    return {
+      stream: result.Body.transformToWebStream() as ReadableStream<Uint8Array>,
+      size: result.ContentLength,
+    };
+  }
+  async remove(key: string) {
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+  }
+  async signedUrl(key: string, seconds: number) {
+    return getSignedUrl(this.client, new GetObjectCommand({ Bucket: this.bucket, Key: key }), {
+      expiresIn: seconds,
+    });
+  }
+}
+
+class LocalStore implements FileStore {
+  constructor(private root: string) {}
+  private resolve(key: string) {
+    const full = path.resolve(this.root, key);
+    if (!full.startsWith(path.resolve(this.root) + path.sep)) throw new Error("Bad file key.");
+    return full;
+  }
+  async put(key: string, body: Buffer) {
+    const full = this.resolve(key);
+    await mkdir(path.dirname(full), { recursive: true });
+    await writeFile(full, body);
+  }
+  async read(key: string) {
+    const full = this.resolve(key);
+    const info = await stat(full);
+    return {
+      stream: Readable.toWeb(createReadStream(full)) as ReadableStream<Uint8Array>,
+      size: info.size,
+    };
+  }
+  async remove(key: string) {
+    await rm(this.resolve(key), { force: true });
+  }
+  async signedUrl() {
+    return null;
+  }
+}
+
+let store: FileStore | undefined;
+
+export function fileStore(): FileStore {
+  if (store) return store;
+  const settings = env();
+  if (settings.STORAGE_BUCKET) {
+    store = new S3Store(settings.STORAGE_BUCKET, {
+      region: settings.STORAGE_REGION,
+      endpoint: settings.STORAGE_ENDPOINT,
+      accessKeyId: settings.STORAGE_ACCESS_KEY_ID,
+      secretAccessKey: settings.STORAGE_SECRET_ACCESS_KEY,
+    });
+  } else {
+    if (settings.NODE_ENV === "production") {
+      console.warn(
+        "STORAGE_BUCKET is not set: uploads are going to local disk, which is erased on every publish.",
+      );
+    }
+    store = new LocalStore(settings.STORAGE_LOCAL_DIR);
+  }
+  return store;
+}

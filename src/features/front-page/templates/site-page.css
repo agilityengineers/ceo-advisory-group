@@ -1,0 +1,108 @@
+/* The frame for Contact Us, Terms of Service, Privacy Policy and the booking page. */
+.sp {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--sp-page);
+  color: var(--sp-body);
+  font-family: var(--font-open-sans), "Open Sans", sans-serif;
+}
+.sp-wrap {
+  box-sizing: border-box;
+  max-width: 1170px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+.sp-narrow {
+  max-width: 808px;
+}
+.sp-head {
+  background: var(--sp-band);
+  color: #fff;
+  padding: 16px 0;
+}
+.sp-head :focus-visible,
+.sp-foot :focus-visible {
+  outline-color: #ffb400;
+}
+.sp-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  color: #fff;
+  text-decoration: none;
+  font-size: 22px;
+  font-weight: 700;
+}
+.sp-logo img {
+  display: block;
+  height: 48px;
+  width: auto;
+  max-width: 200px;
+}
+.sp-logo-white {
+  padding: 6px 10px;
+  background: #fff;
+  border-radius: 8px;
+}
+.sp-logo-white img.sp-logo-default {
+  filter: brightness(0);
+}
+.sp-main {
+  flex: 1;
+  padding: 48px 0 64px;
+}
+.sp-main h1 {
+  margin: 0 0 20px;
+  font-size: 34px;
+  line-height: 1.25;
+  font-weight: 800;
+  color: var(--sp-ink);
+}
+.sp-main h2 {
+  margin: 32px 0 8px;
+  font-size: 20px;
+  line-height: 1.3;
+  font-weight: 700;
+  color: var(--sp-ink);
+}
+.sp-text {
+  margin: 0 0 16px;
+  font-size: 17px;
+  line-height: 1.65;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.sp-main a {
+  color: var(--sp-link);
+  font-weight: 700;
+}
+.sp-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 17px;
+  line-height: 1.65;
+}
+.sp-list li {
+  min-height: 32px;
+  overflow-wrap: anywhere;
+}
+.sp-call {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  font-size: 24px;
+}
+.sp-foot {
+  background: var(--sp-foot);
+  color: var(--sp-foot-text);
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: center;
+  padding: 26px 24px 28px;
+}
+.sp-foot a {
+  color: inherit;
+}

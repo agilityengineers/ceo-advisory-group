@@ -1,0 +1,17 @@
+{
+  // The Cloudflare Worker in front of the app. See worker/README.md.
+  "name": "cag-edge",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "vars": {
+    // The app's own address on Replit. Replace after the first publish.
+    "ORIGIN_URL": "https://REPLACE-WITH-YOUR-APP.replit.app"
+  },
+  // EDGE_SHARED_SECRET is a secret, never written here:
+  //   npx wrangler secret put EDGE_SHARED_SECRET
+  "routes": [
+    // Start with the app address only. The main domain and www still show
+    // the current live site, and must not be routed here until launch.
+    { "pattern": "app.ceo-advisory-group.com/*", "zone_name": "ceo-advisory-group.com" }
+  ]
+}

@@ -1,0 +1,430 @@
+/* Front page settings. Ported from Dashboard.dc.html; shared parts come from dashboard.css. */
+
+.fp-head-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.fp-state {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--body);
+}
+.fp-state[data-changes="true"] {
+  font-weight: 600;
+  color: var(--warn-fg);
+}
+.col.fp-side {
+  flex: 2 1 380px;
+}
+.fp-gap-14 {
+  margin-top: 14px;
+}
+.fp-gap-16 {
+  margin-top: 16px;
+}
+.fp-gap-18 {
+  margin-top: 18px;
+}
+
+/* ---------- Sections ---------- */
+
+.fp-sections {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.fp-section {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px 8px 12px;
+  border-bottom: 1px solid var(--line-soft);
+  background: #fff;
+}
+.fp-section[draggable="true"] {
+  cursor: grab;
+}
+.fp-section[data-dragging="true"] {
+  opacity: 0.5;
+}
+.fp-section[data-over="true"] {
+  box-shadow: inset 0 3px 0 var(--link);
+}
+.fp-grip {
+  display: flex;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--switch-off);
+  cursor: grab;
+}
+/* A larger target around the small handle, without moving anything. */
+button.fp-grip {
+  position: relative;
+}
+button.fp-grip::after {
+  content: "";
+  position: absolute;
+  inset: -14px;
+}
+.fp-grip-fixed {
+  cursor: default;
+}
+.fp-section-text {
+  flex: 1;
+  min-width: 0;
+}
+.fp-section-name {
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 700;
+  color: var(--ink);
+}
+.fp-section-note {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--mute);
+}
+.fp-section-status {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--body);
+}
+.fp-switch-space {
+  display: inline-block;
+  width: 56px;
+  height: 44px;
+  flex: 0 0 auto;
+}
+/* Up and down buttons: only where there is nothing to drag with. */
+.fp-moves {
+  display: none;
+  flex: 0 0 auto;
+}
+@media (pointer: coarse), (max-width: 820px) {
+  .fp-moves {
+    display: inline-flex;
+  }
+}
+
+/* ---------- card headings with a switch ---------- */
+
+.fp-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.fp-card-switch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ---------- the two-button choice ---------- */
+
+.fp-seg {
+  display: flex;
+  border: 1px solid var(--field-line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.fp-seg button {
+  flex: 1;
+  min-height: 44px;
+  border: 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  background: #fff;
+  color: var(--body);
+}
+.fp-seg button + button {
+  border-left: 1px solid var(--field-line);
+}
+.fp-seg button[aria-pressed="true"] {
+  background: var(--ink);
+  color: #fff;
+}
+.fp-seg button[disabled] {
+  cursor: not-allowed;
+  color: var(--mute);
+  background: var(--page);
+}
+.fp-seg button:focus-visible {
+  outline-offset: -3px;
+}
+.fp-seg button[aria-pressed="true"]:focus-visible {
+  outline-color: var(--accent);
+}
+
+/* ---------- Logo ---------- */
+
+.fp-logo-cols {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 28px;
+}
+.fp-logo-main {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.fp-logo-tips {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.fp-logo-tips ul {
+  margin: 0;
+  padding: 0 0 0 18px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--body);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fp-logo-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 16px 18px;
+  border-radius: 10px;
+  background: var(--brand);
+}
+.fp-logo-plate {
+  display: flex;
+  flex: 0 0 auto;
+  border-radius: 8px;
+}
+.fp-logo-plate-white {
+  padding: 6px 10px;
+  background: #fff;
+}
+.fp-logo-plate img {
+  display: block;
+  height: 48px;
+  width: auto;
+  max-width: 200px;
+}
+/* The default logo is white artwork, so on the white plate it is drawn dark. */
+.fp-logo-plate-white img.fp-logo-default {
+  filter: brightness(0);
+}
+.fp-logo-name {
+  font-size: 20px;
+  font-weight: 700;
+  color: #fff;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fp-buttons {
+  margin-top: 12px;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ---------- Videos and feeds ---------- */
+
+.fp-add-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.fp-add-row .field {
+  width: auto;
+}
+.fp-add-wide {
+  flex: 1 1 320px;
+}
+.fp-add-narrow {
+  flex: 1 1 200px;
+}
+.fp-table-scroll {
+  margin-top: 16px;
+  overflow-x: auto;
+}
+.fp-videos {
+  min-width: 720px;
+}
+.fp-feeds {
+  margin-top: 14px;
+}
+.fp-video {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.fp-video img,
+.fp-no-preview {
+  display: block;
+  width: 96px;
+  height: 54px;
+  border-radius: 6px;
+  flex: 0 0 auto;
+}
+.fp-video img {
+  object-fit: cover;
+}
+.fp-no-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #dfe7ec;
+  color: var(--body);
+  font-size: 11px;
+  font-weight: 600;
+}
+.fp-video-title {
+  font-size: 14px;
+  line-height: 1.35;
+  font-weight: 700;
+  color: var(--ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fp-source {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #e8eff4;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.fp-select {
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 8px;
+  border: 1px solid var(--field-line);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+}
+.fp-end {
+  display: flex;
+  justify-content: flex-end;
+}
+.fp-feed-problem {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+/* ---------- Template ---------- */
+
+.fp-templates {
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fp-templates legend {
+  padding: 0;
+}
+.fp-template {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  box-sizing: content-box;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+.fp-template:has(input:checked) {
+  border: 2px solid var(--link);
+}
+.fp-template input {
+  width: 18px;
+  height: 18px;
+  margin: 3px 3px 3px 4px;
+}
+.dash a.fp-arrow-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* ---------- Promo banner ---------- */
+
+.fp-banner {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.fp-banner[data-hidden="true"] {
+  opacity: 0.45;
+}
+.fp-banner-none {
+  box-sizing: border-box;
+  padding: 28px 16px;
+  text-align: center;
+  background: var(--page);
+  font-size: 14px;
+  color: var(--body);
+}
+
+/* ---------- Footer and legal pages ---------- */
+
+.fp-footer-sample {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--page);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--body);
+  overflow-wrap: anywhere;
+}
+.fp-legal {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+/* ---------- phone ---------- */
+
+@media (max-width: 600px) {
+  /* The name and note get the full width; the buttons and the switch sit on a line beneath. */
+  .fp-section {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .fp-section-text {
+    flex: 1 1 calc(100% - 40px);
+  }
+  .fp-moves {
+    margin-left: auto;
+  }
+  .fp-moves:empty,
+  .fp-section > .fp-section-status:nth-child(3) {
+    margin-left: auto;
+  }
+}

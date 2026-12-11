@@ -1,0 +1,324 @@
+"use server";
+
+import { eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { recordAudit } from "@/server/audit";
+import { assertSuperAdmin, NotAllowedError } from "@/server/auth/guards";
+import { platformDb, schema } from "@/server/db/client";
+import { FeatureSwitchError, setSiteFeature } from "@/server/features";
+import { saveLink, saveUpload, UploadError } from "@/server/files";
+import { createInvitation } from "@/server/invitations";
+import { sendEmail } from "@/server/services/email";
+import { checkSlug, slugProblemMessage } from "@/server/tenancy/slugs";
+import { forgetSiteCache, starterAddress } from "@/server/tenancy/sites";
+import type { SwitchResult } from "@/ui/Switch";
+
+/**
+ * Super admin actions. Each one proves the caller is the super admin
+ * before it does anything: the page's own check does not cover them.
+ */
+
+const PAGE = "/admin/sites";
+
+export type FormState = {
+  ok: boolean;
+  message?: string;
+  errors?: Record<string, string>;
+};
+
+function friendly(error: unknown): string {
+  if (error instanceof NotAllowedError) return error.message;
+  if (error instanceof FeatureSwitchError) return error.message;
+  if (error instanceof UploadError) return error.message;
+  console.error(error);
+  return "Something went wrong. Nothing was changed. Try again.";
+}
+
+export async function switchFeatureAction(
+  siteId: string,
+  featureKey: string,
+  enabled: boolean,
+): Promise<SwitchResult> {
+  try {
+    const viewer = await assertSuperAdmin();
+    const parsed = z
+      .object({ siteId: z.uuid(), featureKey: z.string().min(1).max(80), enabled: z.boolean() })
+      .parse({ siteId, featureKey, enabled });
+    await setSiteFeature({ ...parsed, actorUserId: viewer.userId });
+    revalidatePath(PAGE);
+    return { ok: true };
+  } catch (error) {
+    revalidatePath(PAGE);
+    return { ok: false, message: friendly(error) };
+  }
+}
+
+const verifySchema = z.object({
+  siteId: z.uuid(),
+  howVerified: z.string().trim().max(300).optional(),
+});
+
+/** Marks a chair's Trusted Advisor group verified, which unlocks the page switch. */
+export async function markVerifiedAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  try {
+    const viewer = await assertSuperAdmin();
+    const input = verifySchema.parse({
+      siteId: formData.get("siteId"),
+      howVerified: formData.get("howVerified") ?? undefined,
+    });
+    const db = platformDb();
+    const existing = await db
+      .select()
+      .from(schema.taVerifications)
+      .where(eq(schema.taVerifications.siteId, input.siteId))
+      .limit(1);
+    if (!existing[0] || existing[0].status === "none") {
+      return { ok: false, message: "This chair has not asked to be verified yet." };
+    }
+    await db.transaction(async (tx) => {
+      await tx
+        .update(schema.taVerifications)
+        .set({
+          status: "verified",
+          verifiedAt: new Date(),
+          verifiedByUserId: viewer.userId,
+          howVerified: input.howVerified || null,
+        })
+        .where(eq(schema.taVerifications.siteId, input.siteId));
+      await recordAudit(
+        {
+          siteId: input.siteId,
+          actorUserId: viewer.userId,
+          action: "trusted_advisors.verified",
+          targetType: "site",
+          targetId: input.siteId,
+          metadata: { howVerified: input.howVerified ?? null },
+        },
+        tx,
+      );
+    });
+    revalidatePath(PAGE);
+    return { ok: true, message: "Marked verified. You can now turn the page on." };
+  } catch (error) {
+    return { ok: false, message: friendly(error) };
+  }
+}
+
+/** Removes verification. The Trusted Advisors page goes off with it. */
+export async function removeVerificationAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  try {
+    const viewer = await assertSuperAdmin();
+    const { siteId } = verifySchema.pick({ siteId: true }).parse({ siteId: formData.get("siteId") });
+    await platformDb().transaction(async (tx) => {
+      await tx
+        .update(schema.taVerifications)
+        .set({ status: "requested", verifiedAt: null, verifiedByUserId: null })
+        .where(eq(schema.taVerifications.siteId, siteId));
+      await tx
+        .insert(schema.siteFeatures)
+        .values({ siteId, featureKey: "trusted_advisors", enabled: false, updatedByUserId: viewer.userId })
+        .onConflictDoUpdate({
+          target: [schema.siteFeatures.siteId, schema.siteFeatures.featureKey],
+          set: { enabled: false, updatedByUserId: viewer.userId, updatedAt: new Date() },
+        });
+      await recordAudit(
+        {
+          siteId,
+          actorUserId: viewer.userId,
+          action: "trusted_advisors.verification_removed",
+          targetType: "site",
+          targetId: siteId,
+        },
+        tx,
+      );
+    });
+    revalidatePath(PAGE);
+    return { ok: true, message: "Verification removed. The Trusted Advisors page is off." };
+  } catch (error) {
+    return { ok: false, message: friendly(error) };
+  }
+}
+
+const newSiteSchema = z.object({
+  siteName: z.string().trim().min(2, "Enter the site's name.").max(80),
+  slug: z.string().trim().toLowerCase(),
+  chairName: z.string().trim().min(2, "Enter the chair's name.").max(120),
+  chairEmail: z.email("Enter the chair's email address.").trim().toLowerCase(),
+});
+
+/**
+ * Add a chair site: creates the site with the launch defaults, then
+ * invites its chair from the chair-invite address.
+ */
+export async function createChairSiteAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  let viewer;
+  try {
+    viewer = await assertSuperAdmin();
+  } catch (error) {
+    return { ok: false, message: friendly(error) };
+  }
+
+  const parsed = newSiteSchema.safeParse({
+    siteName: formData.get("siteName"),
+    slug: formData.get("slug"),
+    chairName: formData.get("chairName"),
+    chairEmail: formData.get("chairEmail"),
+  });
+  if (!parsed.success) {
+    const errors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) errors[String(issue.path[0])] ??= issue.message;
+    return { ok: false, errors };
+  }
+  const input = parsed.data;
+  const problem = checkSlug(input.slug);
+  if (problem) return { ok: false, errors: { slug: slugProblemMessage(problem) } };
+
+  const db = platformDb();
+  const taken = await db
+    .select({ id: schema.sites.id })
+    .from(schema.sites)
+    .where(eq(schema.sites.slug, input.slug))
+    .limit(1);
+  if (taken[0]) {
+    return { ok: false, errors: { slug: "Another site already uses that address. Choose another." } };
+  }
+
+  try {
+    const { site, acceptUrl } = await db.transaction(async (tx) => {
+      const created = await tx
+        .insert(schema.sites)
+        .values({ slug: input.slug, name: input.siteName, createdByUserId: viewer.userId })
+        .returning();
+      const newSite = created[0];
+      await tx.insert(schema.siteEmailSettings).values({ siteId: newSite.id });
+      await tx.insert(schema.taVerifications).values({ siteId: newSite.id });
+      const invitation = await createInvitation(
+        {
+          siteId: newSite.id,
+          email: input.chairEmail,
+          name: input.chairName,
+          role: "chair",
+          invitedByUserId: viewer.userId,
+        },
+        tx,
+      );
+      await recordAudit(
+        {
+          siteId: newSite.id,
+          actorUserId: viewer.userId,
+          action: "site.created",
+          targetType: "site",
+          targetId: newSite.id,
+          metadata: { slug: newSite.slug, chairEmail: input.chairEmail },
+        },
+        tx,
+      );
+      return { site: newSite, acceptUrl: invitation.acceptUrl };
+    });
+    forgetSiteCache();
+
+    const firstName = input.chairName.split(/\s+/)[0];
+    const address = starterAddress(site.slug);
+    const sent = await sendEmail({
+      siteId: site.id,
+      kind: "chair_invitation",
+      to: input.chairEmail,
+      sender: "chairInvite",
+      fromName: viewer.name,
+      replyTo: viewer.email,
+      subject: "Your chair site is ready to set up",
+      text: [
+        `Hi ${firstName},`,
+        "",
+        `${viewer.name} has set up a site for you: ${site.name}.`,
+        `It is live at ${address} and you can connect your own domain later.`,
+        "",
+        "Use this link to set your password and sign in:",
+        acceptUrl,
+        "",
+        "The link works for 30 days.",
+        "",
+        viewer.name,
+      ].join("\n"),
+    });
+
+    revalidatePath(PAGE);
+    if (sent.status === "failed") {
+      return {
+        ok: true,
+        message: `${site.name} was created at ${address}, but the invitation email could not be sent. Check the platform's SendGrid key, then invite the chair again.`,
+      };
+    }
+    return {
+      ok: true,
+      message: `${site.name} was created at ${address}. An invitation is on its way to ${input.chairEmail}.`,
+    };
+  } catch (error) {
+    return { ok: false, message: friendly(error) };
+  }
+}
+
+const pdfSchema = z.object({
+  programId: z.string().min(1).max(20),
+  link: z.string().trim().optional(),
+});
+
+/**
+ * Sets the overview PDF for one program, for every site that has not
+ * replaced it with its own. Either an uploaded PDF or a link to one.
+ */
+export async function setProgramPdfAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  try {
+    const viewer = await assertSuperAdmin();
+    const input = pdfSchema.parse({
+      programId: formData.get("programId"),
+      link: formData.get("link") ?? undefined,
+    });
+    const db = platformDb();
+    const program = await db
+      .select()
+      .from(schema.programs)
+      .where(eq(schema.programs.id, input.programId))
+      .limit(1);
+    if (!program[0]) return { ok: false, message: "That program does not exist." };
+
+    const upload = formData.get("file");
+    let file;
+    if (upload instanceof File && upload.size > 0) {
+      file = await saveUpload({
+        siteId: null,
+        purpose: "program_pdf",
+        file: upload,
+        uploadedByUserId: viewer.userId,
+      });
+    } else if (input.link) {
+      file = await saveLink({
+        siteId: null,
+        purpose: "program_pdf",
+        url: input.link,
+        filename: `${program[0].short.replace(/\s+/g, "-")}-overview.pdf`,
+        contentType: "application/pdf",
+        uploadedByUserId: viewer.userId,
+      });
+    } else {
+      return { ok: false, message: "Choose a PDF to upload, or paste a link to one." };
+    }
+
+    await db
+      .update(schema.programs)
+      .set({ defaultPdfFileId: file.id, updatedAt: new Date() })
+      .where(eq(schema.programs.id, input.programId));
+    await recordAudit({
+      actorUserId: viewer.userId,
+      action: "program_pdf.set",
+      targetType: "program",
+      targetId: input.programId,
+      metadata: { fileId: file.id, filename: file.filename, linked: Boolean(file.sourceUrl) },
+    });
+    revalidatePath(PAGE);
+    return { ok: true, message: `Saved the ${program[0].name} overview.` };
+  } catch (error) {
+    return { ok: false, message: friendly(error) };
+  }
+}

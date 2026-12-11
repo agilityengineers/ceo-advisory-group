@@ -1,0 +1,194 @@
+import "server-only";
+import { and, eq, gt, isNull, or } from "drizzle-orm";
+import { cache } from "react";
+import { recordAudit } from "@/server/audit";
+import { platformDb, schema, type SiteTx } from "@/server/db/client";
+import type { SiteRole } from "@/server/db/schema";
+import { superAdminEmails } from "@/server/env";
+import { cleanGrants, isChairRole } from "./permissions";
+import { currentIdentity, type Identity } from "./identity";
+
+export type Membership = {
+  memberId: string;
+  siteId: string;
+  siteSlug: string;
+  siteName: string;
+  role: SiteRole;
+  /** An assistant's own list of screens. Null means the role's usual ones. */
+  capabilities: string[] | null;
+};
+
+/** The signed-in person as the platform knows them. Safe to pass to pages. */
+export type Viewer = {
+  userId: string;
+  email: string;
+  name: string;
+  isSuperAdmin: boolean;
+  memberships: Membership[];
+};
+
+type UserRow = typeof schema.users.$inferSelect;
+
+const STARTER_FIELDS = ["firstName", "lastName", "title", "phone", "shortBio", "linkedinUrl", "vistageUrl", "bookingUrl"] as const;
+
+/** The profile fields an invitation carries under `meta.profile`, if any. */
+function starterProfile(meta: Record<string, unknown>): Partial<Record<(typeof STARTER_FIELDS)[number], string>> | null {
+  const raw = meta.profile;
+  if (!raw || typeof raw !== "object") return null;
+  const found: Partial<Record<(typeof STARTER_FIELDS)[number], string>> = {};
+  for (const field of STARTER_FIELDS) {
+    const value = (raw as Record<string, unknown>)[field];
+    if (typeof value === "string" && value.trim()) found[field] = value.trim().slice(0, 1000);
+  }
+  return Object.keys(found).length > 0 ? found : null;
+}
+
+/** Turns invitations waiting for an email address into site memberships. */
+async function claimWaitingInvitations(tx: SiteTx, userId: string, email: string): Promise<number> {
+  const waiting = await tx
+    .select()
+    .from(schema.invitations)
+    .where(
+      and(
+        eq(schema.invitations.email, email),
+        eq(schema.invitations.status, "pending"),
+        or(isNull(schema.invitations.expiresAt), gt(schema.invitations.expiresAt, new Date())),
+      ),
+    );
+  for (const invitation of waiting) {
+    // A chair may have chosen an assistant's screens before they signed in.
+    const chosen = invitation.meta.capabilities;
+    const capabilities =
+      invitation.role === "assistant" && Array.isArray(chosen)
+        ? cleanGrants(chosen.filter((c): c is string => typeof c === "string"))
+        : null;
+    const member = await tx
+      .insert(schema.siteMembers)
+      .values({ siteId: invitation.siteId, userId, role: invitation.role, capabilities })
+      .onConflictDoUpdate({
+        target: [schema.siteMembers.siteId, schema.siteMembers.userId],
+        set: { role: invitation.role, status: "active", removedAt: null, capabilities },
+      })
+      .returning({ id: schema.siteMembers.id });
+    // A chair's invitation can carry the profile their site was set up
+    // with. It becomes their own profile now, unless they already have one.
+    const starter = isChairRole(invitation.role) ? starterProfile(invitation.meta) : null;
+    if (starter) {
+      await tx
+        .insert(schema.chairProfiles)
+        .values({ siteId: invitation.siteId, memberId: member[0].id, ...starter })
+        .onConflictDoNothing();
+    }
+    await tx
+      .update(schema.invitations)
+      .set({ status: "accepted", acceptedAt: new Date() })
+      .where(eq(schema.invitations.id, invitation.id));
+    await recordAudit(
+      {
+        siteId: invitation.siteId,
+        actorUserId: userId,
+        action: "invitation.accepted",
+        targetType: "invitation",
+        targetId: invitation.id,
+        metadata: { role: invitation.role },
+      },
+      tx,
+    );
+  }
+  return waiting.length;
+}
+
+/**
+ * For someone who already has an account and is invited to another site:
+ * claims what is waiting for them. Returns how many were claimed.
+ */
+export async function claimInvitations(viewer: Pick<Viewer, "userId" | "email">): Promise<number> {
+  return platformDb().transaction((tx) => claimWaitingInvitations(tx, viewer.userId, viewer.email));
+}
+
+/**
+ * Creates our record of a person the first time they sign in, and turns
+ * any invitations waiting for their email address into memberships.
+ */
+async function provision(identity: Identity): Promise<UserRow | null> {
+  const profile = await identity.loadProfile();
+  if (!profile) return null;
+  const db = platformDb();
+  const makeSuperAdmin = superAdminEmails().includes(profile.email);
+
+  return db.transaction(async (tx) => {
+    const inserted = await tx
+      .insert(schema.users)
+      .values({
+        clerkUserId: identity.externalId,
+        email: profile.email,
+        firstName: profile.firstName,
+        lastName: profile.lastName,
+        isSuperAdmin: makeSuperAdmin,
+        lastSeenAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: schema.users.email,
+        set: {
+          clerkUserId: identity.externalId,
+          lastSeenAt: new Date(),
+          ...(makeSuperAdmin ? { isSuperAdmin: true } : {}),
+        },
+      })
+      .returning();
+    const user = inserted[0];
+
+    await claimWaitingInvitations(tx, user.id, profile.email);
+    return user;
+  });
+}
+
+async function loadMemberships(userId: string): Promise<Membership[]> {
+  const rows = await platformDb()
+    .select({
+      memberId: schema.siteMembers.id,
+      siteId: schema.sites.id,
+      siteSlug: schema.sites.slug,
+      siteName: schema.sites.name,
+      role: schema.siteMembers.role,
+      capabilities: schema.siteMembers.capabilities,
+    })
+    .from(schema.siteMembers)
+    .innerJoin(schema.sites, eq(schema.sites.id, schema.siteMembers.siteId))
+    .where(
+      and(
+        eq(schema.siteMembers.userId, userId),
+        eq(schema.siteMembers.status, "active"),
+        eq(schema.sites.status, "active"),
+      ),
+    );
+  return rows;
+}
+
+/**
+ * The signed-in person, or null. Cached for the length of one request, so
+ * every page, layout and action can ask without repeating the work.
+ */
+export const getViewer = cache(async (): Promise<Viewer | null> => {
+  const identity = await currentIdentity();
+  if (!identity) return null;
+
+  const db = platformDb();
+  const found = await db
+    .select()
+    .from(schema.users)
+    .where(eq(schema.users.clerkUserId, identity.externalId))
+    .limit(1);
+  const user = found[0] ?? (await provision(identity));
+  if (!user) return null;
+
+  const memberships = await loadMemberships(user.id);
+  const name = [user.firstName, user.lastName].filter(Boolean).join(" ").trim();
+  return {
+    userId: user.id,
+    email: user.email,
+    name: name || user.email,
+    isSuperAdmin: user.isSuperAdmin,
+    memberships,
+  };
+});

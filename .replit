@@ -1,0 +1,18 @@
+# How Replit runs and publishes the app. See README.md, "Publish on Replit".
+run = "npm run dev"
+
+[deployment]
+deploymentTarget = "autoscale"
+build = "npm ci && npm run build"
+# Brings the database up to date, then starts the app.
+run = "npm run start:prod"
+
+# The app applies its own database changes (the SQL files in ./drizzle),
+# including the row-level security that keeps each site's data apart.
+# Replit's automatic schema copy does not carry those rules, so it is off.
+[deployment.database]
+replitManagedMigrations = false
+
+[[ports]]
+localPort = 3000
+externalPort = 80

@@ -1,0 +1,235 @@
+/* Sign-in. Ported from the design file AdvisorSignIn.dc.html. */
+.auth {
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  min-height: 100vh;
+  background: #f1f5f8;
+  color: #3b4d5c;
+}
+.auth a {
+  color: #0a679e;
+}
+.auth-panel {
+  position: relative;
+  flex: 1 1 520px;
+  min-width: 0;
+  color: #fff;
+  background: url(/brand/sign-in-panel.jpg) 50% 30% / cover no-repeat;
+}
+.auth-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, rgba(0, 40, 62, 0.95) 0%, rgba(0, 63, 94, 0.88) 55%, rgba(0, 63, 94, 0.74) 100%);
+}
+.auth-panel-inner {
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 44px 56px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #fff;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+}
+.auth-brand img {
+  display: block;
+  height: 48px;
+  width: auto;
+  max-width: 200px;
+}
+.auth-pitch {
+  margin-top: auto;
+}
+.auth-h1 {
+  margin: 22px 0 0;
+  font-size: 40px;
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  color: #fff;
+}
+.auth-lead {
+  margin: 12px 0 0;
+  max-width: 520px;
+  font-size: 18px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.9);
+}
+.auth-points {
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 520px;
+}
+.auth-points li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  font-size: 17px;
+  line-height: 1.5;
+  color: #fff;
+}
+.auth-tick {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ffb400;
+  color: #10202d;
+}
+.auth-main {
+  flex: 1 1 440px;
+  min-width: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+}
+.auth-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 440px;
+  padding: 36px 36px 32px;
+  background: #fff;
+  border: 1px solid #dde6ec;
+  border-radius: 18px;
+  box-shadow: 0 18px 44px rgba(0, 20, 40, 0.1);
+}
+.auth-card h2 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.2;
+  font-weight: 800;
+  color: #12283a;
+}
+.auth-sub {
+  margin: 8px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #3b4d5c;
+}
+.auth-fields {
+  margin-top: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.auth-fields label {
+  display: block;
+  margin: 0 0 5px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #12283a;
+}
+.auth-fields input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid #c5d2db;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  font-size: 15px;
+  color: #12283a;
+}
+.auth-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.auth-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0a679e;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.auth-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 52px;
+  padding: 14px 26px;
+  border: 0;
+  border-radius: 12px;
+  background: #ffb400;
+  color: #10202d;
+  font: inherit;
+  font-size: 17px;
+  line-height: 1.2;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.auth-submit[disabled] {
+  opacity: 0.6;
+  cursor: progress;
+}
+.auth-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fbe9e7;
+  color: #a3261b;
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+.auth-foot {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid #e6edf2;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #3b4d5c;
+}
+.auth-foot strong {
+  color: #12283a;
+}
+.auth-note {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #5a6a77;
+}
+@media (max-width: 980px) {
+  .auth-h1 {
+    font-size: 34px;
+  }
+  .auth-panel-inner {
+    padding: 28px 24px 32px;
+  }
+  .auth-card {
+    padding: 28px 22px 26px;
+  }
+}

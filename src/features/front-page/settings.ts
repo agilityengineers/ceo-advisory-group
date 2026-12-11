@@ -1,0 +1,307 @@
+import { z } from "zod";
+
+/**
+ * The front page settings: one document per site, held twice (the draft
+ * the chair is working on, and the published copy visitors see).
+ *
+ * This file has no server imports on purpose. The settings screen, the
+ * templates, the first-site content and the tests all read it.
+ */
+
+export const TEMPLATES = ["classic", "modern", "midnight"] as const;
+export type Template = (typeof TEMPLATES)[number];
+
+/** As named on the Template card. */
+export const TEMPLATE_LABEL: Record<Template, string> = {
+  classic: "Classic (original)",
+  modern: "Modern",
+  midnight: "Midnight",
+};
+
+/** The sections a chair can switch and reorder. "Header and hero" is always first and always on. */
+export const SECTION_IDS = [
+  "vistage",
+  "cochairs",
+  "platform",
+  "testimonials",
+  "banner",
+  "meeting",
+  "articles",
+  "closing",
+] as const;
+export type SectionId = (typeof SECTION_IDS)[number];
+
+/** Names and notes as drawn on the Sections card. */
+export const SECTION_INFO: Record<SectionId | "hero", { name: string; note: string }> = {
+  hero: { name: "Header and hero", note: "Logo, menu, chair photo, headline and main video" },
+  vistage: { name: "Vistage bar", note: "Vistage logo, information link and LinkedIn button" },
+  cochairs: { name: "Meet your co-chairs", note: "Profile cards. Appears when Chairs is set to Co-chairs" },
+  platform: { name: "How the Vistage platform works", note: "Video with heading and text" },
+  testimonials: { name: "Member testimonials", note: "Video cards from your Videos list" },
+  banner: { name: "Promo banner (ad)", note: "Optional ad image with a link" },
+  meeting: { name: "What happens at a group meeting", note: "Video, summary and booking button" },
+  articles: { name: "Articles & News", note: "Latest posts from your RSS feeds" },
+  closing: { name: "Closing call to action", note: "Phone number and booking button above the footer" },
+};
+
+export const PLACEMENTS = ["hero", "platform", "testimonials", "meeting"] as const;
+export type Placement = (typeof PLACEMENTS)[number];
+
+/** As listed in the "Shown in" choice on the Videos card. */
+export const PLACEMENT_LABEL: Record<Placement, string> = {
+  hero: "Hero",
+  platform: "Platform section",
+  testimonials: "Testimonials",
+  meeting: "Group meeting",
+};
+
+export const DEFAULT_LOGO = "/brand/cag-logo.png";
+export const DEFAULT_BANNER = "/front-page/promo-banner.jpg";
+/** Where the Vistage ad that ships with the platform points when the chair has not said otherwise. */
+export const DEFAULT_BANNER_LINK = "https://www.vistage.com/";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** An uploaded file, served by the app itself. */
+const UPLOADED = /^\/files\/[0-9a-f-]{36}\/[\w.%-]{1,200}$/i;
+/** A picture that ships with the platform. */
+const BUILT_IN = /^\/(brand|front-page)\/[\w.-]{1,80}$/;
+
+const imagePath = z.string().refine((value) => UPLOADED.test(value) || BUILT_IN.test(value));
+
+const videoSchema = z.object({
+  id: z.string().regex(UUID),
+  provider: z.enum(["youtube", "vimeo"]),
+  videoId: z.string().regex(/^[A-Za-z0-9_-]{1,20}$/),
+  /** Vimeo's key for an unlisted video. */
+  hash: z.string().regex(/^[0-9a-f]{6,20}$/).optional(),
+  title: z.string().max(200),
+  /** The channel the video belongs to, as the video site names it. */
+  channel: z.string().max(120).default(""),
+  /** A picture of the video kept on this platform, or empty for "No preview". */
+  thumbnail: z.union([z.literal(""), imagePath]).default(""),
+  placement: z.enum(PLACEMENTS),
+});
+export type Video = z.infer<typeof videoSchema>;
+
+const feedSchema = z.object({
+  id: z.string().regex(UUID),
+  url: z.string().max(500),
+  title: z.string().max(120),
+});
+export type Feed = z.infer<typeof feedSchema>;
+
+export const MAX_VIDEOS = 24;
+export const MAX_FEEDS = 6;
+export const LEGAL_MAX = 30_000;
+
+const sectionSchema = z.object({ id: z.enum(SECTION_IDS), on: z.boolean() });
+
+export const settingsSchema = z.object({
+  template: z.enum(TEMPLATES).default("classic"),
+  chairsMode: z.enum(["single", "co"]).default("single"),
+  sections: z.array(sectionSchema).max(SECTION_IDS.length).default([]),
+  logo: z
+    .object({
+      show: z.boolean().default(true),
+      src: imagePath.default(DEFAULT_LOGO),
+      background: z.enum(["none", "white"]).default("none"),
+    })
+    .prefault({}),
+  videos: z.array(videoSchema).max(MAX_VIDEOS).default([]),
+  feeds: z.array(feedSchema).max(MAX_FEEDS).default([]),
+  articles: z
+    .object({
+      columns: z.union([z.literal(2), z.literal(3)]).default(3),
+      count: z.union([z.literal(3), z.literal(6), z.literal(9)]).default(6),
+    })
+    .prefault({}),
+  banner: z
+    .object({
+      /** Empty when the chair has removed the picture. */
+      image: z.union([z.literal(""), imagePath]).default(DEFAULT_BANNER),
+      link: z.string().max(500).default(DEFAULT_BANNER_LINK),
+    })
+    .prefault({}),
+  footer: z
+    .object({
+      /** "an Agility Engineers, LLC Brand": sits between the site name and "All Rights Reserved." */
+      businessLine: z.string().max(200).default(""),
+      address: z.string().max(300).default(""),
+    })
+    .prefault({}),
+  legal: z
+    .object({
+      contact: z.string().max(LEGAL_MAX).default(""),
+      terms: z.string().max(LEGAL_MAX).default(""),
+      privacy: z.string().max(LEGAL_MAX).default(""),
+    })
+    .prefault({}),
+});
+
+export type FrontPageSettings = z.infer<typeof settingsSchema>;
+
+/** Every section exactly once, in the stored order, with any the document lacks added in the drawn order. */
+function completeSections(sections: FrontPageSettings["sections"]): FrontPageSettings["sections"] {
+  const seen = new Set<SectionId>();
+  const kept = sections.filter((section) => (seen.has(section.id) ? false : (seen.add(section.id), true)));
+  const missing = SECTION_IDS.filter((id) => !seen.has(id)).map((id) => ({ id, on: true }));
+  return [...kept, ...missing];
+}
+
+/**
+ * Reads a stored document. Anything missing takes its default, so a
+ * document written before a setting existed still loads.
+ */
+export function readSettings(stored: unknown): FrontPageSettings {
+  const parsed = settingsSchema.safeParse(stored ?? {});
+  const settings = parsed.success ? parsed.data : settingsSchema.parse({});
+  return { ...settings, sections: completeSections(settings.sections) };
+}
+
+export function isSectionOn(settings: FrontPageSettings, id: SectionId): boolean {
+  return settings.sections.find((section) => section.id === id)?.on ?? false;
+}
+
+/** True when two documents would give the same page. */
+export function sameSettings(a: FrontPageSettings, b: FrontPageSettings): boolean {
+  const stable = (value: unknown): string =>
+    JSON.stringify(value, (_key, inner) =>
+      inner && typeof inner === "object" && !Array.isArray(inner)
+        ? Object.fromEntries(Object.entries(inner as Record<string, unknown>).sort(([x], [y]) => x.localeCompare(y)))
+        : inner,
+    );
+  return stable(a) === stable(b);
+}
+
+/* ---------- what a site starts with ---------- */
+
+const VISTAGE_CHANNEL = "Vistage Worldwide, Inc.";
+
+/**
+ * The general Vistage videos, with the pictures that ship with the
+ * platform. Ids are fixed so the same video keeps the same id on every site.
+ */
+const VISTAGE_VIDEOS: Video[] = [
+  {
+    id: "00000000-0000-4000-8000-000000000002",
+    provider: "youtube",
+    videoId: "Meps5POt3Fk",
+    title: "How the Vistage Platform Works | CEO Coaching & Peer Advisory for Business Growth",
+    channel: VISTAGE_CHANNEL,
+    thumbnail: "/front-page/video-Meps5POt3Fk.jpg",
+    placement: "platform",
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000003",
+    provider: "youtube",
+    videoId: "CtKW6apsGS4",
+    title: "Rose Paving CEO Ed Campbell | Vistage Member Story",
+    channel: VISTAGE_CHANNEL,
+    thumbnail: "/front-page/video-CtKW6apsGS4.jpg",
+    placement: "testimonials",
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000004",
+    provider: "youtube",
+    videoId: "_s6LU4f7iCo",
+    title: "Vistage Member Story: PMMC President Robby Shaul",
+    channel: VISTAGE_CHANNEL,
+    thumbnail: "/front-page/video-_s6LU4f7iCo.jpg",
+    placement: "testimonials",
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000005",
+    provider: "youtube",
+    videoId: "qnm40Eai5AA",
+    title: "CEO success story: Vistage member Michael Russell",
+    channel: VISTAGE_CHANNEL,
+    thumbnail: "/front-page/video-qnm40Eai5AA.jpg",
+    placement: "testimonials",
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000006",
+    provider: "youtube",
+    videoId: "wVnd0OF2FMM",
+    title: "Inside Vistage Peer Advisory Group Experience",
+    channel: VISTAGE_CHANNEL,
+    thumbnail: "/front-page/video-wVnd0OF2FMM.jpg",
+    placement: "meeting",
+  },
+];
+
+const HERO_VIDEO: Video = {
+  id: "00000000-0000-4000-8000-000000000001",
+  provider: "youtube",
+  videoId: "-aHPCXLaE-c",
+  title: "What Is Vistage? The Peer Advisory Group for CEOs and Business Leaders",
+  channel: VISTAGE_CHANNEL,
+  thumbnail: "/front-page/video--aHPCXLaE-c.jpg",
+  placement: "hero",
+};
+
+/** Starter wording for the three legal pages. Each chair is asked to read and change it. */
+export const STARTER_LEGAL = {
+  contact: "To reach us, use the phone number on this site. We answer on business days.",
+  terms:
+    "The information on this site is general and is offered as it is, with no promise that it fits your situation. " +
+    "Nothing here is legal, financial or professional advice.\n\n" +
+    "The names and logos shown belong to their owners. You may link to this site, but please do not copy its content without asking first.\n\n" +
+    "We may change this site and these terms at any time.",
+  privacy:
+    "When you fill in a form on this site, we keep the details you give us, such as your name, email address and phone number. " +
+    "We use them to reply to you and to arrange what you asked for.\n\n" +
+    "We do not sell your details. We share them only with the services that help us run this site and send email.\n\n" +
+    "Videos on this site come from YouTube or Vimeo. They load only when you press play, and those services then apply their own privacy policies.\n\n" +
+    "To see what we hold about you, or to have it removed, contact us.",
+};
+
+/**
+ * A brand-new chair site: the Classic template, the general Vistage
+ * videos, no hero video until the chair adds one, no feed, the default logo.
+ */
+export function defaultSettings(): FrontPageSettings {
+  return readSettings({
+    template: "classic",
+    videos: VISTAGE_VIDEOS,
+    legal: STARTER_LEGAL,
+  });
+}
+
+/** The chair shown on the first site until its owner signs in and edits their profile. */
+export const FIRST_SITE_CHAIR = {
+  firstName: "Clarence",
+  lastName: "Williams",
+  title: "Vistage Chair",
+  phone: "(404) 476-6300",
+  shortBio:
+    "As a Vistage Chair, I bring together and facilitate high-impact peer advisory groups of successful CEOs, executives, and business owners to unlock their full potential. With a proven track record in executive coaching and strategic leadership, I'm passionate about helping CEOs empower leadership within their organizations.",
+  vistageUrl: "https://vistage.com/chairs/clarence.williams",
+  // As linked from the current site: the LinkedIn button and the booking button.
+  linkedinUrl: "https://www.linkedin.com/in/clarencewilliams/",
+  bookingUrl: "https://calendly.com/clarencewilliams/ceo-private-peer-advisory-group-interview-15-mins",
+};
+
+/**
+ * The first site, exactly as drawn in Main.dc.html: the owner's own hero
+ * video, the newsletter feed in two columns, and the footer wording.
+ */
+export function firstSiteSettings(): FrontPageSettings {
+  return readSettings({
+    template: "classic",
+    videos: [HERO_VIDEO, ...VISTAGE_VIDEOS],
+    feeds: [
+      {
+        id: "00000000-0000-4000-8000-0000000000f1",
+        url: "https://ceo-advisory-group.com/newsletter",
+        title: "Articles & News",
+      },
+    ],
+    articles: { columns: 2, count: 6 },
+    footer: {
+      businessLine: "an Agility Engineers, LLC Brand",
+      // The repeated city is how the current site prints it.
+      address: "11877 Douglas Rd, Suite 102, #328, Alpharetta, GA 30005, Alpharetta, GA 30005",
+    },
+    legal: STARTER_LEGAL,
+  });
+}

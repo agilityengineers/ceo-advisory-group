@@ -1,0 +1,113 @@
+import "server-only";
+import { z } from "zod";
+
+/**
+ * Every setting the server reads comes through here, so a missing or
+ * malformed value fails loudly at start instead of deep inside a request.
+ * Secrets live in Replit Secrets (or .env.local on a developer machine),
+ * never in the repository.
+ */
+const schema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
+
+  /** The platform's main domain. Starter addresses are subdomains of it. */
+  PLATFORM_ROOT_DOMAIN: z.string().min(1).default("localhost"),
+  /**
+   * Hosts that serve sign-in and the dashboards, comma separated. The first
+   * is the canonical one used when building links in emails.
+   */
+  APP_HOSTS: z.string().min(1).default("app.localhost:3000,localhost:3000"),
+  /** Shared with the Cloudflare Worker so the app can trust its host header. */
+  EDGE_SHARED_SECRET: z.string().optional(),
+
+  /** 32 random bytes, base64. Encrypts integration keys at rest. */
+  SECRETS_ENCRYPTION_KEY: z.string().optional(),
+  /** Email addresses that become super admins when they first sign in. */
+  SUPER_ADMIN_EMAILS: z.string().default(""),
+
+  /** "clerk" in real use. "test" is refused in production. */
+  AUTH_PROVIDER: z.enum(["clerk", "test"]).default("clerk"),
+  AUTH_TEST_SECRET: z.string().optional(),
+
+  SENDGRID_API_KEY: z.string().optional(),
+  EMAIL_CHAIR_INVITE_FROM: z.string().optional(),
+  EMAIL_INVITE_FROM: z.string().optional(),
+  EMAIL_NOREPLY_FROM: z.string().optional(),
+
+  /**
+   * Chairs' own domains, through Cloudflare for SaaS on the platform's zone.
+   * The token needs "SSL and Certificates: Edit" on that zone and nothing
+   * else. The CNAME target is the name chairs point their domain at.
+   */
+  CLOUDFLARE_API_TOKEN: z.string().optional(),
+  CLOUDFLARE_ZONE_ID: z.string().optional(),
+  CLOUDFLARE_CNAME_TARGET: z.string().optional(),
+
+  /**
+   * "fake" swaps SendGrid and Cloudflare for stand-ins that never leave the
+   * machine, for automated tests. Refused in production.
+   */
+  SERVICES_MODE: z.enum(["live", "fake"]).default("live"),
+
+  /** S3-compatible storage: AWS S3 or Cloudflare R2. Unset means local disk. */
+  STORAGE_BUCKET: z.string().optional(),
+  STORAGE_REGION: z.string().default("auto"),
+  STORAGE_ENDPOINT: z.string().optional(),
+  STORAGE_ACCESS_KEY_ID: z.string().optional(),
+  STORAGE_SECRET_ACCESS_KEY: z.string().optional(),
+  STORAGE_LOCAL_DIR: z.string().default(".data/files"),
+});
+
+export type Env = z.infer<typeof schema>;
+
+let cached: Env | undefined;
+
+export function env(): Env {
+  if (cached) return cached;
+  const parsed = schema.safeParse(process.env);
+  if (!parsed.success) {
+    const problems = parsed.error.issues
+      .map((i) => `${i.path.join(".")}: ${i.message}`)
+      .join("; ");
+    throw new Error(`Server settings are missing or wrong: ${problems}`);
+  }
+  const value = parsed.data;
+  if (value.NODE_ENV === "production" && value.AUTH_PROVIDER === "test") {
+    throw new Error("AUTH_PROVIDER=test is not allowed in production.");
+  }
+  if (value.NODE_ENV === "production" && value.SERVICES_MODE === "fake") {
+    throw new Error("SERVICES_MODE=fake is not allowed in production.");
+  }
+  cached = value;
+  return value;
+}
+
+/** For tests that change process.env between cases. */
+export function resetEnvCache() {
+  cached = undefined;
+}
+
+export function appHosts(): string[] {
+  return env()
+    .APP_HOSTS.split(",")
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+export function superAdminEmails(): string[] {
+  return env()
+    .SUPER_ADMIN_EMAILS.split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/** Platform sender addresses, as set out in the brief. */
+export function platformSenders() {
+  const root = env().PLATFORM_ROOT_DOMAIN;
+  return {
+    chairInvite: env().EMAIL_CHAIR_INVITE_FROM ?? `chair-invite@${root}`,
+    invite: env().EMAIL_INVITE_FROM ?? `invite@${root}`,
+    noreply: env().EMAIL_NOREPLY_FROM ?? `noreply@${root}`,
+  };
+}
