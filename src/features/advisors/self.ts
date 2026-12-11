@@ -14,13 +14,15 @@ import {
   inputFromProfile,
   MASKED,
   professionsFrom,
+  readPage,
   readProfile,
   RESOURCE_TYPE_LABEL,
   type AdvisorDoc,
   type ContactField,
+  type PageDoc,
   type ProfileInput,
 } from "./rules";
-import { AdvisorError, buildProfile, lookUpVideo, uploaded, videoLinkOf, type Uploaded } from "./store";
+import { AdvisorError, buildProfile, lookUpVideo, toPublicAdvisor, uploaded, videoLinkOf, type PublicAdvisor, type Uploaded } from "./store";
 
 /**
  * A Trusted Advisor's own screen. Every query here goes through the
@@ -30,6 +32,8 @@ import { AdvisorError, buildProfile, lookUpVideo, uploaded, videoLinkOf, type Up
  */
 
 export type PageFacts = {
+  /** The page as visitors see it, or its draft before it is first published. */
+  page: PageDoc;
   groupName: string;
   professions: string[];
   vistage: boolean;
@@ -38,15 +42,17 @@ export type PageFacts = {
   isPublished: boolean;
 };
 
-type FactsRow = { group_name: string | null; professions: unknown; vistage: boolean | null; advisors_choose: boolean | null; review_changes: boolean | null; is_published: boolean | null };
+type FactsRow = { page: unknown; professions: unknown; advisors_choose: boolean | null; review_changes: boolean | null; is_published: boolean | null };
 
 async function facts(tx: SiteTx): Promise<PageFacts> {
   const result = await tx.execute(sql`select * from app_advisor_page_facts()`);
   const row = (result.rows[0] ?? null) as FactsRow | null;
+  const page = readPage(row?.page ?? {});
   return {
-    groupName: row?.group_name ?? "",
+    page,
+    groupName: page.groupName,
     professions: professionsFrom(Array.isArray(row?.professions) ? (row.professions as unknown[]).map(String) : []),
-    vistage: row?.vistage ?? true,
+    vistage: page.brands.vistage,
     advisorsChoose: row?.advisors_choose ?? true,
     reviewChanges: row?.review_changes ?? true,
     isPublished: row?.is_published ?? false,
@@ -219,4 +225,13 @@ async function tellChairs(access: AdvisorAccess, advisorName: string) {
   } catch (error) {
     console.error("The advisor's email to the chair could not be sent:", error instanceof Error ? error.message : error);
   }
+}
+
+/** "Preview my page": the profile as visitors would see it, with what waits for the chair, through the advisor's own door. */
+export async function loadSelfPreview(access: AdvisorAccess): Promise<{ page: PageDoc; advisor: PublicAdvisor; hasPending: boolean }> {
+  return door(access, async (tx) => {
+    const row = await ownRow(tx);
+    const { page } = await facts(tx);
+    return { page, advisor: toPublicAdvisor(row, readProfile(row.pending ?? row.profile), { key: null, preview: true }), hasPending: row.pending !== null };
+  });
 }

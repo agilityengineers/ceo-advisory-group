@@ -76,15 +76,16 @@ CREATE POLICY advisor_self ON audit_log FOR INSERT TO app_advisor
 GRANT INSERT ON audit_log TO app_advisor;
 --> statement-breakpoint
 -- The facts about the page an advisor's screen shows, and nothing else of
--- it: not the members' key, not the draft's wording.
+-- it: the page as visitors see it (the draft before it is first
+-- published), the chair's list of professions and the two rules. Not the
+-- members' key.
 CREATE OR REPLACE FUNCTION app_advisor_page_facts()
-RETURNS TABLE (group_name text, professions jsonb, vistage boolean, advisors_choose boolean, review_changes boolean, is_published boolean)
+RETURNS TABLE (page jsonb, professions jsonb, advisors_choose boolean, review_changes boolean, is_published boolean)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public
 AS $$
   SELECT
-    coalesce(nullif(p.published ->> 'groupName', ''), p.draft ->> 'groupName', ''),
+    coalesce(p.published, p.draft),
     CASE WHEN jsonb_typeof(p.draft -> 'professions') = 'array' THEN p.draft -> 'professions' ELSE '[]'::jsonb END,
-    coalesce((coalesce(p.published, p.draft) -> 'brands' ->> 'vistage')::boolean, true),
     p.advisors_choose,
     p.review_changes,
     p.published IS NOT NULL

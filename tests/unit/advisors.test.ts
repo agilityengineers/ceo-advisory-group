@@ -40,7 +40,7 @@ import {
 } from "@/features/advisors/store";
 import { loadTargets } from "@/features/chair-page/targets";
 import { loadBoard } from "@/features/leads/store";
-import { resolveAdvisorAccess, type AdvisorAccess } from "@/server/auth/advisor-access";
+import { resolveAdvisorAccess } from "@/server/auth/advisor-access";
 import { makeSiteContext } from "@/server/auth/guards";
 import { claimInvitations, type Viewer } from "@/server/auth/viewer";
 import { advisorDb, platformDb, schema, siteDb } from "@/server/db/client";
@@ -374,7 +374,8 @@ describe("Trusted Advisors", () => {
       await denied(`update advisors set member_id = null`);
       // What it may ask for: the page's few facts and the chairs' names.
       const facts = await advisorDb(w.site.id, ann.id, ann.user.id, (tx) => tx.execute(sql`select * from app_advisor_page_facts()`));
-      expect(Object.keys(facts.rows[0] as object).sort()).toEqual(["advisors_choose", "group_name", "is_published", "professions", "review_changes", "vistage"]);
+      expect(Object.keys(facts.rows[0] as object).sort()).toEqual(["advisors_choose", "is_published", "page", "professions", "review_changes"]);
+      expect(JSON.stringify(facts.rows[0])).not.toContain((await loadSetup(w.site.id)).membersKey);
       const chairs = await advisorDb(w.site.id, ann.id, ann.user.id, (tx) => tx.execute(sql`select * from app_event_site_chairs()`));
       expect(chairs.rows).toEqual([expect.objectContaining({ chair_name: "Cara Chair" })]);
     });

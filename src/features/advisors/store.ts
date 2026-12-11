@@ -770,3 +770,25 @@ export async function takenSlugs(tx: SiteTx, exceptId: string | null = null): Pr
 }
 
 export { UploadError };
+
+/** "[your area]" on the page: the city the site's first chair gave on their profile, if any. */
+export async function loadArea(siteId: string): Promise<string> {
+  const rows = await siteDb(siteId, (tx) =>
+    tx
+      .select({ city: schema.chairProfiles.cityState })
+      .from(schema.chairProfiles)
+      .innerJoin(schema.siteMembers, eq(schema.siteMembers.id, schema.chairProfiles.memberId))
+      .where(and(eq(schema.siteMembers.status, "active"), inArray(schema.siteMembers.role, ["chair", "co_chair"])))
+      .orderBy(asc(schema.siteMembers.role), asc(schema.siteMembers.createdAt)),
+  );
+  return rows.map((row) => (row.city ?? "").trim()).find(Boolean) ?? "";
+}
+
+/** What the advisor sign-in names when the link came from a site's page: the group and whether Vistage is named. */
+export async function signInFacts(siteId: string): Promise<{ groupName: string; vistage: boolean; published: boolean }> {
+  return siteDb(siteId, async (tx) => {
+    const page = await pageRow(tx);
+    const doc = readPage(page?.published ?? page?.draft ?? {});
+    return { groupName: doc.groupName, vistage: doc.brands.vistage, published: Boolean(page?.published) };
+  });
+}
