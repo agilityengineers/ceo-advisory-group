@@ -10,6 +10,7 @@ import type { SwitchResult } from "@/ui/Switch";
 import { profileSchema } from "./rules";
 import { saveSelf, setOwnContactShown, uploadSelfFile, type VisitorRow } from "./self";
 import { AdvisorError, type Uploaded } from "./store";
+import { logError } from "@/server/log";
 
 /**
  * What a Trusted Advisor's own screen posts. Each action proves again
@@ -24,7 +25,7 @@ const SLUG = z.string().min(1).max(63);
 function refused(error: unknown): SelfState {
   if (error instanceof AdvisorError) return { ok: false, message: error.message, errors: error.fields };
   if (error instanceof NotAllowedError || error instanceof UploadError) return { ok: false, message: error.message };
-  console.error(error);
+  logError("An advisor's own action failed", error);
   return { ok: false, message: "Something went wrong. Nothing was saved. Try again." };
 }
 

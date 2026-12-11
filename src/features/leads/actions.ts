@@ -23,6 +23,7 @@ import {
   type Board,
   type Person,
 } from "./store";
+import { logError } from "@/server/log";
 
 /**
  * Guests & leads actions. Each one proves again, on the server, that the
@@ -44,7 +45,7 @@ const SOMETHING_WRONG = "Something went wrong. Nothing was changed. Try again.";
 function refused(error: unknown): BoardResult {
   if (error instanceof LeadsError || error instanceof NotAllowedError) return { ok: false, message: error.message };
   if (error instanceof z.ZodError) return { ok: false, message: error.issues[0]?.message ?? SOMETHING_WRONG };
-  console.error(error);
+  logError("A Guests & leads action failed", error);
   return { ok: false, message: SOMETHING_WRONG };
 }
 

@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { E2E_PORT } from "../../playwright.config";
-import { expectAccessible, expectNotFound, expectToMatchDesign, fakeServices, open, sidebarLinks, signIn, type DesignPart } from "./helpers";
+import { answered, e2eDb, expectAccessible, expectNotFound, expectToMatchDesign, fakeServices, open, sidebarLinks, signIn, type DesignPart } from "./helpers";
 
 /**
  * Group meeting pages, end to end: the list and the new/edit form in the
@@ -46,15 +46,21 @@ async function setSection(page: Page, name: string, on: boolean) {
 }
 
 async function saveDraft(page: Page) {
-  await page.getByRole("button", { name: "Save draft" }).click();
+  await answered(page, () => page.getByRole("button", { name: "Save draft" }).click());
   await expect(page.getByRole("status").filter({ hasText: "Draft saved. Visitors see your changes once you publish." })).toBeVisible();
   await expect(page.locator(".ms")).toHaveAttribute("data-dirty", "false");
 }
 
+/**
+ * Publishes and waits for the server's answer. Publishing twice shows the
+ * same message twice, so the message alone would let a test move on, and
+ * close the page, before the second publish was stored.
+ */
 async function publish(page: Page) {
-  await page.getByRole("button", { name: "Publish page" }).click();
+  await answered(page, () => page.getByRole("button", { name: "Publish page" }).click());
   await expect(page.getByRole("status").filter({ hasText: "Published. This is now what visitors see." })).toBeVisible();
   await expect(page.locator(".ms")).toHaveAttribute("data-status", "published");
+  await expect(page.locator(".ms")).toHaveAttribute("data-dirty", "false");
 }
 
 async function switchFeature(browser: Browser, name: string, site: string, on: boolean) {
@@ -67,6 +73,49 @@ async function switchFeature(browser: Browser, name: string, site: string, on: b
   await expect(feature).toHaveAttribute("aria-checked", String(on));
   await expect(feature).not.toHaveAttribute("data-busy", "true");
   await admin.close();
+}
+
+/**
+ * The foxtrot page the guest request tests send to. Run in order, the tests
+ * before them make it through the screen; run on its own, a test makes it
+ * here, as those tests leave it: Fay alone under "Send requests to", and
+ * every question asked.
+ */
+async function ensureGuestDay(browser: Browser) {
+  const db = e2eDb();
+  const found = await db.query(`select 1 from meeting_pages m join sites s on s.id = m.site_id where s.slug = 'foxtrot' and m.slug = 'ce-guest-day'`);
+  if (found.rowCount) return;
+  // Each person signs in once, which makes them a member of the site.
+  const someone = await (await browser.newContext()).newPage();
+  for (const email of ["fay@e2e.test", "finn@e2e.test", "flo@e2e.test"]) await signIn(someone, email);
+  await someone.context().close();
+  const fay = (
+    await db.query(
+      `select m.id, m.site_id from site_members m join users u on u.id = m.user_id join sites s on s.id = m.site_id where s.slug = 'foxtrot' and u.email = 'fay@e2e.test'`,
+    )
+  ).rows[0] as { id: string; site_id: string };
+  const doc = {
+    programId: "ce",
+    slug: "ce-guest-day",
+    headline: "Join us as a guest at our spring Chief Executive meeting",
+    lead: "",
+    who: "",
+    format: "",
+    date: MEETING_DATE,
+    startTime: "08:00",
+    endTime: "16:00",
+    attend: "in_person",
+    where: "100 Peachtree St, Atlanta, GA",
+    guestSeats: 4,
+    sections: { location: true, about: true, agenda: true, speaker: true, program: true, chair: true },
+    agenda: [],
+    sendTo: [fay.id],
+    ask: { phone: true, company: true, title: true, employees: true, revenue: true, message: true },
+  };
+  await db.query(`insert into meeting_pages (site_id, program_id, slug, status, draft, published, published_at) values ($1, 'ce', 'ce-guest-day', 'published', $2, $2, now())`, [
+    fay.site_id,
+    JSON.stringify(doc),
+  ]);
 }
 
 /** Fills the guest request form with a whole, good request. */
@@ -564,6 +613,7 @@ test("a custom event has no program content, and one chair hosts it", async ({ p
 /* ------------------------------------------------------------------ the guest request */
 
 test("a visitor asks for a seat: the request lands on the board and the chairs named on the page are emailed", async ({ page, browser, request }) => {
+  await ensureGuestDay(browser);
   const guest = await visitor(browser, { address: "203.0.113.21" });
   await guest.goto(at("foxtrot", "/meetings/ce-guest-day"));
   await guest.waitForLoadState("networkidle");
@@ -613,6 +663,7 @@ test("a visitor asks for a seat: the request lands on the board and the chairs n
 });
 
 test("the guest request form works with scripts switched off", async ({ page, browser }) => {
+  await ensureGuestDay(browser);
   const guest = await visitor(browser, { address: "203.0.113.22", scripts: false });
   await guest.goto(at("foxtrot", "/meetings/ce-guest-day"));
 
@@ -639,6 +690,7 @@ test("the guest request form works with scripts switched off", async ({ page, br
 });
 
 test("a robot that fills in the hidden field gets nowhere, and one address can only send so many", async ({ page, browser, request }) => {
+  await ensureGuestDay(browser);
   const before = (await fakeServices(request)).sent.length;
   const robot = await visitor(browser, { address: "203.0.113.23" });
   await robot.goto(at("foxtrot", "/meetings/ce-guest-day"));
@@ -954,6 +1006,7 @@ test.describe("matches the design", () => {
   });
 
   test("MeetingPage.dc.html: the public page with co-chairs", async ({ browser }) => {
+    await ensureGuestDay(browser);
     const guest = await visitor(browser);
     await guest.goto(at("foxtrot", "/meetings/ce-guest-day"));
     await expectToMatchDesign(guest, browser, "MeetingPage.dc.html", PAGE_PARTS, "h1");

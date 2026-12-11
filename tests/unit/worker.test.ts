@@ -63,3 +63,19 @@ describe("the Cloudflare Worker", () => {
     expect(response.status).toBe(500);
   });
 });
+
+describe("the visitor's address, for the limits on public forms", () => {
+  it("believes the first entry only when the Worker sent the request", async () => {
+    const { visitorAddressFor } = await import("@/server/tenancy/host");
+    // The Worker replaced the header with the address Cloudflare saw; the hosting service added its own after it.
+    const viaWorker = new Headers({ "x-forwarded-for": "203.0.113.9, 172.70.1.2" });
+    expect(visitorAddressFor(viaWorker, true)).toBe("203.0.113.9");
+    // Straight to the hosting service: a visitor can type any first entry, so a new one each time gets them nowhere.
+    const typed = new Headers({ "x-forwarded-for": "1.2.3.4, 198.51.100.20" });
+    expect(visitorAddressFor(typed, false)).toBe("198.51.100.20");
+    expect(visitorAddressFor(new Headers({ "x-forwarded-for": "5.6.7.8, 198.51.100.20" }), false)).toBe("198.51.100.20");
+    expect(visitorAddressFor(new Headers({ "x-forwarded-for": "2001:db8::1" }), false)).toBe("2001:db8::1");
+    expect(visitorAddressFor(new Headers({ "x-forwarded-for": "<script>" }), false)).toBe("unknown");
+    expect(visitorAddressFor(new Headers(), false)).toBe("unknown");
+  });
+});

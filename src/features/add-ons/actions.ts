@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { assertSiteAccess, NotAllowedError } from "@/server/auth/guards";
 import { askAboutAddOn, ASK_FAILED, type AskResult } from "./ask";
+import { logError } from "@/server/log";
 
 const input = z.object({ site: z.string().min(1).max(80), addOnId: z.uuid() });
 
@@ -15,7 +16,7 @@ export async function askAboutAddOnAction(site: string, addOnId: string): Promis
   } catch (error) {
     if (error instanceof NotAllowedError) return { ok: false, message: error.message };
     if (error instanceof z.ZodError) return { ok: false, message: ASK_FAILED };
-    console.error("Ask about this failed:", error instanceof Error ? error.message : "unknown error");
+    logError("Ask about this failed", error);
     return { ok: false, message: ASK_FAILED };
   }
 }

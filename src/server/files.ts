@@ -76,15 +76,28 @@ export function megabytes(bytes: number): string {
   return `${Math.round(bytes / (1024 * 1024))} MB`;
 }
 
-/** A PDF really is a PDF: check the first bytes, not just the name. */
-function looksLike(contentType: string, head: Buffer): boolean {
-  if (contentType === "application/pdf") return head.subarray(0, 5).toString("latin1") === "%PDF-";
-  if (contentType === "image/png") return head.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
-  if (contentType === "image/jpeg") return head[0] === 0xff && head[1] === 0xd8;
-  if (contentType === "image/webp") return head.subarray(0, 4).toString("latin1") === "RIFF" && head.subarray(8, 12).toString("latin1") === "WEBP";
-  // Office files are zip archives.
-  if (contentType.startsWith("application/vnd.openxmlformats")) return head[0] === 0x50 && head[1] === 0x4b;
-  return false;
+const OFFICE_TYPES: Record<string, string> = {
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+};
+
+/**
+ * What a file really is, from its first bytes. The browser's word for it,
+ * and the file's name, are what the person's computer guessed; neither
+ * decides. Office files are zip archives inside, so for those the name
+ * says which of the three it is. Anything else (SVG, HTML, scripts) is
+ * nothing this platform stores.
+ */
+export function sniffContentType(head: Buffer, filename: string): string | null {
+  if (head.subarray(0, 5).toString("latin1") === "%PDF-") return "application/pdf";
+  if (head.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
+  if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return "image/jpeg";
+  if (head.subarray(0, 4).toString("latin1") === "RIFF" && head.subarray(8, 12).toString("latin1") === "WEBP") return "image/webp";
+  if (head.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]))) {
+    return OFFICE_TYPES[filename.toLowerCase().split(".").pop() ?? ""] ?? null;
+  }
+  return null;
 }
 
 function safeName(name: string): string {
@@ -109,17 +122,21 @@ export async function saveUpload(input: {
     throw new UploadError(`That file is too large. The limit is ${megabytes(rule.maxBytes)}.`);
   }
   const types: readonly string[] = rule.types;
-  if (!types.includes(file.type)) {
-    throw new UploadError(`That file type is not accepted. Upload a ${rule.label}.`);
-  }
   const body = Buffer.from(await file.arrayBuffer());
-  if (!looksLike(file.type, body.subarray(0, 16))) {
-    throw new UploadError(`That file does not look like a ${rule.label}.`);
+  // The limit holds on what arrived, whatever the browser said its size was.
+  if (body.length > rule.maxBytes) {
+    throw new UploadError(`That file is too large. The limit is ${megabytes(rule.maxBytes)}.`);
+  }
+  const contentType = sniffContentType(body.subarray(0, 16), file.name);
+  if (!contentType || !types.includes(contentType)) {
+    throw new UploadError(
+      types.includes(file.type) ? `That file does not look like a ${rule.label}.` : `That file type is not accepted. Upload a ${rule.label}.`,
+    );
   }
 
   const filename = safeName(file.name);
   const key = `${input.siteId ?? "platform"}/${input.purpose}/${randomUUID()}/${filename}`;
-  await fileStore().put(key, body, file.type);
+  await fileStore().put(key, body, contentType);
 
   const db = input.db ?? platformDb();
   const rows = await db
@@ -128,8 +145,8 @@ export async function saveUpload(input: {
       siteId: input.siteId,
       storageKey: key,
       filename,
-      contentType: file.type,
-      sizeBytes: file.size,
+      contentType,
+      sizeBytes: body.length,
       visibility: input.visibility ?? "public",
       purpose: input.purpose,
       uploadedByUserId: input.uploadedByUserId,
@@ -170,6 +187,43 @@ export async function saveLink(input: {
     })
     .returning();
   return rows[0];
+}
+
+/** Pictures and PDFs open in the browser; anything else is saved, never shown. */
+function disposition(file: Pick<FileRecord, "filename" | "contentType">): string {
+  const opens = file.contentType.startsWith("image/") || file.contentType === "application/pdf";
+  const plain = file.filename.replace(/[^\w.\- ]+/g, "") || "file";
+  return `${opens ? "inline" : "attachment"}; filename="${plain}"; filename*=UTF-8''${encodeURIComponent(file.filename)}`;
+}
+
+/**
+ * A stored file's answer: its own type, never guessed by the browser,
+ * and nothing in it can run as a page on this address. A private file is
+ * sent only by a route that has checked who may have it.
+ */
+export async function fileResponse(file: FileRecord, access: "public" | "private"): Promise<Response | null> {
+  if (!file.storageKey) return null;
+  const cache = access === "public" ? "public, max-age=3600" : "private, no-store";
+  // A bucket hands a private file out by a link that works for one minute.
+  if (access === "private") {
+    const signed = await fileStore().signedUrl(file.storageKey, 60, { contentType: file.contentType, disposition: disposition(file) });
+    if (signed) return new Response(null, { status: 302, headers: { Location: signed, "Cache-Control": cache, "Referrer-Policy": "no-referrer" } });
+  }
+  const { stream, size } = await fileStore().read(file.storageKey);
+  const headers = new Headers({
+    "Content-Type": file.contentType,
+    "Content-Disposition": disposition(file),
+    "Cache-Control": cache,
+    "X-Content-Type-Options": "nosniff",
+  });
+  // Opened on its own, a picture or a download can run nothing and load
+  // nothing. A PDF is left out: a sandbox would stop the browser's own viewer.
+  if (file.contentType !== "application/pdf") {
+    headers.set("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox");
+  }
+  if (access === "private") headers.set("X-Robots-Tag", "noindex");
+  if (size !== undefined) headers.set("Content-Length", String(size));
+  return new Response(stream, { headers });
 }
 
 /** The address a public file is served from, on any host. */

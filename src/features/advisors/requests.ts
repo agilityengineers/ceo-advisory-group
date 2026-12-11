@@ -9,6 +9,7 @@ import { getSiteFeatures } from "@/server/features";
 import { sendSiteEmail } from "@/server/services/email";
 import { findSiteByHost, type SiteRecord } from "@/server/tenancy/sites";
 import { advisorVisible, introRecipients, introSchema, joinNames, keyMatches, readPage, readProfile } from "./rules";
+import { logError } from "@/server/log";
 
 /**
  * "Request an introduction", on the Trusted Advisors page and on each
@@ -113,7 +114,7 @@ export async function submitIntroduction(
     const advisorEmailedTo = to.advisor && advisor ? await tellAdvisor(site, advisor, request, to.chairs) : null;
     return { state: { status: "sent", sentAt: Date.now() }, sent: { leadId: lead.id, advisorEmailedTo, teamEmailedTo } };
   } catch (error) {
-    console.error(error);
+    logError("An introduction request failed", error);
     return refused(SOMETHING_WRONG);
   }
 }
@@ -161,7 +162,7 @@ async function tellAdvisor(
     });
     return sent.status === "failed" ? null : advisor.email;
   } catch (error) {
-    console.error("The introduction email to the advisor could not be sent:", error instanceof Error ? error.message : error);
+    logError("The introduction email to the advisor could not be sent", error);
     return null;
   }
 }

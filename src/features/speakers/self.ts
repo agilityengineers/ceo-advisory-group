@@ -29,6 +29,7 @@ import {
   type Submission,
 } from "./rules";
 import { attachmentsOf, speakerBySlug, type SpeakerRecord } from "./store";
+import { logError } from "@/server/log";
 
 /**
  * The speaker's own page, at /speakers/<page name>/edit on the chair's
@@ -136,7 +137,7 @@ export async function enterSpeakerCode(
       return refused(`That code is not right. Check it and try again. ${left} ${left === 1 ? "try is" : "tries are"} left before the link locks for ${LOCK_MINUTES} minutes.`);
     });
   } catch (error) {
-    console.error(error);
+    logError("A speaker's own page failed", error);
     return refused(SOMETHING_WRONG);
   }
 }
@@ -278,7 +279,7 @@ export async function saveSelf(host: string, slug: string, cookie: string | null
     }
     return { ok: true, status: "saved", message: `Saved. Come back to it any time, then send it to ${chair.first}.` };
   } catch (error) {
-    console.error(error);
+    logError("A speaker's own page failed", error);
     return { ok: false, message: SOMETHING_WRONG };
   }
 }
@@ -313,7 +314,7 @@ async function tellChairs(site: SiteRecord, record: SpeakerRecord, sendTo: strin
       });
     }
   } catch (error) {
-    console.error("The speaker's email to the chair could not be sent:", error instanceof Error ? error.message : error);
+    logError("The speaker's email to the chair could not be sent", error);
   }
 }
 
@@ -339,7 +340,7 @@ export async function uploadSelfFile(
     };
   } catch (error) {
     if (error instanceof UploadError) return { ok: false, message: error.message };
-    console.error(error);
+    logError("A speaker's own page failed", error);
     return { ok: false, message: SOMETHING_WRONG };
   }
 }

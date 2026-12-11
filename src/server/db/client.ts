@@ -4,6 +4,7 @@ import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { env } from "@/server/env";
 import * as schema from "./schema";
+import { logWarning } from "@/server/log";
 
 /**
  * Two doors into the database.
@@ -41,7 +42,7 @@ function pool(): Pool {
     });
     // A dropped idle connection must not crash the process.
     created.on("error", (error) => {
-      console.warn("Database connection was closed:", error.message);
+      logWarning("Database connection was closed", error);
     });
     globalForDb.cagPool = created;
   }

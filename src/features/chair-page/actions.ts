@@ -6,6 +6,7 @@ import { assertSiteAccess, NotAllowedError, type SiteContext } from "@/server/au
 import { UploadError } from "@/server/files";
 import { chairPageSchema } from "./rules";
 import { ChairPageError, saveChairPage } from "./store";
+import { logError } from "@/server/log";
 
 /**
  * The Chair page screen has one action: Save. It proves again, on the
@@ -76,7 +77,7 @@ export async function saveChairPageAction(
   } catch (error) {
     if (error instanceof ChairPageError) return refused(error.message, error.errors);
     if (error instanceof UploadError) return refused("Nothing was saved yet. Check the photo.", { photo: error.message });
-    console.error(error);
+    logError("A Chair page action failed", error);
     return refused(SOMETHING_WRONG);
   }
 

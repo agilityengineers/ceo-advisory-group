@@ -1,6 +1,18 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type APIRequestContext, type Browser, type Page } from "@playwright/test";
-import { DESIGN_PORT } from "../../playwright.config";
+import { Pool } from "pg";
+import { DESIGN_PORT, E2E_DATABASE_URL } from "../../playwright.config";
+
+let pool: Pool | null = null;
+
+/**
+ * The browser tests' own database, for a test that must set up what it
+ * needs without depending on another test having run first.
+ */
+export function e2eDb(): Pool {
+  pool ??= new Pool({ connectionString: E2E_DATABASE_URL, max: 2 });
+  return pool;
+}
 
 /** Signs in through the test sign-in as the given email address. */
 export async function signIn(page: Page, email: string) {
@@ -30,6 +42,17 @@ export async function ready(page: Page) {
 export async function open(page: Page, path: string) {
   await page.goto(path);
   await ready(page);
+}
+
+/**
+ * Clicks, then waits for the server to answer the action the click sent.
+ * A message on screen is not enough: the same message may still be there
+ * from the last time, while this change has not been stored yet.
+ */
+export async function answered(page: Page, click: () => Promise<void>) {
+  const response = page.waitForResponse((r) => r.request().method() === "POST" && r.request().headers()["next-action"] !== undefined);
+  await click();
+  await response;
 }
 
 /** Says yes to every "Are you sure?" the page asks. */

@@ -12,6 +12,7 @@ import { saveLink, saveUpload, UploadError } from "@/server/files";
 import { sendEmail } from "@/server/services/email";
 import { starterAddress } from "@/server/tenancy/sites";
 import type { SwitchResult } from "@/ui/Switch";
+import { logError } from "@/server/log";
 
 /**
  * Super admin actions. Each one proves the caller is the super admin
@@ -30,7 +31,7 @@ function friendly(error: unknown): string {
   if (error instanceof NotAllowedError) return error.message;
   if (error instanceof FeatureSwitchError) return error.message;
   if (error instanceof UploadError) return error.message;
-  console.error(error);
+  logError("An All chair sites action failed", error);
   return "Something went wrong. Nothing was changed. Try again.";
 }
 

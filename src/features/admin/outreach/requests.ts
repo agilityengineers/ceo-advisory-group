@@ -5,10 +5,12 @@ import { allowPublicForm, honeypotTripped, TOO_MANY } from "@/features/leads/pro
 import { recordAudit } from "@/server/audit";
 import { ChairSiteError, createChairSite } from "@/server/chair-sites";
 import { platformDb, schema } from "@/server/db/client";
+import { allowPlatformForm } from "@/server/platform-forms";
 import { sendEmail } from "@/server/services/email";
 import { starterAddress } from "@/server/tenancy/sites";
 import { ANSWER_LIMIT, QUESTION_LIMITS } from "./rules";
 import { findLink, markUnsubscribed } from "./store";
+import { logError } from "@/server/log";
 
 /**
  * The three links in an outreach message, as the chair uses them. Anyone
@@ -139,7 +141,7 @@ export async function submitJoin(
     });
     return { state: { status: "done" }, handOff: made.acceptUrl };
   } catch (error) {
-    console.error("A join form failed:", error instanceof Error ? error.message : "unknown error");
+    logError("A join form failed", error);
     return refused(SOMETHING_WRONG);
   }
 }
@@ -185,15 +187,24 @@ export async function submitFeedback(token: string, address: string, formData: F
     });
     return { status: "done" };
   } catch (error) {
-    console.error("A feedback form failed:", error instanceof Error ? error.message : "unknown error");
+    logError("A feedback form failed", error);
     return refused(SOMETHING_WRONG);
   }
 }
 
 /** Unsubscribe, from the page's button or a mail program's own button. True when the link worked. */
-export async function unsubscribeByLink(token: string, now: Date = new Date()): Promise<boolean> {
+/**
+ * Unsubscribes the chair a link belongs to. One address may try only so
+ * many links in a while. A mail program's own button (one-click) posts from
+ * the mail service's servers, which many readers share, so it gets more.
+ */
+export async function unsubscribeByLink(token: string, from: { address: string; oneClick?: boolean }, now: Date = new Date()): Promise<"done" | "gone" | "busy"> {
+  const allowed = from.oneClick
+    ? await allowPlatformForm({ form: "outreach_unsubscribe_one_click", address: from.address, max: 100, windowMinutes: 10, now })
+    : await allowPublicForm({ siteId: null, form: "outreach_unsubscribe", address: from.address, now });
+  if (!allowed) return "busy";
   const found = await findLink("unsubscribe", token, now);
-  if (!found) return false;
+  if (!found) return "gone";
   if (!found.chair.unsubscribedAt) await markUnsubscribed(found.chair.id, { actorUserId: null, how: "from their email" }, now);
-  return true;
+  return "done";
 }

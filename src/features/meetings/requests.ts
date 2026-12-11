@@ -8,6 +8,7 @@ import { getSiteFeatures } from "@/server/features";
 import { findSiteByHost } from "@/server/tenancy/sites";
 import { guestRequestSchema } from "./rules";
 import { loadPublicMeeting } from "./store";
+import { logError } from "@/server/log";
 
 /**
  * A guest request from a group meeting page. Anyone can send one, so it
@@ -95,7 +96,7 @@ export async function submitGuestRequest(host: string, address: string, formData
     });
     return { status: "sent", sentAt: Date.now() };
   } catch (error) {
-    console.error(error);
+    logError("A guest request failed", error);
     return refused(SOMETHING_WRONG);
   }
 }

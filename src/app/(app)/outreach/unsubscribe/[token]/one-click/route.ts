@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { unsubscribeByLink } from "@/features/admin/outreach/requests";
+import { visitorAddress } from "@/features/leads/protect";
+import { logError } from "@/server/log";
 
 export const dynamic = "force-dynamic";
 
@@ -9,13 +11,14 @@ export const dynamic = "force-dynamic";
  * List-Unsubscribe header. Only a POST unsubscribes; opening the address
  * shows the page with its button.
  */
-export async function POST(_request: Request, context: { params: Promise<{ token: string }> }) {
+export async function POST(request: Request, context: { params: Promise<{ token: string }> }) {
   const { token } = await context.params;
   try {
-    const done = await unsubscribeByLink(token);
-    return new NextResponse(done ? "Unsubscribed." : "Not found", { status: done ? 200 : 404 });
+    const result = await unsubscribeByLink(token, { address: visitorAddress(request.headers), oneClick: true });
+    if (result === "busy") return new NextResponse("Too many requests. Try again later.", { status: 429, headers: { "Retry-After": "600" } });
+    return new NextResponse(result === "done" ? "Unsubscribed." : "Not found", { status: result === "done" ? 200 : 404 });
   } catch (error) {
-    console.error("A one-click unsubscribe failed:", error instanceof Error ? error.message : "unknown error");
+    logError("A one-click unsubscribe failed", error);
     return new NextResponse("Try again later.", { status: 500 });
   }
 }

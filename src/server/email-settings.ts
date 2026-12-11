@@ -8,6 +8,7 @@ import { platformSenders } from "@/server/env";
 import { getSiteFeatures } from "@/server/features";
 import { getIntegrationSecret } from "@/server/integrations";
 import { chairDns, chairSendgrid, ChairServiceError, type SendingDomain } from "@/server/services/chair-services";
+import { logWarning } from "@/server/log";
 
 /**
  * How a site's email goes out.
@@ -180,7 +181,7 @@ async function addRecordsThroughCloudflare(siteId: string, domain: SendingDomain
     }
     return added;
   } catch (error) {
-    console.warn("Could not add the sending domain's records:", error instanceof Error ? error.message : error);
+    logWarning("Could not add the sending domain's records", error);
     return 0;
   }
 }
@@ -345,6 +346,6 @@ export async function refreshSendingDomain(siteId: string, olderThanMs = 60_000)
   try {
     await checkSendingDomain({ siteId, actorUserId: null });
   } catch (error) {
-    console.warn("Could not refresh the sending domain:", error instanceof Error ? error.message : error);
+    logWarning("Could not refresh the sending domain", error);
   }
 }

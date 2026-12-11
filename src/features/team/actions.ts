@@ -6,6 +6,7 @@ import { assertSiteAccess, NotAllowedError } from "@/server/auth/guards";
 import { ROLE_LABEL } from "@/server/auth/permissions";
 import type { SwitchResult } from "@/ui/Switch";
 import { changeRole, invitePerson, removePerson, setAssistantAccess, TeamError, type TeamContext } from "./team";
+import { logError } from "@/server/log";
 
 /**
  * Team & access actions. Each one proves again that the caller may use
@@ -16,7 +17,7 @@ export type TeamState = { ok: boolean; message?: string };
 
 function friendly(error: unknown): string {
   if (error instanceof NotAllowedError || error instanceof TeamError) return error.message;
-  console.error(error);
+  logError("A Team & access action failed", error);
   return "Something went wrong. Nothing was changed. Try again.";
 }
 

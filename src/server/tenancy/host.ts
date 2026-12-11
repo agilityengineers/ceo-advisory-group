@@ -13,6 +13,24 @@ export const EDGE_HOST_HEADER = "x-site-host";
 export const EDGE_SECRET_HEADER = "x-edge-secret";
 /** Set by the proxy for the rest of the app to read. */
 export const RESOLVED_HOST_HEADER = "x-cag-host";
+/** The visitor's own address, as the proxy worked it out. Set by the proxy only. */
+export const VISITOR_HEADER = "x-cag-visitor";
+
+/**
+ * Who sent a request, for the limits on public forms. Anyone can type an
+ * X-Forwarded-For header, so its first entry is believed only when the
+ * Worker sent the request: the Worker replaces the header with the address
+ * Cloudflare saw. Otherwise the last entry is the one the hosting service's
+ * own front door added, and the only one nobody else could write.
+ */
+export function visitorAddressFor(headers: { get(name: string): string | null }, viaEdge: boolean): string {
+  const entries = (headers.get("x-forwarded-for") ?? "")
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  const address = viaEdge ? entries[0] : entries[entries.length - 1];
+  return /^[0-9a-f.:]{2,45}$/i.test(address ?? "") ? address! : "unknown";
+}
 
 export function normalizeHost(raw: string | null | undefined): string {
   if (!raw) return "";

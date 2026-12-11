@@ -10,6 +10,7 @@ import { countVisit, loadPublicLanding } from "@/features/landing-pages/store";
 import { loadLandingView } from "@/features/landing-pages/view";
 import { getSiteFeatures } from "@/server/features";
 import { findSiteByHost } from "@/server/tenancy/sites";
+import { logWarning } from "@/server/log";
 
 type Props = { params: Promise<{ host: string; slug: string }> };
 
@@ -56,7 +57,7 @@ export default async function SiteLandingPage({ params }: Props) {
   const { site, view } = found;
   // No cookies and no outside analytics: a plain count, leaving out programs that read pages.
   if (!looksLikeBot((await headers()).get("user-agent"))) {
-    await countVisit(site.id, view.id).catch(() => console.warn("A landing page visit could not be counted."));
+    await countVisit(site.id, view.id).catch(() => logWarning("A landing page visit could not be counted"));
   }
   return <LandingPage view={view} />;
 }

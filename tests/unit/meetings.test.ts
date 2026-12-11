@@ -275,6 +275,10 @@ describe("a meeting page's rules, on their own", () => {
     // Any other booking tool gets the link as the chair wrote it.
     expect(bookingHandOff("https://booking.example.com/gus", visitor)).toBe("https://booking.example.com/gus");
     expect(bookingHandOff("https://notcalendly.com/gus", visitor)).toBe("https://notcalendly.com/gus");
+    // Never anywhere but a web address.
+    for (const bad of ["javascript:alert(1)", "data:text/html,hi", "//evil.example/x", "/dashboard", "https://user:pass@calendly.com/gus", "not a link"]) {
+      expect(bookingHandOff(bad, visitor), bad).toBeNull();
+    }
 
     expect(interviewSchema.safeParse({ name: "Lena Lead", email: "lena@example.com", phone: "404 555 0100", company: "Lead Co", title: "CEO", employees: "1 to 10", revenue: "Under $1M", message: "", consent: "yes" }).success).toBe(true);
     expect(interviewSchema.safeParse({ name: "Lena Lead", email: "lena@example.com", phone: "404 555 0100", company: "Lead Co", title: "CEO", employees: "1 to 10", revenue: "Under $1M", message: "", consent: "" }).success).toBe(false);

@@ -26,6 +26,7 @@ import {
   unpublishSpeaker,
   uploadSpeakerFile,
 } from "./store";
+import { logError } from "@/server/log";
 
 /**
  * Speakers actions. Each one proves again, on the server, that the caller
@@ -46,7 +47,7 @@ const SOMETHING_WRONG = "Something went wrong. Nothing was changed. Try again.";
 function refused(error: unknown): SpeakerState {
   if (error instanceof SpeakerError) return { ok: false, message: error.message, errors: error.errors };
   if (error instanceof NotAllowedError || error instanceof UploadError) return { ok: false, message: error.message };
-  console.error(error);
+  logError("A Speakers action failed", error);
   return { ok: false, message: SOMETHING_WRONG };
 }
 

@@ -6,6 +6,7 @@ import { appHosts } from "@/server/env";
 import { sendEmail } from "@/server/services/email";
 import { KIND_LABEL, sizeLine, type Kind } from "./rules";
 import { loadBoardTeam } from "./store";
+import { logError } from "@/server/log";
 
 /**
  * The email that tells the team somebody new is on the board.
@@ -111,7 +112,7 @@ export async function notifyNewLead(notice: NewLeadNotice): Promise<string[]> {
     }
     return recipients;
   } catch (error) {
-    console.error("The new-person email could not be sent:", error instanceof Error ? error.message : error);
+    logError("The new-person email could not be sent", error);
     return [];
   }
 }

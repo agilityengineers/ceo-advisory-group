@@ -21,6 +21,7 @@ import {
 import { UploadError } from "@/server/files";
 import { connectIntegration, disconnectIntegration, IntegrationError } from "@/server/integrations";
 import { ProfileError, profileSchema, saveProfile } from "./profile";
+import { logError } from "@/server/log";
 
 /**
  * Profile & integrations actions. Each one checks again, on the server,
@@ -57,7 +58,7 @@ function friendly(error: unknown): string {
   ) {
     return error.message;
   }
-  console.error(error);
+  logError("A Profile & integrations action failed", error);
   return SOMETHING_WRONG;
 }
 

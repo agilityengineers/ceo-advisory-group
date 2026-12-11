@@ -9,6 +9,7 @@ import { speakerNameForSource } from "@/features/speakers/store";
 import { getSiteFeatures } from "@/server/features";
 import { findSiteByHost } from "@/server/tenancy/sites";
 import { bookingHandOff, interviewSchema, interviewSource } from "./rules";
+import { logError } from "@/server/log";
 
 /**
  * A request from the CEO interview form. Anyone can send one, so it
@@ -110,7 +111,7 @@ export async function submitInterviewRequest(
     const booking = bookingLink(view);
     if (booking) handOff = bookingHandOff(booking, request);
   } catch (error) {
-    console.error(error);
+    logError("A CEO interview request failed", error);
     return refused(SOMETHING_WRONG);
   }
   return { state: { status: "sent" }, handOff };

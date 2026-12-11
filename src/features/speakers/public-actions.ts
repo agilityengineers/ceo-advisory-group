@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { visitorAddress } from "@/features/leads/protect";
 import { RESOLVED_HOST_HEADER } from "@/server/tenancy/host";
 import { SPEAKER_COOKIE } from "./access";
-import { speakerEditPath } from "./rules";
+import { speakerCookieOptions, speakerEditPath } from "./rules";
 import { submitSpeakerRequest, type SpeakerFormState } from "./requests";
 import { enterSpeakerCode, saveSelf, uploadSelfFile, type CodeState, type SelfResource, type SelfState } from "./self";
 
@@ -38,13 +38,7 @@ export async function enterCodeAction(_previous: CodeState, formData: FormData):
   const { host, address } = await where();
   const { state, cookie } = await enterSpeakerCode(host, address, slug, code);
   if (!cookie) return state;
-  (await cookies()).set(SPEAKER_COOKIE, cookie.value, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: speakerEditPath(slug),
-    maxAge: cookie.maxAge,
-  });
+  (await cookies()).set(SPEAKER_COOKIE, cookie.value, speakerCookieOptions(slug, cookie.maxAge, process.env.NODE_ENV === "production"));
   redirect(speakerEditPath(slug));
 }
 

@@ -5,6 +5,7 @@ import { resolveSiteSender } from "@/server/email-settings";
 import { env, platformSenders } from "@/server/env";
 import { chairSendgrid } from "./chair-services";
 import { fakeWorld } from "./fake-world";
+import { logError, logInfo } from "@/server/log";
 
 /**
  * Platform email, sent through SendGrid. Each kind of message goes out
@@ -77,7 +78,7 @@ async function deliver(message: Omit<OutgoingEmail, "sender" | "fromName" | "rep
     } else if (!platformKey || fake) {
       if (env().NODE_ENV !== "test" && !fake) {
         // Never the address: email addresses stay out of the server log.
-        console.info(`[email not sent: no SendGrid key] ${message.kind}: ${message.subject}`);
+        logInfo(`[email not sent: no SendGrid key] ${message.kind}`);
       }
       if (fake) {
         fakeWorld().sent.push({
@@ -110,7 +111,7 @@ async function deliver(message: Omit<OutgoingEmail, "sender" | "fromName" | "rep
   } catch (error) {
     // SendGrid's error text can be long; keep the reason, never the key.
     const reason = error instanceof Error ? error.message : "Unknown error";
-    console.error(`Email failed (${message.kind}): ${reason}`);
+    logError(`Email failed (${message.kind})`, reason);
     result = { status: "failed", error: reason.slice(0, 500) };
   }
 

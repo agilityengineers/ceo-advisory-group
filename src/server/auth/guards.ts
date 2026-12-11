@@ -39,10 +39,20 @@ export type SiteContext = {
   holds(capability: Capability): boolean;
 };
 
-/** For pages: sends a signed-out visitor to sign in. */
-export async function requireViewer(): Promise<Viewer> {
+/** For pages: sends a signed-out visitor to sign in (a Trusted Advisor to their own sign-in). */
+export async function requireViewer(signIn: "/sign-in" | "/advisor/sign-in" = "/sign-in"): Promise<Viewer> {
   const viewer = await getViewer();
-  if (!viewer) redirect("/sign-in");
+  if (!viewer) redirect(signIn);
+  return viewer;
+}
+
+/**
+ * For actions anyone signed in takes for themselves, such as accepting an
+ * invitation sent to their own email. The action checks the rest.
+ */
+export async function assertSignedIn(): Promise<Viewer> {
+  const viewer = await getViewer();
+  if (!viewer) throw new NotAllowedError("Sign in to continue.");
   return viewer;
 }
 

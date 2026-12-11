@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { advisorGroups } from "@/server/auth/advisor-access";
+import { requireViewer } from "@/server/auth/guards";
 import { claimInvitations } from "@/server/auth/viewer";
-import { getViewer } from "@/server/auth/viewer";
 
 export const metadata = { title: "Your Trusted Advisor profile" };
 
@@ -11,8 +11,7 @@ export const metadata = { title: "Your Trusted Advisor profile" };
  * choice when they advise in more than one group. Never a chair's dashboard.
  */
 export default async function AdvisorEntry() {
-  const viewer = await getViewer();
-  if (!viewer) redirect("/advisor/sign-in");
+  const viewer = await requireViewer("/advisor/sign-in");
   // An advisor who already had an account may have been invited since.
   if ((await claimInvitations(viewer)) > 0) redirect("/advisor");
   const groups = await advisorGroups(viewer);

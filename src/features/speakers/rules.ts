@@ -589,6 +589,14 @@ export function speakerEditPath(slug: string): string {
   return `/speakers/${slug}/edit`;
 }
 
+/**
+ * The cookie a right code earns: for this one speaker's page, unreadable by
+ * scripts, and sent only over https once the site is live.
+ */
+export function speakerCookieOptions(slug: string, maxAge: number, production: boolean) {
+  return { httpOnly: true, sameSite: "lax" as const, secure: production, path: speakerEditPath(slug), maxAge };
+}
+
 /** A resource's own address. A members-only resource also needs the key. */
 export function resourcePath(slug: string, resourceId: string, key?: string | null): string {
   return `/speakers/${slug}/resources/${resourceId}${key ? `?key=${encodeURIComponent(key)}` : ""}`;

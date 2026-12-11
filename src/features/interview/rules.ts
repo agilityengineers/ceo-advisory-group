@@ -72,21 +72,33 @@ export const interviewSchema = z.object({
 });
 export type InterviewRequest = z.infer<typeof interviewSchema>;
 
+/** A stored link the visitor may be sent on to: a web address, and nothing else. */
+export function webAddress(raw: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  if (url.username || url.password) return null;
+  return url.toString();
+}
+
 /**
  * The chair's booking link with the visitor's name and email added, so a
  * Calendly page opens with them filled in. Calendly reads `name` and
  * `email` from the address; other booking tools get the link untouched.
+ * Only a web address is ever handed over: anything else stored by mistake
+ * gives null, and the visitor stays on the thank-you message.
  */
-export function bookingHandOff(bookingUrl: string, visitor: { name: string; email: string }): string {
-  try {
-    const url = new URL(bookingUrl);
-    if (url.protocol !== "https:" && url.protocol !== "http:") return bookingUrl;
-    if (url.hostname === "calendly.com" || url.hostname.endsWith(".calendly.com")) {
-      url.searchParams.set("name", visitor.name);
-      url.searchParams.set("email", visitor.email);
-    }
-    return url.toString();
-  } catch {
-    return bookingUrl;
+export function bookingHandOff(bookingUrl: string, visitor: { name: string; email: string }): string | null {
+  const checked = webAddress(bookingUrl);
+  if (!checked) return null;
+  const url = new URL(checked);
+  if (url.hostname === "calendly.com" || url.hostname.endsWith(".calendly.com")) {
+    url.searchParams.set("name", visitor.name);
+    url.searchParams.set("email", visitor.email);
   }
+  return url.toString();
 }

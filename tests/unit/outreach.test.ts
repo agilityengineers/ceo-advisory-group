@@ -452,13 +452,21 @@ describe("the links in a message", () => {
     const id = await addChair(admin, { name: "Ann Able", email: "ann@chairs.test", city: "", state: "" });
     await sendOutreach(admin, message("invitation", { picked: [id] }));
     const { unsubscribe } = linksTo("ann@chairs.test");
-    expect(await unsubscribeByLink(unsubscribe!)).toBe(true);
-    expect(await unsubscribeByLink(unsubscribe!)).toBe(true);
-    expect(await unsubscribeByLink("not-a-real-token-at-all-000000")).toBe(false);
+    expect(await unsubscribeByLink(unsubscribe!, { address: "203.0.113.5" })).toBe("done");
+    expect(await unsubscribeByLink(unsubscribe!, { address: "203.0.113.5", oneClick: true })).toBe("done");
+    expect(await unsubscribeByLink("not-a-real-token-at-all-000000", { address: "203.0.113.5" })).toBe("gone");
     expect((await loadOutreachChairs())[0].unsubscribed).toBe(true);
     const audit = await platformDb().select().from(schema.auditLog).where(eq(schema.auditLog.action, "outreach.unsubscribed"));
     expect(audit).toHaveLength(1);
     await expect(sendOutreach(admin, message("invitation", { picked: [id] }))).rejects.toThrow("unsubscribed");
+  });
+
+  it("lets one address try only so many unsubscribe links in a while", async () => {
+    for (let i = 0; i < 5; i += 1) expect(await unsubscribeByLink(`guess-${i}-000000000000000000000`, { address: "198.51.100.66" })).toBe("gone");
+    expect(await unsubscribeByLink("guess-5-000000000000000000000", { address: "198.51.100.66" })).toBe("busy");
+    // Another address is not held back, and a mail program's own button has more room.
+    expect(await unsubscribeByLink("guess-6-000000000000000000000", { address: "198.51.100.67" })).toBe("gone");
+    expect(await unsubscribeByLink("guess-7-000000000000000000000", { address: "198.51.100.66", oneClick: true })).toBe("gone");
   });
 
   it("keeps the feedback questions between 1 and 10, each up to 200 characters", async () => {

@@ -15,6 +15,7 @@ import {
   saveSearchText,
   unpublishLandingPage,
 } from "./store";
+import { logError } from "@/server/log";
 
 /**
  * Landing pages actions. Each one proves again, on the server, that the
@@ -39,7 +40,7 @@ function refused(error: unknown): LandingState {
   if (error instanceof LandingError) return { ok: false, message: error.message, errors: error.errors };
   if (error instanceof NotAllowedError || error instanceof LandingKeyError) return { ok: false, message: error.message };
   // The error itself never reaches the screen, and never carries a key: keys stay inside keys.ts and ai-writers.ts.
-  console.error(error instanceof Error ? `${error.name}: ${error.message}` : "Landing pages action failed");
+  logError("A Landing pages action failed", error);
   return { ok: false, message: SOMETHING_WRONG };
 }
 

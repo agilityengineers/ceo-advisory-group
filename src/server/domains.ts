@@ -9,6 +9,7 @@ import { chairDns, ChairServiceError } from "@/server/services/chair-services";
 import { domainProvider, DomainProviderError, type ProviderHostname } from "@/server/services/domains";
 import { isHostingAddress, stripPort } from "@/server/tenancy/host";
 import { forgetSiteCache, starterAddress } from "@/server/tenancy/sites";
+import { logWarning } from "@/server/log";
 
 /**
  * A chair's own domain.
@@ -328,7 +329,7 @@ export async function refreshSiteDomain(site: { id: string; slug: string }, olde
     }
     await settlePrimary(site.id, null);
   } catch (error) {
-    console.warn("Could not refresh the domain status:", error instanceof Error ? error.message : error);
+    logWarning("Could not refresh the domain status", error);
   }
 }
 
@@ -340,7 +341,7 @@ async function dropRows(siteId: string, rows: DomainRow[], actorUserId: string) 
         await provider.remove(row.cloudflareHostnameId);
       } catch (error) {
         // The row still goes: an address left behind at Cloudflare serves nothing without it.
-        console.warn("Could not remove a custom hostname:", error instanceof Error ? error.message : error);
+        logWarning("Could not remove a custom hostname", error);
       }
     }
     await siteDb(siteId, async (tx) => {

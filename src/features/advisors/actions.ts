@@ -1,7 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { z } from "zod";
+import { allowPublicForm, TOO_MANY, visitorAddress } from "@/features/leads/protect";
 import { fieldErrors, line } from "@/features/leads/rules";
 import { recordAudit } from "@/server/audit";
 import { assertSiteAccess, assertSiteContext, NotAllowedError, type SiteContext } from "@/server/auth/guards";
@@ -26,6 +28,7 @@ import {
   uploadAdvisorFileByChair,
   type Uploaded,
 } from "./store";
+import { logError } from "@/server/log";
 
 /**
  * The chair's Trusted Advisors actions. Each one proves again that the
@@ -42,7 +45,7 @@ function refused(error: unknown): AdvisorsState {
   if (error instanceof AdvisorError) return { ok: false, message: error.message, errors: error.fields };
   if (error instanceof NotAllowedError || error instanceof UploadError) return { ok: false, message: error.message };
   if (error instanceof z.ZodError) return { ok: false, message: "Nothing was changed. Check the fields marked below.", errors: fieldErrors(error) };
-  console.error(error);
+  logError("A Trusted Advisors action failed", error);
   return { ok: false, message: "Something went wrong. Nothing was changed. Try again." };
 }
 
@@ -64,6 +67,8 @@ export async function askVerifiedAction(slug: string, groupName: string): Promis
       .pipe(z.string().min(1, "Enter the name of your Trusted Advisor group."))
       .safeParse(groupName);
     if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message, errors: { groupName: parsed.error.issues[0].message } };
+    // Each ask emails the platform admin, so one address may ask only so often.
+    if (!(await allowPublicForm({ siteId: context.site.id, form: "ta_verify", address: visitorAddress(await headers()) }))) return { ok: false, message: TOO_MANY };
     await requestVerification({ site: context.site, viewer: context.viewer, groupName: parsed.data });
     refresh(context);
     return { ok: true, message: "Sent. The platform admin will confirm your group with Vistage, then the page opens here." };

@@ -23,6 +23,7 @@ import {
   type ProfileInput,
 } from "./rules";
 import { AdvisorError, buildProfile, lookUpVideo, toPublicAdvisor, uploaded, videoLinkOf, type PublicAdvisor, type Uploaded } from "./store";
+import { logError } from "@/server/log";
 
 /**
  * A Trusted Advisor's own screen. Every query here goes through the
@@ -223,7 +224,7 @@ async function tellChairs(access: AdvisorAccess, advisorName: string) {
       });
     }
   } catch (error) {
-    console.error("The advisor's email to the chair could not be sent:", error instanceof Error ? error.message : error);
+    logError("The advisor's email to the chair could not be sent", error);
   }
 }
 

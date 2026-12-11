@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { and, count, eq, gt, lt } from "drizzle-orm";
 import { schema, siteDb } from "@/server/db/client";
 import { allowPlatformForm } from "@/server/platform-forms";
+import { VISITOR_HEADER, visitorAddressFor } from "@/server/tenancy/host";
 
 /**
  * What stands between a public form and a robot: a field people never
@@ -22,11 +23,13 @@ export function honeypotTripped(formData: FormData): boolean {
 export const RATE_LIMIT = { max: 5, windowMinutes: 10 } as const;
 export const TOO_MANY = "Too many requests came from your connection in a short time. Wait a few minutes, then try again.";
 
-/** The visitor's address as the front desk reported it. */
+/**
+ * The visitor's address, as the request proxy worked it out (see
+ * visitorAddressFor). A request the proxy did not see is judged by the
+ * last X-Forwarded-For entry, the one a visitor cannot write.
+ */
 export function visitorAddress(headers: { get(name: string): string | null }): string {
-  const forwarded = headers.get("x-forwarded-for") ?? "";
-  const first = forwarded.split(",")[0]?.trim() ?? "";
-  return first.slice(0, 64) || "unknown";
+  return headers.get(VISITOR_HEADER)?.slice(0, 64) || visitorAddressFor(headers, false);
 }
 
 /** The address is kept only as a hash, tied to the site, so it cannot be read back or matched across sites. */

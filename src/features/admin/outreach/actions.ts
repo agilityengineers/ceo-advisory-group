@@ -22,6 +22,7 @@ import {
   type SendPreview,
   type SendReport,
 } from "./store";
+import { logError } from "@/server/log";
 
 /**
  * Chair outreach actions. Every one starts by proving the caller is the
@@ -41,7 +42,7 @@ function refused(error: unknown): { ok: false; message: string; errors?: Record<
     return { ok: false, message: error.issues[0]?.message ?? "Check the form and try again.", errors };
   }
   // The message only: an error's details can hold an email address, and those stay out of the log.
-  console.error("Chair outreach failed:", error instanceof Error ? error.message : "unknown error");
+  logError("Chair outreach failed", error);
   return { ok: false, message: "Something went wrong. Nothing was changed. Try again." };
 }
 

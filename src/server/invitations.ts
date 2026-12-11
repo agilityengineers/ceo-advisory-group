@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { platformDb, schema, type Db, type SiteTx } from "@/server/db/client";
 import type { SiteRole } from "@/server/db/schema";
 import { appHosts, env } from "@/server/env";
+import { logWarning } from "@/server/log";
 
 const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000;
 
@@ -94,7 +95,7 @@ export async function signUpTicket(
   } catch (error) {
     // The person may already have an account; signing in is then enough,
     // because waiting invitations are claimed by email address.
-    console.warn("Clerk did not create a sign-up ticket:", error instanceof Error ? error.message : error);
+    logWarning("Clerk did not create a sign-up ticket", error);
     return { url: `${origin}${signInPath}`, clerkInvitationId: null };
   }
 }
@@ -124,6 +125,6 @@ export async function revokeSignUpTicket(clerkInvitationId: string | null): Prom
     const client = await clerkClient();
     await client.invitations.revokeInvitation(clerkInvitationId);
   } catch (error) {
-    console.warn("Clerk did not revoke a sign-up ticket:", error instanceof Error ? error.message : error);
+    logWarning("Clerk did not revoke a sign-up ticket", error);
   }
 }
