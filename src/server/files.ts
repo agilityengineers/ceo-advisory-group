@@ -26,6 +26,18 @@ export const UPLOAD_RULES = {
     types: ["image/jpeg", "image/png", "image/webp"],
     label: "JPG, PNG or WebP image",
   },
+  /** Photos from an event, shown with its recap. */
+  event_photo: {
+    maxBytes: 10 * 1024 * 1024,
+    types: ["image/jpeg", "image/png", "image/webp"],
+    label: "JPG, PNG or WebP image",
+  },
+  /** An event partner's logo. */
+  partner_logo: {
+    maxBytes: 2 * 1024 * 1024,
+    types: ["image/png", "image/jpeg", "image/webp"],
+    label: "PNG, JPG or WebP image",
+  },
   /** A video's picture, copied from the video site when the video is added. */
   video_thumbnail: {
     maxBytes: 2 * 1024 * 1024,

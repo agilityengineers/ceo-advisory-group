@@ -78,6 +78,20 @@
       "when": 1797004097914,
       "tag": "0010_step7_speakers_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797008820244,
+      "tag": "0011_step8_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797008824341,
+      "tag": "0012_step8_events_rls",
+      "breakpoints": true
     }
   ]
 }

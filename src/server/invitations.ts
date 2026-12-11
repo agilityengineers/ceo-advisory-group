@@ -1,4 +1,5 @@
 import "server-only";
+import { eq } from "drizzle-orm";
 import { platformDb, schema, type Db, type SiteTx } from "@/server/db/client";
 import type { SiteRole } from "@/server/db/schema";
 import { appHosts, env } from "@/server/env";
@@ -37,28 +38,9 @@ export async function createInvitation(
   db: Db | SiteTx = platformDb(),
 ): Promise<CreatedInvitation> {
   const email = input.email.trim().toLowerCase();
-  const origin = appOrigin();
-  let acceptUrl = `${origin}/sign-in`;
-  let clerkInvitationId: string | null = null;
-
-  if (env().AUTH_PROVIDER === "clerk") {
-    const { clerkClient } = await import("@clerk/nextjs/server");
-    try {
-      const client = await clerkClient();
-      const created = await client.invitations.createInvitation({
-        emailAddress: email,
-        redirectUrl: `${origin}/accept-invitation`,
-        notify: false,
-        ignoreExisting: true,
-      });
-      clerkInvitationId = created.id;
-      if (created.url) acceptUrl = created.url;
-    } catch (error) {
-      // The person may already have an account; signing in is then enough,
-      // because waiting invitations are claimed by email address.
-      console.warn("Clerk did not create a sign-up ticket:", error instanceof Error ? error.message : error);
-    }
-  }
+  const ticket = await signUpTicket(email);
+  let acceptUrl = ticket.url;
+  const clerkInvitationId = ticket.clerkInvitationId;
 
   const rows = await db
     .insert(schema.invitations)
@@ -75,9 +57,48 @@ export async function createInvitation(
     .returning({ id: schema.invitations.id });
 
   if (env().AUTH_PROVIDER === "test") {
-    acceptUrl = `${origin}/sign-in?invited=${encodeURIComponent(email)}`;
+    acceptUrl = `${appOrigin()}/sign-in?invited=${encodeURIComponent(email)}`;
   }
   return { id: rows[0].id, acceptUrl };
+}
+
+/**
+ * A one-time sign-up ticket from Clerk for an address, and the link that
+ * uses it. Without Clerk, or when Clerk will not make one (the person may
+ * already have an account), the link is the sign-in page.
+ */
+export async function signUpTicket(email: string): Promise<{ url: string; clerkInvitationId: string | null }> {
+  const origin = appOrigin();
+  if (env().AUTH_PROVIDER !== "clerk") return { url: `${origin}/sign-in`, clerkInvitationId: null };
+  const { clerkClient } = await import("@clerk/nextjs/server");
+  try {
+    const client = await clerkClient();
+    const created = await client.invitations.createInvitation({
+      emailAddress: email,
+      redirectUrl: `${origin}/accept-invitation`,
+      notify: false,
+      ignoreExisting: true,
+    });
+    return { url: created.url || `${origin}/sign-in`, clerkInvitationId: created.id };
+  } catch (error) {
+    // The person may already have an account; signing in is then enough,
+    // because waiting invitations are claimed by email address.
+    console.warn("Clerk did not create a sign-up ticket:", error instanceof Error ? error.message : error);
+    return { url: `${origin}/sign-in`, clerkInvitationId: null };
+  }
+}
+
+/**
+ * The link in an invitation to co-host an event. Someone who already has
+ * an account signs in and finds the invitation waiting; anyone else gets
+ * a sign-up ticket first. Either way they arrive at the invitation.
+ */
+export async function coHostInvitationLink(email: string): Promise<string> {
+  const address = email.trim().toLowerCase();
+  const known = await platformDb().select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.email, address)).limit(1);
+  if (known[0]) return `${appOrigin()}/co-host`;
+  if (env().AUTH_PROVIDER === "test") return `${appOrigin()}/sign-in?invited=${encodeURIComponent(address)}`;
+  return (await signUpTicket(address)).url;
 }
 
 /**

@@ -1267,7 +1267,8 @@ export function SpeakerEditor(props: Props) {
         talks={values.talks}
         speakerName={values.name}
         onAttach={(meetingId, talkId) => {
-          immediate("attach", () => attachMeetingAction(slug, setup.id, meetingId, talkId), () => setAttaching(false));
+          const kind = props.meetings.find((choice) => choice.id === meetingId)?.kind ?? "meeting";
+          immediate("attach", () => attachMeetingAction(slug, setup.id, meetingId, talkId, kind), () => setAttaching(false));
         }}
         busy={busy}
       />
@@ -1299,7 +1300,7 @@ function AttachSheet(props: {
         }}
       >
         {props.meetings.length === 0 ? (
-          <p className="note">There are no published group meeting pages yet. Publish one under Group meeting pages, then attach the speaker to it.</p>
+          <p className="note">There are no published group meeting pages or events yet. Publish one, then attach the speaker to it.</p>
         ) : (
           <div className="ss-fields">
             <div className="ss-wide">
@@ -1314,7 +1315,7 @@ function AttachSheet(props: {
                   </option>
                 ))}
               </select>
-              <p className="help">A meeting has one speaker. Events can be attached once event pages are built.</p>
+              <p className="help">A meeting has one speaker. An event can have several.</p>
             </div>
             <div className="ss-wide">
               <label className="lbl" htmlFor="at-talk">

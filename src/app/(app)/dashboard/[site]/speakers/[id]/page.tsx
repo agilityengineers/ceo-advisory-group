@@ -25,7 +25,8 @@ export default async function EditSpeakerPage(props: { params: Promise<{ site: s
     loadShowPast(site.id),
     primaryAddress(site),
     publicOrigin(site),
-    meetingChoices(site.id),
+    // Events are offered only while Events is switched on for the site.
+    meetingChoices(site.id).then((choices) => choices.filter((choice) => choice.kind === "meeting" || context.features.isOn("events"))),
     loadChairs(site.id),
     takenSpeakerNames(site.id, id),
   ]);

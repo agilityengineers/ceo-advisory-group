@@ -3,10 +3,12 @@ import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import { freePageName } from "@/features/chair-page/rules";
 import { findVideo, keepVideoPicture, UNREADABLE_VIDEO, type FoundVideo } from "@/features/front-page/video-lookup";
 import { parseVideoInput, watchUrl } from "@/features/front-page/videos";
+import { eventPath, readDoc as readEventDoc } from "@/features/events/rules";
 import { meetingPath, readDoc as readMeetingDoc } from "@/features/meetings/rules";
 import { upcomingMeetings } from "@/features/meetings/store";
 import { formatDay, formatShortDay, formatTimeRange, todayIn } from "@/features/time/zones";
 import { recordAudit } from "@/server/audit";
+import { getSiteFeatures } from "@/server/features";
 import { schema, siteDb, type SiteTx } from "@/server/db/client";
 import { publicFilePath, saveUpload, UploadError, type FileRecord } from "@/server/files";
 import { randomKey } from "./access";
@@ -108,9 +110,9 @@ export type Attachment = {
 };
 
 /**
- * The meetings (and later events) speakers are attached to. A published
- * meeting is read from its published copy, so a speaker page only ever
- * shows what the meeting page itself shows.
+ * The meetings and events speakers are attached to. A published meeting
+ * or event is read from its published copy, so a speaker page only ever
+ * shows what that page itself shows.
  */
 export async function attachmentsOf(tx: SiteTx, speakerIds?: string[]): Promise<Attachment[]> {
   if (speakerIds && speakerIds.length === 0) return [];
@@ -142,8 +144,35 @@ export async function attachmentsOf(tx: SiteTx, speakerIds?: string[]): Promise<
       talkId: attachment.talkId,
     };
   });
-  // Events arrive in a later step: their rows (kind "event") are read and added here.
-  return meetings;
+  const eventRows = await tx
+    .select({ attachment: schema.speakerAttachments, event: schema.events })
+    .from(schema.speakerAttachments)
+    .innerJoin(schema.events, eq(schema.events.id, schema.speakerAttachments.eventId))
+    .where(speakerIds ? inArray(schema.speakerAttachments.speakerId, speakerIds) : undefined)
+    .orderBy(asc(schema.speakerAttachments.createdAt));
+  // With Events switched off, nothing anywhere points at an event.
+  const eventsOn = eventRows.length > 0 && (await getSiteFeatures(eventRows[0].attachment.siteId)).isOn("events");
+  const events = (eventsOn ? eventRows : []).map(({ attachment, event }): Attachment => {
+    const published = event.status === "published";
+    const doc = readEventDoc(published ? event.published : event.draft);
+    return {
+      id: attachment.id,
+      speakerId: attachment.speakerId,
+      kind: "event",
+      targetId: event.id,
+      title: doc.name || "Event",
+      groupName: doc.name || "Event",
+      programId: null,
+      date: doc.startDate,
+      startTime: doc.startTime,
+      endTime: doc.endTime,
+      where: doc.where,
+      href: published ? eventPath(event.slug) : null,
+      published,
+      talkId: attachment.talkId,
+    };
+  });
+  return [...meetings, ...events];
 }
 
 /** The talk chosen for a meeting: the one picked, or the speaker's first talk when that one is gone. */
@@ -200,7 +229,8 @@ export type AttachmentRow = {
   talkId: string | null;
 };
 
-export type MeetingChoice = { id: string; label: string; takenBy: string | null };
+/** A meeting or event a speaker can be attached to. A meeting has one speaker; an event can have several. */
+export type MeetingChoice = { id: string; kind: "meeting" | "event"; label: string; takenBy: string | null };
 
 export type SpeakerSetup = {
   id: string;
@@ -269,7 +299,7 @@ export async function loadSpeaker(site: Site, id: string, now: Date = new Date()
   });
 }
 
-/** The site's published meeting pages a speaker can be attached to, soonest first, each with the speaker it already has. */
+/** The site's published meeting pages and events a speaker can be attached to, soonest first, each meeting with the speaker it already has. */
 export async function meetingChoices(siteId: string): Promise<MeetingChoice[]> {
   return siteDb(siteId, async (tx) => {
     const pages = await tx
@@ -282,15 +312,25 @@ export async function meetingChoices(siteId: string): Promise<MeetingChoice[]> {
       .from(schema.speakerAttachments)
       .innerJoin(schema.speakers, eq(schema.speakers.id, schema.speakerAttachments.speakerId))
       .where(eq(schema.speakerAttachments.kind, "meeting"));
-    return pages
-      .map(({ page, program }) => {
+    const meetings = pages.map(({ page, program }) => {
         const doc = readMeetingDoc(page.published);
         const title = program.hasProgram ? `${program.short} group meeting` : doc.headline || "Meeting";
         const owner = taken.find((row) => row.meetingPageId === page.id);
-        return { id: page.id, date: doc.date, label: [formatShortDay(doc.date), title].filter(Boolean).join(" · "), takenBy: owner ? readDoc(owner.draft).name || "another speaker" : null };
-      })
+        return {
+          id: page.id,
+          kind: "meeting" as const,
+          date: doc.date,
+          label: [formatShortDay(doc.date), title].filter(Boolean).join(" · "),
+          takenBy: owner ? readDoc(owner.draft).name || "another speaker" : null,
+        };
+      });
+    const events = (await tx.select().from(schema.events).where(eq(schema.events.status, "published"))).map((event) => {
+      const doc = readEventDoc(event.published);
+      return { id: event.id, kind: "event" as const, date: doc.startDate, label: [formatShortDay(doc.startDate), doc.name || "Event"].filter(Boolean).join(" · "), takenBy: null };
+    });
+    return [...meetings, ...events]
       .sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"))
-      .map(({ id, label, takenBy }) => ({ id, label, takenBy }));
+      .map(({ id, kind, label, takenBy }) => ({ id, kind, label, takenBy }));
   });
 }
 
@@ -563,6 +603,33 @@ export async function attachMeeting(input: { siteId: string; speakerId: string; 
     if (isUniqueViolation(error, "speaker_attachments_one_per_meeting")) {
       throw new SpeakerError("That meeting already has a speaker. Detach them from it first.");
     }
+    throw error;
+  }
+}
+
+/** Attaches a speaker to a published event, with the talk chosen for it. An event can have several speakers. */
+export async function attachEvent(input: { siteId: string; speakerId: string; eventId: string; talkId: string | null; actorUserId: string }): Promise<void> {
+  try {
+    await siteDb(input.siteId, async (tx) => {
+      const speaker = (await tx.select({ id: schema.speakers.id }).from(schema.speakers).where(eq(schema.speakers.id, input.speakerId)).limit(1))[0];
+      if (!speaker) throw new SpeakerError(GONE);
+      const event = (await tx.select({ id: schema.events.id, status: schema.events.status }).from(schema.events).where(eq(schema.events.id, input.eventId)).limit(1))[0];
+      if (!event || event.status !== "published") throw new SpeakerError("Choose a published event.");
+      await tx.insert(schema.speakerAttachments).values({
+        siteId: input.siteId,
+        speakerId: input.speakerId,
+        kind: "event",
+        eventId: input.eventId,
+        talkId: input.talkId,
+        createdByUserId: input.actorUserId,
+      });
+      await recordAudit(
+        { siteId: input.siteId, actorUserId: input.actorUserId, action: "speaker.attached", targetType: "speaker", targetId: input.speakerId, metadata: { eventId: input.eventId } },
+        tx,
+      );
+    });
+  } catch (error) {
+    if (isUniqueViolation(error, "speaker_attachments_event_speaker_key")) throw new SpeakerError("That speaker is already attached to this event.");
     throw error;
   }
 }
@@ -927,6 +994,51 @@ export async function speakerForMeeting(
       photoUrl: doc.photo?.url ?? null,
       href: speakerPath(found.speaker.slug),
     };
+  });
+}
+
+/** A speaker on an event page: who they are, the talk chosen, and their page when visitors can open it. */
+export type EventSpeakerCard = { id: string; name: string; role: string; photoUrl: string | null; talkTitle: string; summary: string; href: string | null };
+
+/**
+ * The published speaker pages an event shows: those attached to it, and
+ * those its sessions name. "Meet the speaker" links only to a page
+ * visitors can open. The caller checks that Speaker pages is switched on.
+ */
+export async function speakersForEvent(
+  site: Site,
+  eventId: string,
+  sessionSpeakerIds: string[],
+  now: Date = new Date(),
+): Promise<{ attached: string[]; cards: Map<string, EventSpeakerCard> }> {
+  return siteDb(site.id, async (tx) => {
+    const attachedRows = await tx
+      .select({ speakerId: schema.speakerAttachments.speakerId, talkId: schema.speakerAttachments.talkId })
+      .from(schema.speakerAttachments)
+      .where(and(eq(schema.speakerAttachments.kind, "event"), eq(schema.speakerAttachments.eventId, eventId)))
+      .orderBy(asc(schema.speakerAttachments.createdAt));
+    const ids = [...new Set([...attachedRows.map((row) => row.speakerId), ...sessionSpeakerIds])];
+    const cards = new Map<string, EventSpeakerCard>();
+    if (ids.length === 0) return { attached: [], cards };
+    const rows = await tx
+      .select()
+      .from(schema.speakers)
+      .where(and(inArray(schema.speakers.id, ids), eq(schema.speakers.status, "published")));
+    for (const row of rows) {
+      const doc = readDoc(row.published);
+      const talk = talkFor(doc, attachedRows.find((attached) => attached.speakerId === row.id)?.talkId);
+      const open = (await toPublic(tx, row, doc, site, { now, slug: row.slug })) !== null;
+      cards.set(row.id, {
+        id: row.id,
+        name: doc.name,
+        role: doc.role,
+        photoUrl: doc.photo?.url ?? null,
+        talkTitle: talk?.title ?? "",
+        summary: talk?.summary ?? "",
+        href: open ? speakerPath(row.slug) : null,
+      });
+    }
+    return { attached: attachedRows.map((row) => row.speakerId).filter((id) => cards.has(id)), cards };
   });
 }
 

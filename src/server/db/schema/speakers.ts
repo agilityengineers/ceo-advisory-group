@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { events } from "./events";
 import { meetingPages } from "./meetings";
 import { sites, users } from "./platform";
 
@@ -69,8 +70,8 @@ export const speakers = pgTable(
 
 /**
  * Where a speaker speaks: one row per meeting or event, with the talk
- * chosen for it. A meeting has at most one speaker. Events (a later step)
- * add rows of kind "event"; that step adds the reference to its own table.
+ * chosen for it. A meeting has at most one speaker; an event can have
+ * several, one row each.
  */
 export const speakerAttachments = pgTable(
   "speaker_attachments",
@@ -84,7 +85,7 @@ export const speakerAttachments = pgTable(
       .references(() => speakers.id, { onDelete: "cascade" }),
     kind: text("kind").$type<"meeting" | "event">().notNull(),
     meetingPageId: uuid("meeting_page_id").references(() => meetingPages.id, { onDelete: "cascade" }),
-    eventId: uuid("event_id"),
+    eventId: uuid("event_id").references(() => events.id, { onDelete: "cascade" }),
     /** A talk's id in the speaker's page. Unknown or empty means the first talk. */
     talkId: text("talk_id"),
     createdByUserId: uuid("created_by_user_id").references(() => users.id, { onDelete: "set null" }),

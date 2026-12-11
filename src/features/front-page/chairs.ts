@@ -9,6 +9,8 @@ import type { ChairPageRef } from "@/features/chair-page/links";
  * chair chose to put on their profile.
  */
 export type PublicChair = {
+  /** Their membership on the site, for pages that pick chairs one by one. */
+  memberId?: string;
   name: string;
   title: string;
   phone: string;
@@ -77,6 +79,7 @@ export async function loadPublicChairs(siteId: string): Promise<PublicChair[]> {
   return siteDb(siteId, async (tx) => {
     const rows = await tx
       .select({
+        memberId: schema.siteMembers.id,
         profile: schema.chairProfiles,
         photo: schema.files,
         userFirst: schema.users.firstName,
@@ -93,7 +96,8 @@ export async function loadPublicChairs(siteId: string): Promise<PublicChair[]> {
       .orderBy(asc(schema.siteMembers.role), asc(schema.siteMembers.createdAt));
 
     const chairs = rows
-      .map(({ profile, photo, userFirst, userLast, pageMode, pageSlug }) => ({
+      .map(({ memberId, profile, photo, userFirst, userLast, pageMode, pageSlug }) => ({
+        memberId,
         name:
           [profile?.firstName, profile?.lastName].filter(Boolean).join(" ").trim() ||
           [userFirst, userLast].filter(Boolean).join(" ").trim(),
