@@ -17,8 +17,8 @@ The build brief holds the rules the screens cannot show.
 | 4 | Front page: three templates, settings with draft, preview and publish, footer and legal pages | Done. The first site's articles need a real RSS feed address: its newsletter address is a web page, not a feed |
 | 5 | Chair page: a page on the chair's own site or a link to their Vistage page, one per chair | Done. Group cards and "See my next meeting" link once meeting pages (step 6) and the Trusted Advisors page (step 9) exist |
 | 6 | Group meeting pages, Guests & leads and the CEO interview form | Done |
-| 7 | Speaker pages, the Speakers page, and the speaker's own page | Done. Speakers attach to meeting pages now; events attach once event pages (step 8) exist |
-| 8 | Events | Next |
+| 7 | Speaker pages, the Speakers page, and the speaker's own page | Done |
+| 8 | Events: event pages with sign-up, seats and a waitlist, partners, and co-hosts from other groups | Done |
 | 9 to 12 | Trusted Advisors through launch | To come |
 
 Screens that are not built yet show a short "being built" notice. Their
@@ -195,6 +195,42 @@ working 30 days after the speaker's last meeting, or at once when the
 chair changes it or turns access off. What the speaker adds is kept
 apart: the chair is emailed, approves or discards each part on the
 editor, and approved parts go into the draft.
+
+## Events
+
+A chair makes a page for each event on Dashboard, Events
+(`src/features/events/`): the details, who it is for, sessions across
+one day or several, partners (while the super admin has Event partners
+switched on for the site), the hosts, how people sign up, which sections
+show, and the recap for after. Like meeting pages, an event is kept twice:
+Save draft and Preview page change only the draft, shown at
+`/preview/<site>/events/<id>`; Publish event makes it what visitors see at
+`/events/<page name>`. A draft is "not found"; an event that has ended
+stays up, with its recap in place of the form.
+
+An event always shows its date and its location. Seats left, full, and
+ended are all worked out when the page is read: confirmed sign-ups against
+the seat limit, and the end date and time in the site's time zone. Each
+sign-up is a row on the event (`event_signups`) and a person on the
+Guests & leads board (`createLead`, kind Event). With instant confirmation
+a person gets a seat at once; with "Request, host approves" a host
+approves them on the event's sign-ups; once the seats are gone people join
+the waitlist, and a host can move them into a seat that frees up. Each
+person is emailed in the chair's name as their place changes. A session
+whose speaker is a published speaker page attaches that speaker to the
+event, so the speaker's page lists it and the event links to them.
+
+A chair from another group can be invited to co-host one event. The
+invitation is a row on the host site (`event_hosts`), sent by email; only
+the person it was sent to can accept it, at `/co-host`. Accepting gives
+them that event and nothing else of the host site: they work on it at
+`/co-host/<site>/<event>` in a small frame of their own, every other
+address of the host site stays "not found", and their way into the
+database (`eventDb`, role `app_event`) is locked to that one event's rows.
+The few public facts the editor needs (the site's chairs and groups by
+name, its published speaker pages) come from database functions that
+return only those. Only the host site's chair or co-chair can invite or
+remove a co-host; a co-host can leave.
 
 ## Guests & leads
 
