@@ -10,6 +10,8 @@ export type NavLink = {
   label: string;
   /** Links to the parts of the page, shown beneath it while it is the current page. */
   parts?: NavLink[];
+  /** Current only at this very address, not at the addresses beneath it. */
+  exact?: boolean;
 };
 export type NavGroup = { label: string; admin?: boolean; links: NavLink[] };
 

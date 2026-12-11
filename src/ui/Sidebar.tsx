@@ -27,7 +27,7 @@ export function Sidebar(props: {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
-  const isCurrent = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const isCurrent = (href: string, exact?: boolean) => pathname === href || (!exact && pathname.startsWith(`${href}/`));
 
   return (
     <aside className="dash-side" data-open={open ? "true" : "false"}>
@@ -59,12 +59,12 @@ export function Sidebar(props: {
               <Fragment key={link.href}>
                 <Link
                   href={link.href}
-                  aria-current={isCurrent(link.href) ? "page" : undefined}
+                  aria-current={isCurrent(link.href, link.exact) ? "page" : undefined}
                   onClick={() => setOpen(false)}
                 >
                   {link.label}
                 </Link>
-                {isCurrent(link.href)
+                {isCurrent(link.href, link.exact)
                   ? link.parts?.map((part) => (
                       // Plain anchors: these jump within the page already open.
                       <a key={part.href} href={part.href} className="nav-part" onClick={() => setOpen(false)}>
