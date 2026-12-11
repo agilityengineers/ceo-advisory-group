@@ -5,6 +5,7 @@ import {
   EDGE_HOST_HEADER,
   EDGE_SECRET_HEADER,
   effectiveHost,
+  hostingAddressSite,
   RESOLVED_HOST_HEADER,
 } from "@/server/tenancy/host";
 
@@ -37,8 +38,14 @@ function route(request: NextRequest): NextResponse {
     return new NextResponse("Not found", { status: 404 });
   }
 
+  // Before Cloudflare is set up: the hosting service's own address can show
+  // one chosen site (see hostingAddressSite).
+  const shownSite = viaEdge
+    ? null
+    : hostingAddressSite(host, pathname, process.env.HOSTING_ADDRESS_SITE, process.env.PLATFORM_ROOT_DOMAIN ?? "localhost");
+
   const headers = new Headers(request.headers);
-  headers.set(RESOLVED_HOST_HEADER, host);
+  headers.set(RESOLVED_HOST_HEADER, shownSite ?? host);
   // The secret has done its job; do not pass it further.
   headers.delete(EDGE_SECRET_HEADER);
   headers.delete(EDGE_HOST_HEADER);
@@ -50,12 +57,12 @@ function route(request: NextRequest): NextResponse {
 
   // Shared routes answer on every host: the app's own endpoints and files.
   const shared = pathname.startsWith("/api/") || pathname.startsWith("/files/") || pathname.startsWith("/__clerk/");
-  if (shared || classifyHost(host, appHosts()) === "app") {
+  if (!shownSite && (shared || classifyHost(host, appHosts()) === "app")) {
     return NextResponse.next({ request: { headers } });
   }
 
   const url = request.nextUrl.clone();
-  url.pathname = `/sites/${host}${pathname === "/" ? "" : pathname}`;
+  url.pathname = `/sites/${shownSite ?? host}${pathname === "/" ? "" : pathname}`;
   return NextResponse.rewrite(url, { request: { headers } });
 }
 

@@ -245,6 +245,22 @@ says where it was (`/interview?from=speaker-<page name>`), and
 
 Then connect it to Cloudflare by following [`worker/README.md`](worker/README.md).
 
+### Seeing the website before Cloudflare is set up
+
+The `replit.app` address is the app's own address: it serves sign-in and the
+dashboards, not a chair's website. A chair's website answers on its own
+address (its starter address or its own domain), and those reach the app only
+through Cloudflare.
+
+Until then, add the Secret `HOSTING_ADDRESS_SITE` with a site's slug (the
+first site is `clarence`). The `replit.app` address then shows that site's
+public pages: `/` is its front page, and its meeting, chair, interview and
+legal pages work too. Sign-in stays at `/sign-in` and the dashboards at
+`/dashboard`. Remove the Secret once chair sites have their own addresses.
+
+Front page settings also has a Preview button, which shows the unpublished
+version to anyone signed in who may edit it.
+
 ### Checking the route through Cloudflare
 
 `/api/edge-check` reports which address the app saw, whether the request came
