@@ -94,6 +94,8 @@ export function BoardScreen(props: Props) {
   const [adding, setAdding] = useState(false);
   const [showLeft, setShowLeft] = useState(false);
   const [, startWork] = useTransition();
+  // Moves shown on the screen that the server has not answered yet.
+  const [saving, setSaving] = useState(0);
   const focusAfter = useRef<string | null>(null);
   const pointer = useRef<{ x: number; y: number } | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
@@ -122,8 +124,9 @@ export function BoardScreen(props: Props) {
       }));
       if (from === "control") focusAfter.current = card.id;
       setNotice({ ok: true, text: `Moved ${card.name} to ${stageName(stageId)}.` });
+      setSaving((moves) => moves + 1);
       startWork(async () => {
-        const result = await moveLeadAction(slug, card.id, stageId);
+        const result = await moveLeadAction(slug, card.id, stageId).finally(() => setSaving((moves) => moves - 1));
         if (!result.ok) {
           setBoard(result.board ?? before);
           setNotice({ ok: false, text: result.message ?? "That move was not saved. Try again." });
@@ -134,6 +137,14 @@ export function BoardScreen(props: Props) {
     },
     [apply, board, notAFit?.id, slug, stageName],
   );
+
+  // A move shows before it is saved, so leaving in that moment asks first.
+  useEffect(() => {
+    if (saving === 0) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [saving]);
 
   // A card moved with its "Move to" control keeps the keyboard's place.
   useEffect(() => {
@@ -240,7 +251,7 @@ export function BoardScreen(props: Props) {
   const draggedCard = drag?.on ? board.cards.find((card) => card.id === drag.id) : undefined;
 
   return (
-    <div className="gl" data-dragging={drag?.on ? "true" : undefined}>
+    <div className="gl" data-dragging={drag?.on ? "true" : undefined} data-saving={saving > 0 ? "true" : "false"}>
       <header className="page-head">
         <div>
           <div className="page-kicker">{props.address}</div>
@@ -505,7 +516,7 @@ export function BoardScreen(props: Props) {
                     onChange={(event) => {
                       const on = event.target.checked;
                       setBoard((current) => ({ ...current, team: current.team.map((item) => (item.memberId === member.memberId ? { ...item, notify: on } : item)) }));
-                      startWork(async () => void apply(await setNotifyAction(slug, member.memberId, on), true));
+                      startWork(async () => void apply(await setNotifyAction(slug, member.memberId, on)));
                     }}
                   />{" "}
                   <span>

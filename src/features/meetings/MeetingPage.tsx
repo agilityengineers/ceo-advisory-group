@@ -157,7 +157,7 @@ export function MeetingPage(props: {
                 <div className="mtg-pill">{pillText(program)}</div>
                 <h1 className="mtg-h1">{doc.headline}</h1>
                 {doc.lead ? <p className="mtg-lead">{doc.lead}</p> : null}
-                <dl className="mtg-g2 mtg-facts">
+                <div className="mtg-g2 mtg-facts">
                   {date ? (
                     <div className="mtg-fact" data-fact="date">
                       <span className="mtg-fact-icon">
@@ -167,8 +167,8 @@ export function MeetingPage(props: {
                         </Icon>
                       </span>
                       <div className="mtg-min">
-                        <dt>Date</dt>
-                        <dd>{date}</dd>
+                        <div className="mtg-fact-label">Date</div>
+                        <div className="mtg-fact-value">{date}</div>
                       </div>
                     </div>
                   ) : null}
@@ -181,8 +181,8 @@ export function MeetingPage(props: {
                         </Icon>
                       </span>
                       <div className="mtg-min">
-                        <dt>Time</dt>
-                        <dd>{time}</dd>
+                        <div className="mtg-fact-label">Time</div>
+                        <div className="mtg-fact-value">{time}</div>
                       </div>
                     </div>
                   ) : null}
@@ -194,8 +194,8 @@ export function MeetingPage(props: {
                       </Icon>
                     </span>
                     <div className="mtg-min">
-                      <dt>Location</dt>
-                      <dd>{doc.sections.location && doc.where ? <Where text={doc.where} /> : "Shared once your seat is confirmed"}</dd>
+                      <div className="mtg-fact-label">Location</div>
+                      <div className="mtg-fact-value">{doc.sections.location && doc.where ? <Where text={doc.where} /> : "Shared once your seat is confirmed"}</div>
                     </div>
                   </div>
                   {meeting.seatsLeft !== null ? (
@@ -207,12 +207,12 @@ export function MeetingPage(props: {
                         </Icon>
                       </span>
                       <div className="mtg-min">
-                        <dt>Guest seats</dt>
-                        <dd>{meeting.seatsLeft}</dd>
+                        <div className="mtg-fact-label">Guest seats</div>
+                        <div className="mtg-fact-value">{meeting.seatsLeft}</div>
                       </div>
                     </div>
                   ) : null}
-                </dl>
+                </div>
                 {doc.sections.chair && chairs.length > 0 ? (
                   <div className="mtg-hosted">
                     {photos.length > 0 ? (

@@ -209,21 +209,21 @@
   color: var(--mtg-accent);
   margin-top: 2px;
 }
-.mtg-fact dt {
+.mtg-fact-label {
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 1.2px;
   text-transform: uppercase;
   color: rgba(255, 255, 255, 0.85);
 }
-.mtg-fact dd {
+.mtg-fact-value {
   margin: 2px 0 0;
   font-size: 16px;
   font-weight: 600;
   color: #fff;
   overflow-wrap: anywhere;
 }
-.mtg .mtg-fact dd a {
+.mtg .mtg-fact-value a {
   color: #fff;
 }
 .mtg-hosted {
@@ -289,7 +289,7 @@
   color: #3b4d5c;
   scroll-margin-top: 16px;
 }
-.mtg .mtg-form-card a {
+.mtg .mtg-form-card a:not(.mtg-btn) {
   color: #0a679e;
 }
 .mtg-form-card h2 {
