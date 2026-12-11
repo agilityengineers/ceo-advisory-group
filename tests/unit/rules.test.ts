@@ -243,6 +243,10 @@ describe("working out the address a visitor used", () => {
     expect(classifyHost("abc-00-xyz.worf.replit.dev", [])).toBe("app");
     expect(classifyHost("replit.app.evil.com", [])).toBe("site");
     expect(classifyHost("notreplit.app", [])).toBe("site");
+    expect(classifyHost("ceo-advisory-group.vercel.app", [])).toBe("app");
+    expect(classifyHost("ceo-advisory-group-git-main-ae-developers.vercel.app", [])).toBe("app");
+    expect(classifyHost("vercel.app.evil.com", [])).toBe("site");
+    expect(classifyHost("notvercel.app", [])).toBe("site");
   });
 });
 
@@ -253,6 +257,7 @@ describe("showing one site on the hosting service's own address", () => {
     expect(hostingAddressSite("my-app.replit.app", "/", "clarence", root)).toBe("clarence.ceo-advisory-group.com");
     expect(hostingAddressSite("abc.worf.replit.dev", "/meetings/next", "clarence", root)).toBe("clarence.ceo-advisory-group.com");
     expect(hostingAddressSite("my-app.replit.app", "/interview", "Clarence ", root)).toBe("clarence.ceo-advisory-group.com");
+    expect(hostingAddressSite("ceo-advisory-group.vercel.app", "/", "clarence", root)).toBe("clarence.ceo-advisory-group.com");
   });
 
   it("keeps sign-in, the dashboards and the app's own paths on the app", () => {
