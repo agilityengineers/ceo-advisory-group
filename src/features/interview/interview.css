@@ -1,0 +1,198 @@
+/*
+ * The CEO interview page. Not drawn in the design: the steps take the
+ * site's colours from the page frame, and the form sits on a plain card
+ * drawn like the guest request form on a group meeting page.
+ */
+
+.iv-steps {
+  margin: 8px 0 28px;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.iv-steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 17px;
+  line-height: 1.45;
+  font-weight: 700;
+  color: var(--sp-ink);
+}
+.iv-step-number {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #ffb400;
+  color: #10202d;
+  font-size: 15px;
+  font-weight: 800;
+}
+.iv-preview {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #c5d2db;
+}
+
+.iv-card {
+  --iv-ink: #12283a;
+  box-sizing: border-box;
+  padding: 28px 28px 26px;
+  background: #fff;
+  border: 1px solid #dde6ec;
+  border-radius: 16px;
+  box-shadow: 0 10px 28px rgba(0, 20, 40, 0.1);
+  color: #3b4d5c;
+}
+.iv-card :focus-visible {
+  outline: 3px solid #0a679e;
+  outline-offset: 2px;
+}
+.iv-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.iv-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.iv-label {
+  display: block;
+  margin: 0 0 5px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--iv-ink);
+}
+.iv-optional {
+  font-weight: 400;
+  color: #5a6a77;
+}
+.iv-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid #c5d2db;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  font-size: 15px;
+  color: var(--iv-ink);
+}
+textarea.iv-input {
+  resize: vertical;
+}
+.iv-input[aria-invalid="true"] {
+  border-color: #a3261b;
+}
+.iv-field-error {
+  margin: 5px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #a3261b;
+}
+.iv-alert {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fbe9e7;
+  font-size: 14px;
+  line-height: 1.45;
+  font-weight: 600;
+  color: #a3261b;
+}
+.iv-consent {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #3b4d5c;
+}
+.iv-consent input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  flex: 0 0 auto;
+}
+.iv-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 52px;
+  padding: 14px 26px;
+  border: 0;
+  border-radius: 12px;
+  background: #ffb400;
+  color: #10202d;
+  font: inherit;
+  font-size: 17px;
+  line-height: 1.2;
+  font-weight: 700;
+  cursor: pointer;
+}
+.iv-button[disabled] {
+  opacity: 0.7;
+  cursor: progress;
+}
+.iv-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #5a6a77;
+}
+/* The field people never see. A robot fills it in and gives itself away. */
+.iv-trap {
+  position: absolute;
+  left: -10000px;
+  top: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.iv-thanks {
+  padding: 40px 24px;
+  text-align: center;
+}
+.iv-tick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: #e4f3ea;
+  color: #1c6b3c;
+}
+.sp-main .iv-thanks h2 {
+  margin: 16px 0 0;
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--iv-ink);
+}
+.iv-thanks p {
+  margin: 8px 0 0;
+  font-size: 16px;
+  line-height: 1.6;
+  color: #3b4d5c;
+}
+
+@media (max-width: 640px) {
+  .iv-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .iv-card {
+    padding: 22px 18px;
+  }
+}

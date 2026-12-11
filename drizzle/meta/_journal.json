@@ -50,6 +50,34 @@
       "when": 1796960280878,
       "tag": "0006_step5_chair_page_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796962927307,
+      "tag": "0007_step6_meetings_leads",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796962936033,
+      "tag": "0008_step6_meetings_leads_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797004097019,
+      "tag": "0009_step7_speakers",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797004097914,
+      "tag": "0010_step7_speakers_rls",
+      "breakpoints": true
     }
   ]
 }

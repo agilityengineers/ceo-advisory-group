@@ -142,6 +142,11 @@ export function buildView(input: {
   };
 }
 
+/** The booking link visitors are sent to: the first chair shown who has one. */
+export function bookingLink(view: Pick<FrontPageView, "chairs">): string | null {
+  return view.chairs.find((chair) => chair.bookingUrl)?.bookingUrl ?? null;
+}
+
 export type LoadedView = {
   view: FrontPageView;
   settings: FrontPageSettings;

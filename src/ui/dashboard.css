@@ -376,6 +376,8 @@
   text-align: center;
 }
 .t-scroll {
+  /* Positioned, so text kept for screen readers deep in a wide table scrolls with it instead of widening the page. */
+  position: relative;
   margin-top: 14px;
   overflow-x: auto;
 }

@@ -1,0 +1,111 @@
+import "server-only";
+import { bookingLink, loadFrontPageView, PUBLIC_LINKS } from "@/features/front-page/view";
+import { notifyNewLead } from "@/features/leads/notify";
+import { allowPublicForm, honeypotTripped, TOO_MANY } from "@/features/leads/protect";
+import { fieldErrors } from "@/features/leads/rules";
+import { createLead } from "@/features/leads/store";
+import { speakerNameForSource } from "@/features/speakers/store";
+import { getSiteFeatures } from "@/server/features";
+import { findSiteByHost } from "@/server/tenancy/sites";
+import { bookingHandOff, interviewSchema, interviewSource } from "./rules";
+
+/**
+ * A request from the CEO interview form. Anyone can send one, so it
+ * trusts nothing it is sent: the site comes from the address the visitor
+ * used and every value is checked here. A good request becomes a lead on
+ * the board, the team is told, and the visitor goes on to the chair's
+ * booking link.
+ */
+
+export type InterviewFormState = {
+  status: "idle" | "error" | "sent";
+  message?: string;
+  errors?: Record<string, string>;
+  /** What was typed, so nothing is lost when something needs fixing. */
+  values?: Record<string, string>;
+};
+
+const FIELDS = ["name", "email", "phone", "company", "title", "employees", "revenue", "message", "consent"] as const;
+const UNAVAILABLE = "This form is not taking requests right now. Please call instead.";
+const SOMETHING_WRONG = "Something went wrong and your request was not sent. Please try again.";
+
+/**
+ * Takes one request. `host` is the address the visitor used and `address`
+ * is where the request came from, both as the front desk reported them.
+ * `handOff` is where to send the visitor next, when the chair has a booking link.
+ */
+export async function submitInterviewRequest(
+  host: string,
+  address: string,
+  formData: FormData,
+): Promise<{ state: InterviewFormState; handOff: string | null }> {
+  const typed = (name: string) => {
+    const value = formData.get(name);
+    return typeof value === "string" ? value.slice(0, 4000) : "";
+  };
+  const values = Object.fromEntries(FIELDS.map((field) => [field, typed(field)]));
+  const refused = (message: string, errors?: Record<string, string>) => ({
+    state: { status: "error", message, errors, values } satisfies InterviewFormState,
+    handOff: null,
+  });
+
+  let handOff: string | null = null;
+  try {
+    const site = await findSiteByHost(host);
+    if (!site) return refused(UNAVAILABLE);
+    const features = await getSiteFeatures(site.id);
+    if (!features.isOn("leads")) return refused(UNAVAILABLE);
+
+    // A robot gets the same answer as a person and learns nothing.
+    if (honeypotTripped(formData)) return { state: { status: "sent" }, handOff: null };
+
+    const parsed = interviewSchema.safeParse(values);
+    if (!parsed.success) return refused("Your request was not sent yet. Check the fields marked below.", fieldErrors(parsed.error));
+    const request = parsed.data;
+
+    if (!(await allowPublicForm({ siteId: site.id, form: "interview", address }))) return refused(TOO_MANY);
+
+    const came = interviewSource(typed("from"));
+    // A speaker's name comes from their published page, never from the address.
+    const detail = came.speakerSlug && features.isOn("speakers") ? await speakerNameForSource(site.id, came.speakerSlug) : came.detail;
+    const lead = await createLead({
+      siteId: site.id,
+      kind: "lead",
+      source: came.source,
+      sourceDetail: detail,
+      name: request.name,
+      email: request.email,
+      phone: request.phone,
+      company: request.company,
+      title: request.title,
+      employees: request.employees,
+      revenue: request.revenue,
+      message: request.message,
+      consent: true,
+    });
+    await notifyNewLead({
+      site,
+      leadId: lead.id,
+      kind: "lead",
+      name: request.name,
+      email: request.email,
+      phone: request.phone,
+      company: request.company,
+      title: request.title,
+      employees: request.employees,
+      revenue: request.revenue,
+      message: request.message,
+      sourceLabel: lead.sourceLabel,
+      askedFor: "a 15-minute call",
+    });
+
+    // With co-chairs the request has gone to both; the booking link is the first chair's that has one.
+    const { view } = await loadFrontPageView(site, "published", PUBLIC_LINKS, { articles: false });
+    const booking = bookingLink(view);
+    if (booking) handOff = bookingHandOff(booking, request);
+  } catch (error) {
+    console.error(error);
+    return refused(SOMETHING_WRONG);
+  }
+  return { state: { status: "sent" }, handOff };
+}
