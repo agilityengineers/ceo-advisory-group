@@ -13,6 +13,8 @@ import {
   EDGE_HOST_HEADER,
   EDGE_SECRET_HEADER,
   effectiveHost,
+  hostingAddressSite,
+  isAppPath,
   normalizeHost,
   starterSlugFromHost,
 } from "@/server/tenancy/host";
@@ -241,6 +243,32 @@ describe("working out the address a visitor used", () => {
     expect(classifyHost("abc-00-xyz.worf.replit.dev", [])).toBe("app");
     expect(classifyHost("replit.app.evil.com", [])).toBe("site");
     expect(classifyHost("notreplit.app", [])).toBe("site");
+  });
+});
+
+describe("showing one site on the hosting service's own address", () => {
+  const root = "ceo-advisory-group.com";
+
+  it("shows the chosen site's public pages on the hosting address", () => {
+    expect(hostingAddressSite("my-app.replit.app", "/", "clarence", root)).toBe("clarence.ceo-advisory-group.com");
+    expect(hostingAddressSite("abc.worf.replit.dev", "/meetings/next", "clarence", root)).toBe("clarence.ceo-advisory-group.com");
+    expect(hostingAddressSite("my-app.replit.app", "/interview", "Clarence ", root)).toBe("clarence.ceo-advisory-group.com");
+  });
+
+  it("keeps sign-in, the dashboards and the app's own paths on the app", () => {
+    for (const path of ["/sign-in", "/sign-in/factor-one", "/accept-invitation", "/dashboard", "/dashboard/clarence/profile", "/admin/sites", "/preview/clarence", "/api/health", "/files/x/y.pdf", "/__clerk/v1/client"]) {
+      expect(isAppPath(path), path).toBe(true);
+      expect(hostingAddressSite("my-app.replit.app", path, "clarence", root), path).toBeNull();
+    }
+    expect(isAppPath("/dashboards-are-not-this")).toBe(false);
+  });
+
+  it("does nothing when unset, on other addresses, or with a malformed setting", () => {
+    expect(hostingAddressSite("my-app.replit.app", "/", undefined, root)).toBeNull();
+    expect(hostingAddressSite("my-app.replit.app", "/", "", root)).toBeNull();
+    expect(hostingAddressSite("app.ceo-advisory-group.com", "/", "clarence", root)).toBeNull();
+    expect(hostingAddressSite("jane.ceo-advisory-group.com", "/", "clarence", root)).toBeNull();
+    expect(hostingAddressSite("my-app.replit.app", "/", "evil.com/x", root)).toBeNull();
   });
 });
 

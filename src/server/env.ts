@@ -18,6 +18,12 @@ const schema = z.object({
    * is the canonical one used when building links in emails.
    */
   APP_HOSTS: z.string().min(1).default("app.localhost:3000,localhost:3000"),
+  /**
+   * Optional, for before Cloudflare is set up: the slug of a site whose
+   * public pages the hosting service's own address (such as
+   * your-app.replit.app) shows. Read by the request proxy.
+   */
+  HOSTING_ADDRESS_SITE: z.string().optional(),
   /** Shared with the Cloudflare Worker so the app can trust its host header. */
   EDGE_SHARED_SECRET: z.string().optional(),
 
