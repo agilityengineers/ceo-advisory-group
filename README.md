@@ -16,9 +16,10 @@ The build brief holds the rules the screens cannot show.
 | 3 | Profile & integrations, Team & access, domain and email | Done. Own domains need the Cloudflare for SaaS set-up in [`worker/README.md`](worker/README.md) |
 | 4 | Front page: three templates, settings with draft, preview and publish, footer and legal pages | Done. The first site's articles need a real RSS feed address: its newsletter address is a web page, not a feed |
 | 5 | Chair page: a page on the chair's own site or a link to their Vistage page, one per chair | Done. Group cards and "See my next meeting" link once meeting pages (step 6) and the Trusted Advisors page (step 9) exist |
-| 6 | Group meeting pages, Guests & leads and the CEO interview form | Done. "Meet the speaker" on a meeting page shows once speaker pages (step 7) attach a speaker |
-| 7 | Speaker pages | Next |
-| 8 to 12 | Events through launch | To come |
+| 6 | Group meeting pages, Guests & leads and the CEO interview form | Done |
+| 7 | Speaker pages, the Speakers page, and the speaker's own page | Done. Speakers attach to meeting pages now; events attach once event pages (step 8) exist |
+| 8 | Events | Next |
+| 9 to 12 | Trusted Advisors through launch | To come |
 
 Screens that are not built yet show a short "being built" notice. Their
 access rules are already enforced.
@@ -155,6 +156,46 @@ zone (`sites.time_zone`, set on the Group meeting pages screen), and
 Each program has one overview PDF: the super admin's default, or the
 site's own where the chair replaced it (`src/server/program-pdfs.ts`).
 
+## Speaker pages
+
+A chair gives each speaker one page on Dashboard, Speakers
+(`src/features/speakers/`): who they are, the talks they give, an
+optional video, the resources they share, and the meetings they speak
+at. Like meeting pages, a page is kept twice: Save draft keeps the work,
+Preview page shows it at `/preview/<site>/speakers/<id>`, and Publish
+makes it what visitors see at `/speakers/<page name>`. The meetings a
+speaker is attached to ("Attached to"), speaker access and the members'
+link change as soon as they are changed: they are links, not page
+content. A meeting has one speaker; the next date on the list decides
+what the page says, and a meeting page shows "Meet the speaker" with
+the talk chosen for it once the speaker's page is published.
+
+Before the meeting the page invites guests to the talk; once the
+meeting's day is over (in the site's time zone, worked out when the
+page is read) it becomes a record with the chair's recap and photos,
+and its form books a CEO interview. A chair who does not keep the page
+up after the meeting takes it down by then. `/speakers` lists the
+published speakers set to show, coming up and, unless the chair hides
+them, past. "Before the meeting" shows only while the Speaker pre-work
+feature is on.
+
+Resources are kept privately, whether a file or a link, and are only
+ever reached through `/speakers/<page name>/resources/<id>`, which
+checks the rules each time: "Group members only" needs the private
+link's `?key=`, and "Release only after the meeting" needs the meeting's
+day to be over. A stored file is never served at its plain file
+address.
+
+A speaker has no account. With speaker access on, the chair sets a code
+(stored only as a salted scrypt hash) and sends it apart from the link
+`/speakers/<page name>/edit`. Five wrong codes, for that speaker or from
+one address, lock the link for 15 minutes. A right code gives a signed,
+httpOnly cookie for that one page, for four hours. The code stops
+working 30 days after the speaker's last meeting, or at once when the
+chair changes it or turns access off. What the speaker adds is kept
+apart: the chair is emailed, approves or discards each part on the
+editor, and approved parts go into the draft.
+
 ## Guests & leads
 
 Everyone who asks for something lands on one board per site
@@ -174,18 +215,20 @@ control on each card for the keyboard and screen readers.
 
 ## Public forms
 
-The guest request form and the CEO interview form are open to anyone, so
-each is checked on the server, carries a hidden field that only a robot
-fills in, and is limited to five good requests per address in ten minutes
-(`src/features/leads/protect.ts`). There is no captcha. Both work with
-scripts switched off.
+The guest request form, the CEO interview form and the form on a speaker
+page are open to anyone, so each is checked on the server, carries a
+hidden field that only a robot fills in, and is limited to five good
+requests per address in ten minutes (`src/features/leads/protect.ts`).
+There is no captcha. All work with scripts switched off.
 
 "Book a CEO Interview" leads to `/interview`: a short form framed as an
 information exchange, whose goal is a 15-minute call. Sending it makes a
 lead, emails the team, and hands the visitor to the chair's booking link,
 with their name and email filled in when that link is a Calendly one.
 With Guests & leads switched off for a site there is no form: the button
-goes straight to the booking link, or shows the number to call.
+goes straight to the booking link, or shows the number to call. The link
+says where it was (`/interview?from=speaker-<page name>`), and
+`interviewSource` looks the speaker's name up on the server.
 
 ## Publish on Replit
 

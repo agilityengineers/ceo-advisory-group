@@ -243,6 +243,8 @@ describe("a speaker page's rules, on their own", () => {
       note: "Hi",
     });
     expect(pendingParts(doc, sent, "")).toEqual(["talks", "resources", "video", "note"]);
+    // The same video, written another way, is nothing new.
+    expect(pendingParts(doc, sent, "https://www.youtube.com/watch?v=dQw4w9WgXcQ")).toEqual(["talks", "resources", "note"]);
     const merged = applySubmission(doc, sent, ["talks"]);
     expect(merged.talks).toEqual([
       { id: "abcdefg1", title: "One", summary: "Chair's line", about: "More", takeaways: ["x"], bestFor: "CEOs" },

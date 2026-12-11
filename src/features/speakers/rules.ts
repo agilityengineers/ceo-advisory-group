@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { pageNameProblem, paragraphs, suggestPageName, typedLink } from "@/features/chair-page/rules";
+import { parseVideoInput } from "@/features/front-page/videos";
 import { block, emailAddress, EMPLOYEE_RANGES, line, REVENUE_RANGES, uuid } from "@/features/leads/rules";
 import { isDate } from "@/features/time/zones";
 
@@ -458,12 +459,20 @@ export function changedTalks(doc: SpeakerDoc, submission: Submission): { id: str
   });
 }
 
+/** Two video links for the same video, however each was written. */
+export function sameVideoLink(a: string, b: string): boolean {
+  const left = parseVideoInput(a);
+  const right = parseVideoInput(b);
+  if (!left || !right) return a.trim() === b.trim();
+  return left.provider === right.provider && left.videoId === right.videoId && (left.hash ?? "") === (right.hash ?? "");
+}
+
 /** Which parts of a submission still wait for the chair. */
 export function pendingParts(doc: SpeakerDoc, submission: Submission, currentVideoLink: string): SubmissionPart[] {
   const parts: SubmissionPart[] = [];
   if (changedTalks(doc, submission).length > 0) parts.push("talks");
   if (submission.resources.some((resource) => !doc.resources.some((existing) => existing.id === resource.id))) parts.push("resources");
-  if (submission.videoLink && submission.videoLink !== currentVideoLink) parts.push("video");
+  if (submission.videoLink && !sameVideoLink(submission.videoLink, currentVideoLink)) parts.push("video");
   if (submission.note) parts.push("note");
   return parts;
 }

@@ -148,7 +148,7 @@ export function SpeakerEditor(props: Props) {
       setState(result);
       if (!result.ok) {
         // A refused publish still saved the draft when the fields were sound.
-        if (kind === "publish" && !Object.keys(result.errors ?? {}).some((key) => ["name", "slug"].includes(key) || key.startsWith("talks."))) setSaved(JSON.stringify(sending));
+        if (result.id) setSaved(JSON.stringify(sending));
         return;
       }
       setSaved(JSON.stringify(sending));

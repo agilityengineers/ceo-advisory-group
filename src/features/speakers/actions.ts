@@ -93,15 +93,18 @@ export async function saveSpeakerAction(slug: string, id: string, values: unknow
 
 /** "Publish": saves what is on the screen, then makes it what visitors see. */
 export async function publishSpeakerAction(slug: string, id: string, values: unknown): Promise<SpeakerState> {
+  let saved = false;
   try {
     const context = await editor(slug);
     const refusal = await save(context, id, values);
     if (refusal) return refusal;
+    saved = true;
     const published = await publishSpeaker({ siteId: context.site.id, id: uuid.parse(id), actorUserId: context.viewer.userId });
     refresh(context);
     return { ok: true, id, publishedSlug: published.slug, message: "Published. This is now what visitors see." };
   } catch (error) {
-    return refused(error);
+    // The draft was saved even though it could not be published yet.
+    return { ...refused(error), id: saved ? id : undefined };
   }
 }
 
