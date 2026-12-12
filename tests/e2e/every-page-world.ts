@@ -137,7 +137,7 @@ export async function seedEveryPageWorld(pool: Pool) {
      values ($1, 'sky-speaker', 'published', $2, $2, now(), $3, true, $4, now(), $5) returning id`,
     [zulu, JSON.stringify(speakerDoc), EVERY_PAGE.membersKey, hashCode(EVERY_PAGE.speakerCode), randomBytes(24).toString("base64url")],
   );
-  await pool.query(`insert into speaker_attachments (site_id, speaker_id, meeting_page_id, talk_id) values ($1, $2, $3, 'zulutalk01')`, [zulu, speaker.id, coming.id]).catch(() => undefined);
+  await pool.query(`insert into speaker_attachments (site_id, speaker_id, kind, meeting_page_id, talk_id) values ($1, $2, 'meeting', $3, 'zulutalk01')`, [zulu, speaker.id, coming.id]);
 
   // An event, published, with sign-ups and a co-host from outside the site.
   const eventDoc = {
