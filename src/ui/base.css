@@ -155,3 +155,16 @@ a.chair-link::after,
   position: absolute;
   inset: -4px 0;
 }
+/* A label holds its box and any link in its words: the wider target lies beneath them, never over them. */
+.mtg-consent,
+.evt-consent,
+.iv-consent,
+.spk-consent {
+  z-index: 0;
+}
+.mtg-consent::after,
+.evt-consent::after,
+.iv-consent::after,
+.spk-consent::after {
+  z-index: -1;
+}
