@@ -7,7 +7,8 @@ export const dynamic = "force-dynamic";
 
 /**
  * Lets an automated test play the outside world: add a record "at the
- * chair's domain host", publish a pretend RSS feed, or look at what the stand-in services were asked
+ * chair's domain host", publish a pretend RSS feed, say what the stand-in
+ * AI services answer next, or look at what the stand-in services were asked
  * to do. Exists only when SERVICES_MODE=fake, which production refuses.
  */
 function available(): boolean {
@@ -27,6 +28,10 @@ const command = z.discriminatedUnion("action", [
     url: z.string().min(1).max(500),
     body: z.string().max(500_000),
   }),
+  z.object({
+    action: z.literal("ai-answers"),
+    answers: z.array(z.union([z.enum(["fail", "timeout", "refuse", "invalid"]), z.object({ output: z.unknown() })])).max(10),
+  }),
   z.object({ action: z.literal("reset") }),
 ]);
 
@@ -42,6 +47,7 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: "Unknown command" }, { status: 400 });
   if (parsed.data.action === "reset") resetFakeWorld();
   else if (parsed.data.action === "set-feed") fakeSetFeed(parsed.data.url, parsed.data.body);
+  else if (parsed.data.action === "ai-answers") fakeWorld().aiQueue.push(...parsed.data.answers);
   else fakeAddDns(parsed.data);
   return NextResponse.json({ ok: true });
 }

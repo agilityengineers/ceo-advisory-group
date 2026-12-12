@@ -5,6 +5,7 @@ import { appOrigin } from "@/server/invitations";
 import { sendEmail, sendSiteEmail } from "@/server/services/email";
 import { datesLine, eventPath, SIGNUP_STATUS_LABEL, type EventDoc, type SignupStatus } from "./rules";
 import { coHostEmails } from "./store";
+import { logError } from "@/server/log";
 
 /**
  * The emails an event sends: to the person who signed up, in the chair's
@@ -63,11 +64,11 @@ export async function emailAttendee(input: { site: Site; to: string; name: strin
       kind: `event.signup_${input.status}`,
       to: input.to,
       sender: "noreply",
-      subject: `${SUBJECT[input.status]}: ${eventName}`,
+      subject: `${input.decided && input.status === "confirmed" ? "Your seat is confirmed" : SUBJECT[input.status]}: ${eventName}`,
       text: lines.join("\n"),
     });
   } catch (error) {
-    console.error("The sign-up email could not be sent:", error instanceof Error ? error.message : error);
+    logError("The sign-up email could not be sent", error);
   }
 }
 
@@ -113,7 +114,7 @@ export async function notifyCoHosts(input: {
     }
     return recipients;
   } catch (error) {
-    console.error("The co-host email could not be sent:", error instanceof Error ? error.message : error);
+    logError("The co-host email could not be sent", error);
     return [];
   }
 }

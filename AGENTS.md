@@ -116,6 +116,62 @@ outline of every design file.
   `assertEventAccess`. Never give a co-host the site's door, a site
   membership, or anything outside `src/features/events/` and `/co-host`.
 
+- A Trusted Advisor is not one of a site's team: `makeSiteContext` leaves
+  their membership out, so no dashboard address opens to them. Their own
+  screen uses `requireAdvisorAccess` / `assertAdvisorAccess`
+  (`src/server/auth/advisor-access.ts`) and their own database door,
+  `advisorDb`. Do not give the advisor's screen the site's door.
+- An advisor's contact details reach a visitor only through
+  `toPublicAdvisor` / `publicContact` (`src/features/advisors/`). Never
+  send a stored profile to a public page or a public action's answer.
+- The Trusted Advisors page's settings are a draft until Publish
+  (`advisor_pages`); the advisors and their two controls are live.
+
+- An AI landing page's wording is the AI's draft as the chair reviewed
+  it. The AI writes only `LandingCopy` (`src/features/landing-pages/rules.ts`),
+  and what it sends back passes `checkAiCopy` before anything is saved;
+  program facts, chairs, videos, the meeting card and the buttons come
+  from the site's own data, never from the AI. Calls go through
+  `aiWriter` (`src/server/services/ai-writers.ts`) with the key from
+  `aiKeyFor` (`keys.ts`): never return, show or log a key, or any part of it.
+
+- A new server action starts with its guard, and a new page behind sign-in
+  with its `require...` guard: `tests/unit/guards-scan.test.ts` reads them
+  all. A form anyone can send is listed there and only hands over to its
+  `requests.ts`.
+- A new page goes into the inventory in `tests/e2e/every-page.spec.ts`,
+  with its main states; that walk checks it on a phone and at WCAG 2.2 AA.
+  Targets are at least 24 by 24 pixels (44 where drawn), and focus is
+  always visible.
+- Pages get their Content-Security-Policy from the proxy
+  (`src/server/security-headers.ts`). No inline script; anything new loaded
+  or framed from another site is added there, on purpose.
+- A stored file is sent only through `fileResponse` (`src/server/files.ts`),
+  and its type comes from its bytes (`sniffContentType`).
+- The log is written only through `src/server/log.ts` (`logError`,
+  `logWarning`, `logInfo`); lint refuses `console`. Error pages show plain
+  words.
+- A limit per address reads the address with `visitorAddress`
+  (`src/features/leads/protect.ts`), which the proxy works out; never read
+  `X-Forwarded-For` yourself.
+
+- Add-ons and Chair outreach are the platform's own data. Their tables
+  have no `site_id` and are granted to no role but the owner (never
+  `app_site`, `app_event` or `app_advisor`). The super admin's side lives
+  in `src/features/admin/outreach/`; a chair's Add-ons page reads only
+  through `src/server/add-ons.ts`, which returns add-on cards and nothing
+  about any chair. Every outreach function checks for the super admin
+  itself, whatever the page or action already checked.
+- A chair site is made by `createChairSite` (`src/server/chair-sites.ts`),
+  from All chair sites or a chair's own join link: never insert into
+  `sites` by hand.
+- Outreach email goes through `sendEmail` with the `chairInvite` sender,
+  one message per chair, each ending with its unsubscribe link and the
+  `List-Unsubscribe` headers. The server skips unsubscribed chairs
+  whatever the form says. The links in a message (`/outreach/...`, app
+  host only) carry a random token kept only as a hash, for 60 days.
+- An add-on is listed only: no prices. A new one needs no screen change.
+
 ### Decisions made by the owner
 
 | Topic | Decision |

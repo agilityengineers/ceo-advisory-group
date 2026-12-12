@@ -18,6 +18,12 @@ import "server-only";
  * It also holds pretend RSS feeds, and answers video look-ups by the
  * video's id: an id containing "nopreview" has no picture, and one
  * containing "unknown" is a video the site knows nothing about.
+ *
+ * The AI services (landing pages) refuse a key containing "invalid".
+ * What they write is taken from `aiQueue`, one entry per request: "fail",
+ * "timeout", "refuse", "invalid" (an answer of the wrong shape), or
+ * `{ output }` to answer with exactly that. With the queue empty they
+ * answer with the stand-in draft the request carries.
  */
 
 export type FakeDnsRecord = { id: string; type: string; name: string; content: string };
@@ -31,7 +37,12 @@ export type FakeSentEmail = {
   replyTo: string | null;
   to: string;
   subject: string;
+  /** The plain text, so a test can follow the links in it. */
+  text?: string;
+  headers?: Record<string, string>;
 };
+
+export type FakeAiAnswer = "fail" | "timeout" | "refuse" | "invalid" | { output: unknown };
 
 export type FakeWorld = {
   dns: FakeDnsRecord[];
@@ -40,6 +51,8 @@ export type FakeWorld = {
   sent: FakeSentEmail[];
   /** Pretend RSS feeds: what each address answers with. Any other address is "not found". */
   feeds: Record<string, string>;
+  /** What the stand-in AI services answer with next, one entry per request. */
+  aiQueue: FakeAiAnswer[];
   /** Every call a fake service received, for tests that assert "was not called". */
   calls: string[];
   nextId: number;
@@ -48,7 +61,7 @@ export type FakeWorld = {
 const holder = globalThis as unknown as { cagFakeWorld?: FakeWorld };
 
 function empty(): FakeWorld {
-  return { dns: [], customHostnames: [], sendgridDomains: [], sent: [], feeds: {}, calls: [], nextId: 1 };
+  return { dns: [], customHostnames: [], sendgridDomains: [], sent: [], feeds: {}, aiQueue: [], calls: [], nextId: 1 };
 }
 
 export function fakeWorld(): FakeWorld {

@@ -5,6 +5,7 @@ import { resolveSiteSender } from "@/server/email-settings";
 import { env, platformSenders } from "@/server/env";
 import { chairSendgrid } from "./chair-services";
 import { fakeWorld } from "./fake-world";
+import { logError, logInfo } from "@/server/log";
 
 /**
  * Platform email, sent through SendGrid. Each kind of message goes out
@@ -35,6 +36,12 @@ export type OutgoingEmail = {
   subject: string;
   text: string;
   html?: string;
+  /**
+   * Extra headers, such as List-Unsubscribe. SendGrid's v3 Mail Send takes
+   * them in its top-level `headers` object; it refuses only the ones it
+   * sets itself (From, To, Subject, Reply-To and the like).
+   */
+  headers?: Record<string, string>;
 };
 
 export type SendResult = { status: "sent" | "logged" | "failed"; error?: string };
@@ -64,12 +71,14 @@ async function deliver(message: Omit<OutgoingEmail, "sender" | "fromName" | "rep
         subject: message.subject,
         text: message.text,
         html: message.html,
+        headers: message.headers,
       });
       providerMessageId = sent.messageId;
       result = { status: "sent" };
     } else if (!platformKey || fake) {
       if (env().NODE_ENV !== "test" && !fake) {
-        console.info(`[email not sent: no SendGrid key] ${message.kind} to ${message.to}: ${message.subject}`);
+        // Never the address: email addresses stay out of the server log.
+        logInfo(`[email not sent: no SendGrid key] ${message.kind}`);
       }
       if (fake) {
         fakeWorld().sent.push({
@@ -80,6 +89,8 @@ async function deliver(message: Omit<OutgoingEmail, "sender" | "fromName" | "rep
           replyTo: replyTo ?? null,
           to: message.to,
           subject: message.subject,
+          text: message.text,
+          headers: message.headers ?? {},
         });
       }
       result = { status: "logged" };
@@ -92,6 +103,7 @@ async function deliver(message: Omit<OutgoingEmail, "sender" | "fromName" | "rep
         subject: message.subject,
         text: message.text,
         html: message.html,
+        headers: message.headers,
       });
       providerMessageId = String(response.headers["x-message-id"] ?? "") || undefined;
       result = { status: "sent" };
@@ -99,7 +111,7 @@ async function deliver(message: Omit<OutgoingEmail, "sender" | "fromName" | "rep
   } catch (error) {
     // SendGrid's error text can be long; keep the reason, never the key.
     const reason = error instanceof Error ? error.message : "Unknown error";
-    console.error(`Email failed (${message.kind}): ${reason}`);
+    logError(`Email failed (${message.kind})`, reason);
     result = { status: "failed", error: reason.slice(0, 500) };
   }
 
@@ -136,6 +148,7 @@ export type SiteEmail = {
   subject: string;
   text: string;
   html?: string;
+  headers?: Record<string, string>;
 };
 
 /**

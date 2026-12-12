@@ -70,6 +70,13 @@ async function claimWaitingInvitations(tx: SiteTx, userId: string, email: string
         set: { role: invitation.role, status: "active", removedAt: null, capabilities },
       })
       .returning({ id: schema.siteMembers.id });
+    // A Trusted Advisor's profile waits for them under their invitation.
+    if (invitation.role === "advisor") {
+      await tx
+        .update(schema.advisors)
+        .set({ memberId: member[0].id, updatedAt: new Date() })
+        .where(and(eq(schema.advisors.siteId, invitation.siteId), eq(schema.advisors.invitationId, invitation.id)));
+    }
     // A chair's invitation can carry the profile their site was set up
     // with. It becomes their own profile now, unless they already have one.
     const starter = isChairRole(invitation.role) ? starterProfile(invitation.meta) : null;

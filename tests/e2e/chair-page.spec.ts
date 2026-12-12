@@ -1,7 +1,20 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import path from "node:path";
 import { E2E_PORT } from "../../playwright.config";
-import { expectAccessible, expectNotFound, expectToMatchDesign, open, sidebarLinks, signIn, type DesignPart } from "./helpers";
+import {
+  answered,
+  drawnWith,
+  expectAccessible,
+  expectNoSidewaysScroll,
+  expectNotFound,
+  expectToMatchDesign,
+  expectWithinScreen,
+  open,
+  phoneAt,
+  sidebarLinks,
+  signIn,
+  type DesignPart,
+} from "./helpers";
 
 /**
  * The chair page, end to end: the Chair page screen in the dashboard, the
@@ -76,7 +89,7 @@ async function switchFeature(browser: Browser, on: boolean) {
   await signIn(owner, "owner@e2e.test");
   await open(owner, "/admin/sites");
   const feature = owner.getByRole("switch", { name: "Chair page for echo.localhost" });
-  if ((await feature.getAttribute("aria-checked")) !== String(on)) await feature.click();
+  if ((await feature.getAttribute("aria-checked")) !== String(on)) await answered(owner, () => feature.click());
   await expect(feature).toHaveAttribute("aria-checked", String(on));
   await expect(feature).not.toHaveAttribute("data-busy", "true");
   await admin.close();
@@ -927,7 +940,7 @@ test.describe("matches the design", () => {
       { name: "main button card", design: 'section[aria-labelledby="ct-h"]', built: 'section[aria-labelledby="ct-h"]', props: ["width", "height"] },
     ];
     await expectToMatchDesign(page, browser, "ChairPageSetup.dc.html", parts);
-    expect(await page.locator(".page-title").evaluate((element) => getComputedStyle(element).fontFamily)).toContain("Open Sans");
+    expect(await drawnWith(page, ".page-title")).toEqual(["Open Sans"]);
   });
 
   test("ChairPageSetup.dc.html: the page Vistage provides", async ({ page, browser }) => {
@@ -1032,7 +1045,103 @@ test.describe("matches the design", () => {
       { name: "footer link", design: "footer a", built: ".chp-foot a", props: ["color", "textDecorationLine"] },
     ];
     await expectToMatchDesign(guest, browser, "ChairPage.dc.html", parts, "footer");
-    expect(await guest.locator(".chp-h1").evaluate((element) => getComputedStyle(element).fontFamily)).toContain("Open Sans");
+    expect(await drawnWith(guest, ".chp-h1")).toEqual(["Open Sans"]);
     await guest.context().close();
   });
 });
+
+/** The Chair page screen and the public chair pages on a phone, and at 390 pixels wide, as the tests above leave them. */
+for (const width of [412, 390]) {
+  test.describe(`at ${width} pixels wide`, () => {
+    test.use(phoneAt(width));
+
+    test("the Chair page screen stacks into one column, and its group form fits", async ({ page }) => {
+      await signIn(page, "erin@e2e.test");
+      await open(page, "/dashboard/echo/chair-page");
+      await expect(page.getByRole("heading", { level: 1, name: "Chair page" })).toBeVisible();
+      await expectNoSidewaysScroll(page);
+
+      // One column: the two choices, the fields and the cards sit under one another.
+      const own = await page.getByRole("radio", { name: /^A page on my own site/ }).boundingBox();
+      const vistage = await page.getByRole("radio", { name: /^The page Vistage provides/ }).boundingBox();
+      expect(vistage!.y).toBeGreaterThan(own!.y + own!.height - 1);
+      const name = await page.getByLabel("Name", { exact: true }).boundingBox();
+      const city = await page.getByLabel("City and state").boundingBox();
+      expect(city!.y).toBeGreaterThan(name!.y + name!.height - 1);
+      const groups = await page.locator("#gp-h").boundingBox();
+      const address = await page.locator("#pa-h").boundingBox();
+      expect(address!.y).toBeGreaterThan(groups!.y);
+      expect(Math.abs(address!.x - groups!.x)).toBeLessThan(2);
+      // The groups table scrolls inside its card.
+      expect(await page.locator(".cp .t-scroll").evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+
+      for (const button of ["Save", "Upload a photo", "Add a line", "Add a group", "Edit Advisors 7", "Remove Advisors 7"]) {
+        const box = await page.getByRole("button", { name: button, exact: true }).boundingBox();
+        expect(box!.height, button).toBeGreaterThanOrEqual(44);
+        expect(box!.width, button).toBeGreaterThanOrEqual(44);
+      }
+      expect((await page.getByRole("link", { name: "Preview page" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      for (const control of [...(await page.getByRole("switch").all()), ...(await page.getByRole("radio").all()), ...(await page.locator(".cp .field").all())]) {
+        const box = await control.boundingBox();
+        expect(box!.width).toBeGreaterThanOrEqual(44);
+        expect(box!.height).toBeGreaterThanOrEqual(44);
+      }
+
+      // The group form opens within the screen.
+      await page.getByRole("button", { name: "Add a group" }).click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByLabel("Group name")).toBeVisible();
+      const sheet = await dialog.boundingBox();
+      expect(sheet!.x).toBeGreaterThanOrEqual(0);
+      expect(sheet!.x + sheet!.width).toBeLessThanOrEqual(width);
+      await expectNoSidewaysScroll(page);
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+
+      // The other choice.
+      await page.getByRole("radio", { name: /^The page Vistage provides/ }).click();
+      await expect(page.getByLabel("Link to the page Vistage provides for you")).toBeVisible();
+      await expectNoSidewaysScroll(page);
+      await expectWithinScreen(page, ".cp-vistage, .cp-vistage .field, .cp-used li");
+    });
+
+    test("the chair page folds to one column with nothing cut off", async ({ page }) => {
+      await page.goto(at("echo", "/chair/erin-chair"));
+      await expect(page.getByRole("heading", { level: 1, name: "Erin Chair" })).toBeVisible();
+      await expectNoSidewaysScroll(page);
+      await expectWithinScreen(
+        page,
+        ".chp h1, .chp h2, .chp h3, .chp p, .chp li, .chp img, .chp-btn, .chp-eyebrow, .chp-phone, .chp-brand, .chp-photo, .chp-experience, .chp-group, .chp-video, .chp-wrap-quote, .chp-foot",
+      );
+
+      // One column: the photo under the words, the experience under the story, the groups under one another.
+      const buttons = await page.locator(".chp-buttons").boundingBox();
+      const photo = await page.locator(".chp-photo").boundingBox();
+      expect(photo!.y).toBeGreaterThan(buttons!.y + buttons!.height - 1);
+      const story = await page.locator(".chp-story").boundingBox();
+      const experience = await page.locator(".chp-experience").boundingBox();
+      expect(experience!.y).toBeGreaterThan(story!.y + story!.height - 1);
+      const cards = await page.locator(".chp-group").evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().left)));
+      expect(cards).toHaveLength(3);
+      expect(new Set(cards).size).toBe(1);
+      // As drawn, the name is set smaller on a narrow screen.
+      expect(await page.locator(".chp-h1").evaluate((element) => getComputedStyle(element).fontSize)).toBe("34px");
+
+      for (const button of await page.locator(".chp-btn, .chp-phone").all()) {
+        expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      }
+      // The top button brings the booking section into view.
+      await page.locator(".chp-buttons").getByRole("link", { name: "Book a CEO interview" }).click();
+      await expect(page.locator("#next").getByRole("link", { name: "Book a CEO interview" })).toBeInViewport();
+
+      // A page with little on it, and the front page that links to both.
+      await page.goto(at("echo", "/chair/eli"));
+      await expect(page.getByRole("heading", { level: 1, name: "Eli Cochair" })).toBeVisible();
+      await expectNoSidewaysScroll(page);
+      await expectWithinScreen(page, ".chp h1, .chp h2, .chp h3, .chp p, .chp-btn, .chp-group, .chp-foot");
+      await page.goto(at("echo"));
+      await expect(page.locator(".mo-who-name a.chair-link")).toHaveCount(2);
+      await expectNoSidewaysScroll(page);
+      await expectWithinScreen(page, ".mo-who, .mo-who-name, .mo-chair");
+    });
+  });
+}

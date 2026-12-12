@@ -21,6 +21,8 @@ export type PublicChair = {
   vistageUrl: string;
   bookingUrl: string;
   photoUrl: string | null;
+  /** "Alpharetta, GA", from the chair's profile. Only some pages print it. */
+  city?: string;
   /**
    * What the chair chose on the Chair page screen, or null until they
    * have saved a choice. Turn it into a link with `chairLink`, which also
@@ -109,6 +111,7 @@ export async function loadPublicChairs(siteId: string): Promise<PublicChair[]> {
         vistageUrl: link(profile?.vistageUrl),
         bookingUrl: link(profile?.bookingUrl),
         photoUrl: photo && photo.visibility === "public" ? publicFilePath(photo) : null,
+        city: text(profile?.cityState),
         page: pageMode && pageSlug ? { mode: pageMode, slug: pageSlug } : null,
       }))
       .filter((chair) => chair.name);

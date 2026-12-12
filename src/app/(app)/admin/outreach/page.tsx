@@ -1,19 +1,12 @@
+import { OutreachScreen } from "@/features/admin/outreach/OutreachScreen";
+import { loadOutreachScreen } from "@/features/admin/outreach/view";
 import { requireSuperAdmin } from "@/server/auth/guards";
-import { PageHeader } from "@/ui/DashboardShell";
 
 export const metadata = { title: "Chair outreach" };
 
+/** Super admin, Chair outreach. Anyone else gets "not found". */
 export default async function ChairOutreachPage() {
-  await requireSuperAdmin();
-  return (
-    <>
-      <PageHeader kicker="Super admin" title="Chair outreach" />
-      <section className="card" style={{ marginTop: 22, maxWidth: 760 }}>
-        <h2 className="h2">This screen is being built</h2>
-        <p className="prose">
-          Chair outreach arrives in step 11 of the build. Only the super admin can open this address.
-        </p>
-      </section>
-    </>
-  );
+  const viewer = await requireSuperAdmin();
+  const data = await loadOutreachScreen(viewer);
+  return <OutreachScreen {...data} />;
 }

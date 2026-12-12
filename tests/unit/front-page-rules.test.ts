@@ -266,6 +266,11 @@ describe("fetching an address a chair typed", () => {
       "::ffff:7f00:1",
       "64:ff9b::7f00:1",
       "2002:7f00:1::",
+      // The old way of writing IPv4 inside IPv6, and the mapped form spelled out in full.
+      "::7f00:1",
+      "::127.0.0.1",
+      "::a00:1",
+      "0:0:0:0:0:ffff:7f00:1",
       "not-an-address",
     ]) {
       expect(isPublicAddress(address), address).toBe(false);

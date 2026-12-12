@@ -21,25 +21,39 @@ export const INTERVIEW = {
 /**
  * Where the visitor came from, carried by the `from` value on the link
  * that brought them: `/interview?from=chair`. Anything unknown counts as
- * the front page. A later step adds its own value here (landing pages
- * give "Landing page · <industry>"), looked up on the server rather than
- * taken from the address.
+ * the front page. Names are looked up on the server, never taken from
+ * the address.
  *
  * A speaker page sends `from=speaker-<page name>`; the speaker's name is
  * looked up on the server from that page name (`speakerSlug`). The site's
  * Speakers page sends `from=speakers`.
+ *
+ * A landing page sends `from=landing-<page name>`; the page's industry is
+ * looked up on the server (`landingSlug`), for "Landing page · <industry>",
+ * and the request counts as one of the page's interview clicks.
  */
-export function interviewSource(from: string | null | undefined): { from: string; source: Source; detail?: string; speakerSlug?: string } {
+export function interviewSource(from: string | null | undefined): {
+  from: string;
+  source: Source;
+  detail?: string;
+  speakerSlug?: string;
+  landingSlug?: string;
+} {
   if (from === "chair") return { from, source: "chair" };
   if (from === "meeting") return { from, source: "meeting" };
   if (from === "speakers") return { from, source: "speaker" };
   const speaker = /^speaker-([a-z0-9]([a-z0-9-]{0,58}[a-z0-9])?)$/.exec(from ?? "");
   if (speaker) return { from: speaker[0], source: "speaker", speakerSlug: speaker[1] };
+  const landing = /^landing-([a-z0-9]([a-z0-9-]{0,58}[a-z0-9])?)$/.exec(from ?? "");
+  if (landing) return { from: landing[0], source: "landing", landingSlug: landing[1] };
   return { from: "front", source: "front" };
 }
 
 /** The address of the interview form, saying where the link was. */
-export function interviewPath(base: string, from: "front" | "chair" | "meeting" | "speakers" | `speaker-${string}`): string {
+export function interviewPath(
+  base: string,
+  from: "front" | "chair" | "meeting" | "speakers" | `speaker-${string}` | `landing-${string}`,
+): string {
   return from === "front" ? base : `${base}?from=${from}`;
 }
 
@@ -58,21 +72,33 @@ export const interviewSchema = z.object({
 });
 export type InterviewRequest = z.infer<typeof interviewSchema>;
 
+/** A stored link the visitor may be sent on to: a web address, and nothing else. */
+export function webAddress(raw: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  if (url.username || url.password) return null;
+  return url.toString();
+}
+
 /**
  * The chair's booking link with the visitor's name and email added, so a
  * Calendly page opens with them filled in. Calendly reads `name` and
  * `email` from the address; other booking tools get the link untouched.
+ * Only a web address is ever handed over: anything else stored by mistake
+ * gives null, and the visitor stays on the thank-you message.
  */
-export function bookingHandOff(bookingUrl: string, visitor: { name: string; email: string }): string {
-  try {
-    const url = new URL(bookingUrl);
-    if (url.protocol !== "https:" && url.protocol !== "http:") return bookingUrl;
-    if (url.hostname === "calendly.com" || url.hostname.endsWith(".calendly.com")) {
-      url.searchParams.set("name", visitor.name);
-      url.searchParams.set("email", visitor.email);
-    }
-    return url.toString();
-  } catch {
-    return bookingUrl;
+export function bookingHandOff(bookingUrl: string, visitor: { name: string; email: string }): string | null {
+  const checked = webAddress(bookingUrl);
+  if (!checked) return null;
+  const url = new URL(checked);
+  if (url.hostname === "calendly.com" || url.hostname.endsWith(".calendly.com")) {
+    url.searchParams.set("name", visitor.name);
+    url.searchParams.set("email", visitor.email);
   }
+  return url.toString();
 }

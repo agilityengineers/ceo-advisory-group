@@ -11,6 +11,7 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { env } from "@/server/env";
+import { logWarning } from "@/server/log";
 
 /**
  * Where uploaded files live.
@@ -24,8 +25,11 @@ export interface FileStore {
   put(key: string, body: Buffer, contentType: string): Promise<void>;
   read(key: string): Promise<{ stream: ReadableStream<Uint8Array>; size: number | undefined }>;
   remove(key: string): Promise<void>;
-  /** A short-lived direct link, or null when the store cannot make one. */
-  signedUrl(key: string, seconds: number): Promise<string | null>;
+  /**
+   * A short-lived direct link, or null when the store cannot make one. The
+   * bucket answers it with the file's own type and how to open it.
+   */
+  signedUrl(key: string, seconds: number, answer?: { contentType: string; disposition: string }): Promise<string | null>;
 }
 
 class S3Store implements FileStore {
@@ -61,10 +65,14 @@ class S3Store implements FileStore {
   async remove(key: string) {
     await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
   }
-  async signedUrl(key: string, seconds: number) {
-    return getSignedUrl(this.client, new GetObjectCommand({ Bucket: this.bucket, Key: key }), {
-      expiresIn: seconds,
+  async signedUrl(key: string, seconds: number, answer?: { contentType: string; disposition: string }) {
+    const command = new GetObjectCommand({
+      Bucket: this.bucket,
+      Key: key,
+      ResponseContentType: answer?.contentType,
+      ResponseContentDisposition: answer?.disposition,
     });
+    return getSignedUrl(this.client, command, { expiresIn: seconds });
   }
 }
 
@@ -110,9 +118,7 @@ export function fileStore(): FileStore {
     });
   } else {
     if (settings.NODE_ENV === "production") {
-      console.warn(
-        "STORAGE_BUCKET is not set: uploads are going to local disk, which is erased on every publish.",
-      );
+      logWarning("STORAGE_BUCKET is not set: uploads are going to local disk, which is erased on every publish.");
     }
     store = new LocalStore(settings.STORAGE_LOCAL_DIR);
   }

@@ -2,13 +2,19 @@ name: Checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, "claude/**"]
   pull_request:
+
+# A newer push replaces a run still going on the same branch.
+concurrency:
+  group: checks-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The browser tests alone take about 25 minutes here.
+    timeout-minutes: 60
     services:
       postgres:
         image: postgres:16
@@ -43,4 +49,11 @@ jobs:
       - name: Install the test browser
         run: npx playwright install --with-deps chromium
       - name: Browser tests
-        run: npm run test:e2e
+        run: npx playwright test --trace retain-on-failure
+      - name: Keep what failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-results
+          path: test-results/
+          retention-days: 7

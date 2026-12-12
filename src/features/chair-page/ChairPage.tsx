@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { telHref } from "@/features/front-page/chairs";
-import { roboto } from "@/features/front-page/templates/fonts";
+import { roboto } from "@/ui/fonts";
 import { PRESETS } from "@/features/front-page/templates/Modern";
 import { VideoCard } from "@/features/front-page/templates/VideoCard";
 import { footerLine } from "@/features/front-page/templates/wording";

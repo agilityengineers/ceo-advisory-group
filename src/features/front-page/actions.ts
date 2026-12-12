@@ -17,6 +17,7 @@ import {
 } from "./edit";
 import type { FrontPageSettings } from "./settings";
 import type { FrontPage } from "./store";
+import { logError } from "@/server/log";
 
 /**
  * Front page settings actions. Each one proves again, on the server, that
@@ -37,7 +38,7 @@ function friendly(error: unknown): string {
   if (error instanceof NotAllowedError || error instanceof FrontPageError || error instanceof UploadError) {
     return error.message;
   }
-  console.error(error);
+  logError("A Front page action failed", error);
   return "Something went wrong. Nothing was changed. Try again.";
 }
 

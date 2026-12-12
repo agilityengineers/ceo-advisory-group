@@ -5,6 +5,7 @@ import { feedSource, type FeedSource } from "@/server/services/feeds";
 import { refusalMessage } from "@/server/services/outside-fetch";
 import { parseFeed, type FeedArticle } from "./feed-parser";
 import type { Feed } from "./settings";
+import { logWarning } from "@/server/log";
 
 /**
  * Articles for the front page, from the site's RSS feeds.
@@ -75,7 +76,7 @@ export async function refreshFeeds(siteId: string, urls: string[], source: FeedS
     try {
       await refreshFeed(siteId, url, source);
     } catch (error) {
-      console.warn("A feed could not be refreshed:", error instanceof Error ? error.message : error);
+      logWarning("A feed could not be refreshed", error);
     }
   }
 }

@@ -1,0 +1,593 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
+import { publishLandingAction, removeLandingAction, saveLandingAction, unpublishLandingAction, type LandingState } from "./actions";
+import { EDIT_LIMITS, MEETING_MODE_LABEL, MEETING_MODES, PROVIDER_INFO, SECTIONS, type LandingDoc, type MeetingMode, type SectionId } from "./rules";
+import type { MeetingChoice } from "./store";
+import "./landing-setup.css";
+
+const Eye = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+);
+const Plus = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
+const Cross = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+);
+
+type Props = {
+  slug: string;
+  address: string;
+  siteOrigin: string;
+  id: string;
+  status: "draft" | "published";
+  liveSlug: string;
+  hasChanges: boolean;
+  visits: number;
+  interviewClicks: number;
+  doc: LandingDoc;
+  /** "Chief Executive". */
+  groupType: string;
+  meetingChoices: MeetingChoice[];
+  meetingsOn: boolean;
+};
+
+/** What the review screen sends: the parts a chair may change here. */
+function editValues(doc: LandingDoc) {
+  return { slug: doc.slug, meeting: doc.meeting, sections: doc.sections, copy: doc.copy };
+}
+
+/**
+ * Dashboard, reviewing one landing page. Not drawn beyond the Review link
+ * on LandingSetup.dc.html; built from the same parts.
+ *
+ * Every part the AI wrote is plain text the chair can change. Nothing
+ * here reaches visitors until "Publish page".
+ */
+export function ReviewScreen(props: Props) {
+  const router = useRouter();
+  const [doc, setDoc] = useState<LandingDoc>(props.doc);
+  const [saved, setSaved] = useState<LandingDoc>(props.doc);
+  const [status, setStatus] = useState(props.status);
+  const [liveSlug, setLiveSlug] = useState(props.liveSlug);
+  const [unpublished, setUnpublished] = useState(props.hasChanges);
+  const [state, setState] = useState<LandingState>({ ok: true });
+  const [busy, start] = useTransition();
+  const [working, setWorking] = useState<"save" | "preview" | "publish" | "down" | "remove" | null>(null);
+  const dirty = JSON.stringify(doc) !== JSON.stringify(saved);
+  const errors = state.errors ?? {};
+  const { copy } = doc;
+  const E = EDIT_LIMITS;
+
+  // Nothing typed here is kept until it is saved, so leaving with changes asks first.
+  useEffect(() => {
+    if (!dirty || busy) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty, busy]);
+
+  const setCopy = <K extends keyof LandingDoc["copy"]>(name: K, value: LandingDoc["copy"][K]) =>
+    setDoc((current) => ({ ...current, copy: { ...current.copy, [name]: value } }));
+
+  function run(kind: "save" | "preview" | "publish") {
+    setWorking(kind);
+    start(async () => {
+      const sending = doc;
+      const values = editValues(sending);
+      const result = kind === "publish" ? await publishLandingAction(props.slug, props.id, values) : await saveLandingAction(props.slug, props.id, values);
+      setWorking(null);
+      setState(result);
+      if (!result.ok) return;
+      setSaved(sending);
+      if (kind === "publish" && result.publishedSlug) {
+        setStatus("published");
+        setLiveSlug(result.publishedSlug);
+        setUnpublished(false);
+      } else if (status === "published") {
+        setUnpublished(true);
+      } else {
+        setLiveSlug(sending.slug);
+      }
+      if (kind === "preview") router.push(`/preview/${props.slug}/landing-pages/${props.id}`);
+      else router.refresh();
+    });
+  }
+
+  function preview() {
+    if (!dirty) router.push(`/preview/${props.slug}/landing-pages/${props.id}`);
+    else run("preview");
+  }
+
+  function takeDown() {
+    if (!window.confirm("Take this page down? Visitors will no longer be able to open it. Your draft is kept.")) return;
+    setWorking("down");
+    start(async () => {
+      const result = await unpublishLandingAction(props.slug, props.id);
+      setWorking(null);
+      setState(result);
+      if (result.ok) {
+        setStatus("draft");
+        setUnpublished(false);
+        router.refresh();
+      }
+    });
+  }
+
+  function remove() {
+    if (!window.confirm("Remove this landing page? It cannot be brought back. The people who asked for an interview from it stay on your board.")) return;
+    setWorking("remove");
+    start(async () => {
+      const result = await removeLandingAction(props.slug, props.id);
+      setWorking(null);
+      setState(result);
+      if (result.ok) router.push(`/dashboard/${props.slug}/landing-pages`);
+    });
+  }
+
+  const errorLine = (key: string) =>
+    errors[key] ? (
+      <p className="form-error" id={`r-${key.replace(/\./g, "-")}-error`}>
+        {errors[key]}
+      </p>
+    ) : null;
+  const invalid = (key: string) => ({
+    "aria-invalid": errors[key] ? (true as const) : undefined,
+    "aria-describedby": errors[key] ? `r-${key.replace(/\./g, "-")}-error` : undefined,
+  });
+
+  // A problem with one town is shown under the whole list.
+  const townsError = Object.keys(errors).find((key) => key.startsWith("copy.towns")) ?? "copy.towns";
+  const liveUrl = `${props.siteOrigin}/for/${liveSlug}`;
+  const meetingLabel = doc.meeting.mode === "specific" ? (props.meetingChoices.find((m) => m.id === doc.meeting.meetingId)?.label ?? "") : "";
+
+  return (
+    <div className="lp" data-dirty={dirty ? "true" : "false"} data-status={status}>
+      <header className="page-head">
+        <div>
+          <div className="page-kicker">
+            <Link href={`/dashboard/${props.slug}/landing-pages`}>Landing pages</Link>
+          </div>
+          <h1 className="page-title">Review landing page</h1>
+        </div>
+        <div className="lp-head-actions">
+          <button type="button" className="btn" disabled={busy} onClick={preview}>
+            <Eye /> {working === "preview" ? "Opening the preview" : "Preview page"}
+          </button>
+          <button type="button" className="btn" disabled={busy} onClick={() => run("save")}>
+            {working === "save" ? "Saving" : "Save draft"}
+          </button>
+          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => run("publish")}>
+            {working === "publish" ? "Publishing" : "Publish page"}
+          </button>
+        </div>
+      </header>
+
+      <p className="page-lead lp-state" data-testid="landing-state">
+        {status === "published" ? (
+          <>
+            <span className="pill pill-ok">Published</span>{" "}
+            <a href={liveUrl} target="_blank" rel="noopener">
+              {props.address}/for/{liveSlug}
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+            {unpublished || dirty ? " You have changes visitors cannot see yet. Publish the page to show them." : ""}
+          </>
+        ) : (
+          <>
+            <span className="pill pill-warn">Draft</span> Visitors cannot see this page until you publish it. Check every part the AI wrote first.
+          </>
+        )}
+      </p>
+      <div role={state.message && !state.ok ? "alert" : "status"} className={state.message ? (state.ok ? "notice" : "notice notice-error") : "sr-only"}>
+        {state.message ?? ""}
+      </div>
+
+      <div className="cols">
+        <div className="col col-main">
+          {/* SECTION: the page's address */}
+          <section className="card" aria-labelledby="r-address-h">
+            <h2 className="h2" id="r-address-h">
+              Page address
+            </h2>
+            <p className="help">The address you send to prospects. Use lowercase letters, numbers and hyphens.</p>
+            <div className="lp-form">
+              <div>
+                <label className="lbl" htmlFor="r-slug">
+                  Page name
+                </label>
+                <div className="lp-slug">
+                  <span className="lp-slug-prefix" aria-hidden="true">
+                    {props.address}/for/
+                  </span>
+                  <input id="r-slug" className="field" type="text" maxLength={60} value={doc.slug} onChange={(event) => setDoc({ ...doc, slug: event.target.value })} {...invalid("slug")} />
+                </div>
+                {errorLine("slug")}
+              </div>
+            </div>
+          </section>
+
+          {/* SECTION: headline and introduction */}
+          <section className="card" aria-labelledby="r-hero-h">
+            <h2 className="h2" id="r-hero-h">
+              Headline and introduction
+            </h2>
+            <p className="help">The top of the page. Who the page is for also names its sections, such as &quot;What manufacturing CEOs are working through&quot;.</p>
+            <div className="lp-form">
+              <div className="lp-half">
+                <label className="lbl" htmlFor="r-audience">
+                  Who the page is for
+                </label>
+                <input id="r-audience" className="field" type="text" maxLength={E.audience} value={copy.audience} onChange={(event) => setCopy("audience", event.target.value)} {...invalid("copy.audience")} />
+                {errorLine("copy.audience")}
+              </div>
+              <div className="lp-half">
+                <label className="lbl" htmlFor="r-area-name">
+                  Area name
+                </label>
+                <input id="r-area-name" className="field" type="text" maxLength={E.areaName} value={copy.areaName} onChange={(event) => setCopy("areaName", event.target.value)} {...invalid("copy.areaName")} />
+                {errorLine("copy.areaName")}
+              </div>
+              <div>
+                <label className="lbl" htmlFor="r-headline">
+                  Headline
+                </label>
+                <input id="r-headline" className="field" type="text" maxLength={E.headline} value={copy.headline} onChange={(event) => setCopy("headline", event.target.value)} {...invalid("copy.headline")} />
+                {errorLine("copy.headline")}
+              </div>
+              <div>
+                <label className="lbl" htmlFor="r-intro">
+                  Introduction
+                </label>
+                <textarea id="r-intro" className="field lp-textarea" rows={4} maxLength={E.intro} value={copy.intro} onChange={(event) => setCopy("intro", event.target.value)} {...invalid("copy.intro")} />
+                {errorLine("copy.intro")}
+              </div>
+            </div>
+          </section>
+
+          {/* SECTION: industry challenges */}
+          <section className="card" aria-labelledby="r-ch-h">
+            <h2 className="h2" id="r-ch-h">
+              Industry challenges
+            </h2>
+            <p className="help">The issues this audience is working through. A page with none leaves the section out.</p>
+            <div className="lp-rows">
+              {copy.challenges.map((row, index) => (
+                <div className="lp-row" key={index} data-row="challenge">
+                  <div className="lp-row-fields">
+                    <div>
+                      <label className="lbl" htmlFor={`r-ch-${index}-title`}>
+                        Challenge {index + 1} title
+                      </label>
+                      <input
+                        id={`r-ch-${index}-title`}
+                        className="field"
+                        type="text"
+                        maxLength={E.challengeTitle}
+                        value={row.title}
+                        onChange={(event) => setCopy("challenges", copy.challenges.map((item, at) => (at === index ? { ...item, title: event.target.value } : item)))}
+                        {...invalid(`copy.challenges.${index}.title`)}
+                      />
+                      {errorLine(`copy.challenges.${index}.title`)}
+                    </div>
+                    <div>
+                      <label className="lbl" htmlFor={`r-ch-${index}-text`}>
+                        Challenge {index + 1} text
+                      </label>
+                      <textarea
+                        id={`r-ch-${index}-text`}
+                        className="field lp-textarea"
+                        rows={2}
+                        maxLength={E.challengeText}
+                        value={row.text}
+                        onChange={(event) => setCopy("challenges", copy.challenges.map((item, at) => (at === index ? { ...item, text: event.target.value } : item)))}
+                        {...invalid(`copy.challenges.${index}.text`)}
+                      />
+                      {errorLine(`copy.challenges.${index}.text`)}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="iconbtn"
+                    aria-label={`Remove challenge ${index + 1}`}
+                    onClick={() => setCopy("challenges", copy.challenges.filter((_, at) => at !== index))}
+                  >
+                    <Cross />
+                  </button>
+                </div>
+              ))}
+            </div>
+            {copy.challenges.length < E.challenges ? (
+              <button type="button" className="btn lp-add" onClick={() => setCopy("challenges", [...copy.challenges, { title: "", text: "" }])}>
+                <Plus /> Add a challenge
+              </button>
+            ) : null}
+          </section>
+
+          {/* SECTION: questions and answers */}
+          <section className="card" aria-labelledby="r-faq-h">
+            <h2 className="h2" id="r-faq-h">
+              Questions and answers
+            </h2>
+            <p className="help">Check each answer is true for your group. A page with none leaves the section out.</p>
+            <div className="lp-rows">
+              {copy.faqs.map((row, index) => (
+                <div className="lp-row" key={index} data-row="faq">
+                  <div className="lp-row-fields">
+                    <div>
+                      <label className="lbl" htmlFor={`r-faq-${index}-q`}>
+                        Question {index + 1}
+                      </label>
+                      <input
+                        id={`r-faq-${index}-q`}
+                        className="field"
+                        type="text"
+                        maxLength={E.question}
+                        value={row.question}
+                        onChange={(event) => setCopy("faqs", copy.faqs.map((item, at) => (at === index ? { ...item, question: event.target.value } : item)))}
+                        {...invalid(`copy.faqs.${index}.question`)}
+                      />
+                      {errorLine(`copy.faqs.${index}.question`)}
+                    </div>
+                    <div>
+                      <label className="lbl" htmlFor={`r-faq-${index}-a`}>
+                        Answer {index + 1}
+                      </label>
+                      <textarea
+                        id={`r-faq-${index}-a`}
+                        className="field lp-textarea"
+                        rows={3}
+                        maxLength={E.answer}
+                        value={row.answer}
+                        onChange={(event) => setCopy("faqs", copy.faqs.map((item, at) => (at === index ? { ...item, answer: event.target.value } : item)))}
+                        {...invalid(`copy.faqs.${index}.answer`)}
+                      />
+                      {errorLine(`copy.faqs.${index}.answer`)}
+                    </div>
+                  </div>
+                  <button type="button" className="iconbtn" aria-label={`Remove question ${index + 1}`} onClick={() => setCopy("faqs", copy.faqs.filter((_, at) => at !== index))}>
+                    <Cross />
+                  </button>
+                </div>
+              ))}
+            </div>
+            {copy.faqs.length < E.faqs ? (
+              <button type="button" className="btn lp-add" onClick={() => setCopy("faqs", [...copy.faqs, { question: "", answer: "" }])}>
+                <Plus /> Add a question
+              </button>
+            ) : null}
+          </section>
+
+          {/* SECTION: the local area */}
+          <section className="card" aria-labelledby="r-area-h">
+            <h2 className="h2" id="r-area-h">
+              Local area
+            </h2>
+            <p className="help">The towns show under the headline and in the local area section. Check each one is really in your area.</p>
+            <div className="lp-form">
+              <div>
+                <label className="lbl" htmlFor="r-area-intro">
+                  About the area
+                </label>
+                <textarea id="r-area-intro" className="field lp-textarea" rows={2} maxLength={E.areaIntro} value={copy.areaIntro} onChange={(event) => setCopy("areaIntro", event.target.value)} {...invalid("copy.areaIntro")} />
+                {errorLine("copy.areaIntro")}
+              </div>
+              <div>
+                <label className="lbl" htmlFor="r-towns">
+                  Towns, one on each line
+                </label>
+                <textarea
+                  id="r-towns"
+                  className="field lp-textarea"
+                  rows={8}
+                  value={copy.towns.join("\n")}
+                  onChange={(event) => setCopy("towns", event.target.value.split("\n").slice(0, E.towns))}
+                  {...invalid(townsError)}
+                />
+                {errorLine(townsError)}
+              </div>
+            </div>
+          </section>
+
+          {/* SECTION: search and share text */}
+          <section className="card" aria-labelledby="r-seo-h">
+            <h2 className="h2" id="r-seo-h">
+              Search and share text
+            </h2>
+            <p className="help">What search results and shared links show for this page.</p>
+            <div className="lp-form">
+              <div>
+                <label className="lbl" htmlFor="r-seo-title">
+                  Page title
+                </label>
+                <input id="r-seo-title" className="field" type="text" maxLength={E.seoTitle} value={copy.seoTitle} onChange={(event) => setCopy("seoTitle", event.target.value)} {...invalid("copy.seoTitle")} />
+                {errorLine("copy.seoTitle")}
+              </div>
+              <div>
+                <label className="lbl" htmlFor="r-seo-desc">
+                  Description
+                </label>
+                <textarea
+                  id="r-seo-desc"
+                  className="field lp-textarea"
+                  rows={3}
+                  maxLength={E.seoDescription}
+                  value={copy.seoDescription}
+                  onChange={(event) => setCopy("seoDescription", event.target.value)}
+                  {...invalid("copy.seoDescription")}
+                />
+                {errorLine("copy.seoDescription")}
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div className="col col-side">
+          {/* SECTION: who the page is for (as set when it was generated) */}
+          <section className="card" aria-labelledby="r-who-h">
+            <h2 className="h2" id="r-who-h">
+              About this page
+            </h2>
+            <p className="help">As you set it when the page was drafted. To change these, generate a new page.</p>
+            <dl className="lp-facts">
+              <dt>Industry</dt>
+              <dd>{doc.industry}</dd>
+              <dt>Group type</dt>
+              <dd>{props.groupType}</dd>
+              <dt>Local area</dt>
+              <dd>{doc.area}</dd>
+              <dt>Company revenue</dt>
+              <dd>{doc.revenue}</dd>
+              <dt>Employees</dt>
+              <dd>{doc.employees}</dd>
+              {doc.angle ? (
+                <>
+                  <dt>Angle</dt>
+                  <dd>{doc.angle}</dd>
+                </>
+              ) : null}
+              <dt>Drafted by</dt>
+              <dd>{PROVIDER_INFO[doc.provider].option}</dd>
+            </dl>
+          </section>
+
+          {/* SECTION: the meeting the page promotes */}
+          <section className="card" aria-labelledby="r-meet-h">
+            <h2 className="h2" id="r-meet-h">
+              Next meeting card
+            </h2>
+            <p className="help">Shown in the card at the top of the page. A meeting that has taken place drops off by itself.</p>
+            <div className="lp-form">
+              <div>
+                <label className="lbl" htmlFor="r-meet">
+                  Meeting to promote
+                </label>
+                <select
+                  id="r-meet"
+                  className="field"
+                  value={doc.meeting.mode}
+                  onChange={(event) => setDoc({ ...doc, meeting: { ...doc.meeting, mode: event.target.value as MeetingMode } })}
+                >
+                  {MEETING_MODES.map((mode) => (
+                    <option key={mode} value={mode}>
+                      {MEETING_MODE_LABEL[mode]}
+                    </option>
+                  ))}
+                </select>
+                {!props.meetingsOn && doc.meeting.mode !== "none" ? (
+                  <p className="help">Group meeting pages are switched off for your site, so the page promotes the CEO interview only.</p>
+                ) : null}
+              </div>
+              {doc.meeting.mode === "specific" ? (
+                <div>
+                  <label className="lbl" htmlFor="r-meeting">
+                    Which meeting
+                  </label>
+                  <select
+                    id="r-meeting"
+                    className="field"
+                    value={meetingLabel ? doc.meeting.meetingId : ""}
+                    onChange={(event) => setDoc({ ...doc, meeting: { mode: "specific", meetingId: event.target.value } })}
+                    {...invalid("meeting.meetingId")}
+                  >
+                    <option value="">Choose a meeting</option>
+                    {props.meetingChoices.map((meeting) => (
+                      <option key={meeting.id} value={meeting.id}>
+                        {meeting.label}
+                      </option>
+                    ))}
+                  </select>
+                  {errorLine("meeting.meetingId")}
+                </div>
+              ) : null}
+            </div>
+          </section>
+
+          {/* SECTION: which sections show */}
+          <section className="card" aria-labelledby="r-sec-h">
+            <h2 className="h2" id="r-sec-h">
+              Sections
+            </h2>
+            <p className="help">The top of the page, the program, the local area and the closing always show.</p>
+            <div className="lp-sections">
+              {SECTIONS.map((section) => {
+                const on = doc.sections[section.id];
+                return (
+                  <div className="lp-section" key={section.id}>
+                    <div className="lp-section-text">
+                      <div className="lp-section-name">{section.name}</div>
+                      <div className="lp-section-desc">{section.desc}</div>
+                    </div>
+                    <span className="lp-section-status">{on ? "Showing" : "Hidden"}</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      className="sw"
+                      aria-checked={on}
+                      aria-label={`Show ${section.name}`}
+                      onClick={() => setDoc({ ...doc, sections: { ...doc.sections, [section.id as SectionId]: !on } })}
+                    >
+                      <span className="sw-track">
+                        <span className="sw-knob" />
+                      </span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* SECTION: visits and interview clicks */}
+          <section className="card" aria-labelledby="r-count-h">
+            <h2 className="h2" id="r-count-h">
+              Visits and interview clicks
+            </h2>
+            <p className="help">Counted while the page is published. Interview clicks are CEO interview requests sent from this page.</p>
+            <div className="lp-counts">
+              <div>
+                <div className="lp-count-value" data-count="visits">
+                  {props.visits}
+                </div>
+                <div className="lp-count-label">Visits</div>
+              </div>
+              <div>
+                <div className="lp-count-value" data-count="clicks">
+                  {props.interviewClicks}
+                </div>
+                <div className="lp-count-label">Interview clicks</div>
+              </div>
+            </div>
+          </section>
+
+          {/* SECTION: take down or remove */}
+          <section className="card" aria-labelledby="r-end-h">
+            <h2 className="h2" id="r-end-h">
+              Take down or remove
+            </h2>
+            <p className="help">Taking a page down keeps its draft. Removing it deletes the page.</p>
+            <div className="lp-danger">
+              {status === "published" ? (
+                <button type="button" className="btn" disabled={busy} onClick={takeDown}>
+                  {working === "down" ? "Taking down" : "Take down"}
+                </button>
+              ) : null}
+              <button type="button" className="btn" disabled={busy} onClick={remove}>
+                {working === "remove" ? "Removing" : "Remove page"}
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -4,8 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { emailAddress, fieldErrors, uuid } from "@/features/leads/rules";
 import { assertEventAccess, type EventAccess } from "@/server/auth/event-access";
-import { assertSiteAccess, NotAllowedError, type SiteContext } from "@/server/auth/guards";
-import { getViewer } from "@/server/auth/viewer";
+import { assertSignedIn, assertSiteAccess, NotAllowedError, type SiteContext } from "@/server/auth/guards";
 import { acceptCoHost, CoHostError, declineCoHost } from "@/server/event-hosts";
 import { UploadError } from "@/server/files";
 import { coHostInvitationLink } from "@/server/invitations";
@@ -24,6 +23,7 @@ import {
   unpublishEvent,
   uploadEventPicture,
 } from "./store";
+import { logError } from "@/server/log";
 
 /**
  * Events actions. Each one proves again, on the server, who the caller
@@ -47,7 +47,7 @@ const SOMETHING_WRONG = "Something went wrong. Nothing was changed. Try again.";
 function refused(error: unknown): EventState {
   if (error instanceof EventError) return { ok: false, message: error.message, errors: error.errors };
   if (error instanceof NotAllowedError || error instanceof UploadError || error instanceof CoHostError) return { ok: false, message: error.message };
-  console.error(error);
+  logError("An Events action failed", error);
   return { ok: false, message: SOMETHING_WRONG };
 }
 
@@ -210,8 +210,7 @@ export async function leaveEventAction(slug: string, eventId: string): Promise<E
 
 export async function acceptCoHostAction(hostId: string): Promise<EventState & { href?: string }> {
   try {
-    const viewer = await getViewer();
-    if (!viewer) throw new NotAllowedError("Sign in to continue.");
+    const viewer = await assertSignedIn();
     const accepted = await acceptCoHost(viewer, uuid.parse(hostId));
     revalidatePath("/co-host", "layout");
     return { ok: true, message: "Accepted. The event is open to you now.", href: `/co-host/${accepted.siteSlug}/${accepted.eventId}` };
@@ -222,8 +221,7 @@ export async function acceptCoHostAction(hostId: string): Promise<EventState & {
 
 export async function declineCoHostAction(hostId: string): Promise<EventState> {
   try {
-    const viewer = await getViewer();
-    if (!viewer) throw new NotAllowedError("Sign in to continue.");
+    const viewer = await assertSignedIn();
     await declineCoHost(viewer, uuid.parse(hostId));
     revalidatePath("/co-host", "layout");
     return { ok: true, message: "Declined. The host has not been told; you can ask them to invite you again." };

@@ -9,6 +9,7 @@ import { getSiteFeatures } from "@/server/features";
 import { findSiteByHost } from "@/server/tenancy/sites";
 import { speakerRequestSchema } from "./rules";
 import { loadPublicSpeaker } from "./store";
+import { logError } from "@/server/log";
 
 /**
  * A request from a speaker page: a guest seat while the meeting is coming
@@ -104,7 +105,7 @@ export async function submitSpeakerRequest(
     }
     return { state: { status: "sent", sentAt: Date.now() }, handOff };
   } catch (error) {
-    console.error(error);
+    logError("A speaker page form failed", error);
     return refused(SOMETHING_WRONG);
   }
 }

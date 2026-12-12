@@ -19,10 +19,10 @@ The build brief holds the rules the screens cannot show.
 | 6 | Group meeting pages, Guests & leads and the CEO interview form | Done |
 | 7 | Speaker pages, the Speakers page, and the speaker's own page | Done |
 | 8 | Events: event pages with sign-up, seats and a waitlist, partners, and co-hosts from other groups | Done |
-| 9 to 12 | Trusted Advisors through launch | To come |
-
-Screens that are not built yet show a short "being built" notice. Their
-access rules are already enforced.
+| 9 | Trusted Advisors: the page, each advisor's profile, introductions, and the advisor's own sign-in and screen | Done |
+| 10 | AI landing pages: a page for one industry in the chair's area, drafted with the chair's own AI key | Done. Tested with stand-ins only: the first real draft needs a chair's own Anthropic or OpenAI key |
+| 11 | Add-ons and Chair outreach: the add-ons on every chair's dashboard, and the super admin's outreach to other chairs | Done. Tested with stand-ins only |
+| 12 | Launch: every page on a phone and at WCAG AA, the security pass, ready to publish | Done. Follow "Before you publish" below |
 
 ## How it is put together
 
@@ -97,6 +97,50 @@ runs the browser tests against a real copy of the app with its own database,
 phone layout, and a measurement of each built screen against its design file.
 SendGrid, Cloudflare, RSS feeds and video look-ups are replaced by stand-ins
 (`SERVICES_MODE=fake`), so no test calls a real service.
+
+`tests/e2e/every-page.spec.ts` walks every page the app has, in its main
+states, at 390 and at 1440 pixels wide: an accessibility scan (WCAG 2.2 A
+and AA), no sideways scroll on a phone, every target at least 24 by 24
+pixels, a visible focus on everything the keyboard reaches, one main
+heading and a page title. A new page under `src/app` fails it until it is
+added to the list there. It walks three sites of its own, zulu, yankee and
+xray (`tests/e2e/every-page-world.ts`). `keyboard.spec.ts` works every kind of
+dialog, the Move to control and the switches from the keyboard, and checks
+that motion stops for people who ask for less; `security.spec.ts` reads
+the headers on a public page, a dashboard page and a file.
+
+No spec file depends on another having run first: each builds what it
+shows, and a file whose tests build on each other runs them in order.
+
+The type is Open Sans (and Roboto for video titles), kept in `src/ui/fonts`:
+the files Google Fonts serves to Chrome on Windows and Linux. The design
+server hands the drawings the same files, so a screen and its drawing are
+measured with the same letters on any machine.
+
+## Security
+
+- **Every way in starts with its check.** `tests/unit/guards-scan.test.ts`
+  reads every server action and every page behind sign-in, and fails when
+  the first thing one waits on is not its guard. Public forms only read the
+  request and hand over to their `requests.ts`.
+- **The browser's rules.** The proxy (`src/proxy.ts`) gives each page a
+  Content-Security-Policy with a nonce made for that request
+  (`src/server/security-headers.ts`): scripts only with the nonce, frames
+  only from YouTube and Vimeo (and the sign-in service on the app's own
+  address), no plugins, no framing by other sites. Every response also
+  carries `nosniff`, `X-Frame-Options`, a `Permissions-Policy`, and in
+  production `Strict-Transport-Security`.
+- **Uploads.** What a file is comes from its bytes, never its name: only
+  PDF, JPEG, PNG, WebP and Office files are kept, so SVG and HTML never
+  are. Files are sent with their own type, `nosniff`, and as a download
+  unless they are a picture or a PDF (`fileResponse` in `src/server/files.ts`).
+  A private file is only reached through a route that checks who is asking.
+- **Limits per address.** The visitor's address is worked out by the proxy,
+  so a typed `X-Forwarded-For` cannot dodge the limits on public forms,
+  codes and links.
+- **The log.** Every line goes through `src/server/log.ts`, which leaves out
+  emails, phone numbers, keys, codes and the values of a failed query. A
+  lint rule refuses `console` anywhere else. Error pages show plain words.
 
 ## The front page
 
@@ -232,6 +276,154 @@ name, its published speaker pages) come from database functions that
 return only those. Only the host site's chair or co-chair can invite or
 remove a co-host; a co-host can leave.
 
+## Trusted Advisors
+
+Only a chair whose Trusted Advisor group the super admin has verified has
+this page (`src/features/advisors/`). Until then Dashboard, Trusted
+Advisors shows "Ask to be verified": it records the group's name in
+`ta_verifications` and emails the `SUPER_ADMIN_EMAILS` addresses. Once
+verified, the super admin switches the page on from All chair sites.
+
+The page is `/trusted-advisors` on the site's address, and each advisor's
+profile `/trusted-advisors/<page name>`. Like the front page, the page's
+settings (Page content, Who can see the page, Introduction requests,
+Brands on the page, the disclaimer) save into a draft as they are used;
+Preview page shows it at `/preview/<site>/trusted-advisors`, and Publish
+makes it what visitors see. The advisors themselves are live: the chair's
+two controls in Your advisors (contact details Shown or Private, Who can
+see) and the two rules in What an advisor can do act at once.
+
+An advisor is invited by email (`createInvitation`, role `advisor`), and
+their profile exists from that moment, so the chair can edit it before
+they sign in. They sign in at `/advisor/sign-in` on the app's own address
+and work at `/advisor/<site>`, never in the chair's dashboard: an
+advisor's membership is not one of the site's team (`makeSiteContext`
+leaves it out), and their way into the database (`advisorDb`, role
+`app_advisor`) shows only their own row and the files they uploaded. The
+few facts their screen needs come from two database functions. With
+"Review changes before they go live" on, what they save waits in
+`advisors.pending` until the chair approves or discards it; with it off,
+it is live at once. The chair can edit any advisor's page in full, live
+at once. Removing an advisor deletes their profile and ends their sign-in.
+
+Contact details show by default. Private details are never sent to a
+visitor: `publicContact` replaces them, on the server, with fixed
+placeholder text. A members-only page or advisor needs the private link
+(`?key=`); without it the list shows its notice and the profile is "not
+found". Articles and files are reached only through
+`/trusted-advisors/<page name>/resources/<id>`, which checks the same
+rules each time.
+
+"Request an introduction" puts the person on the board (`createLead`,
+kind Introduction). Where it goes is the chair's choice: the advisor gets
+their own email in the chair's name (`sendSiteEmail`), and the chair's
+team is told with `notifyNewLead`. A request with no advisor chosen goes
+to the chair whatever the setting.
+
+## AI landing pages
+
+A chair makes a page for one industry in their area on Dashboard, Landing
+pages (`src/features/landing-pages/`), and sends it to prospects. The
+page lives at `/for/<page name>` on the site's address.
+
+Pages are drafted with the chair's own AI account: Claude (Anthropic) or
+ChatGPT (OpenAI). Each key is tested against its service before it is
+saved, stored encrypted for that site only (`landing_ai_keys`), and never
+shown again, not even its last four characters: the screen says
+Connected or Not connected. Only a chair, a co-chair or the super admin
+can connect or remove a key; an assistant given the screen can generate
+drafts with it but cannot see or change it. Every connect and remove is
+in the audit log. Until a key is connected, the generate form is greyed
+out. The services sit behind one interface with stand-ins
+(`src/server/services/ai-writers.ts`); with `SERVICES_MODE=fake`, and in
+every test, no AI service is called.
+
+The AI writes only the parts in `LandingCopy` (`rules.ts`): the
+headline and introduction, who the page is for and the area's name, the
+industry challenges, the questions and answers, the towns, the sentence
+about the area, and the page title and description. It is asked for a
+fixed JSON shape, and what comes back is checked by `checkAiCopy`:
+markup taken out, plain text only, no links, every length and count
+held. A draft that fails is asked for once more, then refused; nothing
+is saved. Everything else on the page comes from the site: the program
+facts, Explore link and PDF, the chairs (printed with `ChairNameLink`),
+the front page's member videos, the meeting card and the buttons.
+
+"Generate draft" saves a draft. Like a meeting page, a page is kept
+twice: the review screen's Save draft and Preview page
+(`/preview/<site>/landing-pages/<id>`) change only the draft, and
+Publish page makes it what visitors see. A draft is "not found".
+
+The meeting card shows, as the chair chose, the next published meeting
+of the page's group type, one meeting chosen by name, or none (then the
+card says "Start with a CEO interview"). A meeting that has taken place
+drops off when the page is read. Every "Book a CEO Interview" button
+leads to `/interview?from=landing-<page name>`: the lead's source reads
+"Landing page · <industry>", and the request counts as one of the page's
+interview clicks. A visit is counted each time a person reads the
+published page; nothing is stored about the visitor, there are no
+cookies, and programs that read pages (by their user agent) are left out.
+
+## Add-ons
+
+Dashboard, Add-ons lists the products the super admin promotes to chairs
+(`src/features/add-ons/`): a picture, a logo, a name, a description, a
+link to the add-on's own site, and Ask about this. An add-on is sold
+outside the platform; nothing here has a price. The list is the
+platform's own data (`add_ons`), not a site's: the super admin edits it
+on Chair outreach, and a chair's page reads it through the narrow
+functions in `src/server/add-ons.ts`. The four the platform starts with
+are seeded once (`catalogue.data.ts`) and never overwritten.
+
+Each add-on has its own switch, "Promote to chairs", and its own
+audience: every chair site, or only sites one of whose chairs is at the
+Gave feedback stage of Chair outreach, worked out when the page is read.
+Ask about this emails the `SUPER_ADMIN_EMAILS` addresses from the
+no-reply address, with replies going to whoever asked, says when an
+assistant asked, and is in the audit log. One ask per add-on, per site,
+per day.
+
+## Chair outreach
+
+The super admin's screen for telling other Vistage chairs about the
+platform, at `/admin/outreach` (`src/features/admin/outreach/`). Nobody
+else has the link or can open the address.
+
+Chairs are added one at a time or imported from a CSV file (name, email,
+city, state; up to 2,000 rows and 1 MB). Each stands at Invited, Joined
+(once someone with their email holds a chair or co-chair membership, or
+they made a site through their join link) or Gave feedback (once they
+answer the questions), worked out when the list is read. The More button
+sets a stage by hand, which holds until the chair moves on past it
+themselves; it also unsubscribes a chair or takes them off the list.
+
+Send a message offers an invitation, a feedback request and an add-on
+introduction, each starting from the drawn wording. One message goes to
+each chair, from the chair-invite address in the super admin's name, at
+most 500 at a time, and each is logged against the chair. `[First name]`,
+`[Join link]` and `[Feedback form link]` are filled in for each chair.
+Every message ends with an unsubscribe link and carries `List-Unsubscribe`
+and `List-Unsubscribe-Post` headers, so a mail program can offer its own
+button. An unsubscribed chair stays on the list and the server never sends
+them outreach again.
+
+The links live on the app's own address, never a chair's domain:
+
+- `/outreach/join/<token>`: the chair names themselves and their site and
+  chooses its address. The site is made exactly as "Add a chair site"
+  makes one (`src/server/chair-sites.ts`), and they go on to set their
+  password. One link makes one site.
+- `/outreach/feedback/<token>`: the current questions, one answer each.
+  The latest answers are kept, with when they were sent.
+- `/outreach/unsubscribe/<token>`: one Unsubscribe button, and
+  `/outreach/unsubscribe/<token>/one-click` for a mail program's own
+  button. Opening a link changes nothing, so mail scanners unsubscribe
+  nobody.
+
+Each token is random, kept only as a hash, and stops working after 60
+days. The join and feedback forms carry the hidden robot field and the
+same limit as every public form.
+
 ## Guests & leads
 
 Everyone who asks for something lands on one board per site
@@ -251,8 +443,9 @@ control on each card for the keyboard and screen readers.
 
 ## Public forms
 
-The guest request form, the CEO interview form and the form on a speaker
-page are open to anyone, so each is checked on the server, carries a
+The guest request form, the CEO interview form, the form on a speaker
+page, the event sign-up and "Request an introduction" on the Trusted
+Advisors page are open to anyone, so each is checked on the server, carries a
 hidden field that only a robot fills in, and is limited to five good
 requests per address in ten minutes (`src/features/leads/protect.ts`).
 There is no captcha. All work with scripts switched off.
@@ -263,8 +456,70 @@ lead, emails the team, and hands the visitor to the chair's booking link,
 with their name and email filled in when that link is a Calendly one.
 With Guests & leads switched off for a site there is no form: the button
 goes straight to the booking link, or shows the number to call. The link
-says where it was (`/interview?from=speaker-<page name>`), and
-`interviewSource` looks the speaker's name up on the server.
+says where it was (`/interview?from=speaker-<page name>`,
+`/interview?from=landing-<page name>`), and `interviewSource` looks the
+speaker's name, or the landing page's industry, up on the server.
+
+## Before you publish
+
+Work through this list once, before the first publish, in this order.
+
+1. **Secrets.** In Replit, Secrets (or your host's environment settings), add:
+
+   | Secret | Needed | What it is |
+   | --- | --- | --- |
+   | `DATABASE_URL` | Yes | Set for you when the app has a Replit database |
+   | `PLATFORM_ROOT_DOMAIN` | Yes | The main domain, such as `ceo-advisory-group.com` |
+   | `APP_HOSTS` | Yes | The address for sign-in and dashboards, such as `app.ceo-advisory-group.com` |
+   | `SUPER_ADMIN_EMAILS` | Yes | Your own email address. It is invited to the first site and becomes the super admin |
+   | `SECRETS_ENCRYPTION_KEY` | Yes | Encrypts the keys chairs connect. Make one with `openssl rand -base64 32` and keep a copy somewhere safe: if it is lost, every stored key must be connected again |
+   | `EDGE_SHARED_SECRET` | Yes | Shared with the Cloudflare Worker. Make one with `openssl rand -hex 32` |
+   | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Yes | Clerk's production keys (step 2) |
+   | `NEXT_PUBLIC_CLERK_SIGN_IN_URL` | Yes | `/sign-in` |
+   | `SENDGRID_API_KEY` | Yes | The platform's SendGrid key (step 3). Without it, no email is sent |
+   | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_CNAME_TARGET` | For chairs' own domains | Step 4 |
+   | `STORAGE_BUCKET`, `STORAGE_REGION`, `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` | Yes | Step 5 |
+   | `HOSTING_ADDRESS_SITE` | Only until Cloudflare is set up | See below |
+   | `FIRST_SITE_NAME`, `FIRST_SITE_SLUG` | No | The first site, made on the first publish |
+   | `AI_ANTHROPIC_MODEL`, `AI_OPENAI_MODEL` | No | Which models draft landing pages |
+
+   Never set `AUTH_PROVIDER=test` or `SERVICES_MODE=fake`: they are for the
+   automated tests, and a published app refuses to start with either.
+
+2. **Clerk.** In the Clerk dashboard, application "CEO Advisory Group
+   Platform", create the production instance and add its DNS records for
+   your domain. Copy the production keys (they start `pk_live_` and
+   `sk_live_`) into Secrets. Sign-in is email and password, by invitation
+   only. The test sign-in used on a developer's machine does not exist in
+   production.
+3. **SendGrid.** In SendGrid, Settings, Sender Authentication, authenticate
+   your main domain and add the records it lists in Cloudflare, so mail from
+   `noreply@`, `invite@` and `chair-invite@` your domain is delivered. In
+   Settings, Tracking, leave **Subscription Tracking off**: Chair outreach
+   puts its own unsubscribe link and header in every message, and a second
+   link from SendGrid would confuse chairs.
+4. **Cloudflare for SaaS and the Worker.** Follow
+   [`worker/README.md`](worker/README.md): the Worker in front of the app,
+   the fallback origin, and the API token for chairs' own domains.
+5. **A storage bucket.** Make a private bucket in Cloudflare R2 (or AWS
+   S3) and an access key for it, and add the `STORAGE_` Secrets. Without a
+   bucket, uploads go to the app's own disk, and **every publish erases
+   them**: photos, logos, PDFs and speakers' files would all be lost.
+6. **Backups.** Replit's database keeps its own history; check in the
+   Database tool that it is on, and how far back it goes. For more, run
+   `pg_dump "$DATABASE_URL" > backup.sql` on a schedule and keep the file
+   outside Replit. Keep `SECRETS_ENCRYPTION_KEY` with the backups: without
+   it, the keys in a restored database cannot be read. Turn on versioning
+   for the bucket.
+7. **Time for AI drafts.** Drafting a landing page can take up to two
+   minutes, in one request. Replit's documentation names no time limit for
+   a request: after the first publish, generate one draft and see it
+   arrive. (On Vercel a request may run five minutes by default, which is
+   enough; but Vercel takes uploads of 4.5 MB at most, against the 25 MB a
+   speaker's file may be, so publishing there would first need uploads to
+   go straight to the bucket.)
+8. **Publish**, then open `/api/health` (it answers `{"ok":true}`) and sign
+   in with the `SUPER_ADMIN_EMAILS` address.
 
 ## Publish on Replit
 
@@ -314,3 +569,4 @@ to. Open it on any hostname that points at the app.
 | Domains and DNS | Cloudflare, with a Worker in front of the app |
 | Database | PostgreSQL (Replit's built-in database) |
 | Files | Any S3-compatible store: AWS S3 or Cloudflare R2 |
+| AI landing pages | The chair's own Anthropic or OpenAI key, per site |

@@ -1,6 +1,7 @@
 import "server-only";
 import { env } from "@/server/env";
 import { fakeHasDns, fakeId, fakeWorld } from "./fake-world";
+import { logError } from "@/server/log";
 
 /**
  * Chairs' own domains on the platform, through Cloudflare for SaaS.
@@ -115,7 +116,7 @@ export class CloudflareDomainProvider implements DomainProvider {
   private fail(data: CfEnvelope<unknown>): never {
     // Cloudflare's own words go to the server log; the chair gets plain ones.
     const reason = data.errors?.map((e) => `${e.code} ${e.message}`).join("; ") || "no reason given";
-    console.error(`Cloudflare custom hostname call failed: ${reason}`);
+    logError("Cloudflare custom hostname call failed", reason);
     throw new DomainProviderError("Cloudflare could not set up that address. Try again in a moment.");
   }
 

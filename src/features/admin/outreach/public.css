@@ -1,0 +1,65 @@
+/* The pages behind the links in an outreach message, inside the sign-in frame. */
+.op-trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.op-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.op-pair > div {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+.op-address {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.auth-fields .op-address input {
+  flex: 1 1 140px;
+  width: auto;
+}
+.op-address span {
+  font-size: 15px;
+  font-weight: 700;
+  color: #12283a;
+  overflow-wrap: anywhere;
+}
+.op-help {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #5a6a77;
+}
+.op-error {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #a3261b;
+}
+.auth-fields input[aria-invalid="true"] {
+  border-color: #a3261b;
+}
+.op-answer {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 92px;
+  padding: 10px 12px;
+  border: 1px solid #c5d2db;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #12283a;
+  resize: vertical;
+}
+.op-card-wide {
+  max-width: 560px;
+}

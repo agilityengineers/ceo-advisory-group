@@ -4,10 +4,12 @@ import { notifyNewLead } from "@/features/leads/notify";
 import { allowPublicForm, honeypotTripped, TOO_MANY } from "@/features/leads/protect";
 import { fieldErrors } from "@/features/leads/rules";
 import { createLead } from "@/features/leads/store";
+import { landingInterviewSource } from "@/features/landing-pages/store";
 import { speakerNameForSource } from "@/features/speakers/store";
 import { getSiteFeatures } from "@/server/features";
 import { findSiteByHost } from "@/server/tenancy/sites";
 import { bookingHandOff, interviewSchema, interviewSource } from "./rules";
+import { logError } from "@/server/log";
 
 /**
  * A request from the CEO interview form. Anyone can send one, so it
@@ -66,8 +68,13 @@ export async function submitInterviewRequest(
     if (!(await allowPublicForm({ siteId: site.id, form: "interview", address }))) return refused(TOO_MANY);
 
     const came = interviewSource(typed("from"));
-    // A speaker's name comes from their published page, never from the address.
-    const detail = came.speakerSlug && features.isOn("speakers") ? await speakerNameForSource(site.id, came.speakerSlug) : came.detail;
+    // A speaker's name, or a landing page's industry, comes from the published page, never from the address.
+    const detail =
+      came.speakerSlug && features.isOn("speakers")
+        ? await speakerNameForSource(site.id, came.speakerSlug)
+        : came.landingSlug && features.isOn("ai_landing_pages")
+          ? ((await landingInterviewSource(site.id, came.landingSlug)) ?? undefined)
+          : came.detail;
     const lead = await createLead({
       siteId: site.id,
       kind: "lead",
@@ -104,7 +111,7 @@ export async function submitInterviewRequest(
     const booking = bookingLink(view);
     if (booking) handOff = bookingHandOff(booking, request);
   } catch (error) {
-    console.error(error);
+    logError("A CEO interview request failed", error);
     return refused(SOMETHING_WRONG);
   }
   return { state: { status: "sent" }, handOff };
