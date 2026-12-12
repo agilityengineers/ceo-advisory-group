@@ -110,15 +110,17 @@ for (const width of [412, 390]) {
 
       // There is nothing to drag with on a phone, so each section has Up and Down buttons.
       const order = () => page.locator(".fp-sections li[data-section]").evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.section));
+      // Whichever section is first: the tests of the front page leave delta's draft in their own order.
       const before = await order();
-      const down = page.getByRole("button", { name: "Move Vistage bar down" });
+      const rowOf = (id: string | undefined) => page.locator(`.fp-sections li[data-section="${id}"]`);
+      const down = rowOf(before[0]).getByRole("button", { name: / down$/ });
       await expect(down).toBeVisible();
-      await expect(page.getByRole("button", { name: "Move Vistage bar up" })).toBeDisabled();
+      await expect(rowOf(before[0]).getByRole("button", { name: / up$/ })).toBeDisabled();
       expect((await down.boundingBox())!.width).toBeGreaterThanOrEqual(44);
       expect((await down.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await down.click();
       await expect.poll(order).toEqual([before[1], before[0], ...before.slice(2)]);
-      await page.getByRole("button", { name: "Move Vistage bar up" }).click();
+      await rowOf(before[0]).getByRole("button", { name: / up$/ }).click();
       await expect.poll(order).toEqual(before);
       await expect(page.locator(".fp-state")).toHaveAttribute("data-saving", "false");
 

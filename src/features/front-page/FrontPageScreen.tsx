@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useId, useRef, useState, type DragEvent } from "react";
+import { useCallback, useId, useLayoutEffect, useRef, useState, type DragEvent } from "react";
 import { Switch, type SwitchResult } from "@/ui/Switch";
 import {
   addFeedAction,
@@ -371,6 +371,17 @@ function SectionsCard(props: {
   const [spoken, setSpoken] = useState("");
   const list = useRef<HTMLUListElement>(null);
   const helpId = useId();
+  /** The row whose handle gets the keyboard back once it has moved. */
+  const refocus = useRef<SectionId | null>(null);
+
+  // Runs straight after the list is redrawn, in the same step as the move, so
+  // the keyboard is back on the handle before anything else can be pressed.
+  useLayoutEffect(() => {
+    const id = refocus.current;
+    if (!id) return;
+    refocus.current = null;
+    list.current?.querySelector<HTMLElement>(`[data-grip="${id}"]`)?.focus();
+  });
 
   const ids = sections.map((section) => section.id);
 
@@ -384,8 +395,8 @@ function SectionsCard(props: {
     props.onOrder(next);
     // Position counts the fixed first row, as a person reading the list would.
     setSpoken(`${SECTION_INFO[id].name} moved to position ${target + 2} of ${ids.length + 1}.`);
-    // Keep the keyboard on the row that moved.
-    requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-grip="${id}"]`)?.focus());
+    // Keep the keyboard on the row that moved (see the layout effect above).
+    refocus.current = id;
   }
 
   function onDrop(event: DragEvent, target: SectionId) {

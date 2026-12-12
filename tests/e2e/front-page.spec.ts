@@ -422,6 +422,12 @@ test("a chair whose profile came with the site lands on Front page, with every c
 });
 
 test("a section is switched off and others reordered; the preview shows the draft, visitors see no change until it is published", async ({ page, browser }) => {
+  // Frames come late here, as on a busy machine: a move must give the keyboard
+  // back to its handle at once, not a frame later, when it would pull the
+  // keyboard off whatever the chair went on to.
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = (callback) => window.setTimeout(() => callback(performance.now()), 400) as unknown as number;
+  });
   await signIn(page, "dana@e2e.test");
   await open(page, SETTINGS);
   const guest = await visitor(browser);
