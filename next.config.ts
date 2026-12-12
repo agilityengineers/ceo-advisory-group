@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { staticSecurityHeaders } from "./src/server/security-headers";
 
 /**
  * Hosts allowed to post forms to the app. Requests reach the app through
@@ -26,16 +27,16 @@ const nextConfig: NextConfig = {
       allowedOrigins: allowedOrigins(),
       bodySizeLimit: "26mb",
     },
+    // The proxy reads every request first and would otherwise keep only
+    // the first 10 MB of an upload, cutting off a 25 MB resource.
+    proxyClientMaxBodySize: "26mb",
   },
   async headers() {
     return [
       {
         source: "/:path*",
-        headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "X-Frame-Options", value: "SAMEORIGIN" },
-        ],
+        // The Content-Security-Policy is set per request by the proxy (src/proxy.ts).
+        headers: staticSecurityHeaders(process.env.NODE_ENV === "production"),
       },
     ];
   },

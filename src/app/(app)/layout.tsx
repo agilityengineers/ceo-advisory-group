@@ -1,15 +1,7 @@
 import type { Metadata } from "next";
-import { Open_Sans } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
+import { openSans } from "@/ui/fonts";
 import "@/ui/base.css";
-
-const openSans = Open_Sans({
-  subsets: ["latin"],
-  weight: ["400", "600", "700", "800"],
-  style: ["normal", "italic"],
-  variable: "--font-open-sans",
-  display: "swap",
-});
 
 // Every page here depends on who is signed in, so none is built ahead of time.
 export const dynamic = "force-dynamic";
@@ -29,7 +21,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <a href="#main" className="sr-only">
           Skip to main content
         </a>
-        {useClerk ? <ClerkProvider>{children}</ClerkProvider> : children}
+        {/* dynamic: the sign-in service's scripts carry this request's nonce (see src/proxy.ts). */}
+        {useClerk ? <ClerkProvider dynamic>{children}</ClerkProvider> : children}
       </body>
     </html>
   );

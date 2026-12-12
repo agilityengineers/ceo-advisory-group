@@ -8,6 +8,7 @@ import { findSiteByHost } from "@/server/tenancy/sites";
 import { emailAttendee, notifyCoHosts } from "./notify";
 import { datesLine, formChoices, signupSchema, type Place } from "./rules";
 import { linkSignupToLead, loadPublicEvent, takeSignup } from "./store";
+import { logError } from "@/server/log";
 
 /**
  * A sign-up from an event page. Anyone can send one, so it trusts nothing
@@ -105,7 +106,7 @@ export async function submitSignup(host: string, address: string, formData: Form
     await emailAttendee({ site, to: request.email, name: request.name, status: taken.place, doc, slug: taken.slug });
     return { status: "sent", place: taken.place, sentAt: Date.now() };
   } catch (error) {
-    console.error(error);
+    logError("An event sign-up failed", error);
     return refused(SOMETHING_WRONG);
   }
 }

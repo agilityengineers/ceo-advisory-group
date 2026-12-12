@@ -85,7 +85,7 @@ for (const [net, bits] of [
   blocked.addSubnet(net, bits, "ipv4");
 }
 for (const [net, bits] of [
-  ["::", 127], // unspecified and loopback
+  ["::", 96], // unspecified, loopback, and the old IPv4-compatible form (::127.0.0.1)
   ["64:ff9b::", 96], // addresses that stand for an IPv4 address
   ["64:ff9b:1::", 48],
   ["100::", 64],

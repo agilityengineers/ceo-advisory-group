@@ -1,13 +1,5 @@
-import { Open_Sans } from "next/font/google";
+import { openSans } from "@/ui/fonts";
 import "@/ui/base.css";
-
-const openSans = Open_Sans({
-  subsets: ["latin"],
-  weight: ["400", "600", "700", "800"],
-  style: ["normal", "italic"],
-  variable: "--font-open-sans",
-  display: "swap",
-});
 
 // Which site to show depends on the address used, so pages are built per request.
 export const dynamic = "force-dynamic";

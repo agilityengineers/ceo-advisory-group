@@ -18,6 +18,8 @@ const RESERVED = new Set([
   // would mislead
   "vistage", "official", "security", "billing", "root", "superadmin", "super-admin", "test", "staging",
   "dev", "demo", "preview",
+  // an address of the Trusted Advisor's own screens
+  "accept-invitation",
 ]);
 
 /** Prefixes used by email services for verification records on the main domain. */

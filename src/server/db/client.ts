@@ -4,6 +4,7 @@ import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { env } from "@/server/env";
 import * as schema from "./schema";
+import { logWarning } from "@/server/log";
 
 /**
  * Two doors into the database.
@@ -14,6 +15,9 @@ import * as schema from "./schema";
  *
  * `eventDb(siteId, eventId, fn)` is narrower still: one event of one
  * site, for a chair from another group who co-hosts it.
+ *
+ * `advisorDb(siteId, advisorId, userId, fn)` is a Trusted Advisor's own
+ * door: their own profile and the files they uploaded, nothing else.
  *
  * `platformDb()` is the unlocked door. It is for the few things that must
  * cross sites: working out which site an address belongs to, loading the
@@ -38,7 +42,7 @@ function pool(): Pool {
     });
     // A dropped idle connection must not crash the process.
     created.on("error", (error) => {
-      console.warn("Database connection was closed:", error.message);
+      logWarning("Database connection was closed", error);
     });
     globalForDb.cagPool = created;
   }
@@ -79,6 +83,25 @@ export async function eventDb<T>(siteId: string, eventId: string, fn: (tx: SiteT
     await tx.execute(sql`select set_config('app.site_id', ${siteId}, true)`);
     await tx.execute(sql`select set_config('app.event_id', ${eventId}, true)`);
     await tx.execute(sql`set local role app_event`);
+    return fn(tx);
+  });
+}
+
+/**
+ * The door for a Trusted Advisor working on their own profile. Locked to
+ * the site, to that one advisor's row and to the files the advisor
+ * uploaded: no other advisor, no leads, no settings. See
+ * drizzle/0014_step9_trusted_advisors_rls.sql.
+ */
+export async function advisorDb<T>(siteId: string, advisorId: string, userId: string, fn: (tx: SiteTx) => Promise<T>): Promise<T> {
+  if (!UUID.test(siteId) || !UUID.test(advisorId) || !UUID.test(userId)) {
+    throw new Error("advisorDb needs a site id, an advisor id and a user id.");
+  }
+  return platformDb().transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.site_id', ${siteId}, true)`);
+    await tx.execute(sql`select set_config('app.advisor_id', ${advisorId}, true)`);
+    await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`);
+    await tx.execute(sql`set local role app_advisor`);
     return fn(tx);
   });
 }

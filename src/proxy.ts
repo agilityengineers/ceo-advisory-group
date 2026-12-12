@@ -1,5 +1,6 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse, type NextRequest } from "next/server";
+import { clerkFrontendApi, contentSecurityPolicy, makeNonce } from "@/server/security-headers";
 import {
   classifyHost,
   EDGE_HOST_HEADER,
@@ -7,6 +8,8 @@ import {
   effectiveHost,
   hostingAddressSite,
   RESOLVED_HOST_HEADER,
+  VISITOR_HEADER,
+  visitorAddressFor,
 } from "@/server/tenancy/host";
 
 /**
@@ -19,6 +22,10 @@ import {
  *
  * It decides nothing about who may see what. Every page and action checks
  * that for itself on the server.
+ *
+ * It also gives each page its Content-Security-Policy, with a nonce made
+ * for this one request: Next.js reads the nonce from the request's copy of
+ * the header and puts it on every script it writes.
  */
 
 function appHosts(): string[] {
@@ -46,6 +53,8 @@ function route(request: NextRequest): NextResponse {
 
   const headers = new Headers(request.headers);
   headers.set(RESOLVED_HOST_HEADER, shownSite ?? host);
+  // Worked out here, where it is known whether the Worker sent the request.
+  headers.set(VISITOR_HEADER, visitorAddressFor(request.headers, viaEdge));
   // The secret has done its job; do not pass it further.
   headers.delete(EDGE_SECRET_HEADER);
   headers.delete(EDGE_HOST_HEADER);
@@ -57,13 +66,28 @@ function route(request: NextRequest): NextResponse {
 
   // Shared routes answer on every host: the app's own endpoints and files.
   const shared = pathname.startsWith("/api/") || pathname.startsWith("/files/") || pathname.startsWith("/__clerk/");
-  if (!shownSite && (shared || classifyHost(host, appHosts()) === "app")) {
-    return NextResponse.next({ request: { headers } });
-  }
+  const appHost = !shownSite && classifyHost(host, appHosts()) === "app";
 
-  const url = request.nextUrl.clone();
-  url.pathname = `/sites/${shownSite ?? host}${pathname === "/" ? "" : pathname}`;
-  return NextResponse.rewrite(url, { request: { headers } });
+  const policy = shared
+    ? null
+    : contentSecurityPolicy({
+        nonce: makeNonce(),
+        appHost,
+        clerkFrontendApi: process.env.AUTH_PROVIDER === "test" ? null : clerkFrontendApi(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY),
+        development: process.env.NODE_ENV === "development",
+      });
+  if (policy) headers.set("content-security-policy", policy);
+
+  let response: NextResponse;
+  if (!shownSite && (shared || appHost)) {
+    response = NextResponse.next({ request: { headers } });
+  } else {
+    const url = request.nextUrl.clone();
+    url.pathname = `/sites/${shownSite ?? host}${pathname === "/" ? "" : pathname}`;
+    response = NextResponse.rewrite(url, { request: { headers } });
+  }
+  if (policy) response.headers.set("content-security-policy", policy);
+  return response;
 }
 
 const withClerk = clerkMiddleware((_auth, request) => route(request));

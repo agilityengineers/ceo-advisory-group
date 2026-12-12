@@ -1,4 +1,5 @@
 import "server-only";
+import { publishedPagePath } from "@/features/advisors/store";
 import { meetingPath } from "@/features/meetings/rules";
 import { upcomingMeetings } from "@/features/meetings/store";
 import { schema, siteDb } from "@/server/db/client";
@@ -12,8 +13,8 @@ import { GROUP_LINK_LABEL, MAIN_BUTTON_LABEL, type LinkTarget, type MainButton }
  * A group's card links to its next meeting page or to the Trusted
  * Advisors page, and "See my next meeting" links to the chair's next
  * meeting. Each link shows only once its target exists and its feature is
- * on. The Trusted Advisors page is built in a later step: the function at
- * the bottom of this file is the only thing that step needs to fill in.
+ * on. The two functions at the bottom ask the meeting pages and the
+ * Trusted Advisors page.
  */
 
 export type GroupForTarget = { id: string; memberId: string; programId: string | null; linksTo: LinkTarget };
@@ -108,10 +109,9 @@ async function nextMeetingPages(site: Pick<SiteRecord, "id" | "timeZone">): Prom
 }
 
 /**
- * Trusted Advisors (step 9) supplies this: "/trusted-advisors" once the
- * site's page is published, else null.
+ * Trusted Advisors supplies this: "/trusted-advisors" once the site's
+ * page is published, else null. The caller has checked the switch.
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 async function trustedAdvisorsPage(siteId: string): Promise<string | null> {
-  return null;
+  return publishedPagePath(siteId);
 }

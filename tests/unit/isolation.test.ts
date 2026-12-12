@@ -169,4 +169,56 @@ describe("site isolation", () => {
     const unlocked = result.rows.filter((r) => !r.locked || !r.has_policy).map((r) => r.table_name);
     expect(unlocked, `tables missing row-level security: ${unlocked.join(", ")}`).toEqual([]);
   });
+
+  /**
+   * The platform's own tables: they belong to no site, so the site door
+   * has no business with them. A new table must be one or the other.
+   */
+  const PLATFORM_ONLY: Record<string, string> = {
+    programs: "the meeting types, the same for every site",
+    integrations: "the list of services a chair can connect, with no keys in it",
+    add_ons: "the add-ons the super admin promotes",
+    add_on_asks: "when each site last asked about an add-on, read only by the platform",
+    outreach_chairs: "the super admin's list of other chairs",
+    outreach_messages: "what Chair outreach sent",
+    outreach_settings: "Chair outreach's feedback questions",
+    outreach_tokens: "the links in outreach messages, kept as hashes",
+    platform_form_hits: "the limits on forms that belong to no site",
+  };
+
+  it("has every table either locked to a site or listed as the platform's own", async () => {
+    const result = await platformDb().execute(sql`
+      select c.relname as table_name,
+             c.relrowsecurity as locked,
+             exists (
+               select 1 from information_schema.columns col
+               where col.table_schema = 'public' and col.table_name = c.relname and col.column_name = 'site_id'
+             ) as has_site,
+             exists (
+               select 1 from pg_policies p
+               where p.schemaname = 'public' and p.tablename = c.relname and p.policyname = 'site_isolation'
+             ) as has_policy
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
+      where c.relkind = 'r' and c.relname not like '__drizzle%'
+      order by 1
+    `);
+    const tables = result.rows as { table_name: string; locked: boolean; has_site: boolean; has_policy: boolean }[];
+    const neither = tables.filter((t) => !(t.locked && t.has_policy) && !PLATFORM_ONLY[t.table_name]).map((t) => t.table_name);
+    expect(neither, `tables neither locked to a site nor listed as the platform's own: ${neither.join(", ")}`).toEqual([]);
+    // A table that belongs to sites is never waved through as the platform's own.
+    expect(tables.filter((t) => t.has_site && PLATFORM_ONLY[t.table_name]).map((t) => t.table_name)).toEqual([]);
+    // And the list holds no table that no longer exists.
+    const names = new Set(tables.map((t) => t.table_name));
+    expect(Object.keys(PLATFORM_ONLY).filter((name) => !names.has(name))).toEqual([]);
+  });
+
+  it("gives the site door nothing from the platform's own tables that hold anything private", async () => {
+    const site = await makeSite("alpha");
+    await platformDb().insert(schema.platformFormHits).values({ form: "outreach_join", addressHash: "x".repeat(64) });
+    for (const table of ["outreach_chairs", "outreach_tokens", "outreach_messages", "platform_form_hits", "add_on_asks"]) {
+      const seen = await siteDb(site.id, async (tx) => Number((await tx.execute(sql.raw(`select count(*)::int as n from ${table}`))).rows[0].n)).catch(() => 0);
+      expect(seen, table).toBe(0);
+    }
+  });
 });

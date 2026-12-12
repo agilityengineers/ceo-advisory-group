@@ -146,3 +146,8 @@ export function formatStamp(at: Date | string, zone: string): string {
     minute: "2-digit",
   }).format(typeof at === "string" ? new Date(at) : at);
 }
+
+/** A moment's date as the dashboard writes it in a sentence: "December 1, 2026". */
+export function formatLongDate(at: Date | string, zone: string): string {
+  return new Intl.DateTimeFormat("en-US", { timeZone: zone, month: "long", day: "numeric", year: "numeric" }).format(typeof at === "string" ? new Date(at) : at);
+}

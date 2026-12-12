@@ -400,6 +400,7 @@ describe("events", () => {
       const list = (await listSignups(door, id))!;
       const actor = { userId, name: "Ann Chair" };
       await decideSignup(door, { eventId: id, signupId: list.rows[0].id, decision: "approve", actor });
+      expect((await listSignups(door, id))!.rows[0]).toMatchObject({ status: "confirmed", decidedBy: "Ann Chair" });
       // The one seat is taken: the second request cannot be approved, and new people join the waitlist.
       expect((await refusal(decideSignup(door, { eventId: id, signupId: list.rows[1].id, decision: "approve", actor }))).message).toBe(
         "Every seat is taken. Cancel a seat or raise the number of seats first.",

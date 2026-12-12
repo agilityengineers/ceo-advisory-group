@@ -1,7 +1,7 @@
 import path from "node:path";
 import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { E2E_ENV, E2E_PORT } from "../../playwright.config";
-import { acceptDialogs, expectAccessible, expectNotFound, expectToMatchDesign, fakeServices, open, sidebarLinks, signIn, type DesignPart } from "./helpers";
+import { acceptDialogs, answered, expectAccessible, expectNotFound, expectToMatchDesign, fakeServices, open, sidebarLinks, signIn, type DesignPart } from "./helpers";
 
 /**
  * Speakers, end to end: the Speakers screen in the dashboard, the public
@@ -38,7 +38,7 @@ async function switchFeature(browser: Browser, name: string, on: boolean) {
   await signIn(owner, "owner@e2e.test");
   await open(owner, "/admin/sites");
   const feature = owner.getByRole("switch", { name: `${name} for india.localhost` });
-  if ((await feature.getAttribute("aria-checked")) !== String(on)) await feature.click();
+  if ((await feature.getAttribute("aria-checked")) !== String(on)) await answered(owner, () => feature.click());
   await expect(feature).toHaveAttribute("aria-checked", String(on));
   await expect(feature).not.toHaveAttribute("data-busy", "true");
   await admin.close();

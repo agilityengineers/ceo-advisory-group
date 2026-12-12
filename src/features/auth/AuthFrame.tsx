@@ -6,9 +6,13 @@ export type AuthPanel = {
   heading: string;
   lead: string;
   points: string[];
+  /** The Vistage logo above the heading, as the Trusted Advisor sign-in draws it. */
+  vistage?: boolean;
+  /** Where the brand leads, such as the site's Trusted Advisors page. */
+  brandHref?: string;
 };
 
-/** The chair sign-in panel. Trusted Advisors get their own wording in step 9. */
+/** The chair sign-in panel. */
 export const CHAIR_PANEL: AuthPanel = {
   brandName: "CEO Advisory Group",
   heading: "Your chair site",
@@ -19,6 +23,26 @@ export const CHAIR_PANEL: AuthPanel = {
     "Invite your co-chair and your assistant.",
   ],
 };
+
+/** The Trusted Advisor sign-in panel, with the group and its chairs when the link named the site. */
+export function advisorPanel(input: { groupName: string; chairNames: string; vistage: boolean; brandName: string; brandHref?: string } | null): AuthPanel {
+  const kind = !input || input.vistage ? "Vistage Trusted Advisor group" : "Trusted Advisor group";
+  return {
+    brandName: input?.brandName ?? "CEO Advisory Group",
+    brandHref: input?.brandHref,
+    vistage: input ? input.vistage : true,
+    heading: "Your Trusted Advisor profile",
+    lead:
+      input && input.groupName
+        ? `For members of ${input.groupName}, the ${kind} chaired by ${input.chairNames || "your chair"}.`
+        : `For members of a ${kind}.`,
+    points: [
+      "Keep your profile, services and photo up to date.",
+      "Choose whether your contact details show on your page.",
+      "Add a video, articles and resources for members.",
+    ],
+  };
+}
 
 function Tick() {
   return (
@@ -36,12 +60,28 @@ export function AuthFrame({ panel, children }: { panel: AuthPanel; children: Rea
     <div className="auth">
       <section className="auth-panel" aria-label={panel.brandName}>
         <div className="auth-panel-inner">
-          <div className="auth-brand">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/cag-logo.png" alt="" />
-            <span>{panel.brandName}</span>
-          </div>
+          {panel.brandHref ? (
+            <a className="auth-brand" href={panel.brandHref}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/cag-logo.png" alt="" />
+              <span>{panel.brandName}</span>
+            </a>
+          ) : (
+            <div className="auth-brand">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/cag-logo.png" alt="" />
+              <span>{panel.brandName}</span>
+            </div>
+          )}
           <div className="auth-pitch">
+            {panel.vistage ? (
+              <div className="auth-vistage">
+                <div>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/brand/vistage-logo.png" alt="Vistage" />
+                </div>
+              </div>
+            ) : null}
             <h1 className="auth-h1">{panel.heading}</h1>
             <p className="auth-lead">{panel.lead}</p>
             <ul className="auth-points">

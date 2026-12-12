@@ -3,6 +3,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { LAUNCH_INTEGRATIONS } from "@/features/access/registry";
 import { FIRST_SITE_CHAIR, firstSiteSettings } from "@/features/front-page/settings";
 import { PROGRAMS } from "@/features/programs/programs.data";
+import { ensureStartingAddOns } from "@/server/add-ons";
 import { platformDb, schema } from "@/server/db/client";
 import { env, superAdminEmails } from "@/server/env";
 
@@ -11,7 +12,7 @@ import { env, superAdminEmails } from "@/server/env";
  * each step only adds what is missing and never overwrites an edit.
  */
 
-/** The programs and the three launch integrations. */
+/** The programs, the three launch integrations and the add-ons the platform starts with. */
 export async function ensureReferenceData() {
   const db = platformDb();
   for (const [index, program] of PROGRAMS.entries()) {
@@ -40,6 +41,7 @@ export async function ensureReferenceData() {
       .values({ ...integration })
       .onConflictDoNothing();
   }
+  await ensureStartingAddOns();
 }
 
 /**

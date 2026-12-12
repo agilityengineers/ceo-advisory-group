@@ -43,6 +43,9 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${E2E_PORT}`,
     trace: "off",
+    // Text is drawn the same on every machine: GitHub's runners would
+    // otherwise snap letters to whole pixels, as their font settings ask.
+    launchOptions: { args: ["--font-render-hinting=none"] },
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } }, testIgnore: /phone\.spec\.ts/ },

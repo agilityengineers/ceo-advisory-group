@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { openResource } from "@/features/speakers/store";
 import { getSiteFeatures } from "@/server/features";
-import { fileStore } from "@/server/services/storage";
+import { fileResponse } from "@/server/files";
 import { findSiteByHost } from "@/server/tenancy/sites";
 
 const notFound = () => new NextResponse("Not found", { status: 404, headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
@@ -27,21 +27,8 @@ export async function GET(request: Request, context: { params: Promise<{ host: s
 
   const { file } = found;
   if (file.sourceUrl) return NextResponse.redirect(file.sourceUrl, { status: 302, headers: { "Cache-Control": "no-store" } });
-  if (!file.storageKey) return notFound();
   try {
-    // A bucket hands out a link that works for one minute; local storage is streamed from here.
-    const signed = await fileStore().signedUrl(file.storageKey, 60);
-    if (signed) return NextResponse.redirect(signed, { status: 302, headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
-    const { stream, size } = await fileStore().read(file.storageKey);
-    const headers = new Headers({
-      "Content-Type": file.contentType,
-      "Content-Disposition": `inline; filename="${file.filename.replace(/"/g, "")}"`,
-      "Cache-Control": "private, no-store",
-      "X-Content-Type-Options": "nosniff",
-      "X-Robots-Tag": "noindex",
-    });
-    if (size !== undefined) headers.set("Content-Length", String(size));
-    return new NextResponse(stream, { headers });
+    return (await fileResponse(file, "private")) ?? notFound();
   } catch {
     return notFound();
   }

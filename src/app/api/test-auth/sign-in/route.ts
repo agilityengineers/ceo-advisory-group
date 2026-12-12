@@ -13,7 +13,9 @@ export async function POST(request: Request) {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     return new NextResponse("Enter an email address.", { status: 400 });
   }
-  const response = new NextResponse(null, { status: 303, headers: { Location: "/dashboard" } });
+  // A Trusted Advisor signing in on their own sign-in lands on their own screen.
+  const next = form.get("next") === "/advisor" ? "/advisor" : "/dashboard";
+  const response = new NextResponse(null, { status: 303, headers: { Location: next } });
   response.cookies.set(TEST_SESSION_COOKIE, signTestSession(email, settings.AUTH_TEST_SECRET), {
     httpOnly: true,
     sameSite: "lax",

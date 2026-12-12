@@ -368,7 +368,7 @@ export async function loadMeetingPreview(site: { id: string; timeZone: string },
 
 /* ------------------------------------------------------------------ the next meeting */
 
-export type UpcomingMeeting = { slug: string; programId: string; date: string; startTime: string };
+export type UpcomingMeeting = { id: string; slug: string; programId: string; date: string; startTime: string };
 
 /** The site's published meetings that have not happened yet, soonest first. */
 export async function upcomingMeetings(site: { id: string; timeZone: string }, now: Date = new Date()): Promise<UpcomingMeeting[]> {
@@ -377,7 +377,7 @@ export async function upcomingMeetings(site: { id: string; timeZone: string }, n
   return rows
     .map((row) => {
       const doc = readDoc(row.published);
-      return { slug: row.slug, programId: doc.programId, date: doc.date, startTime: doc.startTime };
+      return { id: row.id, slug: row.slug, programId: doc.programId, date: doc.date, startTime: doc.startTime };
     })
     .filter((meeting) => meeting.date && meeting.date >= today)
     .sort((a, b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`));

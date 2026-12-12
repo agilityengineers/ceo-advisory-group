@@ -134,7 +134,10 @@ describe("the board's rules, on their own", () => {
     expect(honeypotTripped(empty)).toBe(false);
     expect(honeypotTripped(new FormData())).toBe(false);
 
-    expect(visitorAddress(new Headers({ "x-forwarded-for": "203.0.113.9, 10.0.0.1" }))).toBe("203.0.113.9");
+    // The address the request proxy worked out wins.
+    expect(visitorAddress(new Headers({ "x-cag-visitor": "198.51.100.7", "x-forwarded-for": "203.0.113.9" }))).toBe("198.51.100.7");
+    // Without it, the first entry is not believed: anyone can write it.
+    expect(visitorAddress(new Headers({ "x-forwarded-for": "203.0.113.9, 10.0.0.1" }))).toBe("10.0.0.1");
     expect(visitorAddress(new Headers())).toBe("unknown");
   });
 });

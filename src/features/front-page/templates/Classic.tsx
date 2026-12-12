@@ -2,7 +2,7 @@ import { ChairNameLink, ChairNames } from "@/features/chair-page/ChairNameLink";
 import { telHref } from "../chairs";
 import { articleDate } from "../feed-parser";
 import type { FrontPageView, ViewChair } from "../view";
-import { roboto } from "./fonts";
+import { roboto } from "@/ui/fonts";
 import { VideoCard } from "./VideoCard";
 import {
   blocks,

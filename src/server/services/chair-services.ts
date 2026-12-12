@@ -27,6 +27,7 @@ export type ChairMail = {
   subject: string;
   text: string;
   html?: string;
+  headers?: Record<string, string>;
 };
 
 export interface ChairSendgrid {
@@ -132,6 +133,7 @@ class LiveSendgrid implements ChairSendgrid {
       subject: mail.subject,
       text: mail.text,
       html: mail.html,
+      headers: mail.headers,
     });
     return { messageId: String(response.headers["x-message-id"] ?? "") || undefined };
   }
@@ -194,6 +196,8 @@ class FakeSendgrid implements ChairSendgrid {
       replyTo: mail.replyTo ?? null,
       to: mail.to,
       subject: mail.subject,
+      text: mail.text,
+      headers: mail.headers ?? {},
     });
     return { messageId: fakeId("msg") };
   }

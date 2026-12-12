@@ -19,6 +19,12 @@ const eslintConfig = defineConfig([
     "playwright-report/**",
   ]),
   {
+    // Every log line goes through src/server/log.ts, which keeps keys,
+    // tokens, codes and visitors' emails and phone numbers out of the log.
+    files: ["src/**", "worker/**"],
+    rules: { "no-console": "error" },
+  },
+  {
     // One site never sees another site's data. Feature code reaches the
     // database through siteDb(), which is locked to one site. Only the
     // server core, the super admin screens and the public file route may

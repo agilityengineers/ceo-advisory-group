@@ -1,30 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { E2E_PORT } from "../../playwright.config";
-import { expectNoSidewaysScroll, open, signIn } from "./helpers";
+import { expectAccessible, expectNoSidewaysScroll, expectWithinScreen, open, signIn } from "./helpers";
 
 /** A chair site's public address in this test world. */
 const at = (slug: string, pathname = "/") => `http://${slug}.localhost:${E2E_PORT}${pathname}`;
-
-/**
- * Every one of these is fully on the screen: nothing hangs off either
- * edge, where a template that hides its overflow would silently cut it.
- */
-async function expectWithinScreen(page: Page, selector: string) {
-  const width = page.viewportSize()!.width;
-  const boxes = await page.locator(selector).evaluateAll((elements) =>
-    elements
-      .filter((element) => (element as HTMLElement).offsetParent !== null)
-      .map((element) => {
-        const rect = element.getBoundingClientRect();
-        return { left: rect.left, right: rect.right, what: element.tagName + "." + element.className };
-      }),
-  );
-  expect(boxes.length, `nothing matched ${selector}`).toBeGreaterThan(0);
-  for (const box of boxes) {
-    expect(box.left, `${box.what} starts off screen`).toBeGreaterThanOrEqual(-1);
-    expect(box.right, `${box.what} ends off screen`).toBeLessThanOrEqual(width + 1);
-  }
-}
 
 /** Every dashboard page must work on a phone. */
 
@@ -66,11 +45,12 @@ test("wide tables scroll inside their card, and switches are big enough to tap",
 });
 
 /**
- * Profile & integrations, Team & access and the front page, on a phone
- * and at 390 pixels wide. These run after the desktop tests, so alpha
- * already has a domain, a connected service and an invited assistant to
- * show, delta has a published Midnight page and a Modern draft, and echo
- * has both chairs' pages live.
+ * Profile & integrations, Team & access and Front page settings, on a
+ * phone and at 390 pixels wide. Each works from the starting world, so it
+ * passes whether or not the wide-screen tests ran first. The public front
+ * pages and chair pages at these widths are checked at the end of their
+ * own files, front-page.spec.ts and chair-page.spec.ts, which build what
+ * they show.
  */
 for (const width of [412, 390]) {
   test.describe(`at ${width} pixels wide`, () => {
@@ -114,72 +94,6 @@ for (const width of [412, 390]) {
       await expect(nav).toBeHidden();
     });
 
-    test("the Classic front page folds to one column with nothing cut off", async ({ page }) => {
-      await page.goto(at("clarence"));
-      await expect(page.getByRole("heading", { level: 1, name: "CEO Advisory Group" })).toBeVisible();
-      await expectNoSidewaysScroll(page);
-      await expectWithinScreen(page, ".cl h1, .cl h2, .cl h3, .cl p, .cl img, .cl-cta, .cl-frame, .cl-post, .cl-hero-phone, .cl-quote, .cl-foot");
-
-      // One column: the booking button sits under the chair's words, and the posts under one another.
-      const bio = await page.locator(".cl-hero-bio").boundingBox();
-      const button = await page.locator(".cl-cta-hero").boundingBox();
-      expect(button!.y).toBeGreaterThan(bio!.y + bio!.height - 1);
-      const posts = await page.locator(".cl-post").evaluateAll((items) => items.map((item) => item.getBoundingClientRect().left));
-      expect(new Set(posts.map((left) => Math.round(left))).size).toBe(1);
-      const videos = await page.locator(".cl-three .cl-frame").evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().left)));
-      expect(new Set(videos).size).toBe(1);
-
-      // The smaller pages fit too. (The booking page is checked in the preview: here it sends visitors on to the booking link.)
-      for (const pathname of ["/contact", "/terms", "/privacy"]) {
-        await page.goto(at("clarence", pathname));
-        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-        await expectNoSidewaysScroll(page);
-        await expectWithinScreen(page, ".sp h1, .sp p, .sp-brand, .sp-foot");
-      }
-    });
-
-    test("the Midnight front page folds to one column, with buttons big enough to tap", async ({ page }) => {
-      await page.goto(at("delta"));
-      await expect(page.locator(".mo")).toHaveAttribute("data-template", "midnight");
-      await expectNoSidewaysScroll(page);
-      await expectWithinScreen(page, ".mo h1, .mo h2, .mo h3, .mo p, .mo img, .mo-btn, .mo-trust, .mo-member, .mo-post, .mo-meeting-box, .mo-video-frame, .mo-foot");
-      // The menu of page parts is for wide screens; the phone and booking button stay.
-      await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden();
-      await expect(page.locator(".mo-header").getByRole("link", { name: "Book a CEO Interview" })).toBeVisible();
-      for (const button of await page.locator(".mo-btn, .mo-head-phone, .mo-meeting-phone, .mo-post-more").all()) {
-        expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      }
-      const cards = await page.locator(".mo-member").evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().left)));
-      expect(new Set(cards).size).toBe(1);
-    });
-
-    test("the Modern front page with co-chairs fits, in the preview of the draft", async ({ page }) => {
-      await signIn(page, "dana@e2e.test");
-      await open(page, "/dashboard/delta/front-page");
-      const coChairs = page.getByRole("group", { name: "Chairs" }).getByRole("button", { name: "Co-chairs" });
-      await coChairs.click();
-      await expect(coChairs).toHaveAttribute("aria-pressed", "true");
-      await expect(page.locator(".fp-state")).toHaveAttribute("data-saving", "false");
-
-      await page.goto("/preview/delta");
-      await expect(page.locator(".mo")).toHaveAttribute("data-template", "modern");
-      await expect(page.locator(".mo")).toHaveAttribute("data-co", "true");
-      await expect(page.getByText("Preview of your draft.")).toBeVisible();
-      await expectNoSidewaysScroll(page);
-      await expectWithinScreen(page, ".preview-bar, .mo h1, .mo h2, .mo h3, .mo p, .mo img, .mo-btn, .mo-bubbles, .mo-who, .mo-chair, .mo-closing-who, .mo-foot");
-      const cards = await page.locator(".mo-chair").evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().left)));
-      expect(new Set(cards).size).toBe(1);
-
-      await page.goto("/preview/delta/interview");
-      await expect(page.getByRole("heading", { level: 1, name: "Start with a 15-minute call" })).toBeVisible();
-      await expectNoSidewaysScroll(page);
-      await expectWithinScreen(page, ".preview-bar, .sp h1, .sp p, .sp-brand, .sp-foot, .iv-steps li, .iv-card, .iv-input, .iv-button");
-
-      await open(page, "/dashboard/delta/front-page");
-      await page.getByRole("group", { name: "Chairs" }).getByRole("button", { name: "Single chair" }).click();
-      await expect(page.locator(".fp-state")).toHaveAttribute("data-saving", "false");
-    });
-
     test("Front page settings stacks, its table scrolls inside the card, and sections move by tapping", async ({ page }) => {
       await signIn(page, "dana@e2e.test");
       await open(page, "/dashboard/delta/front-page");
@@ -196,15 +110,17 @@ for (const width of [412, 390]) {
 
       // There is nothing to drag with on a phone, so each section has Up and Down buttons.
       const order = () => page.locator(".fp-sections li[data-section]").evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.section));
+      // Whichever section is first: the tests of the front page leave delta's draft in their own order.
       const before = await order();
-      const down = page.getByRole("button", { name: "Move Vistage bar down" });
+      const rowOf = (id: string | undefined) => page.locator(`.fp-sections li[data-section="${id}"]`);
+      const down = rowOf(before[0]).getByRole("button", { name: / down$/ });
       await expect(down).toBeVisible();
-      await expect(page.getByRole("button", { name: "Move Vistage bar up" })).toBeDisabled();
+      await expect(rowOf(before[0]).getByRole("button", { name: / up$/ })).toBeDisabled();
       expect((await down.boundingBox())!.width).toBeGreaterThanOrEqual(44);
       expect((await down.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await down.click();
       await expect.poll(order).toEqual([before[1], before[0], ...before.slice(2)]);
-      await page.getByRole("button", { name: "Move Vistage bar up" }).click();
+      await rowOf(before[0]).getByRole("button", { name: / up$/ }).click();
       await expect.poll(order).toEqual(before);
       await expect(page.locator(".fp-state")).toHaveAttribute("data-saving", "false");
 
@@ -221,95 +137,6 @@ for (const width of [412, 390]) {
       for (const radio of await page.locator(".fp-template").all()) {
         expect((await radio.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       }
-    });
-
-    test("the Chair page screen stacks into one column, and its group form fits", async ({ page }) => {
-      await signIn(page, "erin@e2e.test");
-      await open(page, "/dashboard/echo/chair-page");
-      await expect(page.getByRole("heading", { level: 1, name: "Chair page" })).toBeVisible();
-      await expectNoSidewaysScroll(page);
-
-      // One column: the two choices, the fields and the cards sit under one another.
-      const own = await page.getByRole("radio", { name: /^A page on my own site/ }).boundingBox();
-      const vistage = await page.getByRole("radio", { name: /^The page Vistage provides/ }).boundingBox();
-      expect(vistage!.y).toBeGreaterThan(own!.y + own!.height - 1);
-      const name = await page.getByLabel("Name", { exact: true }).boundingBox();
-      const city = await page.getByLabel("City and state").boundingBox();
-      expect(city!.y).toBeGreaterThan(name!.y + name!.height - 1);
-      const groups = await page.locator("#gp-h").boundingBox();
-      const address = await page.locator("#pa-h").boundingBox();
-      expect(address!.y).toBeGreaterThan(groups!.y);
-      expect(Math.abs(address!.x - groups!.x)).toBeLessThan(2);
-      // The groups table scrolls inside its card.
-      expect(await page.locator(".cp .t-scroll").evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
-
-      for (const button of ["Save", "Upload a photo", "Add a line", "Add a group", "Edit Advisors 7", "Remove Advisors 7"]) {
-        const box = await page.getByRole("button", { name: button, exact: true }).boundingBox();
-        expect(box!.height, button).toBeGreaterThanOrEqual(44);
-        expect(box!.width, button).toBeGreaterThanOrEqual(44);
-      }
-      expect((await page.getByRole("link", { name: "Preview page" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      for (const control of [...(await page.getByRole("switch").all()), ...(await page.getByRole("radio").all()), ...(await page.locator(".cp .field").all())]) {
-        const box = await control.boundingBox();
-        expect(box!.width).toBeGreaterThanOrEqual(44);
-        expect(box!.height).toBeGreaterThanOrEqual(44);
-      }
-
-      // The group form opens within the screen.
-      await page.getByRole("button", { name: "Add a group" }).click();
-      const dialog = page.getByRole("dialog");
-      await expect(dialog.getByLabel("Group name")).toBeVisible();
-      const sheet = await dialog.boundingBox();
-      expect(sheet!.x).toBeGreaterThanOrEqual(0);
-      expect(sheet!.x + sheet!.width).toBeLessThanOrEqual(width);
-      await expectNoSidewaysScroll(page);
-      await dialog.getByRole("button", { name: "Cancel" }).click();
-
-      // The other choice.
-      await page.getByRole("radio", { name: /^The page Vistage provides/ }).click();
-      await expect(page.getByLabel("Link to the page Vistage provides for you")).toBeVisible();
-      await expectNoSidewaysScroll(page);
-      await expectWithinScreen(page, ".cp-vistage, .cp-vistage .field, .cp-used li");
-    });
-
-    test("the chair page folds to one column with nothing cut off", async ({ page }) => {
-      await page.goto(at("echo", "/chair/erin-chair"));
-      await expect(page.getByRole("heading", { level: 1, name: "Erin Chair" })).toBeVisible();
-      await expectNoSidewaysScroll(page);
-      await expectWithinScreen(
-        page,
-        ".chp h1, .chp h2, .chp h3, .chp p, .chp li, .chp img, .chp-btn, .chp-eyebrow, .chp-phone, .chp-brand, .chp-photo, .chp-experience, .chp-group, .chp-video, .chp-wrap-quote, .chp-foot",
-      );
-
-      // One column: the photo under the words, the experience under the story, the groups under one another.
-      const buttons = await page.locator(".chp-buttons").boundingBox();
-      const photo = await page.locator(".chp-photo").boundingBox();
-      expect(photo!.y).toBeGreaterThan(buttons!.y + buttons!.height - 1);
-      const story = await page.locator(".chp-story").boundingBox();
-      const experience = await page.locator(".chp-experience").boundingBox();
-      expect(experience!.y).toBeGreaterThan(story!.y + story!.height - 1);
-      const cards = await page.locator(".chp-group").evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().left)));
-      expect(cards).toHaveLength(3);
-      expect(new Set(cards).size).toBe(1);
-      // As drawn, the name is set smaller on a narrow screen.
-      expect(await page.locator(".chp-h1").evaluate((element) => getComputedStyle(element).fontSize)).toBe("34px");
-
-      for (const button of await page.locator(".chp-btn, .chp-phone").all()) {
-        expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      }
-      // The top button brings the booking section into view.
-      await page.locator(".chp-buttons").getByRole("link", { name: "Book a CEO interview" }).click();
-      await expect(page.locator("#next").getByRole("link", { name: "Book a CEO interview" })).toBeInViewport();
-
-      // A page with little on it, and the front page that links to both.
-      await page.goto(at("echo", "/chair/eli"));
-      await expect(page.getByRole("heading", { level: 1, name: "Eli Cochair" })).toBeVisible();
-      await expectNoSidewaysScroll(page);
-      await expectWithinScreen(page, ".chp h1, .chp h2, .chp h3, .chp p, .chp-btn, .chp-group, .chp-foot");
-      await page.goto(at("echo"));
-      await expect(page.locator(".mo-who-name a.chair-link")).toHaveCount(2);
-      await expectNoSidewaysScroll(page);
-      await expectWithinScreen(page, ".mo-who, .mo-who-name, .mo-chair");
     });
 
     test("Team & access stacks, and its table scrolls inside the card", async ({ page }) => {
@@ -660,5 +487,200 @@ test.describe("events at 390 pixels wide", () => {
     await expectWithinScreen(page, ".es .card, .el-counts, .es .t-scroll");
     await page.getByRole("button", { name: "Cancel seat: Phoebe Phone" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Cancelled." })).toBeVisible();
+  });
+});
+
+/**
+ * Trusted Advisors at 390 pixels wide, on "mike": the public page and a
+ * profile fold to one column with nothing cut off, and the chair's
+ * screen, the advisor sign-in and the advisor's own dashboard fit a phone.
+ */
+test.describe("Trusted Advisors at 390 pixels wide", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the page and a profile fold to one column, and the introduction form can be sent", async ({ page }) => {
+    await page.setExtraHTTPHeaders({ "x-forwarded-for": "203.0.113.96" });
+    await page.goto(at("mike", "/trusted-advisors"));
+    await expect(page.getByRole("heading", { level: 1, name: "Trusted Advisors" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".ta h1, .ta h2, .ta h3, .ta p, .ta-btn, .ta-pill, .ta-brand, .ta-chip, .ta-card, .ta-group-card, .ta-form-card, .ta-input, .ta-foot");
+    // As drawn, the title is set smaller on a narrow screen, and the cards stack.
+    expect(await page.locator(".ta-h1").evaluate((element) => getComputedStyle(element).fontSize)).toBe("34px");
+    const lefts = await page.locator(".ta-card").evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().left)));
+    expect(new Set(lefts).size).toBe(1);
+    for (const control of await page.locator(".ta-btn, .ta-chip, .ta-input, .ta-head-link").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.getByLabel("Full name").fill("Penny Phone");
+    await page.getByLabel("Email", { exact: true }).fill("penny@phone.example");
+    await page.getByLabel("What do you need help with?").fill("An accountant for a small firm.");
+    await page.getByRole("button", { name: "Request an introduction" }).last().click();
+    await expect(page.getByRole("heading", { name: "Request received" })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+
+    for (const slug of ["ann-adams", "ben-brooks"]) {
+      await page.goto(at("mike", `/trusted-advisors/${slug}`));
+      await page.waitForLoadState("networkidle");
+      await expectNoSidewaysScroll(page);
+      await expectWithinScreen(page, ".ta h1, .ta h2, .ta h3, .ta p, .ta-btn, .ta-member-of, .ta-photo, .ta-referral, .ta-contact-row, .ta-form-card, .ta-input, .ta-foot");
+      const photo = await page.locator(".ta-photo").boundingBox();
+      const title = await page.locator(".ta-profile-h1").boundingBox();
+      expect(photo!.y, "the photo comes under the name").toBeGreaterThan(title!.y);
+    }
+  });
+
+  test("the chair's screen, an advisor open for editing, the advisor sign-in and the advisor's dashboard fit a phone", async ({ page, browser }) => {
+    await signIn(page, "mia@e2e.test");
+    await open(page, "/dashboard/mike/trusted-advisors");
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".page-head .btn, .dash-main .card, .dash-main .field:not(.t .field)");
+    // The advisors table scrolls inside its card.
+    expect(await page.locator(".as-table").evaluate((table) => table.parentElement!.scrollWidth > table.parentElement!.clientWidth)).toBe(true);
+    await page.getByRole("link", { name: "Edit Ann Adams" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Ann Adams" })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".page-head .btn, .dash-main .card, .dash-main .field:not(.t .field)");
+
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const advisor = await context.newPage();
+    await advisor.goto("/advisor/sign-in?site=mike");
+    await expect(advisor.getByRole("heading", { name: "Your Trusted Advisor profile" })).toBeVisible();
+    await expectNoSidewaysScroll(advisor);
+    await advisor.getByLabel("Email").fill("ann@e2e.test");
+    await advisor.getByRole("button", { name: "Sign in" }).click();
+    await advisor.waitForURL(/\/advisor\/mike$/);
+    await expect(advisor.getByRole("heading", { level: 1, name: "My profile" })).toBeVisible();
+    await expectNoSidewaysScroll(advisor);
+    await expectWithinScreen(advisor, ".page-head .btn, .dash-main .card, .dash-main .field, .ap-status");
+    // The advisor's own small navigation folds behind Menu.
+    const nav = advisor.getByRole("navigation", { name: "Your profile" });
+    await expect(nav).toBeHidden();
+    await advisor.getByRole("button", { name: "Menu" }).click();
+    await expect(nav.getByRole("link", { name: "My profile" })).toBeVisible();
+    await expect(nav.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await context.close();
+  });
+});
+
+test.describe("AI landing pages at 390 pixels wide", () => {
+  test.describe.configure({ mode: "serial" });
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the Landing pages screen and the review screen stack into one column, and a page is made and published", async ({ page }) => {
+    await signIn(page, "oli@e2e.test");
+    await open(page, "/dashboard/oscar/landing-pages");
+    await expect(page.getByRole("heading", { level: 1, name: "Landing pages" })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".lp .card, .lp .field, .lp-lock, .lp-provider");
+    // One column: the AI connection card comes after the generate card.
+    const generate = await page.locator('[aria-labelledby="gen-h"]').boundingBox();
+    const connection = await page.locator('[aria-labelledby="ai-h"]').boundingBox();
+    expect(connection!.y).toBeGreaterThan(generate!.y);
+
+    await page.getByLabel("Anthropic API key").fill("sk-ant-e2e-key-for-the-phone-0001");
+    await page.getByRole("button", { name: "Connect" }).first().click();
+    await expect(page.locator('[data-provider="anthropic"] .lp-pill')).toHaveText("Connected");
+    await page.getByLabel("Industry").fill("Logistics");
+    await page.getByLabel("Local area").fill("Buckhead");
+    for (const control of await page.locator(".lp .field, .lp-gen-actions .btn").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.getByRole("button", { name: "Generate draft" }).click();
+    await page.waitForURL(/\/dashboard\/oscar\/landing-pages\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Review landing page" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".lp-head-actions .btn, .lp .card, .lp .field, .lp-section, .lp-row");
+    for (const control of await page.locator(".lp-head-actions .btn, .lp-sections .sw, .lp-row .iconbtn").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.getByRole("button", { name: "Publish page" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Published. This is now what visitors see." })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+
+    // The list: its table scrolls inside the card.
+    await open(page, "/dashboard/oscar/landing-pages");
+    expect(await page.locator(".t-scroll").first().evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+    await expectNoSidewaysScroll(page);
+  });
+
+  test("the public landing page, on a Midnight site, folds to one column with nothing cut off", async ({ page }) => {
+    await page.goto(at("oscar", "/for/logistics-buckhead"));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("A confidential peer group for Buckhead logistics CEOs");
+    await page.waitForLoadState("networkidle");
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(
+      page,
+      ".lpg h1, .lpg h2, .lpg h3, .lpg p, .lpg-btn, .lpg-pill, .lpg-brand, .lpg-phone, .lpg-card, .lpg-steps li, .lpg-box, .lpg-program, .lpg-chair, .lpg-video, .lpg-town, .lpg-faq, .lpg-foot",
+    );
+    // As drawn, the headline is set smaller on a narrow screen.
+    expect(await page.locator(".lpg-h1").evaluate((element) => getComputedStyle(element).fontSize)).toBe("32px");
+    // One column: the card under the headline, the challenges and the videos under one another.
+    const lead = await page.locator(".lpg-hero-buttons").boundingBox();
+    const card = await page.locator("#interview").boundingBox();
+    expect(card!.y).toBeGreaterThan(lead!.y + lead!.height - 1);
+    for (const selector of [".lpg-box", ".lpg-video"]) {
+      const lefts = await page.locator(selector).evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().left)));
+      expect(new Set(lefts).size, selector).toBe(1);
+    }
+    for (const control of await page.locator(".lpg-btn, .lpg-phone").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await expectAccessible(page);
+  });
+});
+
+test.describe("Add-ons and Chair outreach at 390 pixels wide", () => {
+  test.describe.configure({ mode: "serial" });
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the Add-ons page stacks its cards into one column", async ({ page }) => {
+    await signIn(page, "alice@e2e.test");
+    await open(page, "/dashboard/alpha/add-ons");
+    await expect(page.getByRole("heading", { level: 1, name: "Add-ons" })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".ao-card, .ao-card .btn, .ao-name, .ao-desc");
+    const lefts = await page.locator(".ao-card").evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().left)));
+    expect(new Set(lefts).size).toBe(1);
+    for (const button of await page.locator(".ao-card .btn").all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  });
+
+  test("Chair outreach folds to one column, and its links open pages that fit a phone", async ({ page, browser }) => {
+    await signIn(page, "owner@e2e.test");
+    await open(page, "/admin/outreach");
+    await expect(page.getByRole("heading", { level: 1, name: "Chair outreach" })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".co-stage, .co-message, .co-msg, .co-kind, .co-brand-info, .co-who, .co-preview, .co-proposed");
+    // The chairs table scrolls inside its card.
+    expect(await page.locator(".co-chairs .t-scroll").evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+    for (const control of await page.locator(".co-kind, #message .btn, .co-brand .sw, .co-who").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+    }
+
+    // An invitation that carries all three links.
+    await page.getByLabel("Chairs to invite").fill("phone@prospect.test");
+    const body = page.getByRole("textbox", { name: "Message", exact: true });
+    await body.fill(`${await body.inputValue()}\n\nOr tell me what you think: [Feedback form link]`);
+    await page.getByRole("button", { name: "Review and send" }).click();
+    const review = page.getByRole("dialog", { name: "Review and send" });
+    await expect(review).toContainText("goes to 1 chair");
+    await expectNoSidewaysScroll(page);
+    await review.getByRole("button", { name: "Send to 1 chair" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Sent to 1 chair." })).toBeVisible();
+
+    const sent = (await (await page.request.get("/api/test-services")).json()) as { sent: { to: string; text?: string }[] };
+    const text = sent.sent.filter((mail) => mail.to === "phone@prospect.test").at(-1)?.text ?? "";
+    const chair = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+    for (const purpose of ["join", "feedback", "unsubscribe"]) {
+      const link = text.match(new RegExp(`http://localhost:${E2E_PORT}/outreach/${purpose}/[A-Za-z0-9_-]+`))?.[0];
+      expect(link, purpose).toBeTruthy();
+      await chair.goto(link!);
+      await expect(chair.locator(".auth-card h2")).toBeVisible();
+      await expectNoSidewaysScroll(chair);
+      await expectWithinScreen(chair, ".auth-card, .auth-card input:not([name=website]), .auth-card textarea, .auth-submit");
+      await expectAccessible(chair);
+    }
+    await chair.context().close();
   });
 });

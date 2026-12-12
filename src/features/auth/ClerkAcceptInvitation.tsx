@@ -8,7 +8,7 @@ import { Arrow } from "./AuthFrame";
  * The page an invitation link opens. The link carries a one-time ticket
  * from Clerk; the person sets their name and password and is signed in.
  */
-export function ClerkAcceptInvitation({ ticket }: { ticket: string }) {
+export function ClerkAcceptInvitation({ ticket, destination = "/dashboard" }: { ticket: string; destination?: "/dashboard" | "/advisor" }) {
   const { signUp, errors, fetchStatus } = useSignUp();
   const [message, setMessage] = useState<string | null>(null);
   const busy = fetchStatus === "fetching";
@@ -29,7 +29,7 @@ export function ClerkAcceptInvitation({ ticket }: { ticket: string }) {
     if (signUp.status === "complete") {
       await signUp.finalize({
         navigate: ({ decorateUrl }) => {
-          window.location.href = decorateUrl("/dashboard");
+          window.location.href = decorateUrl(destination);
         },
       });
       return;

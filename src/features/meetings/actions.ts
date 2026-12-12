@@ -8,6 +8,7 @@ import { UploadError } from "@/server/files";
 import { replaceSiteProgramPdf, restoreDefaultProgramPdf } from "@/server/program-pdfs";
 import { meetingSchema } from "./rules";
 import { MeetingError, publishMeeting, removeMeeting, saveMeeting, setTimeZone, unpublishMeeting } from "./store";
+import { logError } from "@/server/log";
 
 /**
  * Group meeting pages actions. Each one proves again, on the server, that
@@ -30,7 +31,7 @@ const SOMETHING_WRONG = "Something went wrong. Nothing was changed. Try again.";
 function refused(error: unknown): MeetingState {
   if (error instanceof MeetingError) return { ok: false, message: error.message, errors: error.errors };
   if (error instanceof NotAllowedError || error instanceof UploadError) return { ok: false, message: error.message };
-  console.error(error);
+  logError("A Group meeting pages action failed", error);
   return { ok: false, message: SOMETHING_WRONG };
 }
 

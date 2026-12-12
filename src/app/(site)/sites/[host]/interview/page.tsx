@@ -4,7 +4,7 @@ import { frontPageMetadata } from "@/features/front-page/metadata";
 import { bookingLink, InterviewPage } from "@/features/front-page/templates/pages";
 import { loadFrontPageView, PUBLIC_LINKS } from "@/features/front-page/view";
 import { InterviewFormPage } from "@/features/interview/InterviewFormPage";
-import { INTERVIEW, interviewSource } from "@/features/interview/rules";
+import { INTERVIEW, interviewSource, webAddress } from "@/features/interview/rules";
 import { getSiteFeatures } from "@/server/features";
 import { findSiteByHost } from "@/server/tenancy/sites";
 
@@ -35,7 +35,7 @@ export default async function SiteInterviewPage({ params, searchParams }: Props)
     getSiteFeatures(site.id),
   ]);
   if (!features.isOn("leads")) {
-    const booking = bookingLink(view);
+    const booking = webAddress(bookingLink(view) ?? "");
     if (booking) redirect(booking);
     return <InterviewPage view={view} />;
   }

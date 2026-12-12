@@ -1,6 +1,18 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type APIRequestContext, type Browser, type Page } from "@playwright/test";
-import { DESIGN_PORT } from "../../playwright.config";
+import { devices, expect, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { Pool } from "pg";
+import { DESIGN_PORT, E2E_DATABASE_URL } from "../../playwright.config";
+
+let pool: Pool | null = null;
+
+/**
+ * The browser tests' own database, for a test that must set up what it
+ * needs without depending on another test having run first.
+ */
+export function e2eDb(): Pool {
+  pool ??= new Pool({ connectionString: E2E_DATABASE_URL, max: 2 });
+  return pool;
+}
 
 /** Signs in through the test sign-in as the given email address. */
 export async function signIn(page: Page, email: string) {
@@ -32,6 +44,17 @@ export async function open(page: Page, path: string) {
   await ready(page);
 }
 
+/**
+ * Clicks, then waits for the server to answer the action the click sent.
+ * A message on screen is not enough: the same message may still be there
+ * from the last time, while this change has not been stored yet.
+ */
+export async function answered(page: Page, click: () => Promise<void>) {
+  const response = page.waitForResponse((r) => r.request().method() === "POST" && r.request().headers()["next-action"] !== undefined);
+  await click();
+  await response;
+}
+
 /** Says yes to every "Are you sure?" the page asks. */
 export function acceptDialogs(page: Page) {
   page.on("dialog", (dialog) => void dialog.accept());
@@ -51,7 +74,17 @@ export async function fakeServices(request: APIRequestContext) {
   const response = await request.get("/api/test-services");
   return (await response.json()) as {
     dns: { type: string; name: string; content: string }[];
-    sent: { via: string; keyLast4: string | null; from: string; fromName: string | null; to: string; subject: string }[];
+    sent: {
+      via: string;
+      keyLast4: string | null;
+      from: string;
+      fromName: string | null;
+      replyTo: string | null;
+      to: string;
+      subject: string;
+      text?: string;
+      headers?: Record<string, string>;
+    }[];
     calls: string[];
   };
 }
@@ -107,6 +140,25 @@ export async function expectAccessible(page: Page) {
   expect(summary, summary.join("\n")).toEqual([]);
 }
 
+/**
+ * The fonts the browser really drew an element's text with, as opposed to
+ * what its CSS asks for: a missing font file would fall back silently.
+ */
+export async function drawnWith(page: Page, selector: string) {
+  await page.evaluate(() => document.fonts.ready);
+  const client = await page.context().newCDPSession(page);
+  try {
+    await client.send("DOM.enable");
+    await client.send("CSS.enable");
+    const { root } = await client.send("DOM.getDocument");
+    const { nodeId } = await client.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+    const { fonts } = await client.send("CSS.getPlatformFontsForNode", { nodeId });
+    return fonts.map((font) => (font.isCustomFont ? font.familyName : `${font.familyName} (a font on this machine)`));
+  } finally {
+    await client.detach();
+  }
+}
+
 /** One part of a screen, found in the drawing and in the built page, and what to compare. */
 export type DesignPart = { name: string; design: string; built: string; props: string[] };
 
@@ -156,4 +208,35 @@ export async function expectToMatchDesign(
   await designPage.close();
 
   expect(built).toEqual(design);
+}
+
+/**
+ * A phone, as the phone tests use it (a Pixel 7), at a given width. For a
+ * group of tests inside a file that runs on a wide screen.
+ */
+export function phoneAt(width: number) {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- a group of tests cannot change the browser
+  const { defaultBrowserType, ...pixel7 } = devices["Pixel 7"];
+  return { ...pixel7, viewport: { width, height: 844 } };
+}
+
+/**
+ * Every one of these is fully on the screen: nothing hangs off either
+ * edge, where a template that hides its overflow would silently cut it.
+ */
+export async function expectWithinScreen(page: Page, selector: string) {
+  const width = page.viewportSize()!.width;
+  const boxes = await page.locator(selector).evaluateAll((elements) =>
+    elements
+      .filter((element) => (element as HTMLElement).offsetParent !== null)
+      .map((element) => {
+        const rect = element.getBoundingClientRect();
+        return { left: rect.left, right: rect.right, what: element.tagName + "." + element.className };
+      }),
+  );
+  expect(boxes.length, `nothing matched ${selector}`).toBeGreaterThan(0);
+  for (const box of boxes) {
+    expect(box.left, `${box.what} starts off screen`).toBeGreaterThanOrEqual(-1);
+    expect(box.right, `${box.what} ends off screen`).toBeLessThanOrEqual(width + 1);
+  }
 }

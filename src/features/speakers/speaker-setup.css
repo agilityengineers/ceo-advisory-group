@@ -94,6 +94,15 @@
   text-decoration: underline;
   cursor: pointer;
 }
+/* A target at least 24 pixels tall around the words, without moving anything. */
+.ss-text-button {
+  position: relative;
+}
+.ss-text-button::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
 .ss-text-button[disabled] {
   opacity: 0.6;
   cursor: progress;

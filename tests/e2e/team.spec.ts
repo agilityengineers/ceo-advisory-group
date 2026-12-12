@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   acceptDialogs,
+  answered,
   expectAccessible,
   expectNotFound,
   expectToMatchDesign,
@@ -23,7 +24,7 @@ const access = (page: Page, screen: string, who: string) => page.getByRole("swit
 
 async function setSwitch(page: Page, screen: string, who: string, on: boolean) {
   const toggle = access(page, screen, who);
-  if ((await toggle.getAttribute("aria-checked")) !== String(on)) await toggle.click();
+  if ((await toggle.getAttribute("aria-checked")) !== String(on)) await answered(page, () => toggle.click());
   await expect(toggle).toHaveAttribute("aria-checked", String(on));
   await expect(toggle).not.toHaveAttribute("data-busy", "true");
 }
