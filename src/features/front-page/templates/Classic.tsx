@@ -265,6 +265,9 @@ export function ClassicTemplate({ view }: { view: FrontPageView }) {
         {footerLine(view)}
         <a href={view.links.contact}>Contact Us</a>. <a href={view.links.terms}>Terms of Service</a> .{" "}
         <a href={view.links.privacy}>Privacy Policy</a>
+        <a className="cl-foot-login" href={view.links.login}>
+          Login
+        </a>
       </footer>
     </div>
   );

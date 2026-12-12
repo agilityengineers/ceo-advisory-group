@@ -452,7 +452,7 @@ describe("front page settings", () => {
     expect(settings.articles).toEqual({ columns: 2, count: 6 });
     expect(settings.banner.image).toBe("/front-page/promo-banner.jpg");
     expect(settings.footer.businessLine).toBe("an Agility Engineers, LLC Brand");
-    expect(settings.footer.address).toBe("11877 Douglas Rd, Suite 102, #328, Alpharetta, GA 30005, Alpharetta, GA 30005");
+    expect(settings.footer.address).toBe("11877 Douglas Rd, Suite 102, #328, Alpharetta, GA 30005");
   });
 
   it("reads an old or damaged document without failing, filling in what is missing", () => {

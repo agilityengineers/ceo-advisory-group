@@ -28,7 +28,7 @@ export default async function EventPreviewPage(props: { params: Promise<{ site: 
   const links =
     access.kind === "member"
       ? previewLinks(site.slug, origin)
-      : { siteOrigin: origin, home: `${origin}/`, interview: `${origin}/interview`, contact: `${origin}/contact`, terms: `${origin}/terms`, privacy: `${origin}/privacy` };
+      : { siteOrigin: origin, home: `${origin}/`, interview: `${origin}/interview`, contact: `${origin}/contact`, terms: `${origin}/terms`, privacy: `${origin}/privacy`, login: "/admin" };
   const { view, hosts, context } = await loadEventPageParts(site, features, event, links);
   return (
     <>

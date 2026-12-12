@@ -96,13 +96,38 @@
   font-size: 24px;
 }
 .sp-foot {
+  position: relative;
   background: var(--sp-foot);
   color: var(--sp-foot-text);
   font-size: 13px;
   line-height: 1.6;
   text-align: center;
-  padding: 26px 24px 28px;
+  padding: 26px 72px 28px;
 }
 .sp-foot a {
   color: inherit;
+}
+.sp-foot-login {
+  position: absolute;
+  right: 16px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 4px;
+  text-decoration: none;
+}
+.sp-foot-login:hover {
+  text-decoration: underline;
+}
+@media (max-width: 640px) {
+  .sp-foot {
+    padding: 24px 20px 20px;
+  }
+  .sp-foot-login {
+    position: static;
+    display: block;
+    text-align: right;
+    margin-top: 10px;
+  }
 }

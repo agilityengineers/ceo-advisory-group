@@ -21,7 +21,7 @@ export default async function AppHome() {
       </p>
       <p style={{ margin: "22px 0 0" }}>
         <Link
-          href="/sign-in"
+          href="/admin"
           style={{
             display: "inline-flex",
             alignItems: "center",

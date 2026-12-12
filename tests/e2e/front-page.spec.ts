@@ -260,7 +260,7 @@ test.describe("the first site comes out as drawn in Main.dc.html", () => {
     await expect(page.locator(".cl-banner")).toHaveAttribute("href", "https://www.vistage.com/");
     await expect(page.getByRole("link", { name: "HERE" })).toHaveAttribute("href", "https://vistage.com/chairs/clarence.williams");
     await expect(page.getByRole("link", { name: "Connect with me on LinkedIn" })).toHaveAttribute("href", "https://www.linkedin.com/in/clarencewilliams/");
-    await expect(page.locator(".cl-foot a")).toHaveText(["Contact Us", "Terms of Service", "Privacy Policy"]);
+    await expect(page.locator(".cl-foot a")).toHaveText(["Contact Us", "Terms of Service", "Privacy Policy", "Login"]);
 
     // Search engines and shared links get the site's own title and description.
     await expect(page).toHaveTitle("CEO Advisory Group | Clarence Williams, Vistage Chair");

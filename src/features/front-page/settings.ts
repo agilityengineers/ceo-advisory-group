@@ -299,8 +299,7 @@ export function firstSiteSettings(): FrontPageSettings {
     articles: { columns: 2, count: 6 },
     footer: {
       businessLine: "an Agility Engineers, LLC Brand",
-      // The repeated city is how the current site prints it.
-      address: "11877 Douglas Rd, Suite 102, #328, Alpharetta, GA 30005, Alpharetta, GA 30005",
+      address: "11877 Douglas Rd, Suite 102, #328, Alpharetta, GA 30005",
     },
     legal: STARTER_LEGAL,
   });

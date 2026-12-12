@@ -745,12 +745,38 @@
 /* ---------- footer ---------- */
 
 .mo-foot {
+  position: relative;
   background: var(--mo-foot);
   color: var(--mo-foot-text);
   font-size: 13px;
   line-height: 1.6;
   text-align: center;
-  padding: 26px 24px 28px;
+  padding: 26px 72px 28px;
+}
+.mo-foot-login {
+  position: absolute;
+  right: 16px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 4px;
+  color: inherit;
+  text-decoration: none;
+}
+.mo-foot-login:hover {
+  text-decoration: underline;
+}
+@media (max-width: 640px) {
+  .mo-foot {
+    padding: 24px 20px 20px;
+  }
+  .mo-foot-login {
+    position: static;
+    display: block;
+    text-align: right;
+    margin-top: 10px;
+  }
 }
 
 /* ---------- narrow screens ---------- */

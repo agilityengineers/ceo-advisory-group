@@ -573,13 +573,14 @@
 /* ---------- 7: footer ---------- */
 
 .cl-foot {
+  position: relative;
   background: #003f5e;
   border-top: 1px solid #fff;
   color: #999;
   font-size: 12px;
   line-height: 17px;
   text-align: center;
-  padding: 27px 15px 28px;
+  padding: 27px 72px 28px;
 }
 .cl .cl-foot a,
 .cl .cl-foot a:hover {
@@ -588,6 +589,26 @@
 }
 .cl .cl-foot a:hover {
   text-decoration: underline;
+}
+.cl-foot-login {
+  position: absolute;
+  right: 16px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 4px;
+}
+@media (max-width: 640px) {
+  .cl-foot {
+    padding: 24px 15px 20px;
+  }
+  .cl-foot-login {
+    position: static;
+    display: block;
+    text-align: right;
+    margin-top: 10px;
+  }
 }
 
 /* ---------- narrow screens, as the original folds ---------- */

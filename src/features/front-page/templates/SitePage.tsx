@@ -55,6 +55,9 @@ export function SitePage(props: { view: FrontPageView; title: string; children: 
         {footerLine(view)}
         <a href={view.links.contact}>Contact Us</a>. <a href={view.links.terms}>Terms of Service</a> .{" "}
         <a href={view.links.privacy}>Privacy Policy</a>
+        <a className="sp-foot-login" href={view.links.login}>
+          Login
+        </a>
       </footer>
     </div>
   );

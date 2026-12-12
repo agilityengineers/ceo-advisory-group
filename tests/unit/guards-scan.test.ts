@@ -69,6 +69,7 @@ const PAGES_BEFORE_SIGN_IN: Record<string, string> = {
 };
 /** Entry pages that only send a signed-in person on to their own screens. */
 const ENTRY_PAGES: Record<string, Set<string>> = {
+  admin: new Set(["requireViewer"]),
   dashboard: new Set(["requireViewer"]),
   "co-host": new Set(["requireViewer"]),
   advisor: new Set(["requireViewer"]),

@@ -25,6 +25,7 @@ export type PageLinks = {
   contact: string;
   terms: string;
   privacy: string;
+  login: string;
 };
 
 /** A chair as a template draws them, with where their name links. */
@@ -57,6 +58,7 @@ export const PUBLIC_LINKS: PageLinks = {
   contact: "/contact",
   terms: "/terms",
   privacy: "/privacy",
+  login: "/admin",
 };
 
 export function previewLinks(slug: string, siteOrigin?: string): PageLinks {
@@ -68,6 +70,7 @@ export function previewLinks(slug: string, siteOrigin?: string): PageLinks {
     contact: `${base}/contact`,
     terms: `${base}/terms`,
     privacy: `${base}/privacy`,
+    login: "/admin",
   };
 }
 
