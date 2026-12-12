@@ -50,7 +50,7 @@ import { seedEveryPageWorld } from "./every-page-world";
  * lou@e2e.test belongs to no site: a chair invited to co-host who has no
  * site on the platform.
  *
- * zulu and yankee are every-page.spec.ts's own (see every-page-world.ts).
+ * zulu, yankee and xray are every-page.spec.ts's own (see every-page-world.ts).
  *
  * People are recorded as invitations; each becomes a member the first
  * time they sign in, exactly as in real use.

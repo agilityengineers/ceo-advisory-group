@@ -21,7 +21,9 @@ import { e2eDb, phoneAt } from "./helpers";
  *   - one main heading, and a page title.
  *
  * The inventory fails when a page is added under src/app and left out.
- * It walks zulu and yankee, which no other test touches (every-page-world.ts).
+ * It walks zulu, yankee and xray, which no other test touches
+ * (every-page-world.ts); a page of another site would fetch and keep its
+ * articles before that site's own tests set them up.
  */
 
 const at = (slug: string, pathname = "/") => `http://${slug}.localhost:${E2E_PORT}${pathname}`;
@@ -148,10 +150,10 @@ const VISITS: Visit[] = [
 
   /* -------------------------------------------------------------- a chair's site */
   { route: "site:/", state: "Modern, with co-chairs", as: "visitor", url: at("zulu") },
-  { route: "site:/", state: "Classic, the first site", as: "visitor", url: at("clarence"), keep: CLASSIC_AS_DRAWN },
-  { route: "site:/", state: "Midnight", as: "visitor", url: at("golf") },
+  { route: "site:/", state: "Classic", as: "visitor", url: at("yankee"), keep: CLASSIC_AS_DRAWN },
+  { route: "site:/", state: "Midnight", as: "visitor", url: at("xray") },
   { route: "site:/chair/[slug]", state: "a full chair page", as: "visitor", url: at("zulu", "/chair/zed-chair") },
-  { route: "site:/chair/[slug]", state: "a chair page with little on it", as: "visitor", url: at("zulu", "/chair/zoe") },
+  { route: "site:/chair/[slug]", state: "a chair page with little on it", as: "visitor", url: at("zulu", "/chair/zia") },
   { route: "site:/contact", state: "the site's own", as: "visitor", url: at("zulu", "/contact") },
   { route: "site:/terms", state: "the site's own", as: "visitor", url: at("zulu", "/terms") },
   { route: "site:/privacy", state: "the site's own", as: "visitor", url: at("zulu", "/privacy") },

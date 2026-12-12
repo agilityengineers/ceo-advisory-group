@@ -103,8 +103,8 @@ states, at 390 and at 1440 pixels wide: an accessibility scan (WCAG 2.2 A
 and AA), no sideways scroll on a phone, every target at least 24 by 24
 pixels, a visible focus on everything the keyboard reaches, one main
 heading and a page title. A new page under `src/app` fails it until it is
-added to the list there. It walks two sites of its own, zulu and yankee
-(`tests/e2e/every-page-world.ts`). `keyboard.spec.ts` works every kind of
+added to the list there. It walks three sites of its own, zulu, yankee and
+xray (`tests/e2e/every-page-world.ts`). `keyboard.spec.ts` works every kind of
 dialog, the Move to control and the switches from the keyboard, and checks
 that motion stops for people who ask for less; `security.spec.ts` reads
 the headers on a public page, a dashboard page and a file.

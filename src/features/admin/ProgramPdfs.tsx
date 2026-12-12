@@ -16,7 +16,7 @@ function Row({ row }: { row: ProgramPdfRow }) {
       </th>
       <td>
         {row.file ? (
-          <a href={row.file.href} target="_blank" rel="noreferrer" style={{ fontSize: 13, fontWeight: 600 }}>
+          <a href={row.file.href} target="_blank" rel="noreferrer" className="pdf-file-link" style={{ fontSize: 13, fontWeight: 600 }}>
             {row.file.isLink ? "Linked file" : row.file.name}
             <span className="sr-only"> (opens in a new tab)</span>
           </a>

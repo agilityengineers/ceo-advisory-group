@@ -12,15 +12,16 @@ import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/r
  * touched by no other test, so the walk sees the same pages whatever ran
  * before it.
  *
- *   zulu     chair zed, co-chair zoe, assistant zack; every feature on, and
+ *   zulu     chair zed, co-chair zia, assistant zack; every feature on, and
  *            something on every screen: a chair page, meeting pages (one
  *            coming up, one past, one draft), a speaker with an access code,
  *            an event with sign-ups and a co-host (cora, who has no site),
  *            a Trusted Advisors page with one advisor (abe), and a
  *            published landing page
  *   yankee   chair yara; the features a new site starts with, and nothing
- *            made yet: the empty states, and the screens and pages of the
- *            features that start off
+ *            made yet: the empty states, the screens and pages of the
+ *            features that start off, and the Classic front page
+ *   xray     chair xena, on the Midnight front page
  *
  * Chair outreach's links are added only while the walk runs (addOutreachLinks).
  */
@@ -80,7 +81,7 @@ export async function seedEveryPageWorld(pool: Pool) {
   const settings = { ...defaultSettings(), template: "modern", chairsMode: "co" };
   await pool.query(`insert into site_front_pages (site_id, draft, published, published_at) values ($1, $2, $2, now())`, [zulu, JSON.stringify(settings)]);
   const zed = await member(zulu, "zed@e2e.test", "Zed", "Chair", "chair");
-  const zoe = await member(zulu, "zoe@e2e.test", "Zoe", "Cochair", "co_chair");
+  const zia = await member(zulu, "zia@e2e.test", "Zia", "Cochair", "co_chair");
   await member(zulu, "zack@e2e.test", "Zack", "Assistant", "assistant", false);
 
   // The chair page, and the groups it lists.
@@ -89,7 +90,7 @@ export async function seedEveryPageWorld(pool: Pool) {
      values ($1, $2, 'own', 'zed-chair', 'Chair of two groups', 'Zed ran a distribution company for twenty years.', $3, true, 'Zed made our group what it is.', 'Pat Lee', 'CEO', 'Lee Logistics')`,
     [zulu, zed.memberId, JSON.stringify(["Ran a distribution company", "Vistage Chair since 2015"])],
   );
-  await pool.query(`insert into chair_pages (site_id, member_id, mode, slug) values ($1, $2, 'own', 'zoe')`, [zulu, zoe.memberId]);
+  await pool.query(`insert into chair_pages (site_id, member_id, mode, slug) values ($1, $2, 'own', 'zia')`, [zulu, zia.memberId]);
   await pool.query(
     `insert into groups (site_id, member_id, name, program_id, description, links_to, sort) values
        ($1, $2, 'Zulu Chief Executives', 'ce', 'Chief executives of companies over $5M.', 'meeting', 0),
@@ -277,6 +278,14 @@ export async function seedEveryPageWorld(pool: Pool) {
   const yankee = await site("yankee", "Yankee CEO Group");
   await pool.query(`insert into site_front_pages (site_id, draft, published, published_at) values ($1, $2, $2, now())`, [yankee, JSON.stringify(defaultSettings())]);
   await member(yankee, "yara@e2e.test", "Yara", "Chair", "chair");
+
+  /* ---------------------------------------------------------------- xray: the Midnight template */
+  const xray = await site("xray", "Xray CEO Group");
+  await pool.query(`insert into site_front_pages (site_id, draft, published, published_at) values ($1, $2, $2, now())`, [
+    xray,
+    JSON.stringify({ ...defaultSettings(), template: "midnight" }),
+  ]);
+  await member(xray, "xena@e2e.test", "Xena", "Chair", "chair");
 }
 
 /**

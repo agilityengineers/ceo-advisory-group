@@ -28,9 +28,10 @@ test("shows the feature table as drawn, with one column per chair site", async (
     "mike.localhost",
     "november.localhost",
     "oscar.localhost",
-    // every-page.spec.ts's own two sites.
+    // every-page.spec.ts's own sites.
     "zulu.localhost",
     "yankee.localhost",
+    "xray.localhost",
   ]);
   await expect(table.locator("tbody .row-title")).toHaveText([
     "Front page and templates",
