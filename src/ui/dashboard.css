@@ -34,6 +34,10 @@
   gap: 22px;
 }
 
+.dash-side-track {
+  flex: 1 1 auto;
+}
+
 .dash-side-float {
   position: sticky;
   top: 22px;
