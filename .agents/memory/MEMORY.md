@@ -1,0 +1,1 @@
+- [Super admin full access](super-admin-access.md) — keep the owner super admin profile linked as chair of clarence with every available feature and integration enabled.

@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default function SiteRootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={openSans.variable}>
-      <body>{children}</body>
+      <body suppressHydrationWarning>{children}</body>
     </html>
   );
 }

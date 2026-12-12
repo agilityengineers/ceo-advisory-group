@@ -68,7 +68,12 @@ export function contentSecurityPolicy(input: PolicyInput): string {
     // A form may hand over to a booking link on any secure site: Chrome
     // applies this to where the server sends the browser after a form is sent.
     ["form-action", ["'self'", "https:"]],
-    ["frame-ancestors", ["'none'"]],
+    [
+      "frame-ancestors",
+      input.development
+        ? ["'self'", "https://replit.com", "https://*.replit.com", "https://*.replit.dev"]
+        : ["'none'"],
+    ],
   ];
   if (!input.development) directives.push(["upgrade-insecure-requests", []]);
   return directives.map(([name, sources]) => [name, ...sources].join(" ")).join("; ");
@@ -86,7 +91,7 @@ export function staticSecurityHeaders(production: boolean): { key: string; value
   return [
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-    { key: "X-Frame-Options", value: "DENY" },
+    ...(production ? [{ key: "X-Frame-Options", value: "DENY" }] : []),
     // Nothing here uses the camera, the microphone, the location or payments.
     { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()" },
     // A chair's own domain may have other parts that are not on https, so

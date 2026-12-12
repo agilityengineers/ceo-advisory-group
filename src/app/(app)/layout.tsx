@@ -17,7 +17,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const useClerk = process.env.AUTH_PROVIDER !== "test";
   return (
     <html lang="en" className={openSans.variable}>
-      <body>
+      <body suppressHydrationWarning>
         <a href="#main" className="sr-only">
           Skip to main content
         </a>

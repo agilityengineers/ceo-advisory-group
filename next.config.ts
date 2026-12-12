@@ -11,8 +11,17 @@ function allowedOrigins(): string[] {
     .split(",")
     .map((h) => h.trim())
     .filter(Boolean);
+  const replitDev = process.env.REPLIT_DEV_DOMAIN?.trim();
+  if (replitDev) hosts.push(replitDev);
   const root = process.env.PLATFORM_ROOT_DOMAIN?.trim();
   return root ? [...hosts, root, `*.${root}`] : hosts;
+}
+
+function devOrigins(): string[] {
+  const origins = ["localhost", "127.0.0.1", "*.replit.dev", "*.repl.co"];
+  const replitDev = process.env.REPLIT_DEV_DOMAIN?.trim();
+  if (replitDev) origins.push(replitDev);
+  return origins;
 }
 
 const nextConfig: NextConfig = {
@@ -20,6 +29,7 @@ const nextConfig: NextConfig = {
   // used, so they are rendered per request. Cache Components (the
   // create-next-app default) is left off until public pages are tuned.
   poweredByHeader: false,
+  allowedDevOrigins: devOrigins(),
   // Lets the automated tests run their own copy beside a developer's.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   experimental: {

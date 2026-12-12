@@ -1,5 +1,6 @@
 # How Replit runs and publishes the app. See README.md, "Publish on Replit".
 run = "npm run dev"
+modules = ["nodejs-24", "postgresql-16"]
 
 [deployment]
 deploymentTarget = "autoscale"
@@ -16,3 +17,40 @@ replitManagedMigrations = false
 [[ports]]
 localPort = 3000
 externalPort = 80
+
+[nix]
+channel = "stable-25_05"
+
+[userenv]
+
+[userenv.shared]
+HOSTING_ADDRESS_SITE = "clarence"
+NEXT_PUBLIC_CLERK_SIGN_IN_URL = "/sign-in"
+SUPER_ADMIN_EMAILS = "emailme@clarencewilliams.com"
+
+[userenv.development]
+AUTH_PROVIDER = "test"
+
+[workflows]
+runButton = "Project"
+
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Start application"
+
+[[workflows.workflow]]
+name = "Start application"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "npm run dev"
+waitForPort = 3000
+
+[workflows.workflow.metadata]
+outputType = "webview"
