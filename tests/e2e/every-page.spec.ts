@@ -3,7 +3,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from "@pla
 import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { E2E_PORT } from "../../playwright.config";
-import { EVERY_PAGE } from "./every-page-world";
+import { addOutreachLinks, EVERY_PAGE, removeOutreachLinks } from "./every-page-world";
 import { e2eDb, phoneAt } from "./helpers";
 
 /**
@@ -336,6 +336,12 @@ async function hiddenFocus(page: Page): Promise<string[]> {
 
 /* ------------------------------------------------------------------ the walk */
 
+test.beforeAll(async () => {
+  await removeOutreachLinks(e2eDb());
+  await addOutreachLinks(e2eDb());
+});
+test.afterAll(async () => removeOutreachLinks(e2eDb()));
+
 const sessions = new Map<Person, Awaited<ReturnType<BrowserContext["storageState"]>>>();
 
 /** Signs each person in once; every visit then starts from their saved session. */
@@ -362,7 +368,13 @@ for (const [label, size] of [
   test.describe(`every page at ${label} pixels wide`, () => {
     for (const visit of VISITS) {
       test(`${visit.route} (${visit.state})`, async ({ browser }) => {
-        const context = await browser.newContext({ ...size, baseURL: `http://localhost:${E2E_PORT}`, storageState: await sessionFor(browser, visit.as) });
+        const context = await browser.newContext({
+          ...size,
+          baseURL: `http://localhost:${E2E_PORT}`,
+          storageState: await sessionFor(browser, visit.as),
+          // An address of the walk's own, so the forms it sends count against no other test's limit.
+          extraHTTPHeaders: { "x-forwarded-for": label === "390" ? "198.51.100.251" : "198.51.100.252" },
+        });
         const page = await context.newPage();
         try {
           const response = await page.goto(typeof visit.url === "string" ? visit.url : await visit.url());

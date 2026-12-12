@@ -22,8 +22,7 @@ import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/r
  *            made yet: the empty states, and the screens and pages of the
  *            features that start off
  *
- * olga@chairs.test is on Chair outreach with a join, a feedback and an
- * unsubscribe link, whose raw tokens are below.
+ * Chair outreach's links are added only while the walk runs (addOutreachLinks).
  */
 export const EVERY_PAGE = {
   speakerCode: "zulu-code-1",
@@ -278,9 +277,15 @@ export async function seedEveryPageWorld(pool: Pool) {
   const yankee = await site("yankee", "Yankee CEO Group");
   await pool.query(`insert into site_front_pages (site_id, draft, published, published_at) values ($1, $2, $2, now())`, [yankee, JSON.stringify(defaultSettings())]);
   await member(yankee, "yara@e2e.test", "Yara", "Chair", "chair");
+}
 
-  /* ---------------------------------------------------------------- Chair outreach links */
-  const olga = await one<{ id: string }>(`insert into outreach_chairs (name, email, city, state) values ('Olga Outreach', 'olga@chairs.test', 'Macon', 'GA') returning id`);
+/**
+ * olga@chairs.test on Chair outreach, with a join, a feedback and an
+ * unsubscribe link whose raw tokens are in EVERY_PAGE. Added before the
+ * walk and taken away after it, so the outreach tests' counts never see her.
+ */
+export async function addOutreachLinks(pool: Pool) {
+  const olga = (await pool.query(`insert into outreach_chairs (name, email, city, state) values ('Olga Outreach', 'olga@chairs.test', 'Macon', 'GA') returning id`)).rows[0] as { id: string };
   const expires = new Date(Date.now() + 30 * 86_400_000);
   for (const [purpose, token] of [
     ["join", EVERY_PAGE.joinToken],
@@ -289,4 +294,9 @@ export async function seedEveryPageWorld(pool: Pool) {
   ]) {
     await pool.query(`insert into outreach_tokens (chair_id, purpose, token_hash, expires_at) values ($1, $2, $3, $4)`, [olga.id, purpose, hashToken(token), expires]);
   }
+}
+
+export async function removeOutreachLinks(pool: Pool) {
+  await pool.query(`delete from outreach_tokens where chair_id in (select id from outreach_chairs where email = 'olga@chairs.test')`);
+  await pool.query(`delete from outreach_chairs where email = 'olga@chairs.test'`);
 }
