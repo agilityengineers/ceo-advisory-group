@@ -104,7 +104,13 @@ and AA), no sideways scroll on a phone, every target at least 24 by 24
 pixels, a visible focus on everything the keyboard reaches, one main
 heading and a page title. A new page under `src/app` fails it until it is
 added to the list there. It walks two sites of its own, zulu and yankee
-(`tests/e2e/every-page-world.ts`).
+(`tests/e2e/every-page-world.ts`). `keyboard.spec.ts` works every kind of
+dialog, the Move to control and the switches from the keyboard, and checks
+that motion stops for people who ask for less; `security.spec.ts` reads
+the headers on a public page, a dashboard page and a file.
+
+No spec file depends on another having run first: each builds what it
+shows, and a file whose tests build on each other runs them in order.
 
 The type is Open Sans (and Roboto for video titles), kept in `src/ui/fonts`:
 the files Google Fonts serves to Chrome on Windows and Linux. The design
