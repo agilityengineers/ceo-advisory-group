@@ -136,7 +136,9 @@ export async function saveUpload(input: {
 
   const filename = safeName(file.name);
   const key = `${input.siteId ?? "platform"}/${input.purpose}/${randomUUID()}/${filename}`;
-  await fileStore().put(key, body, contentType);
+  await fileStore().put(key, body, contentType, {
+    contentDisposition: fileDisposition({ filename, contentType }),
+  });
 
   const db = input.db ?? platformDb();
   const rows = await db
@@ -189,30 +191,51 @@ export async function saveLink(input: {
   return rows[0];
 }
 
+/** How long a presigned URL for a public file stays valid (1 hour). */
+export const PUBLIC_SIGNED_URL_SECONDS = 3600;
+/** How long a browser may cache a 302 redirect to a public presigned URL (50 min, safely under the 1h expiry). */
+export const PUBLIC_REDIRECT_CACHE_SECONDS = 3000;
+/** How long a presigned URL for a private file stays valid (5 minutes). */
+export const PRIVATE_SIGNED_URL_SECONDS = 300;
+
 /** Pictures and PDFs open in the browser; anything else is saved, never shown. */
-function disposition(file: Pick<FileRecord, "filename" | "contentType">): string {
+export function fileDisposition(file: Pick<FileRecord, "filename" | "contentType">): string {
   const opens = file.contentType.startsWith("image/") || file.contentType === "application/pdf";
   const plain = file.filename.replace(/[^\w.\- ]+/g, "") || "file";
   return `${opens ? "inline" : "attachment"}; filename="${plain}"; filename*=UTF-8''${encodeURIComponent(file.filename)}`;
 }
 
 /**
- * A stored file's answer: its own type, never guessed by the browser,
- * and nothing in it can run as a page on this address. A private file is
- * sent only by a route that has checked who may have it.
+ * A stored file's answer: when backed by an S3-compatible bucket (such as
+ * Cloudflare R2), responds with a 302 redirect to a presigned GET URL so
+ * bytes stream directly from the bucket while keeping it private. When backed
+ * by local disk (development / tests), streams the bytes directly with strict
+ * headers. A private file is sent only by a route that has checked who may have it.
  */
 export async function fileResponse(file: FileRecord, access: "public" | "private"): Promise<Response | null> {
   if (!file.storageKey) return null;
-  const cache = access === "public" ? "public, max-age=3600" : "private, no-store";
-  // A bucket hands a private file out by a link that works for one minute.
-  if (access === "private") {
-    const signed = await fileStore().signedUrl(file.storageKey, 60, { contentType: file.contentType, disposition: disposition(file) });
-    if (signed) return new Response(null, { status: 302, headers: { Location: signed, "Cache-Control": cache, "Referrer-Policy": "no-referrer" } });
+  const contentDisposition = fileDisposition(file);
+  const expiresIn = access === "public" ? PUBLIC_SIGNED_URL_SECONDS : PRIVATE_SIGNED_URL_SECONDS;
+  const signed = await fileStore().signedUrl(file.storageKey, expiresIn, {
+    contentType: file.contentType,
+    disposition: contentDisposition,
+  });
+  if (signed) {
+    const headers = new Headers({
+      Location: signed,
+      "Cache-Control":
+        access === "public" ? `public, max-age=${PUBLIC_REDIRECT_CACHE_SECONDS}` : "private, no-store",
+      "Referrer-Policy": "no-referrer",
+    });
+    if (access === "private") headers.set("X-Robots-Tag", "noindex");
+    return new Response(null, { status: 302, headers });
   }
+
+  const cache = access === "public" ? "public, max-age=3600" : "private, no-store";
   const { stream, size } = await fileStore().read(file.storageKey);
   const headers = new Headers({
     "Content-Type": file.contentType,
-    "Content-Disposition": disposition(file),
+    "Content-Disposition": contentDisposition,
     "Cache-Control": cache,
     "X-Content-Type-Options": "nosniff",
   });

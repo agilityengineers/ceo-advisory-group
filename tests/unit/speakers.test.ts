@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { GET as resourceRoute } from "@/app/(site)/sites/[host]/speakers/[slug]/resources/[id]/route";
 import { GET as fileRoute } from "@/app/files/[id]/[name]/route";
+import { S3Store, setFileStoreForTest } from "@/server/services/storage";
 import { submitInterviewRequest } from "@/features/interview/requests";
 import { interviewPath, interviewSource } from "@/features/interview/rules";
 import { RATE_LIMIT } from "@/features/leads/protect";
@@ -554,6 +555,30 @@ describe("speaker pages", () => {
 
       const plain = await fileRoute(new Request(`http://${host}/files/${file.fileId}/slides.pdf`), { params: Promise.resolve({ id: file.fileId }) });
       expect(plain.status).toBe(404);
+
+      // With R2 configured, the same route refuses without permission and redirects to a 5-minute presigned URL with permission.
+      try {
+        setFileStoreForTest(
+          new S3Store("cag-private-bucket", {
+            region: "auto",
+            endpoint: "https://acct123.r2.cloudflarestorage.com",
+            accessKeyId: "test-access-key",
+            secretAccessKey: "test-secret-key",
+          }),
+        );
+        expect((await call("res00001")).status).toBe(404);
+        expect((await call("res00001", "?key=wrong")).status).toBe(404);
+        const redirected = await call("res00001", `?key=${encodeURIComponent(key)}`);
+        expect(redirected.status).toBe(302);
+        expect(redirected.headers.get("cache-control")).toBe("private, no-store");
+        expect(redirected.headers.get("x-robots-tag")).toBe("noindex");
+        const signed = new URL(redirected.headers.get("location")!);
+        expect(signed.origin).toBe("https://acct123.r2.cloudflarestorage.com");
+        expect(signed.searchParams.get("X-Amz-Expires")).toBe("300");
+        expect(signed.searchParams.get("X-Amz-Signature")).toMatch(/^[0-9a-f]{64}$/);
+      } finally {
+        setFileStoreForTest(undefined);
+      }
       void site;
     });
   });

@@ -1,6 +1,18 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { fileResponse, saveLink, saveUpload, sniffContentType, UploadError } from "@/server/files";
-import { fileStore } from "@/server/services/storage";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { GET as fileRoute } from "@/app/files/[id]/[name]/route";
+import { resetEnvCache } from "@/server/env";
+import {
+  fileResponse,
+  PRIVATE_SIGNED_URL_SECONDS,
+  PUBLIC_REDIRECT_CACHE_SECONDS,
+  PUBLIC_SIGNED_URL_SECONDS,
+  publicFilePath,
+  saveLink,
+  saveUpload,
+  sniffContentType,
+  UploadError,
+} from "@/server/files";
+import { checkStorageConfig, fileStore, S3Store, setFileStoreForTest, type FileStore } from "@/server/services/storage";
 import { resetDatabase } from "./helpers";
 
 const pdf = (bytes: number, name = "overview.pdf", type = "application/pdf") => {
@@ -154,5 +166,163 @@ describe("how a stored file is sent", () => {
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(response.headers.get("x-robots-tag")).toBe("noindex");
     await response.body?.cancel();
+  });
+});
+
+describe("direct R2 presigned serving and upload metadata", () => {
+  beforeEach(resetDatabase);
+  afterEach(() => {
+    setFileStoreForTest(undefined);
+    resetEnvCache();
+    vi.restoreAllMocks();
+  });
+
+  function fakeR2Store(): S3Store {
+    return new S3Store("cag-private-bucket", {
+      region: "auto",
+      endpoint: "https://acct123.r2.cloudflarestorage.com",
+      accessKeyId: "test-access-key",
+      secretAccessKey: "test-secret-key",
+    });
+  }
+
+  it("uploads with unique object keys, correct Content-Type, and inline Content-Disposition for PDFs", async () => {
+    const puts: { key: string; contentType: string; contentDisposition?: string }[] = [];
+    const spyStore: FileStore = {
+      async put(key, _body, contentType, options) {
+        puts.push({ key, contentType, contentDisposition: options?.contentDisposition });
+      },
+      async read() {
+        throw new Error("should not stream when presigned");
+      },
+      async remove() {},
+      async signedUrl() {
+        return null;
+      },
+    };
+    setFileStoreForTest(spyStore);
+
+    const first = await saveUpload({
+      siteId: null,
+      purpose: "program_pdf",
+      file: pdf(512, "Chief Executive Overview.pdf"),
+      uploadedByUserId: null,
+    });
+    const second = await saveUpload({
+      siteId: null,
+      purpose: "program_pdf",
+      file: pdf(512, "Chief Executive Overview.pdf"),
+      uploadedByUserId: null,
+    });
+
+    expect(first.storageKey).not.toBe(second.storageKey);
+    expect(puts).toHaveLength(2);
+    expect(puts[0].contentType).toBe("application/pdf");
+    expect(puts[0].contentDisposition).toBe(
+      `inline; filename="Chief-Executive-Overview.pdf"; filename*=UTF-8''Chief-Executive-Overview.pdf`,
+    );
+  });
+
+  it("redirects a public file route to a 1-hour presigned R2 URL with Cache-Control, and old URLs still work", async () => {
+    // Store the record first (on local disk), then switch the active store to R2 to test serving.
+    const record = await saveUpload({
+      siteId: null,
+      purpose: "program_pdf",
+      file: pdf(1024, "Overview.pdf"),
+      visibility: "public",
+      uploadedByUserId: null,
+    });
+    setFileStoreForTest(fakeR2Store());
+
+    const currentUrl = publicFilePath(record);
+    const response = await fileRoute(new Request(`https://app.platform.test${currentUrl}`), {
+      params: Promise.resolve({ id: record.id }),
+    });
+    expect(response.status).toBe(302);
+    expect(response.headers.get("cache-control")).toBe(`public, max-age=${PUBLIC_REDIRECT_CACHE_SECONDS}`);
+    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+
+    const location = response.headers.get("location");
+    expect(location).toBeTruthy();
+    const signed = new URL(location!);
+    expect(signed.origin).toBe("https://acct123.r2.cloudflarestorage.com");
+    expect(signed.pathname).toBe(`/cag-private-bucket/${record.storageKey}`);
+    expect(signed.searchParams.get("X-Amz-Algorithm")).toBe("AWS4-HMAC-SHA256");
+    expect(signed.searchParams.get("X-Amz-Signature")).toMatch(/^[0-9a-f]{64}$/);
+    expect(signed.searchParams.get("X-Amz-Expires")).toBe(String(PUBLIC_SIGNED_URL_SECONDS));
+    expect(signed.searchParams.get("response-content-type")).toBe("application/pdf");
+    expect(signed.searchParams.get("response-content-disposition")).toContain('inline; filename="Overview.pdf"');
+
+    // Old /files/<id>/<any-name> URLs still resolve by id and redirect identically.
+    const oldUrlResponse = await fileRoute(new Request(`https://app.platform.test/files/${record.id}/legacy-name.pdf`), {
+      params: Promise.resolve({ id: record.id }),
+    });
+    expect(oldUrlResponse.status).toBe(302);
+    expect(oldUrlResponse.headers.get("location")).toContain(record.storageKey!);
+  });
+
+  it("refuses a private file on the public /files route even when R2 is configured", async () => {
+    const record = await saveUpload({
+      siteId: null,
+      purpose: "resource",
+      file: pdf(512, "Members Only.pdf"),
+      visibility: "private",
+      uploadedByUserId: null,
+    });
+    setFileStoreForTest(fakeR2Store());
+
+    const response = await fileRoute(new Request(`https://app.platform.test/files/${record.id}/Members-Only.pdf`), {
+      params: Promise.resolve({ id: record.id }),
+    });
+    expect(response.status).toBe(404);
+    expect(response.headers.get("location")).toBeNull();
+  });
+
+  it("redirects an authorized private file to a 5-minute presigned R2 URL with no-store", async () => {
+    const record = await saveUpload({
+      siteId: null,
+      purpose: "resource",
+      file: pdf(512, "Speaker Handout.pdf"),
+      visibility: "private",
+      uploadedByUserId: null,
+    });
+    setFileStoreForTest(fakeR2Store());
+
+    const response = (await fileResponse(record, "private"))!;
+    expect(response.status).toBe(302);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(response.headers.get("x-robots-tag")).toBe("noindex");
+
+    const signed = new URL(response.headers.get("location")!);
+    expect(signed.origin).toBe("https://acct123.r2.cloudflarestorage.com");
+    expect(signed.searchParams.get("X-Amz-Expires")).toBe(String(PRIVATE_SIGNED_URL_SECONDS));
+    expect(signed.searchParams.get("response-content-type")).toBe("application/pdf");
+    expect(signed.searchParams.get("response-content-disposition")).toContain('inline; filename="Speaker-Handout.pdf"');
+  });
+
+  it("logs a clear error at startup in production when STORAGE_BUCKET is missing", () => {
+    const prevNodeEnv = process.env.NODE_ENV;
+    const prevAuth = process.env.AUTH_PROVIDER;
+    const prevServices = process.env.SERVICES_MODE;
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      (process.env as Record<string, string | undefined>).NODE_ENV = "production";
+      process.env.AUTH_PROVIDER = "clerk";
+      process.env.SERVICES_MODE = "live";
+      delete process.env.STORAGE_BUCKET;
+      resetEnvCache();
+      setFileStoreForTest(undefined);
+
+      const status = checkStorageConfig();
+      expect(status.ok).toBe(false);
+      expect(status.missing).toContain("STORAGE_BUCKET");
+      expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("STORAGE_BUCKET is missing"));
+    } finally {
+      (process.env as Record<string, string | undefined>).NODE_ENV = prevNodeEnv;
+      process.env.AUTH_PROVIDER = prevAuth;
+      process.env.SERVICES_MODE = prevServices;
+      resetEnvCache();
+    }
   });
 });

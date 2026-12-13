@@ -11,7 +11,7 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { env } from "@/server/env";
-import { logWarning } from "@/server/log";
+import { logError } from "@/server/log";
 
 /**
  * Where uploaded files live.
@@ -19,10 +19,10 @@ import { logWarning } from "@/server/log";
  * Written against the S3 interface, so the same code stores files in
  * AWS S3 or Cloudflare R2: only the settings differ. With no bucket set
  * (a developer machine, the tests) files go to a local folder instead.
- * The bucket is private; public files are served through the app.
+ * The bucket stays private; routes check access and redirect to presigned URLs.
  */
 export interface FileStore {
-  put(key: string, body: Buffer, contentType: string): Promise<void>;
+  put(key: string, body: Buffer, contentType: string, options?: { contentDisposition?: string }): Promise<void>;
   read(key: string): Promise<{ stream: ReadableStream<Uint8Array>; size: number | undefined }>;
   remove(key: string): Promise<void>;
   /**
@@ -32,7 +32,7 @@ export interface FileStore {
   signedUrl(key: string, seconds: number, answer?: { contentType: string; disposition: string }): Promise<string | null>;
 }
 
-class S3Store implements FileStore {
+export class S3Store implements FileStore {
   private client: S3Client;
   constructor(
     private bucket: string,
@@ -49,9 +49,15 @@ class S3Store implements FileStore {
           : undefined,
     });
   }
-  async put(key: string, body: Buffer, contentType: string) {
+  async put(key: string, body: Buffer, contentType: string, options?: { contentDisposition?: string }) {
     await this.client.send(
-      new PutObjectCommand({ Bucket: this.bucket, Key: key, Body: body, ContentType: contentType }),
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        Body: body,
+        ContentType: contentType,
+        ...(options?.contentDisposition ? { ContentDisposition: options.contentDisposition } : {}),
+      }),
     );
   }
   async read(key: string) {
@@ -105,11 +111,44 @@ class LocalStore implements FileStore {
 }
 
 let store: FileStore | undefined;
+let loggedProductionMissing = false;
+
+/**
+ * Checks whether S3/R2 storage variables are configured when running in
+ * production. Logs a clear error once if missing so the server never silently
+ * falls back to ephemeral local disk in production.
+ */
+export function checkStorageConfig(): { ok: boolean; missing: string[] } {
+  const settings = env();
+  if (settings.NODE_ENV !== "production") return { ok: true, missing: [] };
+
+  const missing: string[] = [];
+  if (!settings.STORAGE_BUCKET) {
+    missing.push("STORAGE_BUCKET");
+  } else {
+    if (!settings.STORAGE_ACCESS_KEY_ID) missing.push("STORAGE_ACCESS_KEY_ID");
+    if (!settings.STORAGE_SECRET_ACCESS_KEY) missing.push("STORAGE_SECRET_ACCESS_KEY");
+    if (settings.STORAGE_REGION === "auto" && !settings.STORAGE_ENDPOINT) missing.push("STORAGE_ENDPOINT");
+  }
+
+  if (missing.length > 0 && !loggedProductionMissing) {
+    loggedProductionMissing = true;
+    if (!settings.STORAGE_BUCKET) {
+      logError(
+        "File storage is not configured in production: STORAGE_BUCKET is missing. Set STORAGE_BUCKET, STORAGE_REGION, STORAGE_ENDPOINT, STORAGE_ACCESS_KEY_ID, and STORAGE_SECRET_ACCESS_KEY so uploads go to R2/S3 instead of ephemeral local disk.",
+      );
+    } else {
+      logError(`File storage configuration is incomplete in production: missing ${missing.join(", ")}.`);
+    }
+  }
+  return { ok: missing.length === 0, missing };
+}
 
 export function fileStore(): FileStore {
   if (store) return store;
   const settings = env();
   if (settings.STORAGE_BUCKET) {
+    checkStorageConfig();
     store = new S3Store(settings.STORAGE_BUCKET, {
       region: settings.STORAGE_REGION,
       endpoint: settings.STORAGE_ENDPOINT,
@@ -117,10 +156,14 @@ export function fileStore(): FileStore {
       secretAccessKey: settings.STORAGE_SECRET_ACCESS_KEY,
     });
   } else {
-    if (settings.NODE_ENV === "production") {
-      logWarning("STORAGE_BUCKET is not set: uploads are going to local disk, which is erased on every publish.");
-    }
+    checkStorageConfig();
     store = new LocalStore(settings.STORAGE_LOCAL_DIR);
   }
   return store;
+}
+
+/** For tests that swap the active store or change storage env vars between cases. */
+export function setFileStoreForTest(override: FileStore | undefined) {
+  store = override;
+  loggedProductionMissing = false;
 }
