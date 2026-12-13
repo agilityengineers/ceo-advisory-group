@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import type { MenuCollapseMode, MenuScrollMode } from "./dashboard-prefs";
 import type { NavGroup } from "./nav";
 
 /**
@@ -42,22 +43,44 @@ export function Sidebar(props: {
   logo: SidebarLogo;
   nav: NavGroup[];
   who: ReactNode;
+  /** How groups collapse and expand. Defaults to "start_open". */
+  collapseMode?: MenuCollapseMode;
+  /** Whether the sidebar floats with scroll or stays static. Defaults to "floating". */
+  scrollMode?: MenuScrollMode;
   /** The navigation's name for screen readers. "Dashboard" unless said otherwise. */
   navLabel?: string;
   /** Anything that ends the navigation, such as a Trusted Advisor's Sign out. */
   navEnd?: ReactNode;
 }) {
   const pathname = usePathname();
+  const collapseMode = props.collapseMode ?? "start_open";
+  const scrollMode = props.scrollMode ?? "floating";
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [accordionGroup, setAccordionGroup] = useState<{ pathname: string; label: string | null } | null>(null);
   const floatRef = useRef<HTMLDivElement>(null);
   const [stickyTop, setStickyTop] = useState(22);
 
+  const isCurrent = (href: string, exact?: boolean) => pathname === href || (!exact && pathname.startsWith(`${href}/`));
+
+  const activeGroupLabel =
+    props.nav.find((group) => group.links.some((link) => isCurrent(link.href, link.exact)))?.label ??
+    props.nav[0]?.label ??
+    null;
+
+  const openAccordionLabel =
+    accordionGroup && accordionGroup.pathname === pathname ? accordionGroup.label : activeGroupLabel;
+
   const toggleGroup = (label: string) => {
-    setCollapsed((prev) => ({ ...prev, [label]: !prev[label] }));
+    if (collapseMode === "accordion") {
+      setAccordionGroup({ pathname, label: openAccordionLabel === label ? null : label });
+    } else if (collapseMode === "start_open") {
+      setCollapsed((prev) => ({ ...prev, [label]: !prev[label] }));
+    }
   };
 
   useEffect(() => {
+    if (scrollMode !== "floating") return;
     const el = floatRef.current;
     if (!el) return;
     const update = () => {
@@ -75,14 +98,16 @@ export function Sidebar(props: {
       ro.disconnect();
       window.removeEventListener("resize", update);
     };
-  }, [pathname, collapsed]);
-
-  const isCurrent = (href: string, exact?: boolean) => pathname === href || (!exact && pathname.startsWith(`${href}/`));
+  }, [pathname, collapsed, accordionGroup, collapseMode, scrollMode]);
 
   return (
-    <aside className="dash-side" data-open={open ? "true" : "false"}>
+    <aside className="dash-side" data-open={open ? "true" : "false"} data-scroll={scrollMode}>
       <div className="dash-side-track">
-        <div className="dash-side-float" ref={floatRef} style={{ top: `${stickyTop}px` }}>
+        <div
+          className="dash-side-float"
+          ref={floatRef}
+          style={scrollMode === "floating" ? { top: `${stickyTop}px` } : undefined}
+        >
           <div className="dash-side-top">
             <div className="dash-brand">
               {props.logo.show ? (
@@ -106,7 +131,11 @@ export function Sidebar(props: {
           <nav className="nav" id="dash-nav" aria-label={props.navLabel ?? "Dashboard"}>
             {props.nav.map((group) => {
               const hasLabel = Boolean(group.label);
-              const groupOpen = !hasLabel || !collapsed[group.label];
+              const isCollapsible = hasLabel && collapseMode !== "always_open";
+              const groupOpen =
+                !hasLabel ||
+                collapseMode === "always_open" ||
+                (collapseMode === "accordion" ? openAccordionLabel === group.label : !collapsed[group.label]);
               return (
                 <div
                   key={group.label || "__ungrouped"}
@@ -115,15 +144,19 @@ export function Sidebar(props: {
                   aria-label={group.label || undefined}
                 >
                   {hasLabel ? (
-                    <button
-                      type="button"
-                      className="nav-group-btn"
-                      aria-expanded={groupOpen}
-                      onClick={() => toggleGroup(group.label)}
-                    >
-                      <span>{group.label}</span>
-                      <Chevron open={groupOpen} />
-                    </button>
+                    isCollapsible ? (
+                      <button
+                        type="button"
+                        className="nav-group-btn"
+                        aria-expanded={groupOpen}
+                        onClick={() => toggleGroup(group.label)}
+                      >
+                        <span>{group.label}</span>
+                        <Chevron open={groupOpen} />
+                      </button>
+                    ) : (
+                      <div className="nav-group-static">{group.label}</div>
+                    )
                   ) : null}
                   {groupOpen ? (
                     <div className="nav-group-links">

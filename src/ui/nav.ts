@@ -1,4 +1,5 @@
 import type { Capability } from "@/server/auth/permissions";
+import type { MenuGroupingMode } from "./dashboard-prefs";
 
 /**
  * The dashboard sidebar. Groups and order are as drawn. A link appears
@@ -29,69 +30,93 @@ export type NavInput = {
   /** Trusted Advisors: the group has been verified by the super admin. */
   taVerified: boolean;
   isSuperAdmin: boolean;
+  /** Which sidebar grouping preset to use. Defaults to "original". */
+  grouping?: MenuGroupingMode;
 };
 
 export function buildNav(input: NavInput): NavGroup[] {
   const groups: NavGroup[] = [];
   const base = input.siteSlug ? `/dashboard/${input.siteSlug}` : null;
+  const grouping = input.grouping ?? "original";
 
   if (base) {
     const link = (when: boolean, path: string, label: string): NavLink[] =>
       when ? [{ href: `${base}/${path}`, label }] : [];
 
-    groups.push({
-      label: "Set up your site",
-      links: [
-        ...link(input.can("site.settings"), "profile", "Profile & integrations").map((profile) => ({
-          ...profile,
-          parts: [
-            { href: `${profile.href}#profile`, label: "Your profile" },
-            { href: `${profile.href}#domain`, label: "Domain" },
-            { href: `${profile.href}#email`, label: "Email" },
-            { href: `${profile.href}#integrations`, label: "Integrations" },
-          ],
-        })),
-        ...link(input.can("front_page.edit"), "front-page", "Front page").map((frontPage) => ({
-          ...frontPage,
-          parts: [
-            { href: `${frontPage.href}#templates`, label: "Template" },
-            { href: `${frontPage.href}#logo`, label: "Logo" },
-            { href: `${frontPage.href}#videos`, label: "Videos" },
-            { href: `${frontPage.href}#feeds`, label: "Articles & RSS feeds" },
-            { href: `${frontPage.href}#banner`, label: "Promo banner" },
-          ],
-        })),
-        ...link(input.can("chair_page.edit"), "chair-page", "Chair page"),
-        ...link(input.can("site.team"), "team", "Team & access"),
+    const profileLinks = link(input.can("site.settings"), "profile", "Profile & integrations").map((profile) => ({
+      ...profile,
+      parts: [
+        { href: `${profile.href}#profile`, label: "Your profile" },
+        { href: `${profile.href}#domain`, label: "Domain" },
+        { href: `${profile.href}#email`, label: "Email" },
+        { href: `${profile.href}#integrations`, label: "Integrations" },
       ],
-    });
-    groups.push({
-      label: "Meetings & events",
-      links: [
-        ...link(input.can("meetings.edit"), "meetings", "Group meeting pages"),
-        ...link(input.can("events.edit"), "events", "Events"),
-        ...link(input.can("speakers.edit"), "speakers", "Speakers"),
-      ],
-    });
-    groups.push({
-      label: "Grow your group",
-      links: [
-        ...link(input.can("leads.work"), "leads", "Guests & leads"),
-        ...link(input.can("landing_pages.edit"), "landing-pages", "Landing pages"),
-        // Until the group is verified, a chair still needs the page to ask.
-        ...link(
-          input.managesAdvisors && (input.trustedAdvisorsOn || !input.taVerified),
-          "trusted-advisors",
-          "Trusted Advisors",
-        ),
-        ...link(input.can("addons.view"), "add-ons", "Add-ons"),
-      ],
-    });
+    }));
+
+    const frontPageParts = [
+      { href: `${base}/front-page#templates`, label: "Template" },
+      { href: `${base}/front-page#logo`, label: "Logo" },
+      { href: `${base}/front-page#videos`, label: "Videos" },
+      { href: `${base}/front-page#feeds`, label: "Articles & RSS feeds" },
+      { href: `${base}/front-page#banner`, label: "Promo banner" },
+      ...(grouping === "by_area" ? [{ href: `${base}/front-page#footer`, label: "Footer & legal" }] : []),
+    ];
+    const frontPageLinks = link(input.can("front_page.edit"), "front-page", "Front page").map((frontPage) => ({
+      ...frontPage,
+      parts: frontPageParts,
+    }));
+
+    const chairPageLinks = link(input.can("chair_page.edit"), "chair-page", "Chair page");
+    const teamLinks = link(input.can("site.team"), "team", "Team & access");
+    const meetingsLinks = link(input.can("meetings.edit"), "meetings", "Group meeting pages");
+    const eventsLinks = link(input.can("events.edit"), "events", "Events");
+    const speakersLinks = link(input.can("speakers.edit"), "speakers", "Speakers");
+    const leadsLinks = link(input.can("leads.work"), "leads", "Guests & leads");
+    const landingPagesLinks = link(input.can("landing_pages.edit"), "landing-pages", "Landing pages");
+    // Until the group is verified, a chair still needs the page to ask.
+    const advisorsLinks = link(
+      input.managesAdvisors && (input.trustedAdvisorsOn || !input.taVerified),
+      "trusted-advisors",
+      "Trusted Advisors",
+    );
+    const addOnsLinks = link(input.can("addons.view"), "add-ons", "Add-ons");
+
+    if (grouping === "by_area") {
+      groups.push({
+        label: "Website & pages",
+        links: [...frontPageLinks, ...chairPageLinks, ...landingPagesLinks, ...advisorsLinks],
+      });
+      groups.push({
+        label: "Meetings & events",
+        links: [...meetingsLinks, ...eventsLinks, ...speakersLinks],
+      });
+      groups.push({
+        label: "Guests & add-ons",
+        links: [...leadsLinks, ...addOnsLinks],
+      });
+      groups.push({
+        label: "Settings",
+        links: [...profileLinks, ...teamLinks],
+      });
+    } else {
+      groups.push({
+        label: "Set up your site",
+        links: [...profileLinks, ...frontPageLinks, ...chairPageLinks, ...teamLinks],
+      });
+      groups.push({
+        label: "Meetings & events",
+        links: [...meetingsLinks, ...eventsLinks, ...speakersLinks],
+      });
+      groups.push({
+        label: "Grow your group",
+        links: [...leadsLinks, ...landingPagesLinks, ...advisorsLinks, ...addOnsLinks],
+      });
+    }
   }
 
   if (input.isSuperAdmin) {
     groups.push({
-      label: "Super admin only",
+      label: grouping === "by_area" ? "Super admin" : "Super admin only",
       admin: true,
       links: [
         { href: "/admin/sites", label: "All chair sites" },

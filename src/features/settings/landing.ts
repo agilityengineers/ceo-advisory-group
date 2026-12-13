@@ -1,21 +1,34 @@
 import "server-only";
 import type { SiteContext } from "@/server/auth/guards";
-import { isChairRole } from "@/server/auth/permissions";
+import { isChairRole, type Capability } from "@/server/auth/permissions";
+import { normalizeDashboardPreferences, type StartPage } from "@/ui/dashboard-prefs";
 import { firstScreen } from "@/ui/shell";
 import { profileHasName } from "./queries";
+
+const START_PAGE_CAPABILITY: Record<StartPage, Capability> = {
+  "front-page": "front_page.edit",
+  leads: "leads.work",
+  meetings: "meetings.edit",
+  events: "events.edit",
+  profile: "site.settings",
+};
 
 /**
  * Where someone lands on their site after signing in.
  *
  * A chair or co-chair starts on Profile & integrations until their own
- * profile has a first and last name, and on Front page from then on.
- * An assistant lands on the first screen they may use.
+ * profile has a first and last name, and on the site's chosen start page
+ * (Front page by default) from then on. An assistant lands on the first
+ * screen they may use.
  */
 export async function landingPath(context: SiteContext): Promise<string | null> {
   const membership = context.viewer.memberships.find((m) => m.siteId === context.site.id);
   if (membership && isChairRole(membership.role)) {
     const named = await profileHasName(context.site.id, membership.memberId);
-    return `/dashboard/${context.site.slug}/${named ? "front-page" : "profile"}`;
+    if (!named) return `/dashboard/${context.site.slug}/profile`;
+    const { startPage } = normalizeDashboardPreferences(context.site.dashboardPrefs);
+    const target = context.can(START_PAGE_CAPABILITY[startPage]) ? startPage : "front-page";
+    return `/dashboard/${context.site.slug}/${target}`;
   }
   return firstScreen(context);
 }

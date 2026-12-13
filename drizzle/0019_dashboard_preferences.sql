@@ -1,0 +1,1 @@
+ALTER TABLE "sites" ADD COLUMN "dashboard_prefs" jsonb DEFAULT '{}'::jsonb NOT NULL;

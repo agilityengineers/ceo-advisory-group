@@ -134,6 +134,13 @@
       "when": 1797024795362,
       "tag": "0018_step11_addons_outreach_lock",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797120549107,
+      "tag": "0019_dashboard_preferences",
+      "breakpoints": true
     }
   ]
 }

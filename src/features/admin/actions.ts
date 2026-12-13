@@ -10,7 +10,15 @@ import { platformDb, schema } from "@/server/db/client";
 import { FeatureSwitchError, setSiteFeature } from "@/server/features";
 import { saveLink, saveUpload, UploadError } from "@/server/files";
 import { sendEmail } from "@/server/services/email";
-import { starterAddress } from "@/server/tenancy/sites";
+import { forgetSiteCache, starterAddress } from "@/server/tenancy/sites";
+import {
+  MENU_COLLAPSE_MODES,
+  MENU_GROUPING_MODES,
+  MENU_SCROLL_MODES,
+  START_PAGES,
+  normalizeDashboardPreferences,
+  type DashboardPreferences,
+} from "@/ui/dashboard-prefs";
 import type { SwitchResult } from "@/ui/Switch";
 import { logError } from "@/server/log";
 
@@ -282,6 +290,58 @@ export async function setProgramPdfAction(_prev: FormState, formData: FormData):
     });
     revalidatePath(PAGE);
     return { ok: true, message: `Saved the ${program[0].name} overview.` };
+  } catch (error) {
+    return { ok: false, message: friendly(error) };
+  }
+}
+
+const dashboardPrefsSchema = z.object({
+  siteId: z.uuid(),
+  menuGrouping: z.enum(MENU_GROUPING_MODES),
+  menuCollapse: z.enum(MENU_COLLAPSE_MODES),
+  menuScroll: z.enum(MENU_SCROLL_MODES),
+  startPage: z.enum(START_PAGES),
+});
+
+/** Saves a chair site's dashboard and left-hand menu preferences. */
+export async function updateDashboardPrefsAction(
+  siteId: string,
+  prefs: DashboardPreferences,
+): Promise<{ ok: boolean; prefs?: DashboardPreferences; message?: string }> {
+  try {
+    const viewer = await assertSuperAdmin();
+    const input = dashboardPrefsSchema.parse({ siteId, ...prefs });
+    const db = platformDb();
+    const rows = await db
+      .select({ id: schema.sites.id, slug: schema.sites.slug })
+      .from(schema.sites)
+      .where(eq(schema.sites.id, input.siteId))
+      .limit(1);
+    const site = rows[0];
+    if (!site) return { ok: false, message: "That chair site was not found." };
+
+    const next = normalizeDashboardPreferences(input);
+    await db.transaction(async (tx) => {
+      await tx
+        .update(schema.sites)
+        .set({ dashboardPrefs: next, updatedAt: new Date() })
+        .where(eq(schema.sites.id, site.id));
+      await recordAudit(
+        {
+          siteId: site.id,
+          actorUserId: viewer.userId,
+          action: "site.dashboard_prefs_updated",
+          targetType: "site",
+          targetId: site.id,
+          metadata: next,
+        },
+        tx,
+      );
+    });
+    forgetSiteCache();
+    revalidatePath(PAGE);
+    revalidatePath(`/dashboard/${site.slug}`, "layout");
+    return { ok: true, prefs: next, message: "Saved." };
   } catch (error) {
     return { ok: false, message: friendly(error) };
   }

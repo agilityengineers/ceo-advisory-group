@@ -1,4 +1,5 @@
 import { AddChairSite } from "@/features/admin/AddChairSite";
+import { DashboardPrefsTable } from "@/features/admin/DashboardPrefsTable";
 import { FeatureAccessTable } from "@/features/admin/FeatureAccessTable";
 import { ProgramPdfs } from "@/features/admin/ProgramPdfs";
 import {
@@ -48,6 +49,21 @@ export default async function AllChairSitesPage() {
           <p className="prose">There are no chair sites yet. Add the first one with Add a chair site.</p>
         ) : null}
         <FeatureAccessTable sites={sites} rows={featureRows} taRows={taRows} />
+      </section>
+
+      <section className="card card-gap" aria-labelledby="dm-h">
+        <h2 className="h2" id="dm-h">
+          Dashboard &amp; menu layout
+        </h2>
+        <p className="help" style={{ maxWidth: 860 }}>
+          Choose how the left-hand menu is grouped, collapsed and scrolled for each chair site, and
+          which screen the chair lands on after signing in once their profile has a name. Changes
+          save immediately.
+        </p>
+        {sites.length === 0 ? (
+          <p className="prose">Add a chair site above to customize its dashboard layout.</p>
+        ) : null}
+        <DashboardPrefsTable sites={sites} />
       </section>
 
       <section className="card card-gap" aria-labelledby="ta-h">

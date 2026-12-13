@@ -1,10 +1,12 @@
 import "server-only";
 import type { SiteContext } from "@/server/auth/guards";
 import { ROLE_LABEL } from "@/server/auth/permissions";
+import { normalizeDashboardPreferences, type DashboardPreferences } from "./dashboard-prefs";
 import { buildNav, type NavGroup } from "./nav";
 
-/** The sidebar links and role label for someone working on one site. */
-export function shellForSite(context: SiteContext): { nav: NavGroup[]; roleLabel: string } {
+/** The sidebar links, preferences, and role label for someone working on one site. */
+export function shellForSite(context: SiteContext): { nav: NavGroup[]; roleLabel: string; prefs: DashboardPreferences } {
+  const prefs = normalizeDashboardPreferences(context.site.dashboardPrefs);
   const nav = buildNav({
     siteSlug: context.site.slug,
     can: context.can,
@@ -12,10 +14,12 @@ export function shellForSite(context: SiteContext): { nav: NavGroup[]; roleLabel
     trustedAdvisorsOn: context.features.isOn("trusted_advisors"),
     taVerified: context.features.taVerified,
     isSuperAdmin: context.viewer.isSuperAdmin,
+    grouping: prefs.menuGrouping,
   });
   return {
     nav,
     roleLabel: context.viewer.isSuperAdmin ? "Super admin" : ROLE_LABEL[context.role],
+    prefs,
   };
 }
 

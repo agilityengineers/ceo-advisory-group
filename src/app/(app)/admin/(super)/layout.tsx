@@ -13,9 +13,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   if (own) {
     const context = await requireSiteAccess(own.siteSlug);
-    const { nav } = shellForSite(context);
+    const { nav, prefs } = shellForSite(context);
     return (
-      <DashboardShell viewer={viewer} roleLabel="Super admin" brandName={context.site.name} nav={nav}>
+      <DashboardShell viewer={viewer} roleLabel="Super admin" brandName={context.site.name} nav={nav} prefs={prefs}>
         {children}
       </DashboardShell>
     );

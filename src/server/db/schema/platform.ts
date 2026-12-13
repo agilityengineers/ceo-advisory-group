@@ -34,6 +34,8 @@ export const sites = pgTable(
     chairsMode: text("chairs_mode").$type<"single" | "co">().notNull().default("single"),
     /** The time zone meeting times are written in, and every date on the dashboard is shown in. */
     timeZone: text("time_zone").notNull().default("America/New_York"),
+    /** Per-site dashboard and left-hand menu layout preferences, set by the super admin. */
+    dashboardPrefs: jsonb("dashboard_prefs").$type<Record<string, unknown>>().notNull().default({}),
     createdByUserId: uuid("created_by_user_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

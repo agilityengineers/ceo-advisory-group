@@ -6,6 +6,7 @@ import { platformSenders } from "@/server/env";
 import { getFeaturesForSites, listIntegrations } from "@/server/features";
 import { publicFilePath } from "@/server/files";
 import { starterAddress } from "@/server/tenancy/sites";
+import { normalizeDashboardPreferences, type DashboardPreferences } from "@/ui/dashboard-prefs";
 
 /**
  * Everything the super admin's "All chair sites" screen shows. These
@@ -21,6 +22,8 @@ export type AdminSite = {
   address: string;
   /** "Clarence Williams" or "Jane Doe & John Roe". */
   chairs: string;
+  /** Per-site dashboard and left-hand menu preferences. */
+  dashboardPrefs: DashboardPreferences;
 };
 
 export type FeatureRow = {
@@ -120,6 +123,7 @@ export async function loadAdminSites(): Promise<AdminSite[]> {
       name: site.name,
       address: domains.find((d) => d.siteId === site.id)?.hostname ?? starterAddress(site.slug),
       chairs: [...names, ...invited].join(" & ") || "No chair yet",
+      dashboardPrefs: normalizeDashboardPreferences(site.dashboardPrefs),
     };
   });
 }

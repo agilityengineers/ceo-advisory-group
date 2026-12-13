@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Viewer } from "@/server/auth/viewer";
 import { env } from "@/server/env";
+import { DEFAULT_DASHBOARD_PREFERENCES, type DashboardPreferences } from "./dashboard-prefs";
 import type { NavGroup } from "./nav";
 import { Sidebar, type SidebarLogo } from "./Sidebar";
 import { SignOut } from "./SignOut";
@@ -15,6 +16,8 @@ export function DashboardShell(props: {
   /** The site's own logo, as set on Front page. Left out, the platform's logo shows. */
   logo?: SidebarLogo;
   nav: NavGroup[];
+  /** Per-site sidebar and dashboard layout preferences. */
+  prefs?: DashboardPreferences;
   /** The navigation's name, and what ends it: a Trusted Advisor's screen has its own, with Sign out in it. */
   navLabel?: string;
   navEnd?: ReactNode;
@@ -22,12 +25,15 @@ export function DashboardShell(props: {
   whoName?: string;
   children: ReactNode;
 }) {
+  const prefs = props.prefs ?? DEFAULT_DASHBOARD_PREFERENCES;
   return (
     <div className="dash">
       <Sidebar
         brandName={props.brandName}
         logo={props.logo ?? { src: "/brand/cag-logo.png", show: true, whiteBackground: false, isDefault: true }}
         nav={props.nav}
+        collapseMode={prefs.menuCollapse}
+        scrollMode={prefs.menuScroll}
         navLabel={props.navLabel}
         navEnd={props.navEnd}
         who={

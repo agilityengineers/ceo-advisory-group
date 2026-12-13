@@ -11,7 +11,7 @@ export default async function SiteDashboardLayout(props: {
 }) {
   const { site } = await props.params;
   const context = await requireSiteAccess(site);
-  const { nav, roleLabel } = shellForSite(context);
+  const { nav, roleLabel, prefs } = shellForSite(context);
   // The sidebar wears the logo the chair is working on, as the Front page screen draws it.
   const { logo } = (await loadFrontPage(context.site.id)).draft;
   return (
@@ -21,6 +21,7 @@ export default async function SiteDashboardLayout(props: {
       brandName={context.site.name}
       logo={{ src: logo.src, show: logo.show, whiteBackground: logo.background === "white", isDefault: logo.src === DEFAULT_LOGO }}
       nav={nav}
+      prefs={prefs}
     >
       {props.children}
     </DashboardShell>
