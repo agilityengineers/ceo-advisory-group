@@ -49,23 +49,12 @@ export function Sidebar(props: {
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const floatRef = useRef<HTMLDivElement>(null);
   const [stickyTop, setStickyTop] = useState(22);
 
-  const isCurrent = (href: string, exact?: boolean) => pathname === href || (!exact && pathname.startsWith(`${href}/`));
-
-  const activeGroupLabel =
-    props.nav.find((group) => group.links.some((link) => isCurrent(link.href, link.exact)))?.label ??
-    props.nav[0]?.label ??
-    null;
-
-  // Track which group is expanded. Automatically switches to the active group
-  // whenever the user navigates to another section, contracting inactive groups.
-  const [manualGroup, setManualGroup] = useState<{ pathname: string; label: string | null } | null>(null);
-  const openGroup = manualGroup && manualGroup.pathname === pathname ? manualGroup.label : activeGroupLabel;
-
   const toggleGroup = (label: string) => {
-    setManualGroup({ pathname, label: openGroup === label ? null : label });
+    setCollapsed((prev) => ({ ...prev, [label]: !prev[label] }));
   };
 
   useEffect(() => {
@@ -86,7 +75,9 @@ export function Sidebar(props: {
       ro.disconnect();
       window.removeEventListener("resize", update);
     };
-  }, [pathname, openGroup]);
+  }, [pathname, collapsed]);
+
+  const isCurrent = (href: string, exact?: boolean) => pathname === href || (!exact && pathname.startsWith(`${href}/`));
 
   return (
     <aside className="dash-side" data-open={open ? "true" : "false"}>
@@ -115,8 +106,7 @@ export function Sidebar(props: {
           <nav className="nav" id="dash-nav" aria-label={props.navLabel ?? "Dashboard"}>
             {props.nav.map((group) => {
               const hasLabel = Boolean(group.label);
-              const groupOpen = !hasLabel || openGroup === group.label;
-              const groupHasCurrent = group.links.some((link) => isCurrent(link.href, link.exact));
+              const groupOpen = !hasLabel || !collapsed[group.label];
               return (
                 <div
                   key={group.label || "__ungrouped"}
@@ -127,7 +117,7 @@ export function Sidebar(props: {
                   {hasLabel ? (
                     <button
                       type="button"
-                      className={groupHasCurrent ? "nav-group-btn has-current" : "nav-group-btn"}
+                      className="nav-group-btn"
                       aria-expanded={groupOpen}
                       onClick={() => toggleGroup(group.label)}
                     >

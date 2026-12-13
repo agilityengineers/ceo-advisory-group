@@ -123,10 +123,6 @@
   background: rgba(255, 255, 255, 0.08);
   color: #fff;
 }
-.nav-group-btn[aria-expanded="true"],
-.nav-group-btn.has-current {
-  color: #d7e3eb;
-}
 .nav-chevron {
   flex: 0 0 auto;
   transition: transform 0.16s ease;
