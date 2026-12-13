@@ -27,9 +27,16 @@ channel = "stable-25_05"
 HOSTING_ADDRESS_SITE = "clarence"
 NEXT_PUBLIC_CLERK_SIGN_IN_URL = "/sign-in"
 SUPER_ADMIN_EMAILS = "emailme@clarencewilliams.com"
+FIRST_SITE_NAME = "CEO Advisory Group"
+FIRST_SITE_SLUG = "clarence"
 
 [userenv.development]
 AUTH_PROVIDER = "test"
+
+[userenv.production]
+APP_HOSTS = "app.ceo-advisory-group.com"
+CLOUDFLARE_CNAME_TARGET = "customers.ceo-advisory-group.com"
+PLATFORM_ROOT_DOMAIN = "ceo-advisory-group.com"
 
 [workflows]
 runButton = "Project"
