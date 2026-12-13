@@ -74,6 +74,32 @@
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+.sp-meta {
+  margin: -8px 0 24px;
+  font-size: 14px;
+  line-height: 1.5;
+  opacity: 0.78;
+}
+.sp-bullets {
+  margin: 0 0 18px;
+  padding-left: 22px;
+  font-size: 16.5px;
+  line-height: 1.65;
+}
+.sp-bullets li {
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+.sp-contact-box {
+  margin-top: 36px;
+  padding: 20px 24px;
+  border-radius: 10px;
+  border: 1px solid rgba(128, 128, 128, 0.28);
+  background: rgba(128, 128, 128, 0.06);
+}
+.sp-contact-box h2 {
+  margin-top: 0;
+}
 .sp-main a {
   color: var(--sp-link);
   font-weight: 700;

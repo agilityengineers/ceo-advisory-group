@@ -79,3 +79,57 @@ export function Paragraphs({ text }: { text: string }) {
     </>
   );
 }
+
+/**
+ * Renders plain-text legal copy with optional `## Heading` lines and `- Bullet`
+ * blocks as semantic headings, lists, and paragraphs. Everything is rendered as
+ * plain text — never raw HTML.
+ */
+export function StructuredText({ text }: { text: string }) {
+  const blocks = text
+    .replace(/\r\n/g, "\n")
+    .split(/\n\s*\n/)
+    .map((block) => block.trim())
+    .filter(Boolean);
+
+  return (
+    <>
+      {blocks.map((block, index) => {
+        if (block.startsWith("## ")) {
+          return <h2 key={index}>{block.slice(3).trim()}</h2>;
+        }
+        if (block.startsWith("Effective date:")) {
+          return (
+            <p key={index} className="sp-meta">
+              {block}
+            </p>
+          );
+        }
+        const lines = block.split("\n").map((line) => line.trim());
+        if (lines.length > 0 && lines.every((line) => line.startsWith("- "))) {
+          return (
+            <ul key={index} className="sp-bullets">
+              {lines.map((line, itemIndex) => {
+                const body = line.slice(2).trim();
+                const colon = body.indexOf(": ");
+                if (colon > 0 && colon < 70) {
+                  return (
+                    <li key={itemIndex}>
+                      <strong>{body.slice(0, colon)}:</strong> {body.slice(colon + 2)}
+                    </li>
+                  );
+                }
+                return <li key={itemIndex}>{body}</li>;
+              })}
+            </ul>
+          );
+        }
+        return (
+          <p key={index} className="sp-text">
+            {block}
+          </p>
+        );
+      })}
+    </>
+  );
+}

@@ -14,6 +14,7 @@ import {
 } from "./actions";
 import type { FeedState } from "./articles";
 import type { Change } from "./edit";
+import { resolveLegalText } from "./legal-defaults";
 import {
   DEFAULT_BANNER,
   PLACEMENT_LABEL,
@@ -984,7 +985,11 @@ function FooterCard(props: {
   const { footer, legal } = props.draft;
   const [businessLine, setBusinessLine] = useState(footer.businessLine);
   const [address, setAddress] = useState(footer.address);
-  const [texts, setTexts] = useState({ contact: legal.contact, terms: legal.terms, privacy: legal.privacy });
+  const [texts, setTexts] = useState({
+    contact: legal.contact,
+    terms: resolveLegalText("terms", legal.terms),
+    privacy: resolveLegalText("privacy", legal.privacy),
+  });
 
   const saveFooter = () => {
     if (businessLine.trim() !== footer.businessLine || address.trim() !== footer.address) props.onFooter(businessLine, address);

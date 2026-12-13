@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import "./auth.css";
 
@@ -96,7 +97,14 @@ export function AuthFrame({ panel, children }: { panel: AuthPanel; children: Rea
         </div>
       </section>
       <main className="auth-main" id="main">
-        <div className="auth-card">{children}</div>
+        <div className="auth-card">
+          {children}
+          <nav className="auth-legal" aria-label="Legal">
+            <Link href="/terms">Terms of Service</Link>
+            <span aria-hidden="true">·</span>
+            <Link href="/privacy">Privacy Policy</Link>
+          </nav>
+        </div>
       </main>
     </div>
   );

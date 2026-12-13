@@ -1,7 +1,8 @@
 import { telHref } from "../chairs";
+import { resolveLegalText } from "../legal-defaults";
 import type { FrontPageSettings } from "../settings";
 import type { FrontPageView } from "../view";
-import { Paragraphs, SitePage } from "./SitePage";
+import { Paragraphs, SitePage, StructuredText } from "./SitePage";
 import { BOOK } from "./wording";
 
 export const LEGAL_PAGES = {
@@ -18,11 +19,36 @@ export function isLegalPage(value: string): value is LegalPageKey {
 /** Contact Us, Terms of Service or Privacy Policy, with the text the chair wrote. */
 export function LegalPage(props: { view: FrontPageView; settings: FrontPageSettings; page: LegalPageKey }) {
   const { view, settings, page } = props;
-  const text = settings.legal[page].trim();
+  const text = resolveLegalText(page, settings.legal[page]);
   const address = settings.footer.address.trim();
+  const primaryChair = view.chairs[0];
   return (
     <SitePage view={view} title={LEGAL_PAGES[page]}>
-      {text ? <Paragraphs text={text} /> : page === "contact" ? null : <p className="sp-text">This page has not been written yet.</p>}
+      {text ? (
+        page === "contact" ? (
+          <Paragraphs text={text} />
+        ) : (
+          <StructuredText text={text} />
+        )
+      ) : page === "contact" ? null : (
+        <p className="sp-text">This page has not been written yet.</p>
+      )}
+      {page === "privacy" || page === "terms" ? (
+        <aside className="sp-contact-box" aria-label="Contact information">
+          <h2>Questions or requests</h2>
+          <p className="sp-text">
+            For questions about {page === "privacy" ? "this Privacy Policy or to request access to or deletion of your personal data" : "these Terms of Service"}, please visit our{" "}
+            <a href={view.links.contact}>Contact Us</a> page
+            {primaryChair?.email ? (
+              <>
+                {" "}
+                or email <a href={`mailto:${primaryChair.email}`}>{primaryChair.email}</a>
+              </>
+            ) : null}
+            .
+          </p>
+        </aside>
+      ) : null}
       {page === "contact" ? (
         <>
           {view.chairs.map((chair) => {

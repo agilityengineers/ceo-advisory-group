@@ -24,6 +24,12 @@ import {
   starterSlugFromHost,
 } from "@/server/tenancy/host";
 import { checkSlug, SLUG_REDIRECTS, slugify } from "@/server/tenancy/slugs";
+import {
+  LEGACY_STARTER_LEGAL,
+  resolveLegalText,
+  STANDARD_PRIVACY_POLICY,
+  STANDARD_TERMS_OF_SERVICE,
+} from "@/features/front-page/legal-defaults";
 import { buildNav } from "@/ui/nav";
 
 describe("roles", () => {
@@ -397,6 +403,30 @@ describe("Clerk proxy host reconstruction and direct .replit.app redirects", () 
     expect(
       directReplitAppRedirectUrl("ceo-advisory-group-platform.replit.app", "/admin", "", false, hosts, "development"),
     ).toBeNull();
+  });
+});
+
+describe("standardized Privacy Policy and Terms of Service", () => {
+  it("upgrades empty or legacy 3-sentence starter legal text to the standardized policies", () => {
+    expect(resolveLegalText("privacy", "")).toBe(STANDARD_PRIVACY_POLICY);
+    expect(resolveLegalText("privacy", LEGACY_STARTER_LEGAL.privacy)).toBe(STANDARD_PRIVACY_POLICY);
+    expect(resolveLegalText("terms", "")).toBe(STANDARD_TERMS_OF_SERVICE);
+    expect(resolveLegalText("terms", LEGACY_STARTER_LEGAL.terms)).toBe(STANDARD_TERMS_OF_SERVICE);
+  });
+
+  it("preserves custom legal text written by a chair", () => {
+    expect(resolveLegalText("privacy", "Custom privacy notice for our group.")).toBe("Custom privacy notice for our group.");
+    expect(resolveLegalText("terms", "Custom terms for our group.")).toBe("Custom terms for our group.");
+  });
+
+  it("covers Clerk authentication, Google API Limited Use, and platform subprocessors", () => {
+    expect(STANDARD_PRIVACY_POLICY).toContain("Clerk");
+    expect(STANDARD_PRIVACY_POLICY).toContain("Google API Services User Data Policy");
+    expect(STANDARD_PRIVACY_POLICY).toContain("Limited Use");
+    expect(STANDARD_PRIVACY_POLICY).toContain("Cloudflare");
+    expect(STANDARD_PRIVACY_POLICY).toContain("SendGrid");
+    expect(STANDARD_TERMS_OF_SERVICE).toContain("Clerk");
+    expect(STANDARD_TERMS_OF_SERVICE).toContain("Google Sign-In");
   });
 });
 

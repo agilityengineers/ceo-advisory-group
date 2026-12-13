@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { STANDARD_PRIVACY_POLICY, STANDARD_TERMS_OF_SERVICE } from "./legal-defaults";
 
 /**
  * The front page settings: one document per site, held twice (the draft
@@ -242,17 +243,8 @@ const HERO_VIDEO: Video = {
 /** Starter wording for the three legal pages. Each chair is asked to read and change it. */
 export const STARTER_LEGAL = {
   contact: "To reach us, use the phone number on this site. We answer on business days.",
-  terms:
-    "The information on this site is general and is offered as it is, with no promise that it fits your situation. " +
-    "Nothing here is legal, financial or professional advice.\n\n" +
-    "The names and logos shown belong to their owners. You may link to this site, but please do not copy its content without asking first.\n\n" +
-    "We may change this site and these terms at any time.",
-  privacy:
-    "When you fill in a form on this site, we keep the details you give us, such as your name, email address and phone number. " +
-    "We use them to reply to you and to arrange what you asked for.\n\n" +
-    "We do not sell your details. We share them only with the services that help us run this site and send email.\n\n" +
-    "Videos on this site come from YouTube or Vimeo. They load only when you press play, and those services then apply their own privacy policies.\n\n" +
-    "To see what we hold about you, or to have it removed, contact us.",
+  terms: STANDARD_TERMS_OF_SERVICE,
+  privacy: STANDARD_PRIVACY_POLICY,
 };
 
 /**
