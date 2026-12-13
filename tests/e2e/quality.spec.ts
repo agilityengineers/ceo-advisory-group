@@ -47,7 +47,7 @@ test.describe("matches the design: SuperAdmin.dc.html", () => {
     { name: "sidebar", design: "aside", built: ".dash-side", props: ["backgroundColor", "width", "paddingTop", "paddingLeft"] },
     { name: "sidebar link", design: ".nav a:not([aria-current])", built: ".dash .nav a:not([aria-current])", props: ["fontSize", "fontWeight", "color", "minHeight", "borderRadius", "paddingLeft"] },
     { name: "current sidebar link", design: '.nav a[aria-current="page"]', built: '.dash .nav a[aria-current="page"]', props: ["backgroundColor", "color"] },
-    { name: "sidebar group label", design: ".nav > div", built: ".nav-group", props: ["fontSize", "fontWeight", "letterSpacing", "textTransform", "color"] },
+    { name: "sidebar group label", design: ".nav > div", built: ".nav-group-btn, .nav-group-static", props: ["fontSize", "fontWeight", "letterSpacing", "textTransform", "color"] },
     { name: "page title", design: "main h1", built: ".page-title", props: ["fontSize", "fontWeight", "color", "lineHeight"] },
     { name: "page kicker", design: "main header > div > div", built: ".page-kicker", props: ["fontSize", "fontWeight", "color"] },
     { name: "main area", design: "main", built: ".dash-main", props: ["paddingTop", "paddingLeft", "paddingRight"] },

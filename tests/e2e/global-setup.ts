@@ -13,8 +13,10 @@ import { seedEveryPageWorld } from "./every-page-world";
  *
  *   alpha     chair alice, assistant amy; set to show co-chairs
  *   bravo     chair bob; has asked for Trusted Advisor verification
- *   clarence  the first site as the platform makes it: the Classic front
- *             page as drawn, with its chair's profile waiting on his invitation
+ *   clarence-williams
+ *             the first chair site as the platform makes it: the Classic
+ *             front page as drawn, with its chair's profile waiting on his
+ *             invitation. Its old address, clarence, is sent on to it
  *   delta     chair dana, co-chair dev, assistant drew; the site the Front
  *             page tests change
  *   echo      chair erin, co-chair eli, assistant ezra; shows both chairs
@@ -141,7 +143,7 @@ export default async function globalSetup() {
         JSON.stringify({ profile }),
       ]);
 
-    const clarence = await site("clarence", "CEO Advisory Group");
+    const clarence = await site("clarence-williams", "CEO Advisory Group");
     await frontPage(clarence, firstSiteSettings());
     await inviteChair(clarence, "clarence@e2e.test", "chair", "Clarence Williams", FIRST_SITE_CHAIR);
 

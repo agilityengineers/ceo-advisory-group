@@ -48,7 +48,8 @@ export function AdminDomainsTable({ rows }: { rows: AdminDomainRow[] }) {
           {notice}
         </p>
       ) : null}
-      <div className="t-scroll" style={{ marginTop: 12 }}>
+      {/* On a phone the table scrolls sideways, and a row may hold nothing to press: the keyboard reaches the table itself. */}
+      <div className="t-scroll" style={{ marginTop: 12 }} role="region" aria-label="Chair domains" tabIndex={0}>
         <table className="t" style={{ minWidth: 680 }}>
           <thead>
             <tr>

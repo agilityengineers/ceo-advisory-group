@@ -759,7 +759,7 @@ test("with Chair page switched off there is no screen, no page and no link; back
 
 test("a chair page answers only on its own site's address", async ({ browser, request }) => {
   const guest = await visitor(browser);
-  for (const address of [at("delta", "/chair/erin-chair"), at("clarence", "/chair/eli"), at("alpha", "/chair/erin-chair")]) {
+  for (const address of [at("delta", "/chair/erin-chair"), at("clarence-williams", "/chair/eli"), at("alpha", "/chair/erin-chair")]) {
     expect((await guest.goto(address))?.status(), address).toBe(404);
   }
   // Addresses that are not a page name are simply not found.

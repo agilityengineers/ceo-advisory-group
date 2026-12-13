@@ -88,6 +88,9 @@ const VISITS: Visit[] = [
   { route: "app:/", state: "signed out", as: "visitor", url: "/" },
   { route: "app:/sign-in/[[...rest]]", state: "signed out", as: "visitor", url: "/sign-in" },
   { route: "app:/accept-invitation", state: "no invitation: sent on to sign in", as: "visitor", url: "/accept-invitation" },
+  { route: "app:/admin", state: "signed out: sent on to sign in", as: "visitor", url: "/admin" },
+  { route: "app:/privacy", state: "the platform's own", as: "visitor", url: "/privacy" },
+  { route: "app:/terms", state: "the platform's own", as: "visitor", url: "/terms" },
   { route: "app:/[...missing]", state: "an address that does not exist", as: "visitor", url: "/no-such-page", status: 404 },
   { route: "app:/[...missing]", state: "signed in, an address that does not exist", as: "zed", url: "/dashboard/zulu/no-such-screen", status: 404 },
   { route: "app:/admin/sites", state: "the super admin, every site", as: "owner", url: "/admin/sites" },
@@ -177,6 +180,7 @@ const VISITS: Visit[] = [
   { route: "site:/trusted-advisors", state: "one advisor", as: "visitor", url: at("zulu", "/trusted-advisors") },
   { route: "site:/trusted-advisors/[slug]", state: "an advisor's profile", as: "visitor", url: at("zulu", "/trusted-advisors/abe-abbott") },
   { route: "site:/for/[slug]", state: "a published landing page", as: "visitor", url: at("zulu", "/for/manufacturing-north-atlanta") },
+  { route: "site:/admin", state: "Login on a chair's site: sent on to sign in on the app's own address", as: "visitor", url: at("zulu", "/admin") },
   { route: "site:/[...path]", state: "an address that does not exist", as: "visitor", url: at("zulu", "/no-such-page"), status: 404 },
 ];
 

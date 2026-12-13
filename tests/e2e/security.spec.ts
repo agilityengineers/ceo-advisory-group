@@ -23,12 +23,20 @@ function policy(response: { headers(): Record<string, string> } | null): Record<
   );
 }
 
+/**
+ * Who may frame a page while it is being built: the app itself and the
+ * workspace preview. The published app says 'none'
+ * (security-headers.test.ts); these tests run a development copy.
+ */
+const WORKSPACE_FRAMES = ["'self'", "https://replit.com", "https://*.replit.com", "https://*.replit.dev"];
+
 function expectEveryResponseHeader(headers: Record<string, string>) {
   expect(headers["x-content-type-options"]).toBe("nosniff");
-  expect(headers["x-frame-options"]).toBe("DENY");
   expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
   expect(headers["permissions-policy"]).toContain("camera=()");
-  // HTTPS-only is for the published app; these tests run on plain http.
+  // "Never framed" and HTTPS-only are for the published app (security-headers.test.ts checks them there):
+  // the workspace preview shows the app in a frame, and these tests run on plain http.
+  expect(headers["x-frame-options"]).toBeUndefined();
   expect(headers["strict-transport-security"]).toBeUndefined();
 }
 
@@ -61,7 +69,7 @@ test("a public page: scripts only by this answer's nonce, frames only from the v
   expect(nonce.length).toBeGreaterThan(16);
   expect(rules["script-src"]).toEqual(["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", "'unsafe-eval'"]);
   expect(rules["frame-src"]).toEqual(["https://www.youtube-nocookie.com", "https://player.vimeo.com"]);
-  expect(rules["frame-ancestors"]).toEqual(["'none'"]);
+  expect(rules["frame-ancestors"]).toEqual(WORKSPACE_FRAMES);
   expect(rules["object-src"]).toEqual(["'none'"]);
   expect(rules["base-uri"]).toEqual(["'self'"]);
   expect(rules["form-action"]).toEqual(["'self'", "https:"]);
@@ -86,7 +94,7 @@ test("a dashboard page: the same rules, and it works under them", async ({ page 
   expectEveryResponseHeader(response!.headers());
   const rules = policy(response);
   const nonce = (rules["script-src"].find((source) => source.startsWith("'nonce-")) ?? "").slice(7, -1);
-  expect(rules["frame-ancestors"]).toEqual(["'none'"]);
+  expect(rules["frame-ancestors"]).toEqual(WORKSPACE_FRAMES);
   expect(rules["object-src"]).toEqual(["'none'"]);
   // The test sign-in is in use, so nothing of the sign-in service is let in.
   expect(rules["script-src"].join(" ")).not.toContain("clerk");

@@ -15,7 +15,7 @@ test("shows the feature table as drawn, with one column per chair site", async (
     "New sites start with",
     "alpha.localhost",
     "bravo.localhost",
-    "clarence.localhost",
+    "clarence-williams.localhost",
     "delta.localhost",
     "echo.localhost",
     "foxtrot.localhost",
@@ -89,7 +89,7 @@ test("switching it off again removes it at once", async ({ page }) => {
 
 test("the Trusted Advisors page stays locked until the group is verified", async ({ page }) => {
   await signIn(page, "owner@e2e.test");
-  const groups = page.getByRole("table").nth(1);
+  const groups = page.getByRole("region", { name: "Trusted Advisor groups" }).getByRole("table");
   const alpha = groups.getByRole("row", { name: /alpha\.localhost/ });
   const bravo = groups.getByRole("row", { name: /bravo\.localhost/ });
 
@@ -153,7 +153,7 @@ test("Add a chair site creates the site with the launch defaults and invites the
   await expect(page.getByRole("columnheader", { name: "charlie.localhost" })).toBeVisible();
   await expect(page.getByRole("switch", { name: "Group meeting pages for charlie.localhost" })).toBeChecked();
   await expect(page.getByRole("switch", { name: "Events for charlie.localhost" })).not.toBeChecked();
-  await expect(page.getByRole("table").nth(1).getByRole("row", { name: /charlie\.localhost/ })).toContainText("Carol Chair (invited)");
+  await expect(page.getByRole("region", { name: "Trusted Advisor groups" }).getByRole("row", { name: /charlie\.localhost/ })).toContainText("Carol Chair (invited)");
 
   // The invited chair signs in and lands in their own new site.
   await signIn(page, "carol@e2e.test");
@@ -162,7 +162,7 @@ test("Add a chair site creates the site with the launch defaults and invites the
 
 test("a program PDF can be uploaded, replaced by a link, and is served", async ({ page }) => {
   await signIn(page, "owner@e2e.test");
-  const pdfs = page.getByRole("table").nth(2);
+  const pdfs = page.getByRole("region", { name: "Program PDFs" }).getByRole("table");
   const row = pdfs.getByRole("row", { name: /Chief Executive Program/ });
   await expect(row).toContainText("Missing");
 
