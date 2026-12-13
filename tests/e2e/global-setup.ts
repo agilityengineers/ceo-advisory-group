@@ -47,12 +47,16 @@ import { seedEveryPageWorld } from "./every-page-world";
  *             meeting coming up; the site the Landing pages tests change
  *   oscar     chair oli; AI landing pages switched on, no key yet; the site
  *             the phone tests of Landing pages change
+ *   papa      chair pam, on a Modern front page; the chair the main site
+ *             tests list on Meet the chairs and send a person to
  *   owner     the super admin, with no site of their own
  *
  * lou@e2e.test belongs to no site: a chair invited to co-host who has no
  * site on the platform.
  *
  * zulu, yankee and xray are every-page.spec.ts's own (see every-page-world.ts).
+ * So is "main", the platform's own site: there can only be one, so
+ * main-site.spec.ts uses it too, and adds only a person of its own.
  *
  * People are recorded as invitations; each becomes a member the first
  * time they sign in, exactly as in real use.
@@ -479,7 +483,17 @@ export default async function globalSetup() {
     });
     await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, 'ai_landing_pages', true)`, [oscar]);
 
-    // zulu, yankee and the outreach links that every-page.spec.ts walks.
+    const papa = await site("papa", "Papa CEO Group");
+    await frontPage(papa, { ...defaultSettings(), template: "modern" });
+    await inviteChair(papa, "pam@e2e.test", "chair", "Pam Chair", {
+      firstName: "Pam",
+      lastName: "Chair",
+      title: "Vistage Chair",
+      phone: "(404) 555-0178",
+      shortBio: "Pam chairs a group of chief executives.",
+    });
+
+    // zulu, yankee, xray, the main site and the outreach links that every-page.spec.ts walks.
     await seedEveryPageWorld(pool);
   } finally {
     await pool.end();

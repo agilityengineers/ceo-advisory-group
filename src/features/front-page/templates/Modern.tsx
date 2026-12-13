@@ -17,6 +17,7 @@ import {
   PLATFORM_HEADING,
   PLATFORM_TEXT,
   QUOTE,
+  VISTAGE_HOME,
   VISTAGE_LOGO_ALT,
 } from "./wording";
 import "./video.css";
@@ -103,7 +104,8 @@ export function ModernTemplate({ view }: { view: FrontPageView }) {
   const who = facilitators(view);
   const tel = telHref(who.phone);
   const linkedin = view.chairs.find((chair) => chair.linkedinUrl)?.linkedinUrl ?? "";
-  const vistage = view.chairs.find((chair) => chair.vistageUrl)?.vistageUrl ?? "";
+  // The platform's own site has no chair's Vistage page to send people to, so it sends them to Vistage itself.
+  const vistage = view.main ? VISTAGE_HOME : (view.chairs.find((chair) => chair.vistageUrl)?.vistageUrl ?? "");
   const order = blocks(view);
   const has = (id: FrontPageView["sections"][number]) => view.sections.includes(id);
   // The Vistage bar overlaps the hero only when it comes straight after it.
@@ -181,6 +183,7 @@ export function ModernTemplate({ view }: { view: FrontPageView }) {
               {has("testimonials") || has("banner") ? <a href="#members">Members</a> : null}
               {has("meeting") ? <a href="#meeting">Group meetings</a> : null}
               {has("articles") ? <a href="#articles">Articles &amp; News</a> : null}
+              {view.links.chairs ? <a href={view.links.chairs}>Meet the chairs</a> : null}
             </nav>
             <div className="mo-head-actions">
               {tel ? (
@@ -226,6 +229,11 @@ export function ModernTemplate({ view }: { view: FrontPageView }) {
                 {tel ? (
                   <a className="mo-btn mo-btn-outline" href={tel}>
                     <Phone /> {who.phone}
+                  </a>
+                ) : null}
+                {view.links.chairs ? (
+                  <a className="mo-btn mo-btn-outline" href={view.links.chairs}>
+                    Meet the chairs
                   </a>
                 ) : null}
               </div>
@@ -408,6 +416,10 @@ export function ModernTemplate({ view }: { view: FrontPageView }) {
                         <div className="mo-closing-line">
                           {who.label}: {who.names}
                           {who.title ? `, ${who.title}` : ""}
+                        </div>
+                      ) : view.main ? (
+                        <div className="mo-closing-line">
+                          {who.label}: {who.title}
                         </div>
                       ) : null}
                     </div>

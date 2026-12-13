@@ -15,6 +15,19 @@ export const EDGE_SECRET_HEADER = "x-edge-secret";
 export const RESOLVED_HOST_HEADER = "x-cag-host";
 /** The visitor's own address, as the proxy worked it out. Set by the proxy only. */
 export const VISITOR_HEADER = "x-cag-visitor";
+/** The path and query the visitor asked for, before any rewrite. Set by the proxy only. */
+export const PATH_HEADER = "x-cag-path";
+
+/**
+ * Pages only a chair's site has. The platform's own site, on the main
+ * domain, has none of them: the main domain used to show the first chair
+ * site, so a link of this kind shared back then is sent on to that site.
+ */
+const CHAIR_SITE_PATHS = ["/chair", "/meetings", "/events", "/speakers", "/for", "/trusted-advisors"];
+
+export function isChairSitePath(pathname: string): boolean {
+  return CHAIR_SITE_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
 
 /**
  * Who sent a request, for the limits on public forms. Anyone can type an

@@ -1,3 +1,4 @@
+import { Fragment, type ReactNode } from "react";
 import { ChairNameLink, ChairNames } from "@/features/chair-page/ChairNameLink";
 import { telHref } from "../chairs";
 import { articleDate } from "../feed-parser";
@@ -12,10 +13,12 @@ import {
   MEETING_HEADING,
   MEETING_RESULT,
   MEETING_TEXT,
+  MEET_CHAIRS,
   MEMBERS_HEADING,
   PLATFORM_HEADING,
   PLATFORM_TEXT,
   QUOTE,
+  VISTAGE_HOME,
   VISTAGE_LOGO_ALT,
 } from "./wording";
 import "./video.css";
@@ -32,7 +35,14 @@ export function ClassicTemplate({ view }: { view: FrontPageView }) {
   const who = facilitators(view);
   const showsArticles = view.sections.includes("articles");
   const linkedin = view.chairs.find((chair) => chair.linkedinUrl)?.linkedinUrl ?? "";
-  const vistage = view.chairs.find((chair) => chair.vistageUrl)?.vistageUrl ?? "";
+  // The platform's own site has no chair's Vistage page to send people to, so it sends them to Vistage itself.
+  const vistage = view.main ? VISTAGE_HOME : (view.chairs.find((chair) => chair.vistageUrl)?.vistageUrl ?? "");
+  // The line under the button: the phone number, then the links, with a bar between them.
+  const tel = telHref(who.phone);
+  const underButton: ReactNode[] = [];
+  if (who.phone) underButton.push(tel ? <a href={tel}>{who.phone}</a> : who.phone);
+  if (view.links.chairs) underButton.push(<a href={view.links.chairs}>{MEET_CHAIRS}</a>);
+  if (showsArticles) underButton.push(<a href="#articles">Articles &amp; News</a>);
 
   const banner = (alone: boolean) => {
     const picture = <img src={view.banner.image} alt={bannerAlt(view)} />;
@@ -74,6 +84,8 @@ export function ClassicTemplate({ view }: { view: FrontPageView }) {
                     <ChairNames chairs={view.chairs} />
                     {who.title ? `, ${who.title}` : ""}
                   </h3>
+                ) : view.main ? (
+                  <h3 className="cl-hero-name">{who.title}</h3>
                 ) : null}
                 {who.bio ? <p className="cl-hero-bio">{who.bio}</p> : null}
               </div>
@@ -81,11 +93,14 @@ export function ClassicTemplate({ view }: { view: FrontPageView }) {
                 <a className="cl-cta cl-cta-hero" href={view.links.interview}>
                   {BOOK}
                 </a>
-                {who.phone || showsArticles ? (
+                {underButton.length > 0 ? (
                   <div className="cl-hero-phone">
-                    {who.phone ? telHref(who.phone) ? <a href={telHref(who.phone)}>{who.phone}</a> : who.phone : null}
-                    {who.phone && showsArticles ? " | " : null}
-                    {showsArticles ? <a href="#articles">Articles &amp; News</a> : null}
+                    {underButton.map((item, index) => (
+                      <Fragment key={index}>
+                        {index > 0 ? " | " : null}
+                        {item}
+                      </Fragment>
+                    ))}
                   </div>
                 ) : null}
                 {view.videos.hero ? (

@@ -11,9 +11,11 @@ import {
   hasLeftBoard,
   leavesBoardAt,
   MAX_STAGES,
+  readSentTo,
   sourceLabel,
   type AddPersonInput,
   type Kind,
+  type SentTo,
   type Source,
 } from "./rules";
 
@@ -101,6 +103,8 @@ export type NewLead = {
   details?: Record<string, unknown>;
   /** The person ticked the consent box on a public form. */
   consent?: boolean;
+  /** When they ticked it, for a person who arrives here from another board. Left out, now. */
+  consentAt?: Date | null;
   /** The stage to start in. Left out, the site's first stage. */
   stageId?: string | null;
   /** Somebody on the team adding the person by hand. Left out, the person sent a form. */
@@ -153,7 +157,7 @@ export async function createLead(input: NewLead): Promise<CreatedLead> {
         programId: input.programId ?? null,
         meetingPageId: input.meetingPageId ?? null,
         details: input.details ?? {},
-        consentAt: input.consent ? now : null,
+        consentAt: input.consentAt ?? (input.consent ? now : null),
         createdByUserId: input.actor?.userId ?? null,
       })
       .returning({ id: schema.leads.id });
@@ -234,6 +238,14 @@ export type LeftPerson = {
   leftAt: string;
 };
 
+/** Somebody on the platform's own board whom the super admin has sent to a chair. */
+export type SentPerson = {
+  id: string;
+  name: string;
+  company: string;
+  sentTo: SentTo;
+};
+
 export type TeamMember = {
   memberId: string;
   name: string;
@@ -249,6 +261,8 @@ export type Board = {
   stages: StageView[];
   cards: Card[];
   left: LeftPerson[];
+  /** People sent on to a chair, newest first. Only the platform's own board ever has any. */
+  sent: SentPerson[];
   notAFitDays: number;
   team: TeamMember[];
   /** The programs to offer under "Group": those the site's groups, meetings and people belong to. */
@@ -327,9 +341,14 @@ export async function loadBoard(siteId: string, now: Date = new Date()): Promise
 
     const cards: Card[] = [];
     const left: LeftPerson[] = [];
+    const sent: SentPerson[] = [];
     for (const person of people) {
       const stage = byId.get(person.stageId);
-      if (stage && hasLeftBoard(stage, person.stageEnteredAt, days, now)) {
+      const sentTo = readSentTo(person.details);
+      if (sentTo) {
+        // They are on a chair's board now: here they are a record of where they went.
+        sent.push({ id: person.id, name: person.name, company: person.company ?? "", sentTo });
+      } else if (stage && hasLeftBoard(stage, person.stageEnteredAt, days, now)) {
         left.push({
           id: person.id,
           kind: person.kind,
@@ -360,6 +379,7 @@ export async function loadBoard(siteId: string, now: Date = new Date()): Promise
       stages: stages.map(toStage),
       cards,
       left: left.sort((a, b) => b.leftAt.localeCompare(a.leftAt)),
+      sent: sent.sort((a, b) => b.sentTo.at.localeCompare(a.sentTo.at)),
       notAFitDays: days,
       team: await loadBoardTeam(tx, siteId),
       groups: programs.filter((program) => used.has(program.id)),
@@ -401,6 +421,8 @@ export type Person = {
   /** Set when the person has left the board: when they left. */
   leftAt: string | null;
   leavesInDays: number | null;
+  /** On the platform's own board: the chair this person was sent to, once they have been. */
+  sentTo: SentTo | null;
   events: PersonEvent[];
 };
 
@@ -453,6 +475,7 @@ export async function loadPerson(siteId: string, leadId: string, now: Date = new
       createdAt: lead.createdAt.toISOString(),
       leftAt: left ? leavesBoardAt(lead.stageEnteredAt, days).toISOString() : null,
       leavesInDays: stage.isNotAFit && !left ? daysUntilLeaving(lead.stageEnteredAt, days, now) : null,
+      sentTo: readSentTo(lead.details),
       events: events.map((event) => ({
         id: event.id,
         type: event.type,

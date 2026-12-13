@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { siteOrigin } from "@/features/front-page/metadata";
 import { schema, siteDb } from "@/server/db/client";
-import { appHosts } from "@/server/env";
+import { appHosts, superAdminEmails } from "@/server/env";
 import { sendEmail } from "@/server/services/email";
 import { KIND_LABEL, sizeLine, type Kind } from "./rules";
 import { loadBoardTeam } from "./store";
@@ -19,6 +19,10 @@ import { logError } from "@/server/log";
 /**
  * Who is told about a new person.
  *
+ * On the platform's own site, which has no chair, that is the super admin
+ * (the SUPER_ADMIN_EMAILS addresses), who then chooses a chair for them.
+ * On a chair's site:
+ *
  * The board's own list ("Email when someone new arrives") decides, with
  * one exception: a group meeting page names the chairs who get its
  * requests ("Send requests to"), and for a request from that page those
@@ -33,6 +37,11 @@ export async function newLeadRecipients(siteId: string, options: { chairMemberId
     const chosenChairs = named.length > 0 ? named : chairs.filter((chair) => chair.notify);
     const assistants = team.filter((member) => member.role === "assistant" && member.notify);
     const emails = [...chosenChairs, ...assistants].map((member) => member.email);
+
+    // The platform's own site has no chair: its requests go to the super admin, who chooses one.
+    const site = await tx.select({ kind: schema.sites.kind }).from(schema.sites).limit(1);
+    if (site[0]?.kind === "main") return [...new Set([...superAdminEmails(), ...emails])];
+
     if (chairs.length > 0) return [...new Set(emails)];
 
     // Nobody has signed in yet: tell the chair the site was set up for.
@@ -46,7 +55,7 @@ export async function newLeadRecipients(siteId: string, options: { chairMemberId
 }
 
 export type NewLeadNotice = {
-  site: { id: string; slug: string; name: string };
+  site: { id: string; slug: string; name: string; kind?: "chair" | "main" };
   leadId: string;
   kind: Kind;
   name: string;
@@ -95,7 +104,9 @@ export async function notifyNewLead(notice: NewLeadNotice): Promise<string[]> {
       `Came from: ${notice.sourceLabel}`,
       notice.message ? `\nTheir message:\n${notice.message}` : "",
       "",
-      `${KIND_LABEL[notice.kind]} added to your Guests & leads board:`,
+      notice.site.kind === "main"
+        ? `${KIND_LABEL[notice.kind]} added to the main site's Guests & leads board. They have no chair yet. Open them to choose the chair they go to:`
+        : `${KIND_LABEL[notice.kind]} added to your Guests & leads board:`,
       link,
     ].filter((text, index, all) => text !== "" || (index > 0 && all[index - 1] !== ""));
     for (const to of recipients) {

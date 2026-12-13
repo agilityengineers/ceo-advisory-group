@@ -23,6 +23,7 @@ The build brief holds the rules the screens cannot show.
 | 10 | AI landing pages: a page for one industry in the chair's area, drafted with the chair's own AI key | Done. Tested with stand-ins only: the first real draft needs a chair's own Anthropic or OpenAI key |
 | 11 | Add-ons and Chair outreach: the add-ons on every chair's dashboard, and the super admin's outreach to other chairs | Done. Tested with stand-ins only |
 | 12 | Launch: every page on a phone and at WCAG AA, the security pass, ready to publish | Done. Follow "Before you publish" below |
+| 13 | The main site: a front page on the main domain that names no chair, Meet the chairs, and requests the super admin sends to a chair | Done |
 
 ## How it is put together
 
@@ -76,8 +77,9 @@ npm run dev
 ```
 
 Sign-in and the dashboards are at `http://localhost:3000`. A chair site is at
-its starter address, for example `http://clarence.localhost:3000` when
-`PLATFORM_ROOT_DOMAIN=localhost`.
+its starter address, for example `http://clarence-williams.localhost:3000`
+when `PLATFORM_ROOT_DOMAIN=localhost`, and the main site is at
+`http://main.localhost:3000`.
 
 ## Tests
 
@@ -141,6 +143,48 @@ measured with the same letters on any machine.
 - **The log.** Every line goes through `src/server/log.ts`, which leaves out
   emails, phone numbers, keys, codes and the values of a failed query. A
   lint rule refuses `console` anywhere else. Error pages show plain words.
+
+## The main site
+
+The platform has one site of its own, on the main domain
+(`ceo-advisory-group.com` and its `www` form). It names no chair: where a
+chair's site prints the chair's name, bio, phone number and links, it
+prints "Group Facilitators, Vistage Chairs" and the words two chairs
+share, and "More Information About Vistage" leads to vistage.com. It is a
+row in `sites` like any other, marked `kind = 'main'` (there can be only
+one), so its front page is edited, previewed and published on the same
+Front page screen. It is not a chair site: All chair sites leaves it out,
+and only its front page and its Guests & leads board are switched on. The
+super admin reaches it from Main site in the sidebar.
+
+Each chair keeps a site of their own on its starter address, such as
+`clarence-williams.ceo-advisory-group.com`. A visitor to the main site
+finds the chairs one step down, on Meet the chairs (`/chairs`): the chair,
+or the two chairs, each chair site shows, with a link to that site. A site
+is listed once its chair has signed in, while the site is active and its
+"Listed on the main site" switch is on (it starts on). The list is read
+through `src/server/main-site.ts`, which hands over only what a chair
+already shows on their own site.
+
+"Book a CEO Interview" on the main site is the same short form. Nobody's
+calendar comes next: the person lands on the main site's Guests & leads
+board and the `SUPER_ADMIN_EMAILS` addresses are emailed. The super admin
+opens the person there and chooses a chair under Send to a chair
+(`src/features/admin/main-site/`). The person then arrives on that chair's
+board as anyone new does (`createLead`, then `notifyNewLead`, so the
+chair's team is emailed), with "Front page · ceo-advisory-group.com" as
+where they came from and a note of who sent them. On the main board they
+leave the stages and stay under Sent to a chair, as the record of where
+they went. Only the super admin can send a person on.
+
+The first publish makes the main site (`ensureMainSite` in
+`src/server/bootstrap.ts`) and nothing there runs again, so a later edit
+is never undone. An earlier version showed the first chair site on the
+main domain; the main domain and `www` are moved to the main site, and
+everything else of the chair site stays where it was. Links to that
+chair's meeting, event, speaker, landing and chair pages that were shared
+with the main domain in them are sent on to the same page on the chair's
+own address.
 
 ## The front page
 
@@ -471,7 +515,7 @@ Work through this list once, before the first publish, in this order.
    | `DATABASE_URL` | Yes | Set for you when the app has a Replit database |
    | `PLATFORM_ROOT_DOMAIN` | Yes | The main domain, such as `ceo-advisory-group.com` |
    | `APP_HOSTS` | Yes | The address for sign-in and dashboards, such as `app.ceo-advisory-group.com` |
-   | `SUPER_ADMIN_EMAILS` | Yes | Your own email address. It is invited to the first site and becomes the super admin |
+   | `SUPER_ADMIN_EMAILS` | Yes | Your own email address. It is invited to the first chair site, becomes the super admin, and is emailed when somebody asks on the main site |
    | `SECRETS_ENCRYPTION_KEY` | Yes | Encrypts the keys chairs connect. Make one with `openssl rand -base64 32` and keep a copy somewhere safe: if it is lost, every stored key must be connected again |
    | `EDGE_SHARED_SECRET` | Yes | Shared with the Cloudflare Worker. Make one with `openssl rand -hex 32` |
    | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Yes | Clerk's production keys (step 2) |
@@ -480,7 +524,8 @@ Work through this list once, before the first publish, in this order.
    | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_CNAME_TARGET` | For chairs' own domains | Step 4 |
    | `STORAGE_BUCKET`, `STORAGE_REGION`, `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` | Yes | Step 5 |
    | `HOSTING_ADDRESS_SITE` | Only until Cloudflare is set up | See below |
-   | `FIRST_SITE_NAME`, `FIRST_SITE_SLUG` | No | The first site, made on the first publish |
+   | `FIRST_SITE_NAME`, `FIRST_SITE_SLUG` | No | The first chair site, made on the first publish |
+   | `MAIN_SITE_NAME` | No | The main site's name, on the first publish. Left out, CEO Advisory Group |
    | `AI_ANTHROPIC_MODEL`, `AI_OPENAI_MODEL` | No | Which models draft landing pages |
 
    Never set `AUTH_PROVIDER=test` or `SERVICES_MODE=fake`: they are for the
@@ -530,7 +575,7 @@ Work through this list once, before the first publish, in this order.
    Clerk keys come from the Clerk dashboard, application "CEO Advisory Group
    Platform".
 4. Publish. The settings in `.replit` build the app, bring the database up to
-   date and start it. The first publish also creates the first site and
+   date and start it. The first publish also creates the main site, the first chair site and
    invites the `SUPER_ADMIN_EMAILS` addresses to it as chairs.
 5. Open the app's `replit.app` address and sign in.
 
@@ -544,7 +589,8 @@ address (its starter address or its own domain), and those reach the app only
 through Cloudflare.
 
 Until then, add the Secret `HOSTING_ADDRESS_SITE` with a site's slug (the
-first site is `clarence`). The `replit.app` address then shows that site's
+main site is `main`; the first chair site is `clarence-williams`). The
+`replit.app` address then shows that site's
 public pages: `/` is its front page, and its meeting, chair, interview and
 legal pages work too. Sign-in stays at `/sign-in` and the dashboards at
 `/dashboard`. Remove the Secret once chair sites have their own addresses.

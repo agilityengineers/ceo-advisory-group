@@ -21,7 +21,7 @@ import { e2eDb, phoneAt } from "./helpers";
  *   - one main heading, and a page title.
  *
  * The inventory fails when a page is added under src/app and left out.
- * It walks zulu, yankee and xray, which no other test touches
+ * It walks zulu, yankee, xray and main, which no other test touches
  * (every-page-world.ts); a page of another site would fetch and keep its
  * articles before that site's own tests set them up.
  */
@@ -96,6 +96,8 @@ const VISITS: Visit[] = [
   { route: "app:/admin/sites", state: "the super admin, every site", as: "owner", url: "/admin/sites" },
   { route: "app:/admin/outreach", state: "the super admin, with a chair on the list", as: "owner", url: "/admin/outreach" },
   { route: "app:/admin/sites", state: "a chair: not found", as: "zed", url: "/admin/sites", status: 404 },
+  { route: "app:/admin/main-site", state: "the super admin is sent on to the main site's board", as: "owner", url: "/admin/main-site" },
+  { route: "app:/admin/main-site", state: "a chair: not found", as: "zed", url: "/admin/main-site", status: 404 },
   { route: "app:/advisor/sign-in/[[...rest]]", state: "signed out", as: "visitor", url: "/advisor/sign-in" },
   { route: "app:/advisor/accept-invitation/[site]", state: "no invitation: sent on to sign in", as: "visitor", url: "/advisor/accept-invitation/zulu" },
   { route: "app:/advisor", state: "an advisor in one group lands on their profile", as: "abe", url: "/advisor" },
@@ -121,6 +123,13 @@ const VISITS: Visit[] = [
   { route: "app:/dashboard/[site]/meetings/[id]", state: "a published page", as: "zed", url: async () => `/dashboard/zulu/meetings/${await idOf("meeting_pages", "zulu", "zulu-coming")}` },
   { route: "app:/dashboard/[site]/leads", state: "empty", as: "yara", url: "/dashboard/yankee/leads" },
   { route: "app:/dashboard/[site]/leads", state: "with people on it", as: "zed", url: "/dashboard/zulu/leads" },
+  { route: "app:/dashboard/[site]/leads", state: "the main site's board: one person waiting for a chair, one sent", as: "owner", url: "/dashboard/main/leads" },
+  { route: "app:/dashboard/[site]/leads", state: "the main site's board, with a person open to send to a chair", as: "owner", url: "/dashboard/main/leads", then: async (page) => {
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("link", { name: "Open Wanda Waiting" }).click();
+    await expect(page.getByLabel("Send to a chair")).toBeVisible();
+  } },
+  { route: "app:/dashboard/[site]/front-page", state: "the main site's front page settings", as: "owner", url: "/dashboard/main/front-page" },
   { route: "app:/dashboard/[site]/speakers", state: "one speaker", as: "zed", url: "/dashboard/zulu/speakers" },
   { route: "app:/dashboard/[site]/speakers", state: "empty", as: "yara", url: "/dashboard/yankee/speakers" },
   { route: "app:/dashboard/[site]/speakers/[id]", state: "a published speaker", as: "zed", url: async () => `/dashboard/zulu/speakers/${await idOf("speakers", "zulu", "sky-speaker")}` },
@@ -144,6 +153,9 @@ const VISITS: Visit[] = [
   { route: "app:/preview/[site]/[[...page]]", state: "the front page's draft", as: "zed", url: "/preview/zulu" },
   { route: "app:/preview/[site]/[[...page]]", state: "the interview page's draft", as: "zed", url: "/preview/zulu/interview" },
   { route: "app:/preview/[site]/[[...page]]", state: "a legal page's draft", as: "zed", url: "/preview/zulu/terms" },
+  { route: "app:/preview/[site]/[[...page]]", state: "the main site's draft, with no chair on it", as: "owner", url: "/preview/main", keep: CLASSIC_AS_DRAWN },
+  { route: "app:/preview/[site]/[[...page]]", state: "the main site's Meet the chairs page", as: "owner", url: "/preview/main/chairs" },
+  { route: "app:/preview/[site]/[[...page]]", state: "Meet the chairs on a chair's site: not found", as: "zed", url: "/preview/zulu/chairs", status: 404 },
   { route: "app:/preview/[site]/meetings/[id]", state: "a page never published", as: "zed", url: async () => `/preview/zulu/meetings/${await idOf("meeting_pages", "zulu", "zulu-draft")}` },
   { route: "app:/preview/[site]/speakers/[id]", state: "a speaker", as: "zed", url: async () => `/preview/zulu/speakers/${await idOf("speakers", "zulu", "sky-speaker")}` },
   { route: "app:/preview/[site]/events/[id]", state: "an event", as: "zed", url: async () => `/preview/zulu/events/${await idOf("events", "zulu", "zulu-summit")}` },
@@ -182,6 +194,14 @@ const VISITS: Visit[] = [
   { route: "site:/for/[slug]", state: "a published landing page", as: "visitor", url: at("zulu", "/for/manufacturing-north-atlanta") },
   { route: "site:/admin", state: "Login on a chair's site: sent on to sign in on the app's own address", as: "visitor", url: at("zulu", "/admin") },
   { route: "site:/[...path]", state: "an address that does not exist", as: "visitor", url: at("zulu", "/no-such-page"), status: 404 },
+
+  /* -------------------------------------------------------------- the platform's own site */
+  { route: "site:/", state: "the main site: Classic, with no chair on it", as: "visitor", url: at("main"), keep: CLASSIC_AS_DRAWN },
+  { route: "site:/chairs", state: "the chairs of the chair sites", as: "visitor", url: at("main", "/chairs") },
+  { route: "site:/chairs", state: "on a chair's site: not found", as: "visitor", url: at("zulu", "/chairs"), status: 404 },
+  { route: "site:/interview", state: "the main site's form", as: "visitor", url: at("main", "/interview") },
+  { route: "site:/interview", state: "the main site's form, with mistakes", as: "visitor", url: at("main", "/interview"), then: sendEmpty("Send my request") },
+  { route: "site:/contact", state: "the main site's own", as: "visitor", url: at("main", "/contact") },
 ];
 
 async function enterCode(page: Page) {

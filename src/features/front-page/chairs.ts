@@ -37,6 +37,7 @@ export type StarterProfile = {
   lastName?: string;
   title?: string;
   phone?: string;
+  publicEmail?: string;
   shortBio?: string;
   linkedinUrl?: string;
   vistageUrl?: string;
@@ -59,6 +60,12 @@ const link = (value: unknown): string => {
   }
 };
 
+/** An email address is only ever shown if it reads as one. */
+const emailAddress = (value: unknown): string => {
+  const raw = text(value).toLowerCase();
+  return /^[^@\s<>"']+@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(raw) && raw.length <= 254 ? raw : "";
+};
+
 export function readStarterProfile(meta: Record<string, unknown> | null | undefined): StarterProfile | null {
   const raw = meta?.profile;
   if (!raw || typeof raw !== "object") return null;
@@ -68,6 +75,7 @@ export function readStarterProfile(meta: Record<string, unknown> | null | undefi
     lastName: text(profile.lastName),
     title: text(profile.title),
     phone: text(profile.phone),
+    publicEmail: emailAddress(profile.publicEmail),
     shortBio: text(profile.shortBio),
     linkedinUrl: link(profile.linkedinUrl),
     vistageUrl: link(profile.vistageUrl),
@@ -131,7 +139,7 @@ export async function loadPublicChairs(siteId: string): Promise<PublicChair[]> {
           name: [starter.firstName, starter.lastName].filter(Boolean).join(" "),
           title: starter.title || DEFAULT_TITLE,
           phone: starter.phone ?? "",
-          email: "",
+          email: starter.publicEmail ?? "",
           bio: starter.shortBio ?? "",
           linkedinUrl: starter.linkedinUrl ?? "",
           vistageUrl: starter.vistageUrl ?? "",

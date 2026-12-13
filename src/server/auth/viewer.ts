@@ -29,7 +29,7 @@ export type Viewer = {
 
 type UserRow = typeof schema.users.$inferSelect;
 
-const STARTER_FIELDS = ["firstName", "lastName", "title", "phone", "shortBio", "linkedinUrl", "vistageUrl", "bookingUrl"] as const;
+const STARTER_FIELDS = ["firstName", "lastName", "title", "phone", "publicEmail", "shortBio", "linkedinUrl", "vistageUrl", "bookingUrl"] as const;
 
 /** The profile fields an invitation carries under `meta.profile`, if any. */
 function starterProfile(meta: Record<string, unknown>): Partial<Record<(typeof STARTER_FIELDS)[number], string>> | null {

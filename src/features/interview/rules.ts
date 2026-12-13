@@ -19,6 +19,17 @@ export const INTERVIEW = {
 } as const;
 
 /**
+ * The same form on the platform's own site, where no chair has been
+ * chosen yet: there is no calendar to go on to, so the second step and
+ * the button say what happens instead. The framing stays the owner's.
+ */
+export const INTERVIEW_MAIN = {
+  steps: ["Tell us about you", "A Vistage Chair gets in touch for a 15-minute call", "Decide together on a full CEO interview"],
+  button: "Send my request",
+  inTouch: "A Vistage Chair",
+} as const;
+
+/**
  * Where the visitor came from, carried by the `from` value on the link
  * that brought them: `/interview?from=chair`. Anything unknown counts as
  * the front page. Names are looked up on the server, never taken from

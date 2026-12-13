@@ -172,11 +172,31 @@ outline of every design file.
   host only) carry a random token kept only as a hash, for 60 days.
 - An add-on is listed only: no prices. A new one needs no screen change.
 
+- The main domain belongs to the platform's own site (`sites.kind = 'main'`,
+  one at most), not to a chair. Its pages name no chair: no name, bio,
+  phone number, booking link, LinkedIn or chair page. Ask `view.main`, and
+  on the server `isMainSite(site)`; never look for it by slug or name. It
+  is made once by `ensureMainSite`, and is left out of everything that
+  lists chair sites.
+- A chair appears on the main site only on Meet the chairs (`/chairs`),
+  through `loadChairDirectory` (`src/server/main-site.ts`), which hands
+  over only what the chair shows on their own site. Do not read chair
+  sites from the main site any other way.
+- A person who asks on the main site has no chair. They land on the main
+  site's board and the super admin is told. Only the super admin moves a
+  person from one site's board to another, through `sendToChair`
+  (`src/features/admin/main-site/`), which checks for the super admin
+  itself and puts the person on the chair's board with `createLead` and
+  `notifyNewLead`.
+
 ### Decisions made by the owner
 
 | Topic | Decision |
 | --- | --- |
 | Starter address | A subdomain per chair: `<slug>.<root domain>`. Reserved names in `src/server/tenancy/slugs.ts` |
+| Main domain | Shows a generic CEO Advisory Group site that names no chair. Each chair, the owner included, has their own site on its starter address. Chairs are found one step down, on Meet the chairs |
+| Requests on the main site | Go to the super admin, on the main site's Guests & leads board and by email. The super admin chooses the chair each person goes to |
+| The owner's chair site | `clarence-williams.<root domain>`. The owner is a Vistage chair there: his public email and the reply address are his Vistage address |
 | Many domains on one app | Cloudflare for SaaS plus the Worker in `worker/`. Sign-in and dashboards live on the app host only; chair domains are public only |
 | Database and files | PostgreSQL; any S3-compatible store (AWS S3 or Cloudflare R2). A file may also be kept as a link, such as a Google Drive link |
 | Call Flow Tracker | Switch plus the Not available and Coming soon states only. No connection yet |

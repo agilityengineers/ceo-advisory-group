@@ -10,7 +10,8 @@ export function shellForSite(context: SiteContext): { nav: NavGroup[]; roleLabel
   const nav = buildNav({
     siteSlug: context.site.slug,
     can: context.can,
-    managesAdvisors: context.holds("advisors.manage"),
+    // The platform's own site has no chair, so no Trusted Advisor group to ask about.
+    managesAdvisors: context.holds("advisors.manage") && context.site.kind !== "main",
     trustedAdvisorsOn: context.features.isOn("trusted_advisors"),
     taVerified: context.features.taVerified,
     isSuperAdmin: context.viewer.isSuperAdmin,

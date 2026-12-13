@@ -111,6 +111,7 @@ describe("sidebar", () => {
       "Add-ons",
       "All chair sites",
       "Chair outreach",
+      "Main site",
     ]);
   });
 

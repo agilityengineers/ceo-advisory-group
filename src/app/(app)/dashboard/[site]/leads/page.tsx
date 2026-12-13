@@ -1,7 +1,8 @@
+import { loadChairChoices } from "@/features/admin/main-site/store";
 import { BoardScreen } from "@/features/leads/BoardScreen";
 import { loadBoard, loadPerson } from "@/features/leads/store";
 import { requireSiteAccess } from "@/server/auth/guards";
-import { primaryAddress } from "@/server/tenancy/sites";
+import { isMainSite, primaryAddress } from "@/server/tenancy/sites";
 
 export const metadata = { title: "Guests & leads" };
 
@@ -14,10 +15,14 @@ export default async function LeadsPage(props: { params: Promise<{ site: string 
   const { site } = context;
   const wanted = (await props.searchParams).person;
   // Who has left the board is worked out now, as the page is read.
-  const [board, address, person] = await Promise.all([
+  // The platform's own board is where the super admin chooses a chair for each person.
+  const main = isMainSite(site);
+  const sendsToChairs = main && context.viewer.isSuperAdmin;
+  const [board, address, person, chairs] = await Promise.all([
     loadBoard(site.id),
     primaryAddress(site),
     wanted && UUID.test(wanted) ? loadPerson(site.id, wanted) : null,
+    sendsToChairs ? loadChairChoices(context.viewer) : null,
   ]);
   return (
     <BoardScreen
@@ -28,6 +33,7 @@ export default async function LeadsPage(props: { params: Promise<{ site: string 
       openPerson={person}
       canOpenTeam={context.can("site.team")}
       canEditMeetings={context.can("meetings.edit")}
+      mainSite={main ? { chairs } : null}
     />
   );
 }

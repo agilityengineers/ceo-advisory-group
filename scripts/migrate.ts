@@ -4,7 +4,8 @@
  *
  *  1. Applies the SQL migrations in ./drizzle.
  *  2. Adds the reference data the platform needs (programs, integrations).
- *  3. Creates the first site if there is none yet.
+ *  3. Creates the first chair site if there is none yet.
+ *  4. Creates the platform's own site, on the main domain, if there is none yet.
  */
 import { config } from "dotenv";
 
@@ -25,7 +26,7 @@ async function main() {
     await pool.end();
   }
 
-  const { ensureFirstSite, ensureReferenceData } = await import("../src/server/bootstrap");
+  const { ensureFirstSite, ensureMainSite, ensureReferenceData } = await import("../src/server/bootstrap");
   const { closeDb } = await import("../src/server/db/client");
   try {
     await ensureReferenceData();
@@ -33,6 +34,7 @@ async function main() {
       slug: process.env.FIRST_SITE_SLUG ?? "clarence-williams",
       name: process.env.FIRST_SITE_NAME ?? "CEO Advisory Group",
     });
+    await ensureMainSite({ name: process.env.MAIN_SITE_NAME ?? "CEO Advisory Group" });
   } finally {
     await closeDb();
   }

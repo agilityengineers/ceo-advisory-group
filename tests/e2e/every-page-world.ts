@@ -3,7 +3,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Pool } from "pg";
 import { E2E_ENV } from "../../playwright.config";
-import { defaultSettings } from "../../src/features/front-page/settings";
+import { FEATURES, MAIN_SITE_FEATURES } from "../../src/features/access/registry";
+import { defaultSettings, mainSiteSettings } from "../../src/features/front-page/settings";
 import { startingDoc as eventStartingDoc } from "../../src/features/events/rules";
 import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/rules";
 
@@ -22,6 +23,10 @@ import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/r
  *            made yet: the empty states, the screens and pages of the
  *            features that start off, and the Classic front page
  *   xray     chair xena, on the Midnight front page
+ *   main     the platform's own site, as a first publish makes it: the
+ *            Classic front page with no chair, only its front page and its
+ *            board switched on, one person waiting for a chair and one
+ *            already sent to zulu
  *
  * Chair outreach's links are added only while the walk runs (addOutreachLinks).
  */
@@ -286,6 +291,26 @@ export async function seedEveryPageWorld(pool: Pool) {
     JSON.stringify({ ...defaultSettings(), template: "midnight" }),
   ]);
   await member(xray, "xena@e2e.test", "Xena", "Chair", "chair");
+
+  /* ---------------------------------------------------------------- main: the platform's own site */
+  const main = (await one<{ id: string }>(`insert into sites (slug, name, kind) values ('main', 'CEO Advisory Group', 'main') returning id`)).id;
+  await pool.query(`insert into site_email_settings (site_id) values ($1)`, [main]);
+  await pool.query(`insert into ta_verifications (site_id) values ($1)`, [main]);
+  for (const feature of FEATURES.filter((candidate) => candidate.startsWith !== "always_on" && !MAIN_SITE_FEATURES.includes(candidate.key))) {
+    await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, $2, false)`, [main, feature.key]);
+  }
+  await pool.query(`insert into site_front_pages (site_id, draft, published, published_at) values ($1, $2, $2, now())`, [main, JSON.stringify(mainSiteSettings())]);
+  const mainStages: string[] = [];
+  for (const [index, name] of ["New request", "Initial call", "Information exchange", "Invited to a meeting", "Selection interview", "Signed member", "Holding pattern", "Not a fit"].entries()) {
+    mainStages.push((await one<{ id: string }>(`insert into lead_stages (site_id, name, sort, is_not_a_fit) values ($1, $2, $3, $4) returning id`, [main, name, index, name === "Not a fit"])).id);
+  }
+  const sentTo = { siteId: zulu, chairs: "Zed Chair & Zia Cochair", address: "zulu.localhost", at: new Date(Date.now() - 86_400_000).toISOString(), by: "The owner" };
+  await pool.query(
+    `insert into leads (site_id, kind, stage_id, name, email, phone, company, title, employees, revenue, message, source, source_label, details, consent_at) values
+       ($1, 'lead', $2, 'Wanda Waiting', 'wanda@example.com', '(404) 555-0191', 'Waiting Works', 'CEO', '11 to 50', '$5M to $20M', 'I would like to hear how a group works.', 'front', 'Front page', '{}', now()),
+       ($1, 'lead', $2, 'Sam Sent', 'sam@example.com', '(404) 555-0192', 'Sent & Sons', 'President', '51 to 200', 'Over $20M', null, 'front', 'Front page', $3, now())`,
+    [main, mainStages[0], JSON.stringify({ sentTo })],
+  );
 }
 
 /**

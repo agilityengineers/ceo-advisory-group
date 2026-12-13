@@ -121,6 +121,8 @@ export function buildNav(input: NavInput): NavGroup[] {
       links: [
         { href: "/admin/sites", label: "All chair sites" },
         { href: "/admin/outreach", label: "Chair outreach" },
+        // The platform's own site: its requests, and from there its front page.
+        { href: "/admin/main-site", label: "Main site" },
       ],
     });
   }

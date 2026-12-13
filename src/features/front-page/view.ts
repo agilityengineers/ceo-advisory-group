@@ -26,6 +26,8 @@ export type PageLinks = {
   terms: string;
   privacy: string;
   login: string;
+  /** "Meet the chairs": only the platform's own site has this page. */
+  chairs?: string;
 };
 
 /** A chair as a template draws them, with where their name links. */
@@ -36,6 +38,11 @@ export type ViewChair = PublicChair & {
 
 export type FrontPageView = {
   siteName: string;
+  /**
+   * True on the platform's own site, on the main domain. It names no
+   * chair: the templates print the wording for all chairs in their place.
+   */
+  main: boolean;
   year: number;
   template: Template;
   /** True when two chairs are shown together. */
@@ -94,12 +101,16 @@ export function buildView(input: {
   coChairsOn?: boolean;
   /** The Chair page feature is switched on for the site. Left out means on. */
   chairPageOn?: boolean;
+  /** The platform's own site: no chair is shown, whoever belongs to it. */
+  main?: boolean;
   now?: Date;
 }): FrontPageView {
   const { settings, articles } = input;
+  const main = input.main === true;
+  const people = main ? [] : input.chairs;
   // Two chairs are shown only when the feature is on and the site really has two.
-  const co = settings.chairsMode === "co" && input.coChairsOn !== false && input.chairs.length >= 2;
-  const chairs = input.chairs.slice(0, co ? 2 : 1).map((chair) => ({
+  const co = settings.chairsMode === "co" && input.coChairsOn !== false && people.length >= 2;
+  const chairs = people.slice(0, co ? 2 : 1).map((chair) => ({
     ...chair,
     about: chairLink(chair, { chairPageOn: input.chairPageOn !== false, origin: input.links.siteOrigin }),
   }));
@@ -120,6 +131,7 @@ export function buildView(input: {
 
   return {
     siteName: input.siteName,
+    main,
     year: (input.now ?? new Date()).getFullYear(),
     template: settings.template,
     co,
@@ -141,8 +153,14 @@ export function buildView(input: {
     articleColumns: settings.articles.columns,
     banner: { image: settings.banner.image, link: safeLink(settings.banner.link) },
     footer: settings.footer,
-    links: input.links,
+    // Only the platform's own site has a "Meet the chairs" page to link to.
+    links: main ? { ...input.links, chairs: input.links.chairs ?? chairsPath(input.links) } : input.links,
   };
+}
+
+/** The "Meet the chairs" page, beside the front page it belongs to. */
+export function chairsPath(links: Pick<PageLinks, "home">): string {
+  return `${links.home.replace(/\/$/, "")}/chairs`;
 }
 
 /** The booking link visitors are sent to: the first chair shown who has one. */
@@ -159,7 +177,7 @@ export type LoadedView = {
 
 /** Loads one site's front page: the published copy for visitors, the draft for a preview. */
 export async function loadFrontPageView(
-  site: Pick<SiteRecord, "id" | "name">,
+  site: Pick<SiteRecord, "id" | "name"> & Partial<Pick<SiteRecord, "kind">>,
   which: "published" | "draft",
   links: PageLinks,
   /** The smaller pages have no articles to show, so they skip the feeds. */
@@ -182,6 +200,7 @@ export async function loadFrontPageView(
       links,
       coChairsOn: features.isOn("co_chairs"),
       chairPageOn: features.isOn("chair_page"),
+      main: site.kind === "main",
     }),
     settings,
     staleFeeds: loaded.stale,

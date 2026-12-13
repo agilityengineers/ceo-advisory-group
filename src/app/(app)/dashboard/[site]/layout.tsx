@@ -1,6 +1,7 @@
 import { DEFAULT_LOGO } from "@/features/front-page/settings";
 import { loadFrontPage } from "@/features/front-page/store";
 import { requireSiteAccess } from "@/server/auth/guards";
+import { isMainSite } from "@/server/tenancy/sites";
 import { DashboardShell } from "@/ui/DashboardShell";
 import { shellForSite } from "@/ui/shell";
 
@@ -18,7 +19,8 @@ export default async function SiteDashboardLayout(props: {
     <DashboardShell
       viewer={context.viewer}
       roleLabel={roleLabel}
-      brandName={context.site.name}
+      // The platform's own site can share a chair site's name, so the sidebar says which one this is.
+      brandName={isMainSite(context.site) ? `${context.site.name} main site` : context.site.name}
       logo={{ src: logo.src, show: logo.show, whiteBackground: logo.background === "white", isDefault: logo.src === DEFAULT_LOGO }}
       nav={nav}
       prefs={prefs}

@@ -1,2 +1,3 @@
 - [Super admin full access](super-admin-access.md) — keep the owner super admin profile linked as chair of clarence with every available feature and integration enabled.
 - [Clerk sign-in choice](clerk-sign-in-choice.md) — preserve built-in Clerk sign-in; the user selected it and confirmed Google login worked.
+- [Main site names no chair](main-site-names-no-chair.md) — the main domain shows a generic site with no chair; the owner's chair site stays at clarence-williams; main-site requests go to the super admin to assign.

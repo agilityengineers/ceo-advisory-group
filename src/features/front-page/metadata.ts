@@ -21,10 +21,22 @@ export function siteOrigin(host: string): string {
  */
 export async function publicOrigin(site: Pick<SiteRecord, "id" | "slug">): Promise<string> {
   const address = await primaryAddress(site);
-  const origin = siteOrigin(address);
-  if (!origin.startsWith("http://") || /:\d+$/.test(address)) return origin;
+  return needsPort(address) ? (await originMaker())(address) : siteOrigin(address);
+}
+
+/** True on a developer machine only: a plain http address that names no port of its own. */
+function needsPort(address: string): boolean {
+  return siteOrigin(address).startsWith("http://") && !/:\d+$/.test(address);
+}
+
+/**
+ * Turns a site's address into a link, for a page that links to several
+ * sites. On a developer machine the sites answer on the same port as the
+ * page being read.
+ */
+export async function originMaker(): Promise<(address: string) => string> {
   const port = /:\d{1,5}$/.exec((await headers()).get(RESOLVED_HOST_HEADER) ?? "")?.[0] ?? "";
-  return `${origin}${port}`;
+  return (address) => (needsPort(address) ? `${siteOrigin(address)}${port}` : siteOrigin(address));
 }
 
 function shorten(text: string, max: number): string {
@@ -46,8 +58,10 @@ export async function frontPageMetadata(site: SiteRecord, page?: string): Promis
     getSiteFeatures(site.id),
   ]);
   const settings = frontPage.published;
-  const co = settings.chairsMode === "co" && features.isOn("co_chairs") && chairs.length >= 2;
-  const shown = chairs.slice(0, co ? 2 : 1);
+  // The platform's own site names no chair, in its title as on its pages.
+  const people = site.kind === "main" ? [] : chairs;
+  const co = settings.chairsMode === "co" && features.isOn("co_chairs") && people.length >= 2;
+  const shown = people.slice(0, co ? 2 : 1);
   const names = shown.map((chair) => chair.name).join(" & ");
   const role = co ? "Vistage Co-Chairs" : (shown[0]?.title ?? "");
 

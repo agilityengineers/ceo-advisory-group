@@ -401,6 +401,12 @@
   color: var(--ink);
   overflow-wrap: anywhere;
 }
+/* An email address or a phone number here is a link on its own, so it is tall enough to press. */
+.gl-facts dd a {
+  display: inline-block;
+  min-height: 24px;
+  line-height: 24px;
+}
 .gl-message {
   margin: 4px 0 0;
   font-size: 14px;

@@ -57,6 +57,12 @@ export const FEATURES = [
     startsWith: "on",
   },
   {
+    key: "main_listing",
+    name: "Listed on the main site",
+    description: "The chair appears on the main site's Meet the chairs page, with a link to this site.",
+    startsWith: "on",
+  },
+  {
     key: "events",
     name: "Events",
     description: "Event pages with sign-up, seats and a waitlist.",
@@ -91,6 +97,13 @@ export const FEATURES = [
 ] as const satisfies readonly FeatureDef[];
 
 export type FeatureKey = (typeof FEATURES)[number]["key"];
+
+/**
+ * What the platform's own site uses besides its front page: the board its
+ * requests land on. It has no chair, so every other feature starts off
+ * for it (see ensureMainSite) and it is left out of All chair sites.
+ */
+export const MAIN_SITE_FEATURES: readonly string[] = ["leads"];
 
 export const INTEGRATION_PREFIX = "integration:";
 

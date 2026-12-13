@@ -1,7 +1,7 @@
 import { SitePage } from "@/features/front-page/templates/SitePage";
 import type { FrontPageView } from "@/features/front-page/view";
 import { InterviewForm } from "./InterviewForm";
-import { INTERVIEW } from "./rules";
+import { INTERVIEW, INTERVIEW_MAIN } from "./rules";
 import "./interview.css";
 
 /**
@@ -20,11 +20,13 @@ export function InterviewFormPage(props: {
 }) {
   const { view } = props;
   const names = view.chairs.map((chair) => chair.name);
+  // On the platform's own site no chair is chosen yet, so nobody's calendar comes next.
+  const steps = view.main ? INTERVIEW_MAIN.steps : INTERVIEW.steps;
   return (
     <SitePage view={view} title={INTERVIEW.heading}>
       <p className="sp-text">{INTERVIEW.intro}</p>
       <ol className="iv-steps">
-        {INTERVIEW.steps.map((step, index) => (
+        {steps.map((step, index) => (
           <li key={step}>
             <span className="iv-step-number" aria-hidden="true">
               {index + 1}
@@ -33,7 +35,12 @@ export function InterviewFormPage(props: {
           </li>
         ))}
       </ol>
-      {props.preview ? (
+      {props.preview && view.main ? (
+        <p className="sp-text iv-preview">
+          On the main site, a visitor who sends this form is told a Vistage Chair will be in touch. Their request waits on the main site&apos;s Guests &amp; leads board for you to
+          choose the chair.
+        </p>
+      ) : props.preview ? (
         <p className="sp-text iv-preview">
           {props.previewBooking ? (
             <>
@@ -44,7 +51,12 @@ export function InterviewFormPage(props: {
           )}
         </p>
       ) : null}
-      <InterviewForm from={props.from} inTouch={names.join(" or ") || view.siteName} preview={props.preview} />
+      <InterviewForm
+        from={props.from}
+        inTouch={view.main ? INTERVIEW_MAIN.inTouch : names.join(" or ") || view.siteName}
+        button={view.main ? INTERVIEW_MAIN.button : INTERVIEW.button}
+        preview={props.preview}
+      />
     </SitePage>
   );
 }

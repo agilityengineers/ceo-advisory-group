@@ -23,6 +23,8 @@ export type AdminSite = {
   address: string;
   /** "Clarence Williams" or "Jane Doe & John Roe". */
   chairs: string;
+  /** False while the site has no chair and nobody invited to be one. */
+  hasChair: boolean;
   /** Per-site dashboard and left-hand menu preferences. */
   dashboardPrefs: DashboardPreferences;
 };
@@ -67,9 +69,10 @@ export type AdminDomainRow = {
   lastCheckedAt: string | null;
 };
 
+/** Every chair site, oldest first. The platform's own site is not one, so it is left out. */
 export async function loadAdminSites(): Promise<AdminSite[]> {
   const db = platformDb();
-  const sites = await db.select().from(schema.sites).orderBy(asc(schema.sites.createdAt));
+  const sites = await db.select().from(schema.sites).where(eq(schema.sites.kind, "chair")).orderBy(asc(schema.sites.createdAt));
   if (sites.length === 0) return [];
   const ids = sites.map((s) => s.id);
 
@@ -138,6 +141,7 @@ export async function loadAdminSites(): Promise<AdminSite[]> {
       name: site.name,
       address: domains.find((d) => d.siteId === site.id)?.hostname ?? starterAddress(site.slug),
       chairs: [...names, ...invited].join(" & ") || "No chair yet",
+      hasChair: names.length + invited.length > 0,
       dashboardPrefs: normalizeDashboardPreferences(site.dashboardPrefs),
     };
   });

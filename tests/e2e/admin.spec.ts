@@ -28,6 +28,7 @@ test("shows the feature table as drawn, with one column per chair site", async (
     "mike.localhost",
     "november.localhost",
     "oscar.localhost",
+    "papa.localhost",
     // every-page.spec.ts's own sites.
     "zulu.localhost",
     "yankee.localhost",
@@ -40,6 +41,7 @@ test("shows the feature table as drawn, with one column per chair site", async (
     "Chair page",
     "Speaker pages",
     "Co-chairs",
+    "Listed on the main site",
     "Events",
     "Event partners and sponsors",
     "Speaker pre-work",

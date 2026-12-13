@@ -90,6 +90,43 @@ export function daysUntilLeaving(enteredAt: Date, days: number, now: Date): numb
   return Math.max(1, Math.ceil((leavesBoardAt(enteredAt, days).getTime() - now.getTime()) / DAY_MS));
 }
 
+/**
+ * Where a person on the platform's own board was sent: the chair the
+ * super admin chose for them. Kept on the person, under `details.sentTo`,
+ * so they leave the board's stages and show under "Sent to a chair".
+ */
+export type SentTo = {
+  siteId: string;
+  /** "Clarence Williams" or "Ann Lee & Ben Ray", as they read when the person was sent. */
+  chairs: string;
+  /** The chair site's address. */
+  address: string;
+  /** When, as an ISO date and time. */
+  at: string;
+  /** Who chose the chair. */
+  by: string;
+  /** The person as they now stand on the chair's board. Set once they have arrived there. */
+  leadId?: string;
+};
+
+/** Reads `details.sentTo` as stored. Anything that is not one gives null. */
+export function readSentTo(details: Record<string, unknown> | null | undefined): SentTo | null {
+  const raw = details?.sentTo;
+  if (!raw || typeof raw !== "object") return null;
+  const sent = raw as Record<string, unknown>;
+  const text = (key: string) => (typeof sent[key] === "string" ? (sent[key] as string) : "");
+  if (!text("siteId") || !text("at")) return null;
+  return { siteId: text("siteId"), chairs: text("chairs"), address: text("address"), at: text("at"), by: text("by"), leadId: text("leadId") || undefined };
+}
+
+/** What a person asked for, in a few words, for the email that tells a team about them. */
+export const ASKED_FOR: Record<Kind, string> = {
+  guest: "a guest seat",
+  lead: "a 15-minute call",
+  event: "a place at an event",
+  introduction: "an introduction",
+};
+
 /** "Leaves the board in 3 days". */
 export function leavingNote(daysLeft: number): string {
   return `Leaves the board in ${daysLeft} ${daysLeft === 1 ? "day" : "days"}`;

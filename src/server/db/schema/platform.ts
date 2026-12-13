@@ -22,6 +22,9 @@ import {
 export const SITE_ROLES = ["chair", "co_chair", "assistant", "advisor"] as const;
 export type SiteRole = (typeof SITE_ROLES)[number];
 
+export const SITE_KINDS = ["chair", "main"] as const;
+export type SiteKind = (typeof SITE_KINDS)[number];
+
 export const sites = pgTable(
   "sites",
   {
@@ -29,6 +32,12 @@ export const sites = pgTable(
     /** The label in the starter address: `<slug>.<platform root domain>`. */
     slug: text("slug").notNull(),
     name: text("name").notNull(),
+    /**
+     * "chair" is one chair's site. "main" is the platform's own site on the
+     * main domain: it names no chair, and what people ask for there waits
+     * for the super admin to choose a chair. There is one at most.
+     */
+    kind: text("kind").$type<SiteKind>().notNull().default("chair"),
     status: text("status").$type<"active" | "suspended">().notNull().default("active"),
     /** Front page setting: one chair, or chair and co-chair shown together. */
     chairsMode: text("chairs_mode").$type<"single" | "co">().notNull().default("single"),
@@ -42,6 +51,8 @@ export const sites = pgTable(
   },
   (t) => [
     uniqueIndex("sites_slug_key").on(t.slug),
+    uniqueIndex("sites_one_main").on(t.kind).where(sql`${t.kind} = 'main'`),
+    check("sites_kind_valid", sql`${t.kind} in ('chair','main')`),
     check("sites_slug_format", sql`${t.slug} ~ '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'`),
     check("sites_status_valid", sql`${t.status} in ('active','suspended')`),
     check("sites_chairs_mode_valid", sql`${t.chairsMode} in ('single','co')`),

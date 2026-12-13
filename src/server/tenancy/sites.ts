@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { platformDb, schema } from "@/server/db/client";
 import { env } from "@/server/env";
 import { starterSlugFromHost, stripPort } from "./host";
@@ -44,6 +44,36 @@ export async function findSiteByHost(host: string): Promise<SiteRecord | null> {
 
   cache.set(bare, { site, at: Date.now() });
   return site;
+}
+
+/**
+ * The platform's own site, on the main domain: it names no chair, and what
+ * people ask for there waits for the super admin to choose one. Null until
+ * the first publish has made it.
+ */
+export async function findMainSite(): Promise<SiteRecord | null> {
+  const rows = await platformDb().select().from(schema.sites).where(eq(schema.sites.kind, "main")).limit(1);
+  return rows[0] ?? null;
+}
+
+/**
+ * The first chair site: the one the main domain showed before the
+ * platform had a site of its own. Links shared in those days pointed at
+ * the main domain, so its pages are still looked for there.
+ */
+export async function findFirstChairSite(): Promise<SiteRecord | null> {
+  const rows = await platformDb()
+    .select()
+    .from(schema.sites)
+    .where(and(eq(schema.sites.kind, "chair"), eq(schema.sites.status, "active")))
+    .orderBy(asc(schema.sites.createdAt))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/** True for the platform's own site. Every other site is one chair's. */
+export function isMainSite(site: Pick<SiteRecord, "kind">): boolean {
+  return site.kind === "main";
 }
 
 export async function findSiteBySlug(slug: string): Promise<SiteRecord | null> {

@@ -24,10 +24,21 @@ export const MEETING_RESULT =
 export const VISTAGE_LOGO_ALT = "Vistage. Private advisory boards for CEOs, executives and business owners.";
 export const BOOK = "Book a CEO Interview";
 
+/**
+ * The platform's own site, on the main domain, names no chair. It speaks
+ * for all of them, in the words two chairs already share, and sends
+ * visitors who want one chair to the "Meet the chairs" page.
+ */
+export const MAIN_LABEL = "Group Facilitators";
+export const MAIN_TITLE = "Vistage Chairs";
+export const MEET_CHAIRS = "Meet the Chairs";
+/** Where "More Information About Vistage" leads when no one chair's page is meant. */
+export const VISTAGE_HOME = "https://www.vistage.com/";
+
 export type Facilitators = {
   /** "Group Facilitator" or "Group Facilitators". */
   label: string;
-  /** "Clarence Williams" or "Clarence Williams & Dana Lee". */
+  /** "Clarence Williams" or "Clarence Williams & Dana Lee". Empty on the platform's own site. */
   names: string;
   /** "Vistage Chair" or "Vistage Co-Chairs". */
   title: string;
@@ -38,6 +49,8 @@ export type Facilitators = {
 };
 
 export function facilitators(view: FrontPageView): Facilitators {
+  // No name and no phone number: neither belongs to the platform's own site.
+  if (view.main) return { label: MAIN_LABEL, names: "", title: MAIN_TITLE, bio: CO_CHAIRS_BIO, phone: "" };
   const [first, second] = view.chairs;
   if (view.co && first && second) {
     return {
