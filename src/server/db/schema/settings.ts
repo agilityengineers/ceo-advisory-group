@@ -50,11 +50,13 @@ export const chairProfiles = pgTable(
 );
 
 export type DnsRecordStatus = "waiting" | "connected" | "problem";
+export type DnsRecordStage = "pending_dns" | "verifying" | "ssl_issuing" | "live" | "failed";
 export type DnsRecord = {
   type: string;
   name: string;
   value: string;
   status: DnsRecordStatus;
+  stage?: DnsRecordStage;
   detail?: string;
 };
 

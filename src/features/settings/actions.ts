@@ -8,6 +8,7 @@ import {
   checkSiteDomain,
   DomainError,
   loadSiteDomain,
+  refreshSiteDomain,
   removeSiteDomain,
   type SiteDomainView,
 } from "@/server/domains";
@@ -188,10 +189,45 @@ export async function checkDomainAction(slug: string, domain: string): Promise<D
       ok: true,
       view,
       message: view.switched
-        ? `Every record is connected. Your site now lives at ${view.domain}.`
+        ? `Every record is live. Your site now lives at ${view.domain}.`
         : waiting === view.records.length
           ? "Add these records where your domain is managed, then check again."
-          : "Some records are connected. The rest are still waiting.",
+          : "Some records are live. The rest are still being checked.",
+    };
+  } catch (error) {
+    return { ok: false, message: friendly(error) };
+  }
+}
+
+/** Background poll or "Check now": refreshes Cloudflare status without re-creating hostnames. */
+export async function refreshDomainStatusAction(slug: string): Promise<DomainResult> {
+  try {
+    const context = await assertSiteAccess(slugSchema.parse(slug), "site.settings");
+    await refreshSiteDomain(context.site, 0);
+    const view = await loadSiteDomain(context.site);
+    revalidatePath(pagePath(context.site.slug), "layout");
+    return {
+      ok: true,
+      view,
+      message: view.switched
+        ? `Your domain ${view.domain} is live.`
+        : "Domain status refreshed.",
+    };
+  } catch (error) {
+    return { ok: false, message: friendly(error) };
+  }
+}
+
+/** Removes the chair's custom domain and deletes the custom hostname in Cloudflare. */
+export async function removeDomainAction(slug: string): Promise<DomainResult> {
+  try {
+    const context = await assertSiteAccess(slugSchema.parse(slug), "site.settings");
+    const view = await removeSiteDomain({ site: context.site, actorUserId: context.viewer.userId });
+    revalidatePath(pagePath(context.site.slug), "layout");
+    return {
+      ok: true,
+      view,
+      message: `Domain removed. Your site is back at ${view.starterAddress}.`,
     };
   } catch (error) {
     return { ok: false, message: friendly(error) };

@@ -5,6 +5,7 @@ import { platformDb, schema } from "@/server/db/client";
 import { platformSenders } from "@/server/env";
 import { getFeaturesForSites, listIntegrations } from "@/server/features";
 import { publicFilePath } from "@/server/files";
+import type { DomainStage } from "@/server/services/domains";
 import { starterAddress } from "@/server/tenancy/sites";
 import { normalizeDashboardPreferences, type DashboardPreferences } from "@/ui/dashboard-prefs";
 
@@ -50,6 +51,20 @@ export type ProgramPdfRow = {
   programId: string;
   programName: string;
   file: { name: string; href: string; isLink: boolean } | null;
+};
+
+export type AdminDomainRow = {
+  siteId: string;
+  siteSlug: string;
+  siteName: string;
+  starterAddress: string;
+  hostname: string | null;
+  status: "starter" | "pending" | "active" | "failed" | "removed";
+  stage: DomainStage | "starter";
+  isPrimary: boolean;
+  cloudflareHostnameId: string | null;
+  detail: string | null;
+  lastCheckedAt: string | null;
 };
 
 export async function loadAdminSites(): Promise<AdminSite[]> {
@@ -176,6 +191,56 @@ export async function loadTaRows(sites: AdminSite[]): Promise<TaRow[]> {
       pageOn: bySite.get(site.id)?.all.trusted_advisors === true,
     };
   });
+}
+
+export async function loadAdminDomains(sites: AdminSite[]): Promise<AdminDomainRow[]> {
+  if (sites.length === 0) return [];
+  const domainRows = await platformDb()
+    .select()
+    .from(schema.siteDomains)
+    .where(inArray(schema.siteDomains.siteId, sites.map((s) => s.id)))
+    .orderBy(asc(schema.siteDomains.createdAt), asc(schema.siteDomains.hostname));
+
+  const out: AdminDomainRow[] = [];
+  for (const site of sites) {
+    const mine = domainRows.filter((d) => d.siteId === site.id);
+    if (mine.length === 0) {
+      out.push({
+        siteId: site.id,
+        siteSlug: site.slug,
+        siteName: site.name,
+        starterAddress: starterAddress(site.slug),
+        hostname: null,
+        status: "starter",
+        stage: "starter",
+        isPrimary: false,
+        cloudflareHostnameId: null,
+        detail: null,
+        lastCheckedAt: null,
+      });
+      continue;
+    }
+    for (const row of mine) {
+      const cname = row.records.find((r) => r.type === "CNAME");
+      const stage: DomainStage =
+        cname?.stage ??
+        (row.status === "active" ? "live" : row.status === "failed" ? "failed" : "pending_dns");
+      out.push({
+        siteId: site.id,
+        siteSlug: site.slug,
+        siteName: site.name,
+        starterAddress: starterAddress(site.slug),
+        hostname: row.hostname,
+        status: row.status,
+        stage,
+        isPrimary: row.isPrimary,
+        cloudflareHostnameId: row.cloudflareHostnameId,
+        detail: cname?.detail ?? null,
+        lastCheckedAt: row.lastCheckedAt ? row.lastCheckedAt.toISOString() : null,
+      });
+    }
+  }
+  return out;
 }
 
 export async function loadProgramPdfs(): Promise<ProgramPdfRow[]> {

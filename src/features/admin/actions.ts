@@ -7,6 +7,7 @@ import { recordAudit } from "@/server/audit";
 import { assertSuperAdmin, NotAllowedError } from "@/server/auth/guards";
 import { ChairSiteError, createChairSite } from "@/server/chair-sites";
 import { platformDb, schema } from "@/server/db/client";
+import { refreshSiteDomain } from "@/server/domains";
 import { FeatureSwitchError, setSiteFeature } from "@/server/features";
 import { saveLink, saveUpload, UploadError } from "@/server/files";
 import { sendEmail } from "@/server/services/email";
@@ -342,6 +343,27 @@ export async function updateDashboardPrefsAction(
     revalidatePath(PAGE);
     revalidatePath(`/dashboard/${site.slug}`, "layout");
     return { ok: true, prefs: next, message: "Saved." };
+  } catch (error) {
+    return { ok: false, message: friendly(error) };
+  }
+}
+
+/** Refreshes a chair site's custom domain status from Cloudflare. */
+export async function refreshAdminDomainAction(siteId: string): Promise<{ ok: boolean; message: string }> {
+  try {
+    await assertSuperAdmin();
+    const id = z.uuid().parse(siteId);
+    const rows = await platformDb()
+      .select({ id: schema.sites.id, slug: schema.sites.slug })
+      .from(schema.sites)
+      .where(eq(schema.sites.id, id))
+      .limit(1);
+    const site = rows[0];
+    if (!site) return { ok: false, message: "That chair site was not found." };
+    await refreshSiteDomain(site, 0);
+    revalidatePath(PAGE);
+    revalidatePath(`/dashboard/${site.slug}/profile`, "layout");
+    return { ok: true, message: "Domain status refreshed." };
   } catch (error) {
     return { ok: false, message: friendly(error) };
   }

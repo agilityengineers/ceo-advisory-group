@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { integrationFeatureKey } from "@/features/access/registry";
+import { loadAdminDomains, loadAdminSites } from "@/features/admin/queries";
 import { ensureReferenceData } from "@/server/bootstrap";
 import { platformDb, schema } from "@/server/db/client";
 import {
@@ -15,6 +16,7 @@ import { connectIntegration } from "@/server/integrations";
 import { zoneCandidates } from "@/server/services/chair-services";
 import { CloudflareDomainProvider, describeCloudflareHostname, domainProvider } from "@/server/services/domains";
 import { fakeAddDns, fakeWorld, resetFakeWorld } from "@/server/services/fake-world";
+import { EDGE_HOST_HEADER, EDGE_SECRET_HEADER, effectiveHost } from "@/server/tenancy/host";
 import { findSiteByHost, forgetSiteCache, primaryAddress } from "@/server/tenancy/sites";
 import { makeMember, makeSite, resetDatabase, switchOn } from "./helpers";
 
@@ -75,14 +77,32 @@ describe("connecting a chair's own domain", () => {
     expect(provider.cnameTarget()).toBe(TARGET);
   });
 
-  it("gives two records, both Waiting, and does not move the site yet", async () => {
+  it("gives two records, both pending DNS with TXT ownership records, and does not move the site yet", async () => {
     const { site, user } = await chairSite();
     const view = await checkSiteDomain({ site, domain: "janedoe.test", actorUserId: user.id });
 
     expect(view).toMatchObject({ domain: "janedoe.test", switched: false, starterAddress: "alpha.platform.test" });
-    expect(view.records).toEqual([
-      { hostname: "www.janedoe.test", type: "CNAME", name: "www", value: TARGET, status: "waiting", detail: null },
-      { hostname: "janedoe.test", type: "CNAME", name: "@", value: TARGET, status: "waiting", detail: null },
+    expect(view.records).toMatchObject([
+      {
+        hostname: "www.janedoe.test",
+        type: "CNAME",
+        name: "www",
+        value: TARGET,
+        status: "waiting",
+        stage: "pending_dns",
+        detail: null,
+        ownership: { name: "_cf-custom-hostname.www.janedoe.test" },
+      },
+      {
+        hostname: "janedoe.test",
+        type: "CNAME",
+        name: "@",
+        value: TARGET,
+        status: "waiting",
+        stage: "pending_dns",
+        detail: null,
+        ownership: { name: "_cf-custom-hostname.janedoe.test" },
+      },
     ]);
     expect(await findSiteByHost("janedoe.test")).toBeNull();
     expect(await findSiteByHost("www.janedoe.test")).toBeNull();
@@ -119,6 +139,55 @@ describe("connecting a chair's own domain", () => {
     const actions = (await platformDb().select().from(schema.auditLog)).map((a) => a.action);
     expect(actions.filter((a) => a === "domain.added")).toHaveLength(2);
     expect(actions).toContain("domain.connected");
+
+    // Chair is emailed once when the domain goes live, and not emailed again on repeat checks.
+    const liveEmails = fakeWorld().sent.filter((m) => m.subject === "Your domain janedoe.test is now live");
+    expect(liveEmails).toHaveLength(1);
+    expect(liveEmails[0].to).toBe(user.email);
+    await check();
+    expect(fakeWorld().sent.filter((m) => m.subject === "Your domain janedoe.test is now live")).toHaveLength(1);
+  });
+
+  it("lists all chair domains and their statuses for super admin, and trusts Worker requests via EDGE_SHARED_SECRET", async () => {
+    const alpha = await chairSite("alpha");
+    await chairSite("bravo");
+    await checkSiteDomain({ site: alpha.site, domain: "alpha-chair.test", actorUserId: alpha.user.id });
+    fakeAddDns({ type: "CNAME", name: "www.alpha-chair.test", content: TARGET });
+    fakeAddDns({ type: "CNAME", name: "alpha-chair.test", content: TARGET });
+    await checkSiteDomain({ site: alpha.site, domain: "alpha-chair.test", actorUserId: alpha.user.id });
+
+    const adminSites = await loadAdminSites();
+    const adminDomains = await loadAdminDomains(adminSites);
+    expect(adminDomains).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ siteSlug: "alpha", hostname: "alpha-chair.test", stage: "live", status: "active" }),
+        expect.objectContaining({ siteSlug: "alpha", hostname: "www.alpha-chair.test", stage: "live", status: "active" }),
+        expect.objectContaining({ siteSlug: "bravo", hostname: null, stage: "starter", status: "starter" }),
+      ]),
+    );
+
+    // Worker passes x-site-host + x-edge-secret; app trusts it and resolves alpha's site.
+    const trusted = effectiveHost(
+      new Headers({
+        host: "app.replit.app",
+        [EDGE_HOST_HEADER]: "alpha-chair.test",
+        [EDGE_SECRET_HEADER]: "edge-secret-for-tests",
+      }),
+      "edge-secret-for-tests",
+    );
+    expect(trusted).toEqual({ host: "alpha-chair.test", viaEdge: true });
+    expect((await findSiteByHost(trusted.host))?.id).toBe(alpha.site.id);
+
+    // Forged x-site-host without the matching secret is ignored.
+    const forged = effectiveHost(
+      new Headers({
+        host: "app.replit.app",
+        [EDGE_HOST_HEADER]: "alpha-chair.test",
+        [EDGE_SECRET_HEADER]: "wrong-secret",
+      }),
+      "edge-secret-for-tests",
+    );
+    expect(forged).toEqual({ host: "app.replit.app", viaEdge: false });
   });
 
   it("notices a waiting record has connected when the page is read again", async () => {
@@ -251,11 +320,14 @@ describe("Cloudflare for SaaS", () => {
   const hostname = (status: string, sslStatus: string, extra: object = {}) =>
     describeCloudflareHostname({ id: "abc", hostname: "www.janedoe.test", status, ssl: { status: sslStatus }, ...extra });
 
-  it("counts an address as connected only when both it and its certificate are active", () => {
-    expect(hostname("active", "active")).toMatchObject({ connected: true, problem: null });
-    expect(hostname("pending", "initializing")).toMatchObject({ connected: false, problem: null });
-    expect(hostname("active", "pending_validation")).toMatchObject({ connected: false, problem: null });
-    expect(hostname("pending", "active")).toMatchObject({ connected: false, problem: null });
+  it("counts an address as connected only when both it and its certificate are active, and reports each stage", () => {
+    expect(hostname("active", "active")).toMatchObject({ connected: true, stage: "live", problem: null });
+    expect(hostname("pending", "initializing")).toMatchObject({ connected: false, stage: "pending_dns", problem: null });
+    expect(hostname("pending", "pending_validation")).toMatchObject({ connected: false, stage: "verifying", problem: null });
+    expect(hostname("active", "pending_validation")).toMatchObject({ connected: false, stage: "ssl_issuing", problem: null });
+    expect(hostname("active", "pending_issuance")).toMatchObject({ connected: false, stage: "ssl_issuing", problem: null });
+    expect(hostname("pending", "active")).toMatchObject({ connected: false, stage: "pending_dns", problem: null });
+    expect(hostname("blocked", "initializing")).toMatchObject({ connected: false, stage: "failed" });
   });
 
   it("explains in plain words when Cloudflare has refused or given up", () => {

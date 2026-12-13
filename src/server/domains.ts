@@ -1,12 +1,13 @@
 import "server-only";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { recordAudit } from "@/server/audit";
-import { schema, siteDb } from "@/server/db/client";
+import { platformDb, schema, siteDb } from "@/server/db/client";
 import type { DnsRecord, DnsRecordStatus } from "@/server/db/schema";
 import { appHosts, env } from "@/server/env";
 import { getIntegrationSecret } from "@/server/integrations";
 import { chairDns, ChairServiceError } from "@/server/services/chair-services";
-import { domainProvider, DomainProviderError, type ProviderHostname } from "@/server/services/domains";
+import { domainProvider, DomainProviderError, type DomainStage, type ProviderHostname } from "@/server/services/domains";
+import { sendEmail } from "@/server/services/email";
 import { isHostingAddress, stripPort } from "@/server/tenancy/host";
 import { forgetSiteCache, starterAddress } from "@/server/tenancy/sites";
 import { logWarning } from "@/server/log";
@@ -29,7 +30,10 @@ export type DomainRecordView = {
   name: string;
   value: string;
   status: DnsRecordStatus;
+  stage: DomainStage;
   detail: string | null;
+  /** Optional Cloudflare TXT ownership verification record, shown while pending. */
+  ownership: { name: string; value: string } | null;
 };
 
 export type SiteDomainView = {
@@ -41,6 +45,8 @@ export type SiteDomainView = {
   switched: boolean;
   /** The platform's own main domain: set up outside this screen, and not removable here. */
   managedByPlatform: boolean;
+  /** ISO timestamp of the most recent status check, or null if never checked. */
+  lastCheckedAt: string | null;
 };
 
 type DomainRow = typeof schema.siteDomains.$inferSelect;
@@ -108,11 +114,21 @@ function baseOf(rows: DomainRow[]): string | null {
   return names.find((n) => !n.startsWith("www.") || !names.includes(n.slice(4))) ?? names[0];
 }
 
+function stageForRecord(record: Pick<DnsRecord, "status" | "stage">): DomainStage {
+  if (record.stage) return record.stage;
+  if (record.status === "connected") return "live";
+  if (record.status === "problem") return "failed";
+  return "pending_dns";
+}
+
 function toView(siteSlug: string, rows: DomainRow[]): SiteDomainView {
   const base = baseOf(rows);
   const managedByPlatform = rows.length > 0 && rows.every(isPlatformManaged);
   const records: DomainRecordView[] = rows.map((row) => {
     const record = row.records.find((r) => r.type === "CNAME");
+    const txt = row.records.find((r) => r.type === "TXT");
+    const ownership =
+      txt && row.status !== "active" ? { name: txt.name, value: txt.value } : null;
     if (record) {
       return {
         hostname: row.hostname,
@@ -120,27 +136,35 @@ function toView(siteSlug: string, rows: DomainRow[]): SiteDomainView {
         name: record.name,
         value: record.value,
         status: record.status,
+        stage: stageForRecord(record),
         detail: record.detail ?? null,
+        ownership,
       };
     }
     // The platform's own domain has no record to add: it was set up at launch.
+    const status: DnsRecordStatus = row.status === "active" ? "connected" : "waiting";
     return {
       hostname: row.hostname,
       type: "CNAME",
       name: row.hostname === base ? "@" : "www",
       value: "Set up for you",
-      status: row.status === "active" ? "connected" : "waiting",
+      status,
+      stage: status === "connected" ? "live" : "pending_dns",
       detail: null,
+      ownership: null,
     };
   });
   // As drawn: www first, then the bare domain.
   records.sort((a, b) => Number(a.name === "@") - Number(b.name === "@"));
+  const checkedTimes = rows.map((r) => r.lastCheckedAt?.getTime() ?? 0).filter((t) => t > 0);
+  const lastCheckedAt = checkedTimes.length > 0 ? new Date(Math.max(...checkedTimes)).toISOString() : null;
   return {
     starterAddress: starterAddress(siteSlug),
     domain: base,
     records,
     switched: rows.some((r) => r.isPrimary && r.status === "active"),
     managedByPlatform,
+    lastCheckedAt,
   };
 }
 
@@ -157,9 +181,9 @@ export async function loadSiteDomain(site: { id: string; slug: string }): Promis
 function recordsFor(name: string, state: ProviderHostname, target: string): DnsRecord[] {
   const status: DnsRecordStatus = state.connected ? "connected" : state.problem ? "problem" : "waiting";
   const records: DnsRecord[] = [
-    { type: "CNAME", name, value: target, status, ...(state.problem ? { detail: state.problem } : {}) },
+    { type: "CNAME", name, value: target, status, stage: state.stage, ...(state.problem ? { detail: state.problem } : {}) },
   ];
-  // Kept for "Add the records for me"; the chair is not asked to add it by hand.
+  // Shown as an optional TXT verification record and used by "Add the records for me".
   if (state.ownership && !state.connected) {
     records.push({ type: "TXT", name: state.ownership.name, value: state.ownership.value, status: "waiting", detail: "ownership" });
   }
@@ -181,6 +205,41 @@ async function applyState(siteId: string, row: DomainRow, name: string, state: P
       })
       .where(eq(schema.siteDomains.id, row.id)),
   );
+}
+
+async function notifyDomainLive(siteId: string, domain: string): Promise<void> {
+  try {
+    const chairs = await platformDb()
+      .select({ email: schema.users.email })
+      .from(schema.siteMembers)
+      .innerJoin(schema.users, eq(schema.users.id, schema.siteMembers.userId))
+      .where(
+        and(
+          eq(schema.siteMembers.siteId, siteId),
+          eq(schema.siteMembers.status, "active"),
+          inArray(schema.siteMembers.role, ["chair", "co_chair"]),
+        ),
+      );
+    const recipients = [...new Set(chairs.map((c) => c.email).filter(Boolean))];
+    for (const to of recipients) {
+      await sendEmail({
+        siteId,
+        kind: "domain_live",
+        to,
+        sender: "noreply",
+        subject: `Your domain ${domain} is now live`,
+        text: [
+          `Your custom domain ${domain} is verified and its SSL certificate is active.`,
+          "",
+          `Visitors can now reach your site at https://${domain}.`,
+          "",
+          "You can manage or change your domain anytime under Profile & integrations in your dashboard.",
+        ].join("\n"),
+      });
+    }
+  } catch (error) {
+    logWarning("Could not email chair about live domain", error);
+  }
 }
 
 /**
@@ -214,6 +273,9 @@ async function settlePrimary(siteId: string, actorUserId: string | null): Promis
     }
   });
   forgetSiteCache();
+  if (allConnected && !wasSwitched && base) {
+    await notifyDomainLive(siteId, base);
+  }
 }
 
 function friendlyProvider(error: unknown): never {

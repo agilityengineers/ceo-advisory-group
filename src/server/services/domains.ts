@@ -19,11 +19,15 @@ import { logError } from "@/server/log";
  * The token needs "SSL and Certificates: Edit" on the zone.
  */
 
+export type DomainStage = "pending_dns" | "verifying" | "ssl_issuing" | "live" | "failed";
+
 export type ProviderHostname = {
   id: string;
   hostname: string;
   /** The address is confirmed and its certificate is live. */
   connected: boolean;
+  /** Where this hostname is in Cloudflare's verification and SSL flow. */
+  stage: DomainStage;
   /** In plain words, when Cloudflare has refused or given up. */
   problem: string | null;
   /** A TXT record that proves ownership ahead of time. Optional for the chair. */
@@ -72,12 +76,36 @@ export function describeCloudflareHostname(raw: CfCustomHostname): ProviderHostn
     problem = "The record was not found in time. Add it, then check again.";
   } else if (sslStatus.endsWith("_timed_out") || sslStatus === "expired") {
     problem = "The security certificate was not issued in time. Check again to retry.";
+  } else if (raw.verification_errors?.length && raw.status !== "active") {
+    problem = raw.verification_errors[0];
+  } else if (raw.ssl?.validation_errors?.length && sslStatus !== "active") {
+    const first = raw.ssl.validation_errors[0]?.message;
+    if (first) problem = first;
   }
+
+  let stage: DomainStage;
+  if (connected) {
+    stage = "live";
+  } else if (problem) {
+    stage = "failed";
+  } else if (raw.status === "active") {
+    stage = "ssl_issuing";
+  } else if (
+    raw.status === "pending_validation" ||
+    sslStatus === "pending_validation" ||
+    sslStatus === "pending_issuance" ||
+    sslStatus === "pending_deployment"
+  ) {
+    stage = "verifying";
+  } else {
+    stage = "pending_dns";
+  }
+
   const ownership =
     raw.ownership_verification?.name && raw.ownership_verification.value
       ? { name: raw.ownership_verification.name, value: raw.ownership_verification.value }
       : null;
-  return { id: raw.id, hostname: raw.hostname, connected, problem, ownership };
+  return { id: raw.id, hostname: raw.hostname, connected, stage, problem, ownership };
 }
 
 export class CloudflareDomainProvider implements DomainProvider {
@@ -175,10 +203,12 @@ export class FakeDomainProvider implements DomainProvider {
   }
 
   private describe(entry: { id: string; hostname: string }): ProviderHostname {
+    const connected = fakeHasDns({ type: "CNAME", name: entry.hostname, content: this.cnameTarget() });
     return {
       id: entry.id,
       hostname: entry.hostname,
-      connected: fakeHasDns({ type: "CNAME", name: entry.hostname, content: this.cnameTarget() }),
+      connected,
+      stage: connected ? "live" : "pending_dns",
       problem: null,
       ownership: { name: `_cf-custom-hostname.${entry.hostname}`, value: `fake-ownership-${entry.id}` },
     };

@@ -1,8 +1,10 @@
 import { AddChairSite } from "@/features/admin/AddChairSite";
+import { AdminDomainsTable } from "@/features/admin/AdminDomainsTable";
 import { DashboardPrefsTable } from "@/features/admin/DashboardPrefsTable";
 import { FeatureAccessTable } from "@/features/admin/FeatureAccessTable";
 import { ProgramPdfs } from "@/features/admin/ProgramPdfs";
 import {
+  loadAdminDomains,
   loadAdminSites,
   loadFeatureAccess,
   loadPlatformEmail,
@@ -20,10 +22,11 @@ export const metadata = { title: "All chair sites" };
 export default async function AllChairSitesPage() {
   await requireSuperAdmin();
   const sites = await loadAdminSites();
-  const [featureRows, taRows, programPdfs] = await Promise.all([
+  const [featureRows, taRows, programPdfs, domainRows] = await Promise.all([
     loadFeatureAccess(sites),
     loadTaRows(sites),
     loadProgramPdfs(),
+    loadAdminDomains(sites),
   ]);
   const platformEmail = loadPlatformEmail();
 
@@ -49,6 +52,17 @@ export default async function AllChairSitesPage() {
           <p className="prose">There are no chair sites yet. Add the first one with Add a chair site.</p>
         ) : null}
         <FeatureAccessTable sites={sites} rows={featureRows} taRows={taRows} />
+      </section>
+
+      <section className="card card-gap" aria-labelledby="cd-h">
+        <h2 className="h2" id="cd-h">
+          Chair domains
+        </h2>
+        <p className="help" style={{ maxWidth: 860 }}>
+          Custom domains connected by chairs through Cloudflare for SaaS, alongside each site&apos;s
+          starter address. Pending domains refresh automatically when checked or via Check now.
+        </p>
+        <AdminDomainsTable rows={domainRows} />
       </section>
 
       <section className="card card-gap" aria-labelledby="dm-h">
