@@ -141,3 +141,27 @@ export function starterSlugFromHost(host: string, rootDomain: string): string | 
   if (!label || label.includes(".")) return null;
   return label;
 }
+
+/**
+ * When a request arrives on a retired starter address (such as
+ * `clarence.ceo-advisory-group.com`), returns the 301 destination URL on the
+ * replacement starter address with the exact same path and query string.
+ */
+export function redirectedStarterUrl(
+  host: string,
+  pathname: string,
+  search: string,
+  rootDomain: string,
+  protocol: string,
+  redirects: Readonly<Record<string, string>>,
+): string | null {
+  const slug = starterSlugFromHost(host, rootDomain);
+  if (!slug) return null;
+  const targetSlug = redirects[slug];
+  if (!targetSlug) return null;
+  const portMatch = host.match(/:(\d{1,5})$/);
+  const port = portMatch ? `:${portMatch[1]}` : "";
+  const root = stripPort(rootDomain.trim().toLowerCase());
+  const scheme = protocol.endsWith(":") ? protocol : `${protocol}:`;
+  return `${scheme}//${targetSlug}.${root}${port}${pathname}${search}`;
+}

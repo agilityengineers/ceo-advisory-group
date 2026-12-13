@@ -20,7 +20,18 @@ const RESERVED = new Set([
   "dev", "demo", "preview",
   // an address of the Trusted Advisor's own screens
   "accept-invitation",
+  // former starter addresses kept permanently redirected so nobody else can claim them
+  "clarence",
 ]);
+
+/**
+ * Former starter address labels that permanently redirect (301) to a new
+ * starter address on the same root domain, keeping shared links working.
+ * Every key here must also be in RESERVED so no other chair can claim it.
+ */
+export const SLUG_REDIRECTS: Readonly<Record<string, string>> = {
+  clarence: "clarence-williams",
+};
 
 /** Prefixes used by email services for verification records on the main domain. */
 const RESERVED_PATTERNS = [/^em\d+$/, /^url\d+$/, /^s\d+$/, /^k\d+$/, /^\d+$/, /^_/];

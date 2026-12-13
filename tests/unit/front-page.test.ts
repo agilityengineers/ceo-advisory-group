@@ -439,7 +439,7 @@ describe("the first site", () => {
   beforeEach(resetDatabase);
 
   it("starts as drawn: the Classic page with its videos, feed and footer, and the chair's profile waiting", async () => {
-    const site = await ensureFirstSite({ slug: "clarence", name: "CEO Advisory Group" });
+    const site = await ensureFirstSite({ slug: "clarence-williams", name: "CEO Advisory Group" });
     const frontPage = await loadFrontPage(site.id);
     expect(frontPage.published).toEqual(firstSiteSettings());
     expect(frontPage.hasChanges).toBe(false);
@@ -460,7 +460,7 @@ describe("the first site", () => {
   });
 
   it("makes that profile the owner's own the first time they sign in", async () => {
-    const site = await ensureFirstSite({ slug: "clarence", name: "CEO Advisory Group" });
+    const site = await ensureFirstSite({ slug: "clarence-williams", name: "CEO Advisory Group" });
     const owner = await makeUser("owner@platform.test", { superAdmin: true });
     await claimInvitations({ userId: owner.id, email: "owner@platform.test" });
 
@@ -478,7 +478,7 @@ describe("the first site", () => {
   });
 
   it("never overwrites a front page or a profile that has been edited", async () => {
-    const site = await ensureFirstSite({ slug: "clarence", name: "CEO Advisory Group" });
+    const site = await ensureFirstSite({ slug: "clarence-williams", name: "CEO Advisory Group" });
     const owner = await makeUser("owner@platform.test", { superAdmin: true });
     await claimInvitations({ userId: owner.id, email: "owner@platform.test" });
     await changeFrontPage({ siteId: site.id, userId: owner.id, coChairsOn: true }, { kind: "template", value: "midnight" });
@@ -486,7 +486,7 @@ describe("the first site", () => {
     await platformDb().update(schema.chairProfiles).set({ phone: "(555) 000-1111" });
 
     // The next publish of the app runs the same step again.
-    await ensureFirstSite({ slug: "clarence", name: "CEO Advisory Group" });
+    await ensureFirstSite({ slug: "clarence-williams", name: "CEO Advisory Group" });
     expect((await loadFrontPage(site.id)).published.template).toBe("midnight");
     const [kept] = await platformDb().select().from(schema.chairProfiles);
     expect(kept.phone).toBe("(555) 000-1111");
@@ -495,9 +495,9 @@ describe("the first site", () => {
 
   it("fills in a first site that was made before the front page existed", async () => {
     // As an earlier version left it: the site and a signed-in owner, nothing else.
-    const site = await makeSite("clarence");
+    const site = await makeSite("clarence-williams");
     await makeMember(site.id, "chair", "owner@platform.test");
-    await ensureFirstSite({ slug: "clarence", name: "CEO Advisory Group" });
+    await ensureFirstSite({ slug: "clarence-williams", name: "CEO Advisory Group" });
     expect((await loadFrontPage(site.id)).published).toEqual(firstSiteSettings());
     expect(await loadPublicChairs(site.id)).toMatchObject([{ name: "Clarence Williams", phone: "(404) 476-6300" }]);
   });

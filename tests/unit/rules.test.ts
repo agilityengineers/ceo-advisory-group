@@ -16,9 +16,10 @@ import {
   hostingAddressSite,
   isAppPath,
   normalizeHost,
+  redirectedStarterUrl,
   starterSlugFromHost,
 } from "@/server/tenancy/host";
-import { checkSlug, slugify } from "@/server/tenancy/slugs";
+import { checkSlug, SLUG_REDIRECTS, slugify } from "@/server/tenancy/slugs";
 import { buildNav } from "@/ui/nav";
 
 describe("roles", () => {
@@ -254,16 +255,16 @@ describe("showing one site on the hosting service's own address", () => {
   const root = "ceo-advisory-group.com";
 
   it("shows the chosen site's public pages on the hosting address", () => {
-    expect(hostingAddressSite("my-app.replit.app", "/", "clarence", root)).toBe("clarence.ceo-advisory-group.com");
-    expect(hostingAddressSite("abc.worf.replit.dev", "/meetings/next", "clarence", root)).toBe("clarence.ceo-advisory-group.com");
-    expect(hostingAddressSite("my-app.replit.app", "/interview", "Clarence ", root)).toBe("clarence.ceo-advisory-group.com");
-    expect(hostingAddressSite("ceo-advisory-group.vercel.app", "/", "clarence", root)).toBe("clarence.ceo-advisory-group.com");
+    expect(hostingAddressSite("my-app.replit.app", "/", "clarence-williams", root)).toBe("clarence-williams.ceo-advisory-group.com");
+    expect(hostingAddressSite("abc.worf.replit.dev", "/meetings/next", "clarence-williams", root)).toBe("clarence-williams.ceo-advisory-group.com");
+    expect(hostingAddressSite("my-app.replit.app", "/interview", "Clarence-Williams ", root)).toBe("clarence-williams.ceo-advisory-group.com");
+    expect(hostingAddressSite("ceo-advisory-group.vercel.app", "/", "clarence-williams", root)).toBe("clarence-williams.ceo-advisory-group.com");
   });
 
   it("keeps sign-in, the dashboards and the app's own paths on the app", () => {
-    for (const path of ["/sign-in", "/sign-in/factor-one", "/accept-invitation", "/dashboard", "/dashboard/clarence/profile", "/admin/sites", "/preview/clarence", "/api/health", "/files/x/y.pdf", "/__clerk/v1/client"]) {
+    for (const path of ["/sign-in", "/sign-in/factor-one", "/accept-invitation", "/dashboard", "/dashboard/clarence-williams/profile", "/admin/sites", "/preview/clarence-williams", "/api/health", "/files/x/y.pdf", "/__clerk/v1/client"]) {
       expect(isAppPath(path), path).toBe(true);
-      expect(hostingAddressSite("my-app.replit.app", path, "clarence", root), path).toBeNull();
+      expect(hostingAddressSite("my-app.replit.app", path, "clarence-williams", root), path).toBeNull();
     }
     expect(isAppPath("/dashboards-are-not-this")).toBe(false);
   });
@@ -271,17 +272,48 @@ describe("showing one site on the hosting service's own address", () => {
   it("does nothing when unset, on other addresses, or with a malformed setting", () => {
     expect(hostingAddressSite("my-app.replit.app", "/", undefined, root)).toBeNull();
     expect(hostingAddressSite("my-app.replit.app", "/", "", root)).toBeNull();
-    expect(hostingAddressSite("app.ceo-advisory-group.com", "/", "clarence", root)).toBeNull();
-    expect(hostingAddressSite("jane.ceo-advisory-group.com", "/", "clarence", root)).toBeNull();
+    expect(hostingAddressSite("app.ceo-advisory-group.com", "/", "clarence-williams", root)).toBeNull();
+    expect(hostingAddressSite("jane.ceo-advisory-group.com", "/", "clarence-williams", root)).toBeNull();
     expect(hostingAddressSite("my-app.replit.app", "/", "evil.com/x", root)).toBeNull();
   });
 });
 
+describe("retired starter address redirects", () => {
+  const root = "ceo-advisory-group.com";
+
+  it("301-redirects clarence.<root> to clarence-williams.<root> preserving path and query string", () => {
+    expect(redirectedStarterUrl("clarence.ceo-advisory-group.com", "/", "", root, "https:", SLUG_REDIRECTS)).toBe(
+      "https://clarence-williams.ceo-advisory-group.com/",
+    );
+    expect(
+      redirectedStarterUrl(
+        "clarence.ceo-advisory-group.com",
+        "/meetings/ceo-group",
+        "?from=email",
+        root,
+        "https:",
+        SLUG_REDIRECTS,
+      ),
+    ).toBe("https://clarence-williams.ceo-advisory-group.com/meetings/ceo-group?from=email");
+    expect(redirectedStarterUrl("clarence.localhost:3000", "/terms", "", "localhost", "http:", SLUG_REDIRECTS)).toBe(
+      "http://clarence-williams.localhost:3000/terms",
+    );
+  });
+
+  it("leaves the new address, other chair addresses, and custom domains untouched", () => {
+    expect(redirectedStarterUrl("clarence-williams.ceo-advisory-group.com", "/", "", root, "https:", SLUG_REDIRECTS)).toBeNull();
+    expect(redirectedStarterUrl("jane.ceo-advisory-group.com", "/", "", root, "https:", SLUG_REDIRECTS)).toBeNull();
+    expect(redirectedStarterUrl("ceo-advisory-group.com", "/", "", root, "https:", SLUG_REDIRECTS)).toBeNull();
+    expect(redirectedStarterUrl("otherdomain.com", "/", "", root, "https:", SLUG_REDIRECTS)).toBeNull();
+  });
+});
+
 describe("starter address names", () => {
-  it("refuses names the platform or the main domain already uses", () => {
-    for (const name of ["www", "app", "admin", "api", "mail", "email", "agreements", "ga", "va-training", "em3508", "url8786", "s1", "22907245", "vistage"]) {
+  it("refuses names the platform or the main domain already uses, including retired slugs", () => {
+    for (const name of ["www", "app", "admin", "api", "mail", "email", "agreements", "ga", "va-training", "em3508", "url8786", "s1", "22907245", "vistage", "clarence"]) {
       expect(checkSlug(name), name).toBe("reserved");
     }
+    expect(checkSlug("clarence-williams")).toBeNull();
   });
 
   it("accepts an ordinary name and refuses a malformed one", () => {

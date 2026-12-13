@@ -30,7 +30,7 @@ async function main() {
   try {
     await ensureReferenceData();
     await ensureFirstSite({
-      slug: process.env.FIRST_SITE_SLUG ?? "clarence",
+      slug: process.env.FIRST_SITE_SLUG ?? "clarence-williams",
       name: process.env.FIRST_SITE_NAME ?? "CEO Advisory Group",
     });
   } finally {

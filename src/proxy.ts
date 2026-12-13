@@ -7,10 +7,12 @@ import {
   EDGE_SECRET_HEADER,
   effectiveHost,
   hostingAddressSite,
+  redirectedStarterUrl,
   RESOLVED_HOST_HEADER,
   VISITOR_HEADER,
   visitorAddressFor,
 } from "@/server/tenancy/host";
+import { SLUG_REDIRECTS } from "@/server/tenancy/slugs";
 
 /**
  * Runs before every page. It answers one question: which address did the
@@ -37,7 +39,21 @@ function appHosts(): string[] {
 
 function route(request: NextRequest): NextResponse {
   const { host, viaEdge } = effectiveHost(request.headers, process.env.EDGE_SHARED_SECRET);
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
+  const rootDomain = process.env.PLATFORM_ROOT_DOMAIN ?? "localhost";
+
+  // Permanently redirect retired starter addresses (e.g. clarence.<root> -> clarence-williams.<root>).
+  const movedTo = redirectedStarterUrl(
+    host,
+    pathname,
+    search,
+    rootDomain,
+    viaEdge ? "https:" : request.nextUrl.protocol,
+    SLUG_REDIRECTS,
+  );
+  if (movedTo) {
+    return NextResponse.redirect(movedTo, 301);
+  }
 
   // /sites/... is an internal address. It is only ever reached by the
   // rewrite below, never typed by a visitor.
@@ -49,7 +65,7 @@ function route(request: NextRequest): NextResponse {
   // one chosen site (see hostingAddressSite).
   const shownSite = viaEdge
     ? null
-    : hostingAddressSite(host, pathname, process.env.HOSTING_ADDRESS_SITE, process.env.PLATFORM_ROOT_DOMAIN ?? "localhost");
+    : hostingAddressSite(host, pathname, process.env.HOSTING_ADDRESS_SITE, rootDomain);
 
   const headers = new Headers(request.headers);
   headers.set(RESOLVED_HOST_HEADER, shownSite ?? host);
