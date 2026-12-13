@@ -10,6 +10,13 @@ export const metadata: Metadata = {
   title: { default: "CEO Advisory Group", template: "%s · CEO Advisory Group" },
   // Sign-in and dashboards are not for search engines.
   robots: { index: false, follow: false },
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon.png", type: "image/png", sizes: "192x192" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
 };
 
 /** Root layout for the app hosts: sign-in and every dashboard. */
