@@ -64,7 +64,7 @@ const REQUEST_READERS = new Set(["headers", "cookies"]);
 /** Addresses behind sign-in, and the pages there that open before it on purpose. */
 const SIGNED_IN_PREFIXES = ["dashboard", "admin", "preview", "co-host", "advisor"];
 const PAGES_BEFORE_SIGN_IN: Record<string, string> = {
-  "advisor/sign-in": "the advisor's own sign-in",
+  "advisor/sign-in/[[...rest]]": "the advisor's own sign-in",
   "advisor/accept-invitation/[site]": "where an advisor's invitation is accepted, before they have an account",
 };
 /** Entry pages that only send a signed-in person on to their own screens. */

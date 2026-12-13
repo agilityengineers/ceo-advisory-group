@@ -22,7 +22,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           Skip to main content
         </a>
         {/* dynamic: the sign-in service's scripts carry this request's nonce (see src/proxy.ts). */}
-        {useClerk ? <ClerkProvider dynamic>{children}</ClerkProvider> : children}
+        {useClerk ? (
+          <ClerkProvider dynamic signInUrl="/sign-in">
+            {children}
+          </ClerkProvider>
+        ) : (
+          children
+        )}
       </body>
     </html>
   );

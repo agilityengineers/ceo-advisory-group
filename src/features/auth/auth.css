@@ -223,6 +223,15 @@
   line-height: 1.5;
   font-weight: 600;
 }
+.auth-clerk {
+  width: 100%;
+}
+.auth-clerk .cl-formButtonPrimary:hover {
+  background-color: #e6a200;
+}
+.auth-clerk .cl-socialButtonsBlockButton:hover {
+  background-color: #f6f9fb;
+}
 .auth-foot {
   margin-top: 22px;
   padding-top: 18px;

@@ -93,7 +93,7 @@ const VISITS: Visit[] = [
   { route: "app:/admin/sites", state: "the super admin, every site", as: "owner", url: "/admin/sites" },
   { route: "app:/admin/outreach", state: "the super admin, with a chair on the list", as: "owner", url: "/admin/outreach" },
   { route: "app:/admin/sites", state: "a chair: not found", as: "zed", url: "/admin/sites", status: 404 },
-  { route: "app:/advisor/sign-in", state: "signed out", as: "visitor", url: "/advisor/sign-in" },
+  { route: "app:/advisor/sign-in/[[...rest]]", state: "signed out", as: "visitor", url: "/advisor/sign-in" },
   { route: "app:/advisor/accept-invitation/[site]", state: "no invitation: sent on to sign in", as: "visitor", url: "/advisor/accept-invitation/zulu" },
   { route: "app:/advisor", state: "an advisor in one group lands on their profile", as: "abe", url: "/advisor" },
   { route: "app:/advisor/[site]", state: "the advisor's own profile", as: "abe", url: "/advisor/zulu" },
