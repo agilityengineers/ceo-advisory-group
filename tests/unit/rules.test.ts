@@ -315,7 +315,7 @@ describe("retired starter address redirects", () => {
 describe("Clerk proxy host reconstruction and direct .replit.app redirects", () => {
   const secret = "edge-secret-for-tests";
 
-  it("rebuilds the request URL and forwarded headers so Clerk's clerkUrl uses the public host, not .replit.app", () => {
+  it("restores forwarded headers for Clerk while keeping request.url on Next.js's own origin (no external rewrite loop)", () => {
     // Simulates Replit's ingress overwriting Host and X-Forwarded-Host to .replit.app
     // while the Cloudflare Worker's x-site-host and x-edge-secret remain intact.
     const incoming = new NextRequest("https://ceo-advisory-group-platform.replit.app/admin?next=/dashboard", {
@@ -329,11 +329,34 @@ describe("Clerk proxy host reconstruction and direct .replit.app redirects", () 
     });
 
     const rebuilt = rebuildRequestForEdgeHost(incoming, secret);
+    // Keeping request.url on Next.js's origin prevents Next.js from treating
+    // x-middleware-rewrite as an external HTTP proxy back out to Cloudflare.
+    expect(rebuilt.url).toBe("https://ceo-advisory-group-platform.replit.app/admin?next=/dashboard");
     const clerkReq = createClerkRequest(rebuilt);
     expect(clerkReq.clerkUrl.toString()).toBe("https://app.ceo-advisory-group.com/admin?next=/dashboard");
     expect(rebuilt.headers.get("host")).toBe("app.ceo-advisory-group.com");
     expect(rebuilt.headers.get("x-forwarded-host")).toBe("app.ceo-advisory-group.com");
     expect(rebuilt.headers.get("x-forwarded-proto")).toBe("https");
+  });
+
+  it("resolves a valid Worker request with Host=*.replit.app to x-site-host and never redirects it", () => {
+    const headers = new Headers({
+      host: "ceo-advisory-group-platform.replit.app",
+      [EDGE_HOST_HEADER]: "clarence-williams.ceo-advisory-group.com",
+      [EDGE_SECRET_HEADER]: secret,
+    });
+    const resolved = effectiveHost(headers, secret);
+    expect(resolved).toEqual({ host: "clarence-williams.ceo-advisory-group.com", viaEdge: true });
+    expect(
+      directReplitAppRedirectUrl(
+        resolved.host,
+        "/",
+        "",
+        resolved.viaEdge,
+        ["app.ceo-advisory-group.com"],
+        "production",
+      ),
+    ).toBeNull();
   });
 
   it("never trusts x-site-host when x-edge-secret is missing or wrong", () => {

@@ -40,10 +40,15 @@ function appHosts(): string[] {
 }
 
 /**
- * Rebuilds a NextRequest using the verified public host from the Cloudflare
- * Worker so Clerk's middleware (`createClerkRequest`) always sees the public
- * host (for example `app.ceo-advisory-group.com`) rather than the `.replit.app`
- * origin, even when Replit's ingress overwrites `Host` / `X-Forwarded-Host`.
+ * Rebuilds a NextRequest with the verified forwarded headers from the
+ * Cloudflare Worker while preserving `request.url` on Next.js's own origin.
+ *
+ * Keeping `request.url` unchanged is critical: Clerk's `decorateRequest` sets
+ * `x-middleware-rewrite` from `request.url`, and if `request.url` has a
+ * different origin from the incoming server request, Next.js treats the
+ * rewrite as an external HTTP proxy back out to Cloudflare (causing a loop).
+ * Meanwhile, `ClerkRequest.deriveUrlFromHeaders` derives `clerkUrl` (and its
+ * handshake `redirect_url`) from `x-forwarded-host` and `x-forwarded-proto`.
  */
 export function rebuildRequestForEdgeHost(request: NextRequest, edgeSecret: string | undefined): NextRequest {
   const trusted = trustedEdgePublicUrl(request.nextUrl.pathname, request.nextUrl.search, request.headers, edgeSecret);
@@ -61,7 +66,7 @@ export function rebuildRequestForEdgeHost(request: NextRequest, edgeSecret: stri
     headers,
     ...(hasBody ? { body: request.body, duplex: "half" } : {}),
   };
-  return new NextRequest(trusted.url, init as ConstructorParameters<typeof NextRequest>[1]);
+  return new NextRequest(request.url, init as ConstructorParameters<typeof NextRequest>[1]);
 }
 
 function route(request: NextRequest): NextResponse {
@@ -127,21 +132,24 @@ export default function proxy(request: NextRequest, event: NextFetchEvent) {
   const { host, viaEdge } = effectiveHost(request.headers, edgeSecret);
   const { pathname, search } = request.nextUrl;
 
-  // Direct hits on *.replit.app in production redirect to the canonical app host
-  // so no one signs in on the .replit.app address. /api/health stays local.
-  const canonicalRedirect = directReplitAppRedirectUrl(
-    host,
-    pathname,
-    search,
-    viaEdge,
-    appHosts(),
-    process.env.NODE_ENV,
-  );
-  if (canonicalRedirect) {
-    return NextResponse.redirect(canonicalRedirect, 307);
+  // 1. Verify x-edge-secret FIRST. Only requests that did NOT arrive through
+  //    the Cloudflare Worker with a valid secret are redirected off *.replit.app.
+  //    /api/health stays local for Replit health probes.
+  if (!viaEdge) {
+    const canonicalRedirect = directReplitAppRedirectUrl(
+      host,
+      pathname,
+      search,
+      false,
+      appHosts(),
+      process.env.NODE_ENV,
+    );
+    if (canonicalRedirect) {
+      return NextResponse.redirect(canonicalRedirect, 307);
+    }
   }
 
-  // Permanently redirect retired starter addresses (e.g. clarence.<root> -> clarence-williams.<root>).
+  // 2. Permanently redirect retired starter addresses (e.g. clarence.<root> -> clarence-williams.<root>).
   const rootDomain = process.env.PLATFORM_ROOT_DOMAIN ?? "localhost";
   const movedTo = redirectedStarterUrl(
     host,
@@ -155,8 +163,9 @@ export default function proxy(request: NextRequest, event: NextFetchEvent) {
     return NextResponse.redirect(movedTo, 301);
   }
 
-  // Rebuild the request URL and forwarded headers from the verified edge host
-  // BEFORE Clerk runs so Clerk's handshake redirect_url uses the public host.
+  // 3. When the request came through the Cloudflare Worker with a valid secret,
+  //    restore the verified forwarded headers BEFORE Clerk runs (keeping
+  //    request.url on Next.js's own origin so rewrites stay internal).
   const effectiveRequest = viaEdge ? rebuildRequestForEdgeHost(request, edgeSecret) : request;
   return process.env.AUTH_PROVIDER === "test" ? route(effectiveRequest) : withClerk(effectiveRequest, event);
 }
