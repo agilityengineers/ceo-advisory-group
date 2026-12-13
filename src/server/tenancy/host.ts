@@ -165,3 +165,49 @@ export function redirectedStarterUrl(
   const scheme = protocol.endsWith(":") ? protocol : `${protocol}:`;
   return `${scheme}//${targetSlug}.${root}${port}${pathname}${search}`;
 }
+
+/**
+ * In production, requests arriving directly on `*.replit.app` (not through the
+ * Cloudflare Worker) are redirected to the canonical app host so nobody signs
+ * in on the `.replit.app` address. `/api/health` stays local for Replit probes.
+ */
+export function directReplitAppRedirectUrl(
+  host: string,
+  pathname: string,
+  search: string,
+  viaEdge: boolean,
+  configuredAppHosts: readonly string[],
+  nodeEnv: string | undefined,
+): string | null {
+  if (nodeEnv !== "production" || viaEdge) return null;
+  if (pathname === "/api/health") return null;
+  if (!stripPort(host).endsWith(".replit.app")) return null;
+  const canonical = configuredAppHosts[0]?.trim().toLowerCase();
+  if (!canonical) return null;
+  const bareCanonical = stripPort(canonical);
+  if (
+    bareCanonical === "localhost" ||
+    bareCanonical.endsWith(".localhost") ||
+    bareCanonical === "127.0.0.1" ||
+    bareCanonical.endsWith(".replit.app")
+  ) {
+    return null;
+  }
+  return `https://${canonical}${pathname}${search}`;
+}
+
+/**
+ * Computes the trusted public URL for a request that arrived through the
+ * Cloudflare Worker with a valid `x-edge-secret`. When `viaEdge` is false,
+ * returns null so untrusted headers are never used to rewrite Clerk's URL.
+ */
+export function trustedEdgePublicUrl(
+  pathname: string,
+  search: string,
+  headers: { get(name: string): string | null },
+  edgeSecret: string | undefined,
+): { url: string; host: string } | null {
+  const { host, viaEdge } = effectiveHost(headers, edgeSecret);
+  if (!viaEdge || !host) return null;
+  return { url: `https://${host}${pathname}${search}`, host };
+}

@@ -1,14 +1,16 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
-import { NextResponse, type NextRequest } from "next/server";
+import { NextRequest, NextResponse, type NextFetchEvent } from "next/server";
 import { clerkFrontendApi, contentSecurityPolicy, makeNonce } from "@/server/security-headers";
 import {
   classifyHost,
+  directReplitAppRedirectUrl,
   EDGE_HOST_HEADER,
   EDGE_SECRET_HEADER,
   effectiveHost,
   hostingAddressSite,
   redirectedStarterUrl,
   RESOLVED_HOST_HEADER,
+  trustedEdgePublicUrl,
   VISITOR_HEADER,
   visitorAddressFor,
 } from "@/server/tenancy/host";
@@ -37,23 +39,35 @@ function appHosts(): string[] {
     .filter(Boolean);
 }
 
+/**
+ * Rebuilds a NextRequest using the verified public host from the Cloudflare
+ * Worker so Clerk's middleware (`createClerkRequest`) always sees the public
+ * host (for example `app.ceo-advisory-group.com`) rather than the `.replit.app`
+ * origin, even when Replit's ingress overwrites `Host` / `X-Forwarded-Host`.
+ */
+export function rebuildRequestForEdgeHost(request: NextRequest, edgeSecret: string | undefined): NextRequest {
+  const trusted = trustedEdgePublicUrl(request.nextUrl.pathname, request.nextUrl.search, request.headers, edgeSecret);
+  if (!trusted) return request;
+
+  const headers = new Headers(request.headers);
+  headers.set("host", trusted.host);
+  headers.set("x-forwarded-host", trusted.host);
+  headers.set("x-forwarded-proto", "https");
+  headers.set("x-forwarded-port", "443");
+
+  const hasBody = request.method !== "GET" && request.method !== "HEAD";
+  const init: RequestInit & { duplex?: "half" } = {
+    method: request.method,
+    headers,
+    ...(hasBody ? { body: request.body, duplex: "half" } : {}),
+  };
+  return new NextRequest(trusted.url, init as ConstructorParameters<typeof NextRequest>[1]);
+}
+
 function route(request: NextRequest): NextResponse {
   const { host, viaEdge } = effectiveHost(request.headers, process.env.EDGE_SHARED_SECRET);
-  const { pathname, search } = request.nextUrl;
+  const { pathname } = request.nextUrl;
   const rootDomain = process.env.PLATFORM_ROOT_DOMAIN ?? "localhost";
-
-  // Permanently redirect retired starter addresses (e.g. clarence.<root> -> clarence-williams.<root>).
-  const movedTo = redirectedStarterUrl(
-    host,
-    pathname,
-    search,
-    rootDomain,
-    viaEdge ? "https:" : request.nextUrl.protocol,
-    SLUG_REDIRECTS,
-  );
-  if (movedTo) {
-    return NextResponse.redirect(movedTo, 301);
-  }
 
   // /sites/... is an internal address. It is only ever reached by the
   // rewrite below, never typed by a visitor.
@@ -108,7 +122,44 @@ function route(request: NextRequest): NextResponse {
 
 const withClerk = clerkMiddleware((_auth, request) => route(request));
 
-export default process.env.AUTH_PROVIDER === "test" ? route : withClerk;
+export default function proxy(request: NextRequest, event: NextFetchEvent) {
+  const edgeSecret = process.env.EDGE_SHARED_SECRET;
+  const { host, viaEdge } = effectiveHost(request.headers, edgeSecret);
+  const { pathname, search } = request.nextUrl;
+
+  // Direct hits on *.replit.app in production redirect to the canonical app host
+  // so no one signs in on the .replit.app address. /api/health stays local.
+  const canonicalRedirect = directReplitAppRedirectUrl(
+    host,
+    pathname,
+    search,
+    viaEdge,
+    appHosts(),
+    process.env.NODE_ENV,
+  );
+  if (canonicalRedirect) {
+    return NextResponse.redirect(canonicalRedirect, 307);
+  }
+
+  // Permanently redirect retired starter addresses (e.g. clarence.<root> -> clarence-williams.<root>).
+  const rootDomain = process.env.PLATFORM_ROOT_DOMAIN ?? "localhost";
+  const movedTo = redirectedStarterUrl(
+    host,
+    pathname,
+    search,
+    rootDomain,
+    viaEdge ? "https:" : request.nextUrl.protocol,
+    SLUG_REDIRECTS,
+  );
+  if (movedTo) {
+    return NextResponse.redirect(movedTo, 301);
+  }
+
+  // Rebuild the request URL and forwarded headers from the verified edge host
+  // BEFORE Clerk runs so Clerk's handshake redirect_url uses the public host.
+  const effectiveRequest = viaEdge ? rebuildRequestForEdgeHost(request, edgeSecret) : request;
+  return process.env.AUTH_PROVIDER === "test" ? route(effectiveRequest) : withClerk(effectiveRequest, event);
+}
 
 export const config = {
   matcher: [

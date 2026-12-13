@@ -1,4 +1,7 @@
+import { createClerkRequest } from "@clerk/backend/internal";
+import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
+import { rebuildRequestForEdgeHost } from "@/proxy";
 import {
   ASSISTANT_GRANTABLE,
   CAPABILITIES,
@@ -10,6 +13,7 @@ import {
 import { decryptSecret, encryptSecret, lastFour } from "@/server/crypto";
 import {
   classifyHost,
+  directReplitAppRedirectUrl,
   EDGE_HOST_HEADER,
   EDGE_SECRET_HEADER,
   effectiveHost,
@@ -305,6 +309,71 @@ describe("retired starter address redirects", () => {
     expect(redirectedStarterUrl("jane.ceo-advisory-group.com", "/", "", root, "https:", SLUG_REDIRECTS)).toBeNull();
     expect(redirectedStarterUrl("ceo-advisory-group.com", "/", "", root, "https:", SLUG_REDIRECTS)).toBeNull();
     expect(redirectedStarterUrl("otherdomain.com", "/", "", root, "https:", SLUG_REDIRECTS)).toBeNull();
+  });
+});
+
+describe("Clerk proxy host reconstruction and direct .replit.app redirects", () => {
+  const secret = "edge-secret-for-tests";
+
+  it("rebuilds the request URL and forwarded headers so Clerk's clerkUrl uses the public host, not .replit.app", () => {
+    // Simulates Replit's ingress overwriting Host and X-Forwarded-Host to .replit.app
+    // while the Cloudflare Worker's x-site-host and x-edge-secret remain intact.
+    const incoming = new NextRequest("https://ceo-advisory-group-platform.replit.app/admin?next=/dashboard", {
+      headers: {
+        host: "ceo-advisory-group-platform.replit.app",
+        "x-forwarded-host": "ceo-advisory-group-platform.replit.app",
+        "x-forwarded-proto": "https",
+        [EDGE_HOST_HEADER]: "app.ceo-advisory-group.com",
+        [EDGE_SECRET_HEADER]: secret,
+      },
+    });
+
+    const rebuilt = rebuildRequestForEdgeHost(incoming, secret);
+    const clerkReq = createClerkRequest(rebuilt);
+    expect(clerkReq.clerkUrl.toString()).toBe("https://app.ceo-advisory-group.com/admin?next=/dashboard");
+    expect(rebuilt.headers.get("host")).toBe("app.ceo-advisory-group.com");
+    expect(rebuilt.headers.get("x-forwarded-host")).toBe("app.ceo-advisory-group.com");
+    expect(rebuilt.headers.get("x-forwarded-proto")).toBe("https");
+  });
+
+  it("never trusts x-site-host when x-edge-secret is missing or wrong", () => {
+    const forged = new NextRequest("https://ceo-advisory-group-platform.replit.app/admin", {
+      headers: {
+        host: "ceo-advisory-group-platform.replit.app",
+        "x-forwarded-host": "ceo-advisory-group-platform.replit.app",
+        [EDGE_HOST_HEADER]: "app.ceo-advisory-group.com",
+        [EDGE_SECRET_HEADER]: "wrong-secret",
+      },
+    });
+
+    const unchanged = rebuildRequestForEdgeHost(forged, secret);
+    expect(unchanged).toBe(forged);
+    expect(createClerkRequest(unchanged).clerkUrl.host).toBe("ceo-advisory-group-platform.replit.app");
+  });
+
+  it("redirects direct production requests on *.replit.app to the canonical app host, except /api/health", () => {
+    const hosts = ["app.ceo-advisory-group.com"];
+    expect(
+      directReplitAppRedirectUrl("ceo-advisory-group-platform.replit.app", "/admin", "?tab=1", false, hosts, "production"),
+    ).toBe("https://app.ceo-advisory-group.com/admin?tab=1");
+    expect(
+      directReplitAppRedirectUrl("ceo-advisory-group-platform.replit.app", "/sign-in", "", false, hosts, "production"),
+    ).toBe("https://app.ceo-advisory-group.com/sign-in");
+    // Health check stays local for Replit probes.
+    expect(
+      directReplitAppRedirectUrl("ceo-advisory-group-platform.replit.app", "/api/health", "", false, hosts, "production"),
+    ).toBeNull();
+    // Requests that came through the Worker are never redirected.
+    expect(
+      directReplitAppRedirectUrl("ceo-advisory-group-platform.replit.app", "/admin", "", true, hosts, "production"),
+    ).toBeNull();
+    // Dev preview (.replit.dev) and non-production environments are untouched.
+    expect(
+      directReplitAppRedirectUrl("abc.replit.dev", "/admin", "", false, hosts, "development"),
+    ).toBeNull();
+    expect(
+      directReplitAppRedirectUrl("ceo-advisory-group-platform.replit.app", "/admin", "", false, hosts, "development"),
+    ).toBeNull();
   });
 });
 
