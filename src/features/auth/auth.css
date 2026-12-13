@@ -225,6 +225,12 @@
 }
 .auth-clerk {
   width: 100%;
+  min-width: 0;
+}
+.auth-clerk .cl-formFieldInput:focus-visible,
+.auth-clerk .cl-socialButtonsBlockButton:focus-visible {
+  outline: 2px solid #0a679e;
+  outline-offset: 2px;
 }
 .auth-clerk .cl-formButtonPrimary:hover {
   background-color: #e6a200;
