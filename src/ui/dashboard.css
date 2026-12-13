@@ -88,23 +88,58 @@
 .nav {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
-.nav-group {
-  margin: 18px 14px 4px;
+.nav-section {
+  display: flex;
+  flex-direction: column;
+}
+.nav-section.is-admin {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+.nav-group-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 1px;
   text-transform: uppercase;
+  text-align: left;
   color: #a9bccb;
+  cursor: pointer;
 }
-.nav > :first-child .nav-group {
-  margin-top: 0;
+.nav-group-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
 }
-.nav-group.is-admin {
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.16);
+.nav-group-btn[aria-expanded="true"],
+.nav-group-btn.has-current {
+  color: #d7e3eb;
+}
+.nav-chevron {
+  flex: 0 0 auto;
+  transition: transform 0.16s ease;
+}
+.nav-chevron.is-open {
+  transform: rotate(90deg);
+}
+.nav-group-links {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 2px;
+  margin-bottom: 4px;
 }
 .dash .nav a {
   display: flex;

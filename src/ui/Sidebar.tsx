@@ -18,6 +18,25 @@ export type SidebarLogo = {
   isDefault: boolean;
 };
 
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg
+      className={open ? "nav-chevron is-open" : "nav-chevron"}
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M9 6l6 6-6 6" />
+    </svg>
+  );
+}
+
 export function Sidebar(props: {
   brandName: string;
   logo: SidebarLogo;
@@ -32,6 +51,22 @@ export function Sidebar(props: {
   const [open, setOpen] = useState(false);
   const floatRef = useRef<HTMLDivElement>(null);
   const [stickyTop, setStickyTop] = useState(22);
+
+  const isCurrent = (href: string, exact?: boolean) => pathname === href || (!exact && pathname.startsWith(`${href}/`));
+
+  const activeGroupLabel =
+    props.nav.find((group) => group.links.some((link) => isCurrent(link.href, link.exact)))?.label ??
+    props.nav[0]?.label ??
+    null;
+
+  // Track which group is expanded. Automatically switches to the active group
+  // whenever the user navigates to another section, contracting inactive groups.
+  const [manualGroup, setManualGroup] = useState<{ pathname: string; label: string | null } | null>(null);
+  const openGroup = manualGroup && manualGroup.pathname === pathname ? manualGroup.label : activeGroupLabel;
+
+  const toggleGroup = (label: string) => {
+    setManualGroup({ pathname, label: openGroup === label ? null : label });
+  };
 
   useEffect(() => {
     const el = floatRef.current;
@@ -51,9 +86,7 @@ export function Sidebar(props: {
       ro.disconnect();
       window.removeEventListener("resize", update);
     };
-  }, [pathname]);
-
-  const isCurrent = (href: string, exact?: boolean) => pathname === href || (!exact && pathname.startsWith(`${href}/`));
+  }, [pathname, openGroup]);
 
   return (
     <aside className="dash-side" data-open={open ? "true" : "false"}>
@@ -80,30 +113,54 @@ export function Sidebar(props: {
             </button>
           </div>
           <nav className="nav" id="dash-nav" aria-label={props.navLabel ?? "Dashboard"}>
-            {props.nav.map((group) => (
-              <div key={group.label} role={group.label ? "group" : undefined} aria-label={group.label || undefined} style={{ display: "contents" }}>
-                {group.label ? <div className={group.admin ? "nav-group is-admin" : "nav-group"}>{group.label}</div> : null}
-                {group.links.map((link) => (
-                  <Fragment key={link.href}>
-                    <Link
-                      href={link.href}
-                      aria-current={isCurrent(link.href, link.exact) ? "page" : undefined}
-                      onClick={() => setOpen(false)}
+            {props.nav.map((group) => {
+              const hasLabel = Boolean(group.label);
+              const groupOpen = !hasLabel || openGroup === group.label;
+              const groupHasCurrent = group.links.some((link) => isCurrent(link.href, link.exact));
+              return (
+                <div
+                  key={group.label || "__ungrouped"}
+                  className={group.admin ? "nav-section is-admin" : "nav-section"}
+                  role={hasLabel ? "group" : undefined}
+                  aria-label={group.label || undefined}
+                >
+                  {hasLabel ? (
+                    <button
+                      type="button"
+                      className={groupHasCurrent ? "nav-group-btn has-current" : "nav-group-btn"}
+                      aria-expanded={groupOpen}
+                      onClick={() => toggleGroup(group.label)}
                     >
-                      {link.label}
-                    </Link>
-                    {isCurrent(link.href, link.exact)
-                      ? link.parts?.map((part) => (
-                          // Plain anchors: these jump within the page already open.
-                          <a key={part.href} href={part.href} className="nav-part" onClick={() => setOpen(false)}>
-                            {part.label}
-                          </a>
-                        ))
-                      : null}
-                  </Fragment>
-                ))}
-              </div>
-            ))}
+                      <span>{group.label}</span>
+                      <Chevron open={groupOpen} />
+                    </button>
+                  ) : null}
+                  {groupOpen ? (
+                    <div className="nav-group-links">
+                      {group.links.map((link) => (
+                        <Fragment key={link.href}>
+                          <Link
+                            href={link.href}
+                            aria-current={isCurrent(link.href, link.exact) ? "page" : undefined}
+                            onClick={() => setOpen(false)}
+                          >
+                            {link.label}
+                          </Link>
+                          {isCurrent(link.href, link.exact)
+                            ? link.parts?.map((part) => (
+                                // Plain anchors: these jump within the page already open.
+                                <a key={part.href} href={part.href} className="nav-part" onClick={() => setOpen(false)}>
+                                  {part.label}
+                                </a>
+                              ))
+                            : null}
+                        </Fragment>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
             {props.navEnd}
           </nav>
         </div>

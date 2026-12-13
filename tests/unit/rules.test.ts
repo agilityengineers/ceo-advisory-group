@@ -71,7 +71,7 @@ describe("roles", () => {
 describe("sidebar", () => {
   const all = () => true;
 
-  it("shows the four groups in the order drawn", () => {
+  it("shows the five groups in intuitive order", () => {
     const nav = buildNav({
       siteSlug: "alpha",
       can: all,
@@ -81,23 +81,24 @@ describe("sidebar", () => {
       isSuperAdmin: true,
     });
     expect(nav.map((g) => g.label)).toEqual([
-      "Set up your site",
+      "Website & pages",
       "Meetings & events",
-      "Grow your group",
-      "Super admin only",
+      "Guests & add-ons",
+      "Settings",
+      "Super admin",
     ]);
     expect(nav.flatMap((g) => g.links.map((l) => l.label))).toEqual([
-      "Profile & integrations",
       "Front page",
       "Chair page",
-      "Team & access",
+      "Landing pages",
+      "Trusted Advisors",
       "Group meeting pages",
       "Events",
       "Speakers",
       "Guests & leads",
-      "Landing pages",
-      "Trusted Advisors",
       "Add-ons",
+      "Profile & integrations",
+      "Team & access",
       "All chair sites",
       "Chair outreach",
     ]);
@@ -112,21 +113,21 @@ describe("sidebar", () => {
       taVerified: true,
       isSuperAdmin: false,
     });
-    const profile = nav[0].links[0];
-    expect(profile.parts).toEqual([
+    const profile = nav.flatMap((g) => g.links).find((l) => l.label === "Profile & integrations");
+    expect(profile?.parts).toEqual([
       { href: "/dashboard/alpha/profile#profile", label: "Your profile" },
       { href: "/dashboard/alpha/profile#domain", label: "Domain" },
       { href: "/dashboard/alpha/profile#email", label: "Email" },
       { href: "/dashboard/alpha/profile#integrations", label: "Integrations" },
     ]);
-    // Only screens with parts list them: Profile & integrations and Front page.
+    // Only screens with parts list them: Front page and Profile & integrations.
     expect(nav.flatMap((g) => g.links).filter((l) => l.parts).map((l) => l.label)).toEqual([
-      "Profile & integrations",
       "Front page",
+      "Profile & integrations",
     ]);
   });
 
-  it("lists the five parts of Front page beneath its link, as drawn", () => {
+  it("lists the parts of Front page beneath its link", () => {
     const nav = buildNav({
       siteSlug: "alpha",
       can: all,
@@ -135,12 +136,14 @@ describe("sidebar", () => {
       taVerified: true,
       isSuperAdmin: false,
     });
-    expect(nav[0].links[1].parts).toEqual([
+    const frontPage = nav.flatMap((g) => g.links).find((l) => l.label === "Front page");
+    expect(frontPage?.parts).toEqual([
       { href: "/dashboard/alpha/front-page#templates", label: "Template" },
       { href: "/dashboard/alpha/front-page#logo", label: "Logo" },
       { href: "/dashboard/alpha/front-page#videos", label: "Videos" },
       { href: "/dashboard/alpha/front-page#feeds", label: "Articles & RSS feeds" },
       { href: "/dashboard/alpha/front-page#banner", label: "Promo banner" },
+      { href: "/dashboard/alpha/front-page#footer", label: "Footer & legal" },
     ]);
   });
 
@@ -180,7 +183,7 @@ describe("sidebar", () => {
       isSuperAdmin: false,
     });
     expect(nav).toEqual([
-      { label: "Grow your group", links: [{ href: "/dashboard/alpha/leads", label: "Guests & leads" }] },
+      { label: "Guests & add-ons", links: [{ href: "/dashboard/alpha/leads", label: "Guests & leads" }] },
     ]);
   });
 });

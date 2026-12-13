@@ -40,17 +40,8 @@ export function buildNav(input: NavInput): NavGroup[] {
       when ? [{ href: `${base}/${path}`, label }] : [];
 
     groups.push({
-      label: "Set up your site",
+      label: "Website & pages",
       links: [
-        ...link(input.can("site.settings"), "profile", "Profile & integrations").map((profile) => ({
-          ...profile,
-          parts: [
-            { href: `${profile.href}#profile`, label: "Your profile" },
-            { href: `${profile.href}#domain`, label: "Domain" },
-            { href: `${profile.href}#email`, label: "Email" },
-            { href: `${profile.href}#integrations`, label: "Integrations" },
-          ],
-        })),
         ...link(input.can("front_page.edit"), "front-page", "Front page").map((frontPage) => ({
           ...frontPage,
           parts: [
@@ -59,10 +50,17 @@ export function buildNav(input: NavInput): NavGroup[] {
             { href: `${frontPage.href}#videos`, label: "Videos" },
             { href: `${frontPage.href}#feeds`, label: "Articles & RSS feeds" },
             { href: `${frontPage.href}#banner`, label: "Promo banner" },
+            { href: `${frontPage.href}#footer`, label: "Footer & legal" },
           ],
         })),
         ...link(input.can("chair_page.edit"), "chair-page", "Chair page"),
-        ...link(input.can("site.team"), "team", "Team & access"),
+        ...link(input.can("landing_pages.edit"), "landing-pages", "Landing pages"),
+        // Until the group is verified, a chair still needs the page to ask.
+        ...link(
+          input.managesAdvisors && (input.trustedAdvisorsOn || !input.taVerified),
+          "trusted-advisors",
+          "Trusted Advisors",
+        ),
       ],
     });
     groups.push({
@@ -74,24 +72,32 @@ export function buildNav(input: NavInput): NavGroup[] {
       ],
     });
     groups.push({
-      label: "Grow your group",
+      label: "Guests & add-ons",
       links: [
         ...link(input.can("leads.work"), "leads", "Guests & leads"),
-        ...link(input.can("landing_pages.edit"), "landing-pages", "Landing pages"),
-        // Until the group is verified, a chair still needs the page to ask.
-        ...link(
-          input.managesAdvisors && (input.trustedAdvisorsOn || !input.taVerified),
-          "trusted-advisors",
-          "Trusted Advisors",
-        ),
         ...link(input.can("addons.view"), "add-ons", "Add-ons"),
+      ],
+    });
+    groups.push({
+      label: "Settings",
+      links: [
+        ...link(input.can("site.settings"), "profile", "Profile & integrations").map((profile) => ({
+          ...profile,
+          parts: [
+            { href: `${profile.href}#profile`, label: "Your profile" },
+            { href: `${profile.href}#domain`, label: "Domain" },
+            { href: `${profile.href}#email`, label: "Email" },
+            { href: `${profile.href}#integrations`, label: "Integrations" },
+          ],
+        })),
+        ...link(input.can("site.team"), "team", "Team & access"),
       ],
     });
   }
 
   if (input.isSuperAdmin) {
     groups.push({
-      label: "Super admin only",
+      label: "Super admin",
       admin: true,
       links: [
         { href: "/admin/sites", label: "All chair sites" },
