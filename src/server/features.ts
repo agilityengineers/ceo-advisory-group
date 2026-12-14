@@ -5,7 +5,9 @@ import {
   findFeature,
   integrationFeatureKey,
   isIntegrationFeatureKey,
+  isMainSiteSwitch,
   INTEGRATION_PREFIX,
+  MAIN_SITE_SWITCHES,
 } from "@/features/access/registry";
 import { recordAudit } from "@/server/audit";
 import { platformDb, schema } from "@/server/db/client";
@@ -50,6 +52,8 @@ function resolve(
     if ("needsVerifiedTaGroup" in feature && feature.needsVerifiedTaGroup && !taVerified) on = false;
     all[feature.key] = on;
   }
+  // The main site's own switches are off until switched on. They mean nothing on a chair's site.
+  for (const feature of MAIN_SITE_SWITCHES) all[feature.key] = overrides.get(feature.key) ?? false;
   // Every integration is off for a new site.
   for (const key of integrationKeys) {
     const featureKey = integrationFeatureKey(key);
@@ -129,6 +133,10 @@ export async function setSiteFeature(input: {
     if (!feature) throw new FeatureSwitchError("That feature does not exist.");
     if (feature.startsWith === "always_on") {
       throw new FeatureSwitchError(`${feature.name} is always on.`);
+    }
+    if (isMainSiteSwitch(featureKey)) {
+      const site = await db.select({ kind: schema.sites.kind }).from(schema.sites).where(eq(schema.sites.id, siteId)).limit(1);
+      if (site[0]?.kind !== "main") throw new FeatureSwitchError(`${feature.name} belongs to the main site only.`);
     }
     if (feature.needsVerifiedTaGroup && enabled) {
       const verification = await db

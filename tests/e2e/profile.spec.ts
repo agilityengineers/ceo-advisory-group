@@ -23,8 +23,9 @@ test.describe.configure({ mode: "serial" });
 const PROFILE = "/dashboard/alpha/profile";
 const integration = (page: Page, key: string) => page.locator(`[data-integration="${key}"]`);
 const kicker = (page: Page) => page.locator(".page-kicker");
+// A record's row, by its name ("www" or "@"): each name has its own Copy button beside it.
 const domainRow = (page: Page, name: string) =>
-  page.locator("#domain table tbody tr").filter({ has: page.getByRole("cell", { name, exact: true }) });
+  page.locator("#domain table tbody tr").filter({ has: page.getByRole("button", { name: `Copy CNAME name ${name}`, exact: true }) });
 
 // A real one-pixel PNG.
 const PHOTO = Buffer.from(
@@ -226,10 +227,10 @@ test("a chair's own domain goes from Waiting to Connected, and the site switches
   await page.getByRole("radio", { name: /Use my own domain/ }).click();
 
   // The two records are shown before anything is checked.
-  await expect(page.locator("#domain table thead th")).toHaveText(["Type", "Name", "Value", "Status"]);
+  await expect(page.locator("#domain table thead th")).toHaveText(["Type", "Name / Host", "Target / Value", "Status"]);
   await expect(domainRow(page, "www")).toContainText("CNAME");
   await expect(domainRow(page, "www")).toContainText("customers.localhost");
-  await expect(domainRow(page, "@")).toContainText("Waiting");
+  await expect(domainRow(page, "@")).toContainText("Pending DNS");
 
   // The platform's own addresses are refused in plain words.
   await page.getByLabel("Your domain").fill("alpha.localhost");
@@ -240,18 +241,18 @@ test("a chair's own domain goes from Waiting to Connected, and the site switches
   await page.getByRole("button", { name: "Check my domain" }).click();
   await expect(page.locator("#dm-status")).toHaveText("Add these records where your domain is managed, then check again.");
   await expect(page.getByLabel("Your domain")).toHaveValue("chairsite.test");
-  await expect(domainRow(page, "www")).toContainText("Waiting");
-  await expect(domainRow(page, "@")).toContainText("Waiting");
+  await expect(domainRow(page, "www")).toContainText("Pending DNS");
+  await expect(domainRow(page, "@")).toContainText("Pending DNS");
   await expect(kicker(page)).toHaveText("alpha.localhost");
   expect((await viaWorker("www.chairsite.test")).status()).toBe(404);
 
   // The chair adds the www record at their domain host.
   await addDnsRecord(request, { type: "CNAME", name: "www.chairsite.test", content: "customers.localhost" });
   await page.getByRole("button", { name: "Check my domain" }).click();
-  await expect(domainRow(page, "www")).toContainText("Connected");
-  await expect(domainRow(page, "@")).toContainText("Waiting");
-  await expect(page.locator("#dm-status")).toHaveText("Some records are connected. The rest are still waiting.");
-  await expect(page.locator("#domain")).toContainText("forward chairsite.test to www.chairsite.test");
+  await expect(domainRow(page, "www")).toContainText("Live");
+  await expect(domainRow(page, "@")).toContainText("Pending DNS");
+  await expect(page.locator("#dm-status")).toHaveText("Some records are live. The rest are still being checked.");
+  await expect(page.locator("#domain")).toContainText("connect www and forward the bare domain to www.chairsite.test at your registrar");
   // The connected address answers; the site's main address has not moved yet.
   expect(await (await viaWorker("www.chairsite.test")).text()).toContain("Alpha CEO Group");
   expect((await viaWorker("chairsite.test")).status()).toBe(404);
@@ -259,8 +260,8 @@ test("a chair's own domain goes from Waiting to Connected, and the site switches
 
   await addDnsRecord(request, { type: "CNAME", name: "chairsite.test", content: "customers.localhost" });
   await page.getByRole("button", { name: "Check my domain" }).click();
-  await expect(domainRow(page, "@")).toContainText("Connected");
-  await expect(page.locator("#dm-status")).toHaveText("Every record is connected. Your site now lives at chairsite.test.");
+  await expect(domainRow(page, "@")).toContainText("Live");
+  await expect(page.locator("#dm-status")).toHaveText("Every record is live. Your site now lives at chairsite.test.");
   await expect(kicker(page)).toHaveText("chairsite.test");
   expect(await (await viaWorker("chairsite.test")).text()).toContain("Alpha CEO Group");
   // The starter address keeps working.
@@ -377,8 +378,8 @@ test("with Cloudflare connected, the records are added for the chair", async ({ 
   await expect(page.locator("#dm-status")).toHaveText(
     "The records are in place and connected. Your site now lives at autosite.test.",
   );
-  await expect(domainRow(page, "www")).toContainText("Connected");
-  await expect(domainRow(page, "@")).toContainText("Connected");
+  await expect(domainRow(page, "www")).toContainText("Live");
+  await expect(domainRow(page, "@")).toContainText("Live");
   await expect(kicker(page)).toHaveText("autosite.test");
 
   // They were added with the chair's own token, in the chair's own account.

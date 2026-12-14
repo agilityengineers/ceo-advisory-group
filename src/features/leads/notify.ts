@@ -2,9 +2,9 @@ import "server-only";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { siteOrigin } from "@/features/front-page/metadata";
 import { schema, siteDb } from "@/server/db/client";
-import { appHosts } from "@/server/env";
+import { appHosts, superAdminEmails } from "@/server/env";
 import { sendEmail } from "@/server/services/email";
-import { KIND_LABEL, sizeLine, type Kind } from "./rules";
+import { KIND_LABEL, placeLine, sizeLine, type Kind } from "./rules";
 import { loadBoardTeam } from "./store";
 import { logError } from "@/server/log";
 
@@ -18,6 +18,10 @@ import { logError } from "@/server/log";
 
 /**
  * Who is told about a new person.
+ *
+ * On the platform's own site, which has no chair, that is the super admin
+ * (the SUPER_ADMIN_EMAILS addresses), who gets in touch with the person.
+ * On a chair's site:
  *
  * The board's own list ("Email when someone new arrives") decides, with
  * one exception: a group meeting page names the chairs who get its
@@ -33,6 +37,11 @@ export async function newLeadRecipients(siteId: string, options: { chairMemberId
     const chosenChairs = named.length > 0 ? named : chairs.filter((chair) => chair.notify);
     const assistants = team.filter((member) => member.role === "assistant" && member.notify);
     const emails = [...chosenChairs, ...assistants].map((member) => member.email);
+
+    // The platform's own site has no chair: its requests go to the super admin, who chooses one.
+    const site = await tx.select({ kind: schema.sites.kind }).from(schema.sites).limit(1);
+    if (site[0]?.kind === "main") return [...new Set([...superAdminEmails(), ...emails])];
+
     if (chairs.length > 0) return [...new Set(emails)];
 
     // Nobody has signed in yet: tell the chair the site was set up for.
@@ -46,7 +55,7 @@ export async function newLeadRecipients(siteId: string, options: { chairMemberId
 }
 
 export type NewLeadNotice = {
-  site: { id: string; slug: string; name: string };
+  site: { id: string; slug: string; name: string; kind?: "chair" | "main" };
   leadId: string;
   kind: Kind;
   name: string;
@@ -56,6 +65,9 @@ export type NewLeadNotice = {
   title?: string | null;
   employees?: string | null;
   revenue?: string | null;
+  /** Where the person is, when the form asked. */
+  city?: string | null;
+  state?: string | null;
   message?: string | null;
   sourceLabel: string;
   /** What they asked for, in a few words: "a guest seat", "a 15-minute call". */
@@ -91,11 +103,14 @@ export async function notifyNewLead(notice: NewLeadNotice): Promise<string[]> {
       notice.company ? `Company: ${notice.company}` : "",
       notice.title ? `Title: ${notice.title}` : "",
       sizeLine(notice.employees, notice.revenue) ? `Size: ${sizeLine(notice.employees, notice.revenue)}` : "",
+      placeLine(notice.city, notice.state) ? `City and state: ${placeLine(notice.city, notice.state)}` : "",
       notice.meeting ? `Meeting: ${notice.meeting}` : "",
       `Came from: ${notice.sourceLabel}`,
       notice.message ? `\nTheir message:\n${notice.message}` : "",
       "",
-      `${KIND_LABEL[notice.kind]} added to your Guests & leads board:`,
+      notice.site.kind === "main"
+        ? `${KIND_LABEL[notice.kind]} added to the main site's Guests & leads board. Nobody is their chair: get in touch, and introduce them to a chair in their area.`
+        : `${KIND_LABEL[notice.kind]} added to your Guests & leads board:`,
       link,
     ].filter((text, index, all) => text !== "" || (index > 0 && all[index - 1] !== ""));
     for (const to of recipients) {

@@ -28,7 +28,7 @@ channel = "stable-25_05"
 [userenv]
 
 [userenv.shared]
-HOSTING_ADDRESS_SITE = "clarence-williams"
+HOSTING_ADDRESS_SITE = "main"
 NEXT_PUBLIC_CLERK_SIGN_IN_URL = "/sign-in"
 SUPER_ADMIN_EMAILS = "emailme@clarencewilliams.com"
 FIRST_SITE_NAME = "CEO Advisory Group"

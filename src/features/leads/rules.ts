@@ -64,6 +64,15 @@ export const DEFAULT_STAGES = [
   "Not a fit",
 ] as const;
 
+/**
+ * The stages the platform's own board starts with. Nobody who asks there
+ * has a chair: the super admin gets in touch, then introduces the person
+ * to a chair or takes their details to Vistage's own site. Like any
+ * site's stages they can be renamed, reordered, added to or removed. The
+ * last is the "not a fit" stage.
+ */
+export const MAIN_SITE_STAGES = ["New request", "Contacted", "Introduced to a chair", "Submitted to Vistage", "Not a fit"] as const;
+
 export const DEFAULT_NOT_A_FIT_DAYS = 14;
 export const MAX_NOT_A_FIT_DAYS = 365;
 export const MAX_STAGES = 16;
@@ -90,9 +99,76 @@ export function daysUntilLeaving(enteredAt: Date, days: number, now: Date): numb
   return Math.max(1, Math.ceil((leavesBoardAt(enteredAt, days).getTime() - now.getTime()) / DAY_MS));
 }
 
+/**
+ * Where a person on the platform's own board was sent: the chair the
+ * super admin chose for them. Kept on the person, under `details.sentTo`,
+ * so they leave the board's stages and show under "Sent to a chair".
+ */
+export type SentTo = {
+  siteId: string;
+  /** "Clarence Williams" or "Ann Lee & Ben Ray", as they read when the person was sent. */
+  chairs: string;
+  /** The chair site's address. */
+  address: string;
+  /** When, as an ISO date and time. */
+  at: string;
+  /** Who chose the chair. */
+  by: string;
+  /** The person as they now stand on the chair's board. Set once they have arrived there. */
+  leadId?: string;
+};
+
+/** Reads `details.sentTo` as stored. Anything that is not one gives null. */
+export function readSentTo(details: Record<string, unknown> | null | undefined): SentTo | null {
+  const raw = details?.sentTo;
+  if (!raw || typeof raw !== "object") return null;
+  const sent = raw as Record<string, unknown>;
+  const text = (key: string) => (typeof sent[key] === "string" ? (sent[key] as string) : "");
+  if (!text("siteId") || !text("at")) return null;
+  return { siteId: text("siteId"), chairs: text("chairs"), address: text("address"), at: text("at"), by: text("by"), leadId: text("leadId") || undefined };
+}
+
+/** What a person asked for, in a few words, for the email that tells a team about them. */
+export const ASKED_FOR: Record<Kind, string> = {
+  guest: "a guest seat",
+  lead: "a 15-minute call",
+  event: "a place at an event",
+  introduction: "an introduction",
+};
+
 /** "Leaves the board in 3 days". */
 export function leavingNote(daysLeft: number): string {
   return `Leaves the board in ${daysLeft} ${daysLeft === 1 ? "day" : "days"}`;
+}
+
+/**
+ * The states a person can say they are in, as asked on the platform's own
+ * site: the fifty states and the District of Columbia, by name. The
+ * two-letter code is what is stored.
+ */
+export const US_STATES = [
+  ["AL", "Alabama"], ["AK", "Alaska"], ["AZ", "Arizona"], ["AR", "Arkansas"], ["CA", "California"], ["CO", "Colorado"],
+  ["CT", "Connecticut"], ["DE", "Delaware"], ["DC", "District of Columbia"], ["FL", "Florida"], ["GA", "Georgia"], ["HI", "Hawaii"],
+  ["ID", "Idaho"], ["IL", "Illinois"], ["IN", "Indiana"], ["IA", "Iowa"], ["KS", "Kansas"], ["KY", "Kentucky"],
+  ["LA", "Louisiana"], ["ME", "Maine"], ["MD", "Maryland"], ["MA", "Massachusetts"], ["MI", "Michigan"], ["MN", "Minnesota"],
+  ["MS", "Mississippi"], ["MO", "Missouri"], ["MT", "Montana"], ["NE", "Nebraska"], ["NV", "Nevada"], ["NH", "New Hampshire"],
+  ["NJ", "New Jersey"], ["NM", "New Mexico"], ["NY", "New York"], ["NC", "North Carolina"], ["ND", "North Dakota"], ["OH", "Ohio"],
+  ["OK", "Oklahoma"], ["OR", "Oregon"], ["PA", "Pennsylvania"], ["RI", "Rhode Island"], ["SC", "South Carolina"], ["SD", "South Dakota"],
+  ["TN", "Tennessee"], ["TX", "Texas"], ["UT", "Utah"], ["VT", "Vermont"], ["VA", "Virginia"], ["WA", "Washington"],
+  ["WV", "West Virginia"], ["WI", "Wisconsin"], ["WY", "Wyoming"],
+] as const;
+
+export const US_STATE_CODES = US_STATES.map(([code]) => code) as [string, ...string[]];
+
+/** "Georgia" for "GA". Anything that is not a state's code is given back as it is. */
+export function stateName(code: string | null | undefined): string {
+  const found = US_STATES.find(([candidate]) => candidate === code);
+  return found ? found[1] : (code ?? "");
+}
+
+/** "Atlanta, GA", leaving out what was not given. */
+export function placeLine(city: string | null | undefined, state: string | null | undefined): string {
+  return [city, state].filter(Boolean).join(", ");
 }
 
 /** "[Employees] · [revenue]", leaving out what was not given. */

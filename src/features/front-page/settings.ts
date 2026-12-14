@@ -265,6 +265,8 @@ export const FIRST_SITE_CHAIR = {
   lastName: "Williams",
   title: "Vistage Chair",
   phone: "(404) 476-6300",
+  // His Vistage address: the one this site gives people, and where replies to its email go.
+  publicEmail: "clarence.williams@vistagechair.com",
   shortBio:
     "As a Vistage Chair, I bring together and facilitate high-impact peer advisory groups of successful CEOs, executives, and business owners to unlock their full potential. With a proven track record in executive coaching and strategic leadership, I'm passionate about helping CEOs empower leadership within their organizations.",
   vistageUrl: "https://vistage.com/chairs/clarence.williams",
@@ -273,8 +275,22 @@ export const FIRST_SITE_CHAIR = {
   bookingUrl: "https://calendly.com/clarencewilliams/ceo-private-peer-advisory-group-interview-15-mins",
 };
 
+/** Contact Us on the platform's own site, which prints no phone number. */
+export const MAIN_SITE_CONTACT = "To reach us, use the Book a CEO Interview form on this site. We answer on business days.";
+
 /**
- * The first site, exactly as drawn in Main.dc.html: the owner's own hero
+ * The platform's own site, on the main domain: the page drawn in
+ * Main.dc.html with nothing on it that belongs to one chair. The hero
+ * video and the member videos are Vistage's own, and the footer is the
+ * owner's business.
+ */
+export function mainSiteSettings(): FrontPageSettings {
+  // No feed to start with: the newsletter address is a page of this very site, not a feed.
+  return { ...firstSiteSettings(), feeds: [], legal: { ...STARTER_LEGAL, contact: MAIN_SITE_CONTACT } };
+}
+
+/**
+ * The first chair site, exactly as drawn in Main.dc.html: the owner's own hero
  * video, the newsletter feed in two columns, and the footer wording.
  */
 export function firstSiteSettings(): FrontPageSettings {

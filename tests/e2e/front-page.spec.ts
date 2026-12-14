@@ -21,8 +21,8 @@ import {
  * The front page, end to end: the public page in each template, and the
  * Front page settings screen with its draft, preview and publish.
  *
- * Two sites from the starting world are used. "clarence" is the first
- * site exactly as the platform makes it. "delta" is the site these tests
+ * Two sites from the starting world are used. "clarence-williams" is the
+ * first chair site exactly as the platform makes it. "delta" is the site these tests
  * change. Runs in order; each test builds on the one before.
  */
 test.describe.configure({ mode: "serial" });
@@ -196,7 +196,7 @@ test.describe("the first site comes out as drawn in Main.dc.html", () => {
 
   test("same sections, wording, colours, type, spacing and picture sizes", async ({ browser }) => {
     const page = await visitor(browser);
-    await page.goto(at("clarence"));
+    await page.goto(at("clarence-williams"));
     await expect(page.locator(".cl-post")).toHaveCount(6);
     const built = await snapshot(page);
 
@@ -214,7 +214,10 @@ test.describe("the first site comes out as drawn in Main.dc.html", () => {
     // Section order and every heading and paragraph, word for word.
     expect(built.headings.map((h) => `${h.tag}: ${h.text}`)).toEqual(design.headings.map((h) => `${h.tag}: ${h.text}`));
     expect(built.paragraphs.map((p) => p.text)).toEqual(design.paragraphs.map((p) => p.text));
-    expect(built.footer.text).toBe(design.footer.text);
+    // Two departures from the drawing, both asked for since it was made: the
+    // town is written once, not twice, and the footer ends with a Login link.
+    const drawnFooter = `${design.footer.text.replace("Alpharetta, GA 30005, Alpharetta, GA 30005", "Alpharetta, GA 30005")}Login`;
+    expect(built.footer.text).toBe(drawnFooter);
     expect(built.pictures.map((p) => p.alt)).toEqual(design.pictures.map((p) => p.alt));
 
     // Where everything sits and how it is set: the same, to the half pixel.
@@ -226,7 +229,7 @@ test.describe("the first site comes out as drawn in Main.dc.html", () => {
     expect(built.paragraphs).toEqual(design.paragraphs);
     expect(built.pictures).toEqual(design.pictures);
     expect(built.posts).toEqual(design.posts);
-    expect(built.footer).toEqual(design.footer);
+    expect(built.footer).toEqual({ ...design.footer, text: drawnFooter });
 
     await expectToMatchDesign(page, browser, "Main.dc.html", PARTS, "footer");
 
@@ -238,7 +241,7 @@ test.describe("the first site comes out as drawn in Main.dc.html", () => {
 
   test("its videos sit where the drawing puts them, and every booking button goes to /interview", async ({ browser }) => {
     const page = await visitor(browser);
-    await page.goto(at("clarence"));
+    await page.goto(at("clarence-williams"));
     expect(await sectionsOn(page)).toEqual(["hero", "vistage", "platform", "testimonials", "meeting", "articles"]);
 
     const play = (section: string) => page.locator(`[data-section="${section}"] a.yt`);
@@ -268,7 +271,7 @@ test.describe("the first site comes out as drawn in Main.dc.html", () => {
     expect(description).toMatch(/^As a Vistage Chair, I bring together and facilitate high-impact peer advisory groups/);
     expect(description!.length).toBeLessThanOrEqual(160);
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "CEO Advisory Group | Clarence Williams, Vistage Chair");
-    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /^http:\/\/clarence\.localhost/);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /^http:\/\/clarence-williams\.localhost/);
     await page.context().close();
   });
 
@@ -280,7 +283,7 @@ test.describe("the first site comes out as drawn in Main.dc.html", () => {
       if (/youtube|ytimg|vimeo|google/.test(host)) outside.push(request.url());
     });
     await page.route("https://www.youtube-nocookie.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<p>player</p>" }));
-    await page.goto(at("clarence"));
+    await page.goto(at("clarence-williams"));
     await page.waitForLoadState("networkidle");
     await expect(page.locator("iframe")).toHaveCount(0);
     expect(outside).toEqual([]);
@@ -295,7 +298,7 @@ test.describe("the first site comes out as drawn in Main.dc.html", () => {
 
   test("its booking button leads to the CEO interview form", async ({ request }) => {
     const response = await request.get("/interview", {
-      headers: { "x-site-host": "clarence.localhost", "x-edge-secret": E2E_ENV.EDGE_SHARED_SECRET },
+      headers: { "x-site-host": "clarence-williams.localhost", "x-edge-secret": E2E_ENV.EDGE_SHARED_SECRET },
       maxRedirects: 0,
     });
     // The form comes first; the booking link is where a visitor goes once it is sent.
@@ -307,7 +310,7 @@ test.describe("the first site comes out as drawn in Main.dc.html", () => {
 
   test("meets WCAG AA apart from the colours the original itself uses", async ({ browser }) => {
     const page = await visitor(browser);
-    await page.goto(at("clarence"));
+    await page.goto(at("clarence-williams"));
     await page.waitForLoadState("networkidle");
     const options = { page } as unknown as ConstructorParameters<typeof AxeBuilder>[0];
     const results = await new AxeBuilder(options).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
@@ -354,7 +357,7 @@ test("Front page settings and the preview are for the people who may edit this s
 
   // The preview and the dashboard do not exist on a site's own address.
   const guest = await visitor(browser);
-  for (const address of [at("delta", "/preview/delta"), at("delta", SETTINGS), at("clarence", "/preview/delta")]) {
+  for (const address of [at("delta", "/preview/delta"), at("delta", SETTINGS), at("clarence-williams", "/preview/delta")]) {
     const response = await guest.goto(address);
     expect(response?.status(), address).toBe(404);
   }
@@ -852,13 +855,15 @@ test("the footer line and the legal pages are the site's own", async ({ page, br
 
   await guest.goto(at("delta"));
   await expect(guest.locator("footer")).toHaveText(
-    `© ${YEAR} Delta CEO Group | a Delta Holdings Brand All Rights Reserved. 1 Main St, Atlanta, GA 30301. Contact Us. Terms of Service . Privacy Policy`,
+    `© ${YEAR} Delta CEO Group | a Delta Holdings Brand All Rights Reserved. 1 Main St, Atlanta, GA 30301. Contact Us. Terms of Service . Privacy PolicyLogin`,
   );
   await guest.locator("footer").getByRole("link", { name: "Terms of Service" }).click();
   await expect(guest).toHaveURL(at("delta", "/terms"));
   await expect(guest).toHaveTitle("Terms of Service | Delta CEO Group");
   await expect(guest.getByRole("heading", { level: 1, name: "Terms of Service" })).toBeVisible();
-  await expect(guest.locator(".sp-text")).toHaveText(["Delta terms, paragraph one.", "Paragraph two with <b>markup</b> typed in."]);
+  // What the chair wrote, then the box every legal page ends with.
+  await expect(guest.locator(".sp-narrow > .sp-text")).toHaveText(["Delta terms, paragraph one.", "Paragraph two with <b>markup</b> typed in."]);
+  await expect(guest.locator(".sp-contact-box .sp-text")).toHaveText("For questions about these Terms of Service, please visit our Contact Us page.");
   await expect(guest.locator(".sp-text b")).toHaveCount(0);
   await expectAccessible(guest);
 
@@ -875,7 +880,7 @@ test("the footer line and the legal pages are the site's own", async ({ page, br
   await expect(guest.locator(".sp-brand")).toHaveAttribute("href", "/");
 
   // The first site keeps its own footer and its own pages.
-  await guest.goto(at("clarence", "/terms"));
+  await guest.goto(at("clarence-williams", "/terms"));
   await expect(guest.locator("main")).not.toContainText("Delta terms");
   await expect(guest.locator("footer")).toContainText("CEO Advisory Group | an Agility Engineers, LLC Brand");
   await guest.context().close();
@@ -979,7 +984,7 @@ test("an address shows its own site's page and nothing of another's", async ({ b
     expect(delta, other).not.toContain(other);
   }
 
-  await guest.goto(at("clarence"));
+  await guest.goto(at("clarence-williams"));
   const clarence = await guest.locator("body").innerText();
   expect(clarence).toContain("Clarence Williams, Vistage Chair");
   for (const other of ["Delta CEO Group", "Dana Chair", "Dev Cochair", "Delta post", "Delta Holdings", "(555) 010-2000"]) {
@@ -1105,7 +1110,8 @@ test.describe("matches the design", () => {
     { name: "closing name", design: ".sc-host > div > section:nth-of-type(8) .wrap > div:first-child > div > div:first-child", built: ".mo-closing-name", props: TYPE },
     { name: "closing phone button", design: ".sc-host > div > section:nth-of-type(8) a.btn:first-child", built: ".mo-closing-buttons .mo-btn-outline", props: [...TYPE, "borderTopColor", "borderTopWidth", "borderTopLeftRadius", "minHeight", "paddingLeft"] },
     { name: "closing booking button", design: ".sc-host > div > section:nth-of-type(8) a.btn:last-child", built: ".mo-closing-buttons .mo-btn-accent", props: [...TYPE, "backgroundColor", "borderTopLeftRadius", "minHeight", "paddingLeft", "width", "height"] },
-    { name: "footer", design: "footer", built: ".mo-foot", props: ["backgroundColor", "color", "fontSize", "lineHeight", "textAlign", "paddingTop", "paddingLeft", "paddingBottom"] },
+    // Not the padding at the sides: the built footer is wider there, to keep its line clear of the Login link the drawing does not have.
+    { name: "footer", design: "footer", built: ".mo-foot", props: ["backgroundColor", "color", "fontSize", "lineHeight", "textAlign", "paddingTop", "paddingBottom"] },
   ];
 
   /** One chair: the name and title on one line, and the chair's own bio. */
@@ -1361,7 +1367,7 @@ for (const width of [412, 390]) {
     test.use(phoneAt(width));
 
     test("the Classic front page folds to one column with nothing cut off", async ({ page }) => {
-      await page.goto(at("clarence"));
+      await page.goto(at("clarence-williams"));
       await expect(page.getByRole("heading", { level: 1, name: "CEO Advisory Group" })).toBeVisible();
       await expectNoSidewaysScroll(page);
       await expectWithinScreen(page, ".cl h1, .cl h2, .cl h3, .cl p, .cl img, .cl-cta, .cl-frame, .cl-post, .cl-hero-phone, .cl-quote, .cl-foot");
@@ -1377,7 +1383,7 @@ for (const width of [412, 390]) {
 
       // The smaller pages fit too. (The booking page is checked in the preview: here it sends visitors on to the booking link.)
       for (const pathname of ["/contact", "/terms", "/privacy"]) {
-        await page.goto(at("clarence", pathname));
+        await page.goto(at("clarence-williams", pathname));
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         await expectNoSidewaysScroll(page);
         await expectWithinScreen(page, ".sp h1, .sp p, .sp-brand, .sp-foot");

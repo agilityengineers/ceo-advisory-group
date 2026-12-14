@@ -27,6 +27,8 @@ describe("feature switches", () => {
       speaker_prework: false,
       ai_landing_pages: false,
       trusted_advisors: false,
+      // The main site's own switch: off, and it means nothing on a chair's site.
+      send_to_chair: false,
       "integration:sendgrid": false,
       "integration:cloudflare": false,
       "integration:call_flow_tracker": false,

@@ -89,7 +89,7 @@ test("a chair asks to be verified, the super admin verifies and switches the pag
 
   const owner = await person(browser, "owner@e2e.test");
   await open(owner, "/admin/sites");
-  const lima = owner.getByRole("table").nth(1).getByRole("row", { name: /lima\.localhost/ });
+  const lima = owner.getByRole("region", { name: "Trusted Advisor groups" }).getByRole("row", { name: /lima\.localhost/ });
   await expect(lima).toContainText("Lima Trusted Advisors");
   await lima.getByRole("button", { name: "Mark verified" }).click();
   await expect(lima).toContainText("Confirmed with Vistage on");

@@ -8,6 +8,7 @@ import {
   EDGE_SECRET_HEADER,
   effectiveHost,
   hostingAddressSite,
+  PATH_HEADER,
   redirectedStarterUrl,
   RESOLVED_HOST_HEADER,
   trustedEdgePublicUrl,
@@ -90,6 +91,8 @@ function route(request: NextRequest): NextResponse {
   headers.set(RESOLVED_HOST_HEADER, shownSite ?? host);
   // Worked out here, where it is known whether the Worker sent the request.
   headers.set(VISITOR_HEADER, visitorAddressFor(request.headers, viaEdge));
+  // What was asked for, before the rewrite below changes the path.
+  headers.set(PATH_HEADER, `${pathname}${request.nextUrl.search}`);
   // The secret has done its job; do not pass it further.
   headers.delete(EDGE_SECRET_HEADER);
   headers.delete(EDGE_HOST_HEADER);

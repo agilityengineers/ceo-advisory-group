@@ -599,6 +599,11 @@
   min-height: 24px;
   padding: 2px 4px;
 }
+/* The Login link is not part of the original page, so it does not take the original's grey: it is light enough to read (WCAG AA). */
+.cl .cl-foot a.cl-foot-login,
+.cl .cl-foot a.cl-foot-login:hover {
+  color: #c9d6de;
+}
 @media (max-width: 640px) {
   .cl-foot {
     padding: 24px 15px 20px;

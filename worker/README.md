@@ -55,6 +55,8 @@ None of it has been run against the live zone yet.
    reaches it. That route also matches the main domain and `www`: until
    launch day, add `ceo-advisory-group.com/*` and
    `www.ceo-advisory-group.com/*` as routes with the Worker set to None.
+   Once they reach the app, the main domain and `www` show the main site,
+   which names no chair; each chair's site is on its starter address.
 4. Create an API token with one permission, Zone, SSL and Certificates,
    Edit, for this zone only. Put it in the app's secrets with the zone ID:
 

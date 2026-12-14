@@ -92,6 +92,33 @@ export const FEATURES = [
 
 export type FeatureKey = (typeof FEATURES)[number]["key"];
 
+/**
+ * What the platform's own site uses besides its front page: the board its
+ * requests land on. It has no chair, so every other feature starts off
+ * for it (see ensureMainSite) and it is left out of All chair sites.
+ */
+export const MAIN_SITE_FEATURES: readonly string[] = ["leads"];
+
+/**
+ * Switches that belong to the platform's own site and to no chair's. They
+ * are not drawn on All chair sites and have no control anywhere in the
+ * dashboard: each is off until it is switched on for the main site with
+ * `setSiteFeature`, and while it is off nothing of it shows and the server
+ * refuses it.
+ */
+export const MAIN_SITE_SWITCHES = [
+  {
+    key: "send_to_chair",
+    name: "Send to a chair",
+    description: "On the main site's board, the super admin can pass a person on to the board of a chair on this platform.",
+    startsWith: "off",
+  },
+] as const satisfies readonly FeatureDef[];
+
+export function isMainSiteSwitch(key: string): boolean {
+  return MAIN_SITE_SWITCHES.some((feature) => feature.key === key);
+}
+
 export const INTEGRATION_PREFIX = "integration:";
 
 export function integrationFeatureKey(integrationKey: string): string {
@@ -103,7 +130,7 @@ export function isIntegrationFeatureKey(key: string): boolean {
 }
 
 export function findFeature(key: string): FeatureDef | undefined {
-  return FEATURES.find((f) => f.key === key);
+  return FEATURES.find((f) => f.key === key) ?? MAIN_SITE_SWITCHES.find((f) => f.key === key);
 }
 
 /** The three integrations the platform launches with. All start off. */

@@ -1,11 +1,13 @@
 import "server-only";
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { LAUNCH_INTEGRATIONS } from "@/features/access/registry";
-import { FIRST_SITE_CHAIR, firstSiteSettings } from "@/features/front-page/settings";
+import { FEATURES, LAUNCH_INTEGRATIONS, MAIN_SITE_FEATURES } from "@/features/access/registry";
+import { FIRST_SITE_CHAIR, firstSiteSettings, mainSiteSettings } from "@/features/front-page/settings";
 import { PROGRAMS } from "@/features/programs/programs.data";
 import { ensureStartingAddOns } from "@/server/add-ons";
 import { platformDb, schema } from "@/server/db/client";
 import { env, superAdminEmails } from "@/server/env";
+import { forgetSiteCache, type SiteRecord } from "@/server/tenancy/sites";
+import { MAIN_SITE_SLUGS } from "@/server/tenancy/slugs";
 
 /**
  * Data the platform cannot run without. Safe to run on every publish:
@@ -45,9 +47,11 @@ export async function ensureReferenceData() {
 }
 
 /**
- * The first site: the super admin's own, which answers on the platform's
- * main domain. The super admin email addresses are invited to it as
- * chairs, so the first sign-in lands in a working dashboard.
+ * The first chair site: the super admin's own, as a Vistage chair. It
+ * answers on its starter address, `<slug>.<main domain>`; the main domain
+ * itself belongs to the platform's own site (see ensureMainSite). The
+ * super admin email addresses are invited to it as chairs, so the first
+ * sign-in lands in a working dashboard.
  *
  * Its front page starts as the owner's current site, as drawn in
  * Main.dc.html: the Classic template with its videos, newsletter feed and
@@ -56,9 +60,13 @@ export async function ensureReferenceData() {
  */
 export async function ensureFirstSite(input: { slug: string; name: string }) {
   const db = platformDb();
-  const root = env().PLATFORM_ROOT_DOMAIN;
 
-  const existing = await db.select().from(schema.sites).orderBy(asc(schema.sites.createdAt)).limit(1);
+  const existing = await db
+    .select()
+    .from(schema.sites)
+    .where(eq(schema.sites.kind, "chair"))
+    .orderBy(asc(schema.sites.createdAt))
+    .limit(1);
   if (existing[0]) {
     await ensureFirstSiteContent(existing[0].id);
     return existing[0];
@@ -67,14 +75,9 @@ export async function ensureFirstSite(input: { slug: string; name: string }) {
   const site = await db.transaction(async (tx) => {
     const created = await tx.insert(schema.sites).values({ slug: input.slug, name: input.name }).returning();
     const site = created[0];
-    await tx.insert(schema.siteEmailSettings).values({ siteId: site.id });
+    // Replies to the email this site sends in its chair's name go to his Vistage address.
+    await tx.insert(schema.siteEmailSettings).values({ siteId: site.id, replyTo: FIRST_SITE_CHAIR.publicEmail });
     await tx.insert(schema.taVerifications).values({ siteId: site.id });
-    // The main domain and its www form both show this site.
-    const now = new Date();
-    await tx.insert(schema.siteDomains).values([
-      { siteId: site.id, hostname: root, status: "active", isPrimary: true, activatedAt: now },
-      { siteId: site.id, hostname: `www.${root}`, status: "active", isPrimary: false, activatedAt: now },
-    ]);
     for (const email of superAdminEmails()) {
       await tx.insert(schema.invitations).values({ siteId: site.id, email, role: "chair" });
     }
@@ -85,9 +88,66 @@ export async function ensureFirstSite(input: { slug: string; name: string }) {
 }
 
 /**
- * Gives the first site its starting front page and its chair's starting
- * profile. Only fills what is missing: a front page that exists, or a
- * profile that has been written, is left alone.
+ * The platform's own site: what a visitor to the main domain sees. It
+ * names no chair. Somebody who asks for a CEO interview there lands on
+ * its Guests & leads board, and the super admin chooses the chair they go
+ * to (src/features/admin/main-site).
+ *
+ * It is made once. An earlier version showed the first chair site on the
+ * main domain, so the main domain and its www form are moved here from
+ * whichever site held them; that site keeps its starter address. Nothing
+ * here runs again once the site exists, so a later edit is never undone.
+ */
+export async function ensureMainSite(input: { name: string }): Promise<SiteRecord> {
+  const db = platformDb();
+  const root = env().PLATFORM_ROOT_DOMAIN;
+
+  const existing = await db.select().from(schema.sites).where(eq(schema.sites.kind, "main")).limit(1);
+  if (existing[0]) return existing[0];
+
+  const site = await db.transaction(async (tx) => {
+    const taken = await tx
+      .select({ slug: schema.sites.slug })
+      .from(schema.sites)
+      .where(inArray(schema.sites.slug, [...MAIN_SITE_SLUGS]));
+    const slug = MAIN_SITE_SLUGS.find((candidate) => !taken.some((row) => row.slug === candidate));
+    if (!slug) throw new Error("Every name kept for the main site is in use by another site.");
+
+    // Never a blank name, whatever the settings held.
+    const created = await tx.insert(schema.sites).values({ slug, name: input.name.trim() || "CEO Advisory Group", kind: "main" }).returning();
+    const site = created[0];
+    await tx.insert(schema.siteEmailSettings).values({ siteId: site.id });
+    await tx.insert(schema.taVerifications).values({ siteId: site.id });
+
+    // Only what a site with no chair can use: its front page and its board.
+    const off = FEATURES.filter((feature) => feature.startsWith !== "always_on" && !MAIN_SITE_FEATURES.includes(feature.key));
+    await tx.insert(schema.siteFeatures).values(off.map((feature) => ({ siteId: site.id, featureKey: feature.key, enabled: false })));
+
+    const settings = mainSiteSettings();
+    await tx.insert(schema.siteFrontPages).values({ siteId: site.id, draft: settings, published: settings, publishedAt: new Date() });
+
+    // The main domain and its www form show this site from now on.
+    const now = new Date();
+    for (const [hostname, isPrimary] of [
+      [root, true],
+      [`www.${root}`, false],
+    ] as const) {
+      await tx
+        .insert(schema.siteDomains)
+        .values({ siteId: site.id, hostname, status: "active", isPrimary, activatedAt: now })
+        .onConflictDoUpdate({ target: schema.siteDomains.hostname, set: { siteId: site.id, status: "active", isPrimary } });
+    }
+    return site;
+  });
+  // The addresses that moved must stop showing the site they left.
+  forgetSiteCache();
+  return site;
+}
+
+/**
+ * Gives the first chair site its starting front page and its chair's
+ * starting profile. Only fills what is missing: a front page that exists,
+ * or a profile that has been written, is left alone.
  */
 export async function ensureFirstSiteContent(siteId: string) {
   const db = platformDb();

@@ -7,8 +7,8 @@ import { createLead } from "@/features/leads/store";
 import { landingInterviewSource } from "@/features/landing-pages/store";
 import { speakerNameForSource } from "@/features/speakers/store";
 import { getSiteFeatures } from "@/server/features";
-import { findSiteByHost } from "@/server/tenancy/sites";
-import { bookingHandOff, interviewSchema, interviewSource } from "./rules";
+import { findSiteByHost, isMainSite } from "@/server/tenancy/sites";
+import { bookingHandOff, interviewSchema, interviewSource, mainInterviewSchema, type InterviewRequest } from "./rules";
 import { logError } from "@/server/log";
 
 /**
@@ -17,6 +17,10 @@ import { logError } from "@/server/log";
  * used and every value is checked here. A good request becomes a lead on
  * the board, the team is told, and the visitor goes on to the chair's
  * booking link.
+ *
+ * On the platform's own site there is no chair to book with: the form
+ * also asks the visitor's city and state, the super admin is told, and
+ * the visitor is told they will hear from us.
  */
 
 export type InterviewFormState = {
@@ -27,7 +31,7 @@ export type InterviewFormState = {
   values?: Record<string, string>;
 };
 
-const FIELDS = ["name", "email", "phone", "company", "title", "employees", "revenue", "message", "consent"] as const;
+const FIELDS = ["name", "email", "phone", "company", "title", "city", "state", "employees", "revenue", "message", "consent"] as const;
 const UNAVAILABLE = "This form is not taking requests right now. Please call instead.";
 const SOMETHING_WRONG = "Something went wrong and your request was not sent. Please try again.";
 
@@ -61,9 +65,20 @@ export async function submitInterviewRequest(
     // A robot gets the same answer as a person and learns nothing.
     if (honeypotTripped(formData)) return { state: { status: "sent" }, handOff: null };
 
-    const parsed = interviewSchema.safeParse(values);
-    if (!parsed.success) return refused("Your request was not sent yet. Check the fields marked below.", fieldErrors(parsed.error));
-    const request = parsed.data;
+    // The platform's own site has no chair, so it also asks where the person is. A chair's site does not, and keeps nothing sent in those fields.
+    const NOT_SENT = "Your request was not sent yet. Check the fields marked below.";
+    let request: InterviewRequest;
+    let place: { city: string | null; state: string | null } = { city: null, state: null };
+    if (isMainSite(site)) {
+      const parsed = mainInterviewSchema.safeParse(values);
+      if (!parsed.success) return refused(NOT_SENT, fieldErrors(parsed.error));
+      request = parsed.data;
+      place = { city: parsed.data.city, state: parsed.data.state };
+    } else {
+      const parsed = interviewSchema.safeParse(values);
+      if (!parsed.success) return refused(NOT_SENT, fieldErrors(parsed.error));
+      request = parsed.data;
+    }
 
     if (!(await allowPublicForm({ siteId: site.id, form: "interview", address }))) return refused(TOO_MANY);
 
@@ -87,6 +102,7 @@ export async function submitInterviewRequest(
       title: request.title,
       employees: request.employees,
       revenue: request.revenue,
+      ...place,
       message: request.message,
       consent: true,
     });
@@ -101,6 +117,7 @@ export async function submitInterviewRequest(
       title: request.title,
       employees: request.employees,
       revenue: request.revenue,
+      ...place,
       message: request.message,
       sourceLabel: lead.sourceLabel,
       askedFor: "a 15-minute call",

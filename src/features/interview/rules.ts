@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { block, emailAddress, EMPLOYEE_RANGES, line, phoneNumber, REVENUE_RANGES, type Source } from "@/features/leads/rules";
+import { block, emailAddress, EMPLOYEE_RANGES, line, phoneNumber, REVENUE_RANGES, US_STATE_CODES, type Source } from "@/features/leads/rules";
 
 /**
  * The CEO interview form: an information exchange whose goal is a
@@ -16,6 +16,20 @@ export const INTERVIEW = {
   steps: ["Tell us about you", "Pick a time for a 15-minute call", "Decide together on a full CEO interview"],
   consent: "I agree to be contacted about this call.",
   button: "Continue to pick a time",
+} as const;
+
+/**
+ * The same form on the platform's own site, where nobody is the visitor's
+ * chair. There is no calendar to go on to: the super admin gets in touch
+ * and introduces them to a chair in their area, so the form also asks
+ * which city and state they are in, and the second step, the button and
+ * the answer say what happens instead. The framing stays the owner's.
+ */
+export const INTERVIEW_MAIN = {
+  steps: ["Tell us about you", "We introduce you to a Vistage Chair in your area", "Decide together on a full CEO interview"],
+  button: "Send my request",
+  /** After the site's name: "CEO Advisory Group will be in touch to introduce you ...". */
+  sent: "will be in touch to introduce you to a Vistage Chair in your area.",
 } as const;
 
 /**
@@ -71,6 +85,13 @@ export const interviewSchema = z.object({
   consent: z.literal("yes", "Tick the box to agree to be contacted. We cannot take your request without it."),
 });
 export type InterviewRequest = z.infer<typeof interviewSchema>;
+
+/** The form on the platform's own site: the same answers, and where the person is. */
+export const mainInterviewSchema = interviewSchema.extend({
+  city: needed(120, "Enter your city."),
+  state: z.enum(US_STATE_CODES, "Choose your state."),
+});
+export type MainInterviewRequest = z.infer<typeof mainInterviewSchema>;
 
 /** A stored link the visitor may be sent on to: a web address, and nothing else. */
 export function webAddress(raw: string): string | null {

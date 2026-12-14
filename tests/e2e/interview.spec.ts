@@ -77,7 +77,7 @@ test("the page is framed as an information exchange that ends in a 15-minute cal
   await expect(guest.getByRole("button", { name: "Continue to pick a time" })).toBeVisible();
   // It wears the site's own frame and footer.
   await expect(guest.locator(".sp-brand")).toHaveText("Hotel Peer Group");
-  await expect(guest.locator(".sp-foot a")).toHaveText(["Contact Us", "Terms of Service", "Privacy Policy"]);
+  await expect(guest.locator(".sp-foot a")).toHaveText(["Contact Us", "Terms of Service", "Privacy Policy", "Login"]);
   await expectAccessible(guest);
 
   // On a Midnight site too.

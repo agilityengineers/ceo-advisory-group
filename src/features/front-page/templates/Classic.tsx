@@ -16,6 +16,7 @@ import {
   PLATFORM_HEADING,
   PLATFORM_TEXT,
   QUOTE,
+  VISTAGE_HOME,
   VISTAGE_LOGO_ALT,
 } from "./wording";
 import "./video.css";
@@ -32,7 +33,8 @@ export function ClassicTemplate({ view }: { view: FrontPageView }) {
   const who = facilitators(view);
   const showsArticles = view.sections.includes("articles");
   const linkedin = view.chairs.find((chair) => chair.linkedinUrl)?.linkedinUrl ?? "";
-  const vistage = view.chairs.find((chair) => chair.vistageUrl)?.vistageUrl ?? "";
+  // The platform's own site has no chair's Vistage page to send people to, so it sends them to Vistage itself.
+  const vistage = view.main ? VISTAGE_HOME : (view.chairs.find((chair) => chair.vistageUrl)?.vistageUrl ?? "");
 
   const banner = (alone: boolean) => {
     const picture = <img src={view.banner.image} alt={bannerAlt(view)} />;
@@ -74,6 +76,8 @@ export function ClassicTemplate({ view }: { view: FrontPageView }) {
                     <ChairNames chairs={view.chairs} />
                     {who.title ? `, ${who.title}` : ""}
                   </h3>
+                ) : view.main ? (
+                  <h3 className="cl-hero-name">{who.title}</h3>
                 ) : null}
                 {who.bio ? <p className="cl-hero-bio">{who.bio}</p> : null}
               </div>

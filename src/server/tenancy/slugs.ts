@@ -20,9 +20,18 @@ const RESERVED = new Set([
   "dev", "demo", "preview",
   // an address of the Trusted Advisor's own screens
   "accept-invitation",
+  // the platform's own site on the main domain (see MAIN_SITE_SLUGS)
+  "main", "home", "main-site",
   // former starter addresses kept permanently redirected so nobody else can claim them
   "clarence",
 ]);
+
+/**
+ * The names the platform's own site may take, first choice first. A chair
+ * can never claim one: they are all reserved above. The later names are
+ * only for a platform where a chair held the first before it was reserved.
+ */
+export const MAIN_SITE_SLUGS = ["main", "home", "main-site"] as const;
 
 /**
  * Former starter address labels that permanently redirect (301) to a new

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { openResource } from "@/features/speakers/store";
 import { getSiteFeatures } from "@/server/features";
 import { fileResponse } from "@/server/files";
+import { movedChairSiteLink } from "@/server/tenancy/moved-links";
 import { findSiteByHost } from "@/server/tenancy/sites";
 
 const notFound = () => new NextResponse("Not found", { status: 404, headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
@@ -17,7 +18,11 @@ export async function GET(request: Request, context: { params: Promise<{ host: s
   const { host, slug, id } = await context.params;
   if (!/^[a-z0-9]{6,32}$/.test(id)) return notFound();
   const site = await findSiteByHost(decodeURIComponent(host));
-  if (!site || !(await getSiteFeatures(site.id)).isOn("speakers")) return notFound();
+  if (!site) return notFound();
+  // A link shared when the main domain showed the first chair site: sent on to that site, key and all, where the rules are checked.
+  const moved = await movedChairSiteLink(site);
+  if (moved) return NextResponse.redirect(moved, { status: 307, headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+  if (!(await getSiteFeatures(site.id)).isOn("speakers")) return notFound();
   const key = new URL(request.url).searchParams.get("key");
   const found = await openResource(site, decodeURIComponent(slug), id, key ? key.slice(0, 100) : null);
   if (!found) return notFound();

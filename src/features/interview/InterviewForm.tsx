@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { EMPLOYEE_RANGES, REVENUE_RANGES } from "@/features/leads/rules";
+import { EMPLOYEE_RANGES, REVENUE_RANGES, US_STATES } from "@/features/leads/rules";
 import { requestInterviewAction } from "./actions";
 import type { InterviewFormState } from "./requests";
 import { INTERVIEW } from "./rules";
@@ -18,6 +18,12 @@ export function InterviewForm(props: {
   from: string;
   /** "Clarence Williams" or "Clarence Williams or Dana Lee". */
   inTouch: string;
+  /** What the button says: the visitor goes on to pick a time, or just sends the request. */
+  button: string;
+  /** What the visitor is told once the form is sent. Left out, that the chair will set up the call. */
+  sent?: string;
+  /** Also ask which city and state the visitor is in: the platform's own site does, where nobody is their chair yet. */
+  askPlace?: boolean;
   /** In the private preview the form is shown but does not send. */
   preview?: boolean;
 }) {
@@ -34,7 +40,7 @@ export function InterviewForm(props: {
           </svg>
         </div>
         <h2>Request received</h2>
-        <p>{props.inTouch} will be in touch to set up a 15-minute call.</p>
+        <p>{props.sent ?? `${props.inTouch} will be in touch to set up a 15-minute call.`}</p>
       </div>
     );
   }
@@ -71,6 +77,8 @@ export function InterviewForm(props: {
         {label}
       </label>
       <select
+        // Made afresh when the server sends an answer back, so what was chosen is still chosen: a list keeps no other memory of it.
+        key={values[name] ?? ""}
         id={`iv-${name}`}
         name={name}
         className="iv-input"
@@ -108,6 +116,35 @@ export function InterviewForm(props: {
         {input("company", "Company", "text", "organization")}
         {input("title", "Title", "text", "organization-title")}
       </div>
+      {props.askPlace ? (
+        <div className="iv-pair">
+          {input("city", "City", "text", "address-level2")}
+          <div>
+            <label className="iv-label" htmlFor="iv-state">
+              State
+            </label>
+            <select
+              key={values.state ?? ""}
+              id="iv-state"
+              name="state"
+              className="iv-input"
+              autoComplete="address-level1"
+              required
+              defaultValue={values.state ?? ""}
+              aria-invalid={errors.state ? true : undefined}
+              aria-describedby={describe("state")}
+            >
+              <option value="">Select a state</option>
+              {US_STATES.map(([code, name]) => (
+                <option key={code} value={code}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            {problem("state")}
+          </div>
+        </div>
+      ) : null}
       <div className="iv-pair">
         {range("employees", "Number of employees", EMPLOYEE_RANGES)}
         {range("revenue", "Annual revenue", REVENUE_RANGES)}
@@ -148,7 +185,7 @@ export function InterviewForm(props: {
         {problem("consent")}
       </div>
       <button type="submit" className="iv-button" disabled={pending}>
-        {INTERVIEW.button}{" "}
+        {props.button}{" "}
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M5 12h14M13 6l6 6-6 6" />
         </svg>

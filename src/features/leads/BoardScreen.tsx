@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition, type PointerEvent as ReactPointerEvent } from "react";
+import { sendToChairAction } from "@/features/admin/main-site/actions";
+import type { ChairChoice } from "@/features/admin/main-site/store";
 import { formatDay, formatStamp } from "@/features/time/zones";
 import {
   addNoteAction,
@@ -27,6 +29,7 @@ import {
   REVENUE_RANGES,
   sizeLine,
   SOURCE_FILTERS,
+  stateName,
   STAGE_NAME_MAX,
   type Kind,
   type Source,
@@ -72,6 +75,13 @@ type Props = {
   canOpenTeam: boolean;
   /** The viewer can edit meeting pages, so a guest's meeting is a link. */
   canEditMeetings: boolean;
+  /**
+   * Set on the platform's own board only. People arrive there with no
+   * chair, and the super admin follows each one up. `sendTo` is the chairs
+   * a person can be sent on to from here, or null while Send to a chair is
+   * switched off (as it starts) or the viewer is not the super admin.
+   */
+  mainSite?: { sendTo: ChairChoice[] | null } | null;
 };
 
 /**
@@ -224,7 +234,7 @@ export function BoardScreen(props: Props) {
     const words = find.trim().toLowerCase();
     return board.cards.filter(
       (card) =>
-        (!words || card.name.toLowerCase().includes(words) || card.company.toLowerCase().includes(words)) &&
+        (!words || card.name.toLowerCase().includes(words) || card.company.toLowerCase().includes(words) || card.place.toLowerCase().includes(words)) &&
         (!source || card.source === source) &&
         (!group || card.programId === group),
     );
@@ -272,17 +282,30 @@ export function BoardScreen(props: Props) {
           </button>
         </div>
       </header>
-      <p className="page-lead gl-lead">
-        Everyone who asks for a guest seat, a CEO interview, an event place or an introduction lands here, whichever page they came from. Drag a card from stage to
-        stage as you work with them.
-      </p>
+      {props.mainSite?.sendTo ? (
+        <p className="page-lead gl-lead">
+          Everyone who asks for a CEO interview on the main site lands here, with the city and state they are in. The main site names no chair, so nobody is theirs
+          yet. Get in touch with each person yourself. To pass one on to a chair on this platform, open them and choose the chair under Send to a chair.
+        </p>
+      ) : props.mainSite ? (
+        <p className="page-lead gl-lead">
+          Everyone who asks for a CEO interview on the main site lands here, with the city and state they are in. The main site names no chair, so nobody is theirs
+          yet. Get in touch with each person yourself and introduce them to a chair in their area. Nothing here is sent to a chair: use the stages and notes to
+          keep track of what you did.
+        </p>
+      ) : (
+        <p className="page-lead gl-lead">
+          Everyone who asks for a guest seat, a CEO interview, an event place or an introduction lands here, whichever page they came from. Drag a card from stage to
+          stage as you work with them.
+        </p>
+      )}
 
       <div className="gl-filters">
         <div style={{ flex: "1 1 220px" }}>
           <label className="lbl" htmlFor="gl-find">
             Find a person
           </label>
-          <input id="gl-find" className="field" type="search" placeholder="Name or company" value={find} onChange={(event) => setFind(event.target.value)} />
+          <input id="gl-find" className="field" type="search" placeholder={props.mainSite ? "Name, company, city or state" : "Name or company"} value={find} onChange={(event) => setFind(event.target.value)} />
         </div>
         <div style={{ flex: "0 1 220px" }}>
           <label className="lbl" htmlFor="gl-src">
@@ -357,6 +380,7 @@ export function BoardScreen(props: Props) {
                       {card.company ? <div className="gl-company">{card.company}</div> : null}
                       <div className="gl-source">{card.sourceLabel}</div>
                       {size ? <div className="gl-size">{size}</div> : null}
+                      {card.place ? <div className="gl-size">{card.place}</div> : null}
                       {card.leavesInDays !== null ? <div className="gl-leaving">{leavingNote(card.leavesInDays)}</div> : null}
                       <div className="gl-card-foot">
                         <a
@@ -474,9 +498,67 @@ export function BoardScreen(props: Props) {
         </section>
       ) : null}
 
+      {/* SECTION: people sent on to a chair. Only the platform's own board has this, and only while Send to a chair is on or somebody has been sent. */}
+      {props.mainSite && (props.mainSite.sendTo || board.sent.length > 0) ? (
+        <section className="card gl-left" id="gl-sent" aria-labelledby="sn-h">
+          <h2 className="h2" id="sn-h">
+            Sent to a chair
+          </h2>
+          <p className="help">Each of these people is on a chair&apos;s own board now. This is the record of where they went.</p>
+          {board.sent.length === 0 ? (
+            <div className="note">Nobody has been sent to a chair yet.</div>
+          ) : (
+            <div className="t-scroll">
+              <table className="t gl-left-table" aria-labelledby="sn-h" style={{ minWidth: 640 }}>
+                <thead>
+                  <tr>
+                    <th scope="col" style={{ width: "34%" }}>
+                      Person
+                    </th>
+                    <th scope="col" style={{ width: "34%" }}>
+                      Sent to
+                    </th>
+                    <th scope="col" style={{ width: "20%" }}>
+                      When
+                    </th>
+                    <th scope="col" style={{ width: "12%", textAlign: "right" }}>
+                      Open
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {board.sent.map((gone) => (
+                    <tr key={gone.id}>
+                      <th scope="row">
+                        <div className="row-title">{gone.name}</div>
+                        {gone.company ? <div className="row-note">{gone.company}</div> : null}
+                      </th>
+                      <td>
+                        <div className="cell-text">{gone.sentTo.chairs}</div>
+                        <div className="row-note">{gone.sentTo.address}</div>
+                      </td>
+                      <td>
+                        <div className="cell-text">{formatStamp(gone.sentTo.at, props.timeZone)}</div>
+                      </td>
+                      <td>
+                        <div className="gl-left-actions">
+                          <button type="button" className="btn btn-small" aria-label={`Open ${gone.name}`} onClick={() => open(gone.id)}>
+                            Open
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      ) : null}
+
       <div className="gl-lower">
         {/* SECTION: the chair's own stages */}
-        <StageEditor slug={slug} board={board} apply={apply} />
+        <StageEditor slug={slug} board={board} apply={apply} mainSite={Boolean(props.mainSite)} />
 
         <div className="gl-side">
           {/* SECTION: where people come from */}
@@ -484,20 +566,28 @@ export function BoardScreen(props: Props) {
             <h2 className="h2" id="wf-h">
               Who lands here
             </h2>
-            <ul className="gl-who">
-              <li>
-                <strong>Guests:</strong> a guest seat request from a group meeting page or a speaker page.
-              </li>
-              <li>
-                <strong>Leads:</strong> a CEO interview request from a landing page, your chair page or your front page.
-              </li>
-              <li>
-                <strong>Event sign-ups:</strong> anyone who signs up for one of your events.
-              </li>
-              <li>
-                <strong>Introductions:</strong> a request to be introduced to one of your Trusted Advisors.
-              </li>
-            </ul>
+            {props.mainSite ? (
+              <ul className="gl-who">
+                <li>
+                  <strong>Leads:</strong> a CEO interview request from the main site.
+                </li>
+              </ul>
+            ) : (
+              <ul className="gl-who">
+                <li>
+                  <strong>Guests:</strong> a guest seat request from a group meeting page or a speaker page.
+                </li>
+                <li>
+                  <strong>Leads:</strong> a CEO interview request from a landing page, your chair page or your front page.
+                </li>
+                <li>
+                  <strong>Event sign-ups:</strong> anyone who signs up for one of your events.
+                </li>
+                <li>
+                  <strong>Introductions:</strong> a request to be introduced to one of your Trusted Advisors.
+                </li>
+              </ul>
+            )}
             <p className="help" style={{ marginTop: 10 }}>
               Each new person starts in your first stage.
             </p>
@@ -527,7 +617,11 @@ export function BoardScreen(props: Props) {
                   </span>
                 </label>
               ))}
-              {board.team.length === 0 ? <p className="help">The chair has not signed in yet. They are emailed at the address they were invited with.</p> : null}
+              {props.mainSite ? (
+                <p className="help">The super admin is always emailed when someone asks on the main site.</p>
+              ) : board.team.length === 0 ? (
+                <p className="help">The chair has not signed in yet. They are emailed at the address they were invited with.</p>
+              ) : null}
             </div>
           </section>
 
@@ -537,7 +631,9 @@ export function BoardScreen(props: Props) {
               Who can update the board
             </h2>
             <p className="gl-who-can">
-              You, your co-chair and any assistant you added under {props.canOpenTeam ? <Link href={`/dashboard/${slug}/team`}>Team &amp; access</Link> : "Team & access"}.
+              {props.mainSite ? "The super admin, and any assistant added under " : "You, your co-chair and any assistant you added under "}
+              {props.canOpenTeam ? <Link href={`/dashboard/${slug}/team`}>Team &amp; access</Link> : "Team & access"}.
+              {props.mainSite?.sendTo ? " Only the super admin can send a person to a chair." : ""}
             </p>
           </section>
         </div>
@@ -551,6 +647,7 @@ export function BoardScreen(props: Props) {
           stages={board.stages}
           timeZone={props.timeZone}
           canEditMeetings={props.canEditMeetings}
+          sendTo={props.mainSite?.sendTo ?? undefined}
           notice={notice}
           onClose={closePerson}
           run={(work) => startWork(async () => void apply(await work()))}
@@ -563,7 +660,7 @@ export function BoardScreen(props: Props) {
 
 /* ------------------------------------------------------------------ your stages */
 
-function StageEditor(props: { slug: string; board: Board; apply: (result: BoardResult, quiet?: boolean) => BoardResult }) {
+function StageEditor(props: { slug: string; board: Board; apply: (result: BoardResult, quiet?: boolean) => BoardResult; mainSite?: boolean }) {
   const { slug, board, apply } = props;
   const [names, setNames] = useState<Record<string, string>>({});
   const [order, setOrder] = useState<string[] | null>(null);
@@ -672,7 +769,11 @@ function StageEditor(props: { slug: string; board: Board; apply: (result: BoardR
       <h2 className="h2" id="sg-h">
         Your stages
       </h2>
-      <p className="help">Every chair has their own process. Rename, reorder, add or remove stages to match yours. This changes only your board.</p>
+      <p className="help">
+        {props.mainSite
+          ? "The steps you take with each person. Rename, reorder, add or remove stages to match how you follow people up. This changes only this board."
+          : "Every chair has their own process. Rename, reorder, add or remove stages to match yours. This changes only your board."}
+      </p>
       <div className="gl-stage-list" ref={list}>
         {stages.map((stage, index) => (
           <div className="gl-stage-row" key={stage.id} data-stage-row={stage.id}>
@@ -790,6 +891,8 @@ function PersonSheet(props: {
   stages: StageView[];
   timeZone: string;
   canEditMeetings: boolean;
+  /** On the platform's own board: the chairs this person can be sent to. */
+  sendTo?: ChairChoice[];
   /** What the last change answered, repeated here because the page behind a dialog is not read out. */
   notice: { ok: boolean; text: string } | null;
   onClose: () => void;
@@ -802,6 +905,7 @@ function PersonSheet(props: {
   const [picked, setStageId] = useState<string | null>(null);
   const stageId = picked ?? person.stageId;
   const [note, setNote] = useState("");
+  const [chair, setChair] = useState("");
 
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -812,6 +916,8 @@ function PersonSheet(props: {
   if (person.phone) facts.push(["Mobile phone", <a key="p" href={`tel:${person.phone.replace(/[^0-9+]/g, "")}`}>{person.phone}</a>]);
   if (person.company) facts.push(["Company", person.company]);
   if (person.title) facts.push(["Title", person.title]);
+  if (person.city) facts.push(["City", person.city]);
+  if (person.state) facts.push(["State", stateName(person.state)]);
   if (person.employees) facts.push(["Number of employees", person.employees]);
   if (person.revenue) facts.push(["Annual revenue", person.revenue]);
 
@@ -849,29 +955,62 @@ function PersonSheet(props: {
           <div className="note note-warn">{leavingNote(person.leavesInDays)}.</div>
         ) : null}
 
-        <div className="gl-person-move">
-          <div>
-            <label className="lbl" htmlFor={`${titleId}-stage`}>
-              Move to stage
-            </label>
-            <select id={`${titleId}-stage`} className="field" value={stageId} onChange={(event) => setStageId(event.target.value)}>
-              {stages.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.name}
-                  {option.id === person.stageId ? " (now)" : ""}
-                </option>
-              ))}
-            </select>
+        {person.sentTo ? (
+          <div className="note">
+            Sent to {person.sentTo.chairs || "a chair"}
+            {person.sentTo.address ? ` (${person.sentTo.address})` : ""} on {formatStamp(person.sentTo.at, props.timeZone)}
+            {person.sentTo.by ? `, by ${person.sentTo.by}` : ""}. They are on that chair&apos;s board now.
           </div>
-          <button type="button" className="btn" disabled={stageId === person.stageId}
-            onClick={() => {
-              setStageId(null);
-              run(() => moveLeadAction(slug, person.id, stageId));
-            }}
-          >
-            Move
-          </button>
-        </div>
+        ) : props.sendTo ? (
+          props.sendTo.length > 0 ? (
+            <div className="gl-person-move">
+              <div>
+                <label className="lbl" htmlFor={`${titleId}-chair`}>
+                  Send to a chair
+                </label>
+                <select id={`${titleId}-chair`} className="field" value={chair} onChange={(event) => setChair(event.target.value)}>
+                  <option value="">Choose a chair</option>
+                  {props.sendTo.map((option) => (
+                    <option key={option.siteId} value={option.siteId}>
+                      {option.chairs} · {option.address}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button type="button" className="btn btn-primary" disabled={!chair} onClick={() => run(() => sendToChairAction(person.id, chair))}>
+                Send
+              </button>
+            </div>
+          ) : (
+            <div className="note">There is no chair site to send this person to yet. Add one under All chair sites.</div>
+          )
+        ) : null}
+
+        {person.sentTo ? null : (
+          <div className="gl-person-move">
+            <div>
+              <label className="lbl" htmlFor={`${titleId}-stage`}>
+                Move to stage
+              </label>
+              <select id={`${titleId}-stage`} className="field" value={stageId} onChange={(event) => setStageId(event.target.value)}>
+                {stages.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.name}
+                    {option.id === person.stageId ? " (now)" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button type="button" className="btn" disabled={stageId === person.stageId}
+              onClick={() => {
+                setStageId(null);
+                run(() => moveLeadAction(slug, person.id, stageId));
+              }}
+            >
+              Move
+            </button>
+          </div>
+        )}
 
         <p role={props.notice && !props.notice.ok ? "alert" : "status"} className={props.notice ? (props.notice.ok ? "help" : "form-error") : "sr-only"}>
           {props.notice?.text ?? ""}

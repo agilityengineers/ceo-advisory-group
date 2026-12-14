@@ -10,10 +10,14 @@ import {
   daysUntilLeaving,
   hasLeftBoard,
   leavesBoardAt,
+  MAIN_SITE_STAGES,
   MAX_STAGES,
+  placeLine,
+  readSentTo,
   sourceLabel,
   type AddPersonInput,
   type Kind,
+  type SentTo,
   type Source,
 } from "./rules";
 
@@ -45,20 +49,20 @@ const toStage = (row: StageRow): StageView => ({ id: row.id, name: row.name, isN
 /* ------------------------------------------------------------------ the board's own set-up */
 
 /**
- * Gives a site its eight starting stages the first time its board is
- * needed. The site's row is held while it runs, so two first requests at
- * the same moment cannot both add them.
+ * Gives a site its starting stages the first time its board is needed:
+ * the eight a chair's board starts with, or the platform's own site's
+ * shorter list. The site's row is held while it runs, so two first
+ * requests at the same moment cannot both add them.
  */
 export async function ensureBoard(tx: SiteTx, siteId: string): Promise<StageRow[]> {
   const read = () => tx.select().from(schema.leadStages).orderBy(asc(schema.leadStages.sort), asc(schema.leadStages.createdAt));
   const found = await read();
   if (found.length > 0) return found;
-  await tx.select({ id: schema.sites.id }).from(schema.sites).where(eq(schema.sites.id, siteId)).for("update");
+  const site = await tx.select({ kind: schema.sites.kind }).from(schema.sites).where(eq(schema.sites.id, siteId)).for("update");
   const again = await read();
   if (again.length > 0) return again;
-  await tx.insert(schema.leadStages).values(
-    DEFAULT_STAGES.map((name, sort) => ({ siteId, name, sort, isNotAFit: sort === DEFAULT_STAGES.length - 1 })),
-  );
+  const starting: readonly string[] = site[0]?.kind === "main" ? MAIN_SITE_STAGES : DEFAULT_STAGES;
+  await tx.insert(schema.leadStages).values(starting.map((name, sort) => ({ siteId, name, sort, isNotAFit: sort === starting.length - 1 })));
   await tx.insert(schema.leadBoardSettings).values({ siteId }).onConflictDoNothing();
   return read();
 }
@@ -92,6 +96,9 @@ export type NewLead = {
   title?: string | null;
   employees?: string | null;
   revenue?: string | null;
+  /** Where the person is, when the form asked: a city, and a US state's two-letter code. */
+  city?: string | null;
+  state?: string | null;
   message?: string | null;
   /** The program the request was about, for the Group filter. */
   programId?: string | null;
@@ -101,6 +108,8 @@ export type NewLead = {
   details?: Record<string, unknown>;
   /** The person ticked the consent box on a public form. */
   consent?: boolean;
+  /** When they ticked it, for a person who arrives here from another board. Left out, now. */
+  consentAt?: Date | null;
   /** The stage to start in. Left out, the site's first stage. */
   stageId?: string | null;
   /** Somebody on the team adding the person by hand. Left out, the person sent a form. */
@@ -147,13 +156,15 @@ export async function createLead(input: NewLead): Promise<CreatedLead> {
         title: clean(input.title, 160),
         employees: clean(input.employees, 40),
         revenue: clean(input.revenue, 40),
+        city: clean(input.city, 120),
+        state: clean(input.state, 40),
         message,
         source: input.source,
         sourceLabel: label,
         programId: input.programId ?? null,
         meetingPageId: input.meetingPageId ?? null,
         details: input.details ?? {},
-        consentAt: input.consent ? now : null,
+        consentAt: input.consentAt ?? (input.consent ? now : null),
         createdByUserId: input.actor?.userId ?? null,
       })
       .returning({ id: schema.leads.id });
@@ -220,6 +231,8 @@ export type Card = {
   programId: string | null;
   employees: string;
   revenue: string;
+  /** "Atlanta, GA", when the form asked where the person is. */
+  place: string;
   /** Days until the person leaves the board, for someone in the "not a fit" stage. */
   leavesInDays: number | null;
 };
@@ -232,6 +245,14 @@ export type LeftPerson = {
   sourceLabel: string;
   /** When they left the board. */
   leftAt: string;
+};
+
+/** Somebody on the platform's own board whom the super admin has sent to a chair. */
+export type SentPerson = {
+  id: string;
+  name: string;
+  company: string;
+  sentTo: SentTo;
 };
 
 export type TeamMember = {
@@ -249,6 +270,8 @@ export type Board = {
   stages: StageView[];
   cards: Card[];
   left: LeftPerson[];
+  /** People sent on to a chair, newest first. Only the platform's own board ever has any. */
+  sent: SentPerson[];
   notAFitDays: number;
   team: TeamMember[];
   /** The programs to offer under "Group": those the site's groups, meetings and people belong to. */
@@ -266,6 +289,7 @@ const toCard = (lead: LeadRow, stage: StageRow | undefined, days: number, now: D
   programId: lead.programId,
   employees: lead.employees ?? "",
   revenue: lead.revenue ?? "",
+  place: placeLine(lead.city, lead.state),
   leavesInDays: stage?.isNotAFit ? daysUntilLeaving(lead.stageEnteredAt, days, now) : null,
 });
 
@@ -327,9 +351,14 @@ export async function loadBoard(siteId: string, now: Date = new Date()): Promise
 
     const cards: Card[] = [];
     const left: LeftPerson[] = [];
+    const sent: SentPerson[] = [];
     for (const person of people) {
       const stage = byId.get(person.stageId);
-      if (stage && hasLeftBoard(stage, person.stageEnteredAt, days, now)) {
+      const sentTo = readSentTo(person.details);
+      if (sentTo) {
+        // They are on a chair's board now: here they are a record of where they went.
+        sent.push({ id: person.id, name: person.name, company: person.company ?? "", sentTo });
+      } else if (stage && hasLeftBoard(stage, person.stageEnteredAt, days, now)) {
         left.push({
           id: person.id,
           kind: person.kind,
@@ -360,6 +389,7 @@ export async function loadBoard(siteId: string, now: Date = new Date()): Promise
       stages: stages.map(toStage),
       cards,
       left: left.sort((a, b) => b.leftAt.localeCompare(a.leftAt)),
+      sent: sent.sort((a, b) => b.sentTo.at.localeCompare(a.sentTo.at)),
       notAFitDays: days,
       team: await loadBoardTeam(tx, siteId),
       groups: programs.filter((program) => used.has(program.id)),
@@ -389,6 +419,9 @@ export type Person = {
   title: string;
   employees: string;
   revenue: string;
+  /** Where the person is, when the form asked. `state` is a US state's two-letter code. */
+  city: string;
+  state: string;
   message: string;
   source: Source;
   sourceLabel: string;
@@ -401,6 +434,8 @@ export type Person = {
   /** Set when the person has left the board: when they left. */
   leftAt: string | null;
   leavesInDays: number | null;
+  /** On the platform's own board: the chair this person was sent to, once they have been. */
+  sentTo: SentTo | null;
   events: PersonEvent[];
 };
 
@@ -442,6 +477,8 @@ export async function loadPerson(siteId: string, leadId: string, now: Date = new
       title: lead.title ?? "",
       employees: lead.employees ?? "",
       revenue: lead.revenue ?? "",
+      city: lead.city ?? "",
+      state: lead.state ?? "",
       message: lead.message ?? "",
       source: lead.source,
       sourceLabel: lead.sourceLabel,
@@ -453,6 +490,7 @@ export async function loadPerson(siteId: string, leadId: string, now: Date = new
       createdAt: lead.createdAt.toISOString(),
       leftAt: left ? leavesBoardAt(lead.stageEnteredAt, days).toISOString() : null,
       leavesInDays: stage.isNotAFit && !left ? daysUntilLeaving(lead.stageEnteredAt, days, now) : null,
+      sentTo: readSentTo(lead.details),
       events: events.map((event) => ({
         id: event.id,
         type: event.type,
