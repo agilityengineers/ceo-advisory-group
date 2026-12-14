@@ -7,17 +7,25 @@ import { feedSource } from "@/server/services/feeds";
 import { forgetFeeds, refreshFeed } from "./articles";
 import { feedLinkInPage } from "./feed-parser";
 import {
+  anySectionIdSchema,
+  CUSTOM_SECTION_KINDS,
+  customSectionIdSchema,
+  customSectionSchema,
   DEFAULT_BANNER,
   DEFAULT_BANNER_LINK,
   DEFAULT_LOGO,
   LEGAL_MAX,
+  MAX_CUSTOM_SECTIONS,
   MAX_FEEDS,
   MAX_VIDEOS,
+  newCustomSection,
   PLACEMENTS,
   SECTION_IDS,
   TEMPLATES,
+  type AnySectionId,
+  type CustomSection,
+  type CustomSectionId,
   type FrontPageSettings,
-  type SectionId,
 } from "./settings";
 import { changeDraft, publishFrontPage, type FrontPage } from "./store";
 import { findVideo, keepVideoPicture, UNREADABLE_VIDEO } from "./video-lookup";
@@ -38,12 +46,15 @@ export type Editor = {
 };
 
 const uuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
-const sectionId = z.enum(SECTION_IDS);
 
 /** One small change, as the screen sends it. */
 export const changeSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("section"), id: sectionId, on: z.boolean() }),
-  z.object({ kind: z.literal("order"), ids: z.array(sectionId).length(SECTION_IDS.length) }),
+  z.object({ kind: z.literal("section"), id: anySectionIdSchema, on: z.boolean() }),
+  z.object({ kind: z.literal("order"), ids: z.array(anySectionIdSchema).min(SECTION_IDS.length).max(SECTION_IDS.length + MAX_CUSTOM_SECTIONS) }),
+  z.object({ kind: z.literal("heroCopy"), label: z.string().max(120), heading: z.string().max(180), intro: z.string().max(1500) }),
+  z.object({ kind: z.literal("customSectionAdd"), sectionKind: z.enum(CUSTOM_SECTION_KINDS) }),
+  z.object({ kind: z.literal("customSectionUpdate"), section: customSectionSchema }),
+  z.object({ kind: z.literal("customSectionRemove"), id: customSectionIdSchema }),
   z.object({ kind: z.literal("logoShow"), on: z.boolean() }),
   z.object({ kind: z.literal("logoBackground"), value: z.enum(["none", "white"]) }),
   z.object({ kind: z.literal("logoDefault") }),
@@ -76,17 +87,114 @@ function typedLink(raw: string): string {
   }
 }
 
+/** A button link on a custom section: either a site path like /interview or a full web link. */
+function typedSectionLink(raw: string): string {
+  const text = raw.trim();
+  if (!text) return "";
+  if (text.startsWith("/") && !text.startsWith("//")) return text;
+  return typedLink(text);
+}
+
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+const multiline = (text: string) => text.replace(/\r\n/g, "\n").trim();
+
+function cleanCustomSection(section: CustomSection): CustomSection {
+  switch (section.kind) {
+    case "text-image":
+      return {
+        ...section,
+        heading: oneLine(section.heading),
+        body: multiline(section.body),
+        imageAlt: oneLine(section.imageAlt),
+        buttonLabel: oneLine(section.buttonLabel),
+        buttonLink: typedSectionLink(section.buttonLink),
+      };
+    case "callout":
+      return {
+        ...section,
+        heading: oneLine(section.heading),
+        body: multiline(section.body),
+        buttonLabel: oneLine(section.buttonLabel),
+        buttonLink: typedSectionLink(section.buttonLink),
+      };
+    case "highlights":
+      return {
+        ...section,
+        heading: oneLine(section.heading),
+        intro: multiline(section.intro),
+        items: section.items.map((item) => ({
+          value: oneLine(item.value),
+          title: oneLine(item.title),
+          text: multiline(item.text),
+        })),
+      };
+    case "faq":
+      return {
+        ...section,
+        heading: oneLine(section.heading),
+        intro: multiline(section.intro),
+        items: section.items.map((item) => ({
+          question: oneLine(item.question),
+          answer: multiline(item.answer),
+        })),
+      };
+  }
+}
 
 export function applyChange(draft: FrontPageSettings, change: Change, editor: Pick<Editor, "coChairsOn">): FrontPageSettings {
   switch (change.kind) {
     case "section":
       return { ...draft, sections: draft.sections.map((s) => (s.id === change.id ? { ...s, on: change.on } : s)) };
     case "order": {
-      if (new Set(change.ids).size !== SECTION_IDS.length) throw new FrontPageError("That order is missing a section.");
+      const expected = new Set<AnySectionId>(draft.sections.map((s) => s.id));
+      const unique = new Set<AnySectionId>(change.ids);
+      if (unique.size !== expected.size || change.ids.length !== expected.size || change.ids.some((id) => !expected.has(id))) {
+        throw new FrontPageError("That order is missing a section.");
+      }
       const on = new Map(draft.sections.map((s) => [s.id, s.on]));
-      return { ...draft, sections: change.ids.map((id: SectionId) => ({ id, on: on.get(id) ?? true })) };
+      return { ...draft, sections: change.ids.map((id: AnySectionId) => ({ id, on: on.get(id) ?? true })) };
     }
+    case "heroCopy":
+      return {
+        ...draft,
+        heroCopy: {
+          label: oneLine(change.label),
+          heading: oneLine(change.heading),
+          intro: multiline(change.intro),
+        },
+      };
+    case "customSectionAdd": {
+      if (draft.customSections.length >= MAX_CUSTOM_SECTIONS) {
+        throw new FrontPageError(`A front page can hold ${MAX_CUSTOM_SECTIONS} custom sections. Remove one to add another.`);
+      }
+      const id = `custom:${randomUUID()}` as CustomSectionId;
+      const created = newCustomSection(change.sectionKind, id);
+      const closingIndex = draft.sections.findIndex((s) => s.id === "closing");
+      const nextSections = draft.sections.slice();
+      if (closingIndex >= 0) nextSections.splice(closingIndex, 0, { id, on: true });
+      else nextSections.push({ id, on: true });
+      return {
+        ...draft,
+        customSections: [...draft.customSections, created],
+        sections: nextSections,
+      };
+    }
+    case "customSectionUpdate": {
+      if (!draft.customSections.some((s) => s.id === change.section.id)) {
+        throw new FrontPageError("That section was already removed.");
+      }
+      const cleaned = cleanCustomSection(change.section);
+      return {
+        ...draft,
+        customSections: draft.customSections.map((s) => (s.id === cleaned.id ? cleaned : s)),
+      };
+    }
+    case "customSectionRemove":
+      return {
+        ...draft,
+        customSections: draft.customSections.filter((s) => s.id !== change.id),
+        sections: draft.sections.filter((s) => s.id !== change.id),
+      };
     case "logoShow":
       return { ...draft, logo: { ...draft.logo, show: change.on } };
     case "logoBackground":
@@ -204,6 +312,28 @@ export async function uploadPicture(editor: Editor, kind: "logo" | "banner", fil
     return kind === "logo"
       ? { ...draft, logo: { ...draft.logo, src: path } }
       : { ...draft, banner: { ...draft.banner, image: path } };
+  });
+}
+
+/** Upload an image for a Text & Image custom section. */
+export async function uploadSectionImage(editor: Editor, sectionId: CustomSectionId, file: File): Promise<FrontPage> {
+  return changeDraft(editor.siteId, async (draft, tx) => {
+    const target = draft.customSections.find((s) => s.id === sectionId && s.kind === "text-image");
+    if (!target) throw new FrontPageError("That section was not found.");
+    const saved = await saveUpload({
+      siteId: editor.siteId,
+      purpose: "section_image",
+      file,
+      uploadedByUserId: editor.userId,
+      db: tx,
+    });
+    const path = publicFilePath(saved);
+    return {
+      ...draft,
+      customSections: draft.customSections.map((s) =>
+        s.id === sectionId && s.kind === "text-image" ? { ...s, image: path } : s,
+      ),
+    };
   });
 }
 

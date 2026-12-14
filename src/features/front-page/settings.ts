@@ -32,6 +32,33 @@ export const SECTION_IDS = [
 ] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
 
+const CUSTOM_SECTION_ID = /^custom:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export type CustomSectionId = `custom:${string}`;
+export type AnySectionId = SectionId | CustomSectionId;
+
+export function isCustomSectionId(id: string): id is CustomSectionId {
+  return CUSTOM_SECTION_ID.test(id);
+}
+
+export const CUSTOM_SECTION_KINDS = ["text-image", "callout", "highlights", "faq"] as const;
+export type CustomSectionKind = (typeof CUSTOM_SECTION_KINDS)[number];
+
+export const CUSTOM_SECTION_KIND_LABEL: Record<CustomSectionKind, string> = {
+  "text-image": "Text & Image",
+  callout: "Callout / CTA",
+  highlights: "Highlights / Stats",
+  faq: "FAQ / Q&A",
+};
+
+export const CUSTOM_SECTION_KIND_NOTE: Record<CustomSectionKind, string> = {
+  "text-image": "Heading, paragraphs or bullets, optional image and button",
+  callout: "Bold headline, short supporting copy and call-to-action button",
+  highlights: "2 to 4 highlight or stat cards in a responsive grid",
+  faq: "Expandable questions and answers",
+};
+
+export const MAX_CUSTOM_SECTIONS = 12;
+
 /** Names and notes as drawn on the Sections card. */
 export const SECTION_INFO: Record<SectionId | "hero", { name: string; note: string }> = {
   hero: { name: "Header and hero", note: "Logo, menu, chair photo, headline and main video" },
@@ -95,12 +122,137 @@ export const MAX_VIDEOS = 24;
 export const MAX_FEEDS = 6;
 export const LEGAL_MAX = 30_000;
 
-const sectionSchema = z.object({ id: z.enum(SECTION_IDS), on: z.boolean() });
+export const customSectionIdSchema = z
+  .string()
+  .regex(CUSTOM_SECTION_ID)
+  .transform((v) => v as CustomSectionId);
+
+export const anySectionIdSchema: z.ZodType<AnySectionId> = z.union([z.enum(SECTION_IDS), customSectionIdSchema]);
+
+export const customSectionSchema = z.discriminatedUnion("kind", [
+  z.object({
+    id: customSectionIdSchema,
+    kind: z.literal("text-image"),
+    heading: z.string().max(160),
+    body: z.string().max(4000).default(""),
+    image: z.union([z.literal(""), imagePath]).default(""),
+    imageAlt: z.string().max(200).default(""),
+    imageSide: z.enum(["left", "right"]).default("right"),
+    buttonLabel: z.string().max(80).default(""),
+    buttonLink: z.string().max(500).default(""),
+  }),
+  z.object({
+    id: customSectionIdSchema,
+    kind: z.literal("callout"),
+    heading: z.string().max(160),
+    body: z.string().max(1200).default(""),
+    buttonLabel: z.string().max(80).default(""),
+    buttonLink: z.string().max(500).default(""),
+  }),
+  z.object({
+    id: customSectionIdSchema,
+    kind: z.literal("highlights"),
+    heading: z.string().max(160),
+    intro: z.string().max(600).default(""),
+    items: z
+      .array(
+        z.object({
+          value: z.string().max(40).default(""),
+          title: z.string().max(120),
+          text: z.string().max(500).default(""),
+        }),
+      )
+      .min(1)
+      .max(4),
+  }),
+  z.object({
+    id: customSectionIdSchema,
+    kind: z.literal("faq"),
+    heading: z.string().max(160),
+    intro: z.string().max(600).default(""),
+    items: z
+      .array(
+        z.object({
+          question: z.string().max(240),
+          answer: z.string().max(2000),
+        }),
+      )
+      .min(1)
+      .max(10),
+  }),
+]);
+export type CustomSection = z.infer<typeof customSectionSchema>;
+
+export const heroCopySchema = z.object({
+  label: z.string().max(120).default(""),
+  heading: z.string().max(180).default(""),
+  intro: z.string().max(1500).default(""),
+});
+export type HeroCopy = z.infer<typeof heroCopySchema>;
+
+export function newCustomSection(kind: CustomSectionKind, id: CustomSectionId): CustomSection {
+  switch (kind) {
+    case "text-image":
+      return {
+        id,
+        kind: "text-image",
+        heading: "Why CEOs join a peer advisory group",
+        body: "Share your perspective here. Separate paragraphs with a blank line, or start a line with \"- \" for a bullet point.",
+        image: "",
+        imageAlt: "",
+        imageSide: "right",
+        buttonLabel: "",
+        buttonLink: "",
+      };
+    case "callout":
+      return {
+        id,
+        kind: "callout",
+        heading: "Ready to explore a private CEO peer group?",
+        body: "Schedule a short conversation to see whether a peer advisory group is the right fit for your business.",
+        buttonLabel: "Book a CEO Interview",
+        buttonLink: "/interview",
+      };
+    case "highlights":
+      return {
+        id,
+        kind: "highlights",
+        heading: "What members gain",
+        intro: "",
+        items: [
+          { value: "12–16", title: "Trusted peers", text: "Non-competing chief executives facing similar growth decisions." },
+          { value: "1:1", title: "Executive coaching", text: "Monthly private coaching sessions focused on your top priorities." },
+          { value: "12×", title: "Annual meetings", text: "Full-day moderated sessions with expert speakers and issue processing." },
+        ],
+      };
+    case "faq":
+      return {
+        id,
+        kind: "faq",
+        heading: "Frequently asked questions",
+        intro: "",
+        items: [
+          {
+            question: "Who is a CEO peer advisory group for?",
+            answer: "Chief executives, founders, presidents and business owners looking for candid, confidential peer perspective.",
+          },
+          {
+            question: "How often does the group meet?",
+            answer: "Groups typically meet once a month for a full day, paired with monthly one-to-one coaching.",
+          },
+        ],
+      };
+  }
+}
+
+const sectionSchema = z.object({ id: anySectionIdSchema, on: z.boolean() });
 
 export const settingsSchema = z.object({
   template: z.enum(TEMPLATES).default("classic"),
   chairsMode: z.enum(["single", "co"]).default("single"),
-  sections: z.array(sectionSchema).max(SECTION_IDS.length).default([]),
+  heroCopy: heroCopySchema.prefault({}),
+  sections: z.array(sectionSchema).max(SECTION_IDS.length + MAX_CUSTOM_SECTIONS).default([]),
+  customSections: z.array(customSectionSchema).max(MAX_CUSTOM_SECTIONS).default([]),
   logo: z
     .object({
       show: z.boolean().default(true),
@@ -141,12 +293,24 @@ export const settingsSchema = z.object({
 
 export type FrontPageSettings = z.infer<typeof settingsSchema>;
 
-/** Every section exactly once, in the stored order, with any the document lacks added in the drawn order. */
-function completeSections(sections: FrontPageSettings["sections"]): FrontPageSettings["sections"] {
-  const seen = new Set<SectionId>();
-  const kept = sections.filter((section) => (seen.has(section.id) ? false : (seen.add(section.id), true)));
-  const missing = SECTION_IDS.filter((id) => !seen.has(id)).map((id) => ({ id, on: true }));
-  return [...kept, ...missing];
+/** Every built-in and custom section exactly once, in the stored order, dropping any orphaned custom ids. */
+function completeSections(
+  sections: FrontPageSettings["sections"],
+  customSections: FrontPageSettings["customSections"],
+): FrontPageSettings["sections"] {
+  const validCustom = new Set<string>(customSections.map((c) => c.id));
+  const seen = new Set<AnySectionId>();
+  const kept = sections.filter((section) => {
+    if (seen.has(section.id)) return false;
+    if (isCustomSectionId(section.id) && !validCustom.has(section.id)) return false;
+    seen.add(section.id);
+    return true;
+  });
+  const missingBuiltIn = SECTION_IDS.filter((id) => !seen.has(id)).map((id) => ({ id: id as AnySectionId, on: true }));
+  const missingCustom = customSections
+    .filter((c) => !seen.has(c.id))
+    .map((c) => ({ id: c.id as AnySectionId, on: true }));
+  return [...kept, ...missingBuiltIn, ...missingCustom];
 }
 
 /**
@@ -156,10 +320,10 @@ function completeSections(sections: FrontPageSettings["sections"]): FrontPageSet
 export function readSettings(stored: unknown): FrontPageSettings {
   const parsed = settingsSchema.safeParse(stored ?? {});
   const settings = parsed.success ? parsed.data : settingsSchema.parse({});
-  return { ...settings, sections: completeSections(settings.sections) };
+  return { ...settings, sections: completeSections(settings.sections, settings.customSections) };
 }
 
-export function isSectionOn(settings: FrontPageSettings, id: SectionId): boolean {
+export function isSectionOn(settings: FrontPageSettings, id: AnySectionId): boolean {
   return settings.sections.find((section) => section.id === id)?.on ?? false;
 }
 

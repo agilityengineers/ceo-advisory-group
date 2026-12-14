@@ -14,17 +14,25 @@ import {
 } from "./actions";
 import type { FeedState } from "./articles";
 import type { Change } from "./edit";
+import { CustomSectionEditor } from "./CustomSectionEditor";
 import { resolveLegalText } from "./legal-defaults";
 import {
+  CUSTOM_SECTION_KIND_LABEL,
+  CUSTOM_SECTION_KINDS,
   DEFAULT_BANNER,
+  isCustomSectionId,
+  MAX_CUSTOM_SECTIONS,
   PLACEMENT_LABEL,
   PLACEMENTS,
   SECTION_INFO,
   TEMPLATE_LABEL,
   TEMPLATES,
+  type AnySectionId,
+  type CustomSection,
+  type CustomSectionId,
+  type CustomSectionKind,
   type FrontPageSettings,
   type Placement,
-  type SectionId,
 } from "./settings";
 import { displayLink, PROVIDER_LABEL } from "./videos";
 import "./front-page.css";
@@ -170,7 +178,7 @@ export function FrontPageScreen(props: {
   const forSwitch = async (ok: Promise<boolean>): Promise<SwitchResult> =>
     (await ok) ? { ok: true } : { ok: false, message: "That could not be saved. Try again." };
 
-  const isOn = (id: SectionId) => draft.sections.find((section) => section.id === id)?.on ?? false;
+  const isOn = (id: AnySectionId) => draft.sections.find((section) => section.id === id)?.on ?? false;
 
   return (
     <>
@@ -213,6 +221,7 @@ export function FrontPageScreen(props: {
       <div className="cols">
         <div className="col col-main">
           <SectionsCard
+            slug={slug}
             draft={draft}
             notice={notes.sections ?? null}
             onToggle={(id, on) =>
@@ -230,6 +239,23 @@ export function FrontPageScreen(props: {
                 sections: ids.map((id) => ({ id, on: on.get(id) ?? true })),
               }));
             }}
+            onAddCustom={(sectionKind) => change({ kind: "customSectionAdd", sectionKind }, "sections")}
+            onUpdateCustom={(section) => change({ kind: "customSectionUpdate", section }, "sections")}
+            onRemoveCustom={(id) =>
+              void change({ kind: "customSectionRemove", id }, "sections", (d) => ({
+                ...d,
+                customSections: d.customSections.filter((s) => s.id !== id),
+                sections: d.sections.filter((s) => s.id !== id),
+              }))
+            }
+            onUploadedSectionImage={(result) => settle(result, "sections")}
+          />
+
+          <HeroCopyCard
+            key={`${draft.heroCopy.label}|${draft.heroCopy.heading}|${draft.heroCopy.intro}`}
+            draft={draft}
+            notice={notes.heroCopy ?? null}
+            onSave={(heroCopy) => void change({ kind: "heroCopy", ...heroCopy }, "heroCopy")}
           />
 
           <LogoCard
@@ -361,19 +387,28 @@ export function FrontPageScreen(props: {
 /* ------------------------------------------------------------------ Sections */
 
 function SectionsCard(props: {
+  slug: string;
   draft: FrontPageSettings;
   notice: Notice;
-  onToggle: (id: SectionId, on: boolean) => Promise<SwitchResult>;
-  onOrder: (ids: SectionId[]) => void;
+  onToggle: (id: AnySectionId, on: boolean) => Promise<SwitchResult>;
+  onOrder: (ids: AnySectionId[]) => void;
+  onAddCustom: (kind: CustomSectionKind) => Promise<boolean>;
+  onUpdateCustom: (section: CustomSection) => Promise<boolean>;
+  onRemoveCustom: (id: CustomSectionId) => void;
+  onUploadedSectionImage: (result: FrontPageResult) => void;
 }) {
   const sections = props.draft.sections;
-  const [dragging, setDragging] = useState<SectionId | null>(null);
-  const [over, setOver] = useState<SectionId | null>(null);
+  const customById = new Map<string, CustomSection>(props.draft.customSections.map((c) => [c.id, c]));
+  const [dragging, setDragging] = useState<AnySectionId | null>(null);
+  const [over, setOver] = useState<AnySectionId | null>(null);
+  const [editingId, setEditingId] = useState<CustomSectionId | null>(null);
+  const [newKind, setNewKind] = useState<CustomSectionKind>("text-image");
+  const [adding, setAdding] = useState(false);
   const [spoken, setSpoken] = useState("");
   const list = useRef<HTMLUListElement>(null);
   const helpId = useId();
   /** The row whose handle gets the keyboard back once it has moved. */
-  const refocus = useRef<SectionId | null>(null);
+  const refocus = useRef<AnySectionId | null>(null);
 
   // Runs straight after the list is redrawn, in the same step as the move, so
   // the keyboard is back on the handle before anything else can be pressed.
@@ -386,7 +421,19 @@ function SectionsCard(props: {
 
   const ids = sections.map((section) => section.id);
 
-  function move(id: SectionId, to: number) {
+  function labelFor(id: AnySectionId): { name: string; note: string; custom: CustomSection | null } {
+    if (isCustomSectionId(id)) {
+      const custom = customById.get(id) ?? null;
+      return {
+        name: custom?.heading.trim() || (custom ? CUSTOM_SECTION_KIND_LABEL[custom.kind] : "Custom section"),
+        note: custom ? `${CUSTOM_SECTION_KIND_LABEL[custom.kind]} · Custom section` : "Custom section",
+        custom,
+      };
+    }
+    return { ...SECTION_INFO[id], custom: null };
+  }
+
+  function move(id: AnySectionId, to: number) {
     const from = ids.indexOf(id);
     const target = Math.max(0, Math.min(ids.length - 1, to));
     if (from < 0 || from === target) return;
@@ -395,24 +442,26 @@ function SectionsCard(props: {
     next.splice(target, 0, id);
     props.onOrder(next);
     // Position counts the fixed first row, as a person reading the list would.
-    setSpoken(`${SECTION_INFO[id].name} moved to position ${target + 2} of ${ids.length + 1}.`);
+    setSpoken(`${labelFor(id).name} moved to position ${target + 2} of ${ids.length + 1}.`);
     // Keep the keyboard on the row that moved (see the layout effect above).
     refocus.current = id;
   }
 
-  function onDrop(event: DragEvent, target: SectionId) {
+  function onDrop(event: DragEvent, target: AnySectionId) {
     event.preventDefault();
     if (dragging && dragging !== target) move(dragging, ids.indexOf(target));
     setDragging(null);
     setOver(null);
   }
 
+  const atCustomLimit = props.draft.customSections.length >= MAX_CUSTOM_SECTIONS;
+
   return (
     <section className="card" aria-labelledby="sec-h">
       <h2 className="h2" id="sec-h">
         Sections
       </h2>
-      <p className="help">Choose which sections appear on the front page. Drag to change the order.</p>
+      <p className="help">Choose which sections appear on the front page, add custom sections, and drag to change the order.</p>
       <p className="sr-only" id={helpId}>
         To move a section with the keyboard, focus its handle and press the up or down arrow key.
       </p>
@@ -429,16 +478,18 @@ function SectionsCard(props: {
           <span className="fp-switch-space" />
         </li>
         {sections.map((section, index) => {
-          const info = SECTION_INFO[section.id];
+          const info = labelFor(section.id);
+          const isEditing = info.custom !== null && editingId === info.custom.id;
           return (
             <li
               key={section.id}
-              className="fp-section"
+              className={isEditing ? "fp-section fp-section-wrap" : "fp-section"}
               data-section={section.id}
               data-dragging={dragging === section.id ? "true" : undefined}
               data-over={over === section.id && dragging !== section.id ? "true" : undefined}
-              draggable
+              draggable={!isEditing}
               onDragStart={(event) => {
+                if (isEditing) return;
                 event.dataTransfer.effectAllowed = "move";
                 event.dataTransfer.setData("text/plain", section.id);
                 setDragging(section.id);
@@ -455,56 +506,200 @@ function SectionsCard(props: {
                 setOver(null);
               }}
             >
-              <button
-                type="button"
-                className="fp-grip"
-                data-grip={section.id}
-                aria-label={`Move ${info.name}`}
-                aria-describedby={helpId}
-                onKeyDown={(event) => {
-                  if (event.key === "ArrowUp") {
-                    event.preventDefault();
-                    move(section.id, index - 1);
-                  } else if (event.key === "ArrowDown") {
-                    event.preventDefault();
-                    move(section.id, index + 1);
-                  }
-                }}
-              >
-                <Grip />
-              </button>
-              <div className="fp-section-text">
-                <div className="fp-section-name">{info.name}</div>
-                <div className="fp-section-note">{info.note}</div>
-              </div>
-              {/* Shown on touch screens, where there is nothing to drag with and no arrow keys. */}
-              <span className="fp-moves">
-                <button type="button" className="iconbtn" aria-label={`Move ${info.name} up`} disabled={index === 0} onClick={() => move(section.id, index - 1)}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M12 19V5M6 11l6-6 6 6" />
-                  </svg>
-                </button>
+              <div className="fp-section-row">
                 <button
                   type="button"
-                  className="iconbtn"
-                  aria-label={`Move ${info.name} down`}
-                  disabled={index === sections.length - 1}
-                  onClick={() => move(section.id, index + 1)}
+                  className="fp-grip"
+                  data-grip={section.id}
+                  aria-label={`Move ${info.name}`}
+                  aria-describedby={helpId}
+                  onKeyDown={(event) => {
+                    if (event.key === "ArrowUp") {
+                      event.preventDefault();
+                      move(section.id, index - 1);
+                    } else if (event.key === "ArrowDown") {
+                      event.preventDefault();
+                      move(section.id, index + 1);
+                    }
+                  }}
                 >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M12 5v14M6 13l6 6 6-6" />
-                  </svg>
+                  <Grip />
                 </button>
-              </span>
-              <span className="fp-section-status">{section.on ? "Showing" : "Hidden"}</span>
-              <Switch label={`Show ${info.name}`} checked={section.on} onChange={(next) => props.onToggle(section.id, next)} />
+                <div className="fp-section-text">
+                  <div className="fp-section-name">{info.name}</div>
+                  <div className="fp-section-note">{info.note}</div>
+                </div>
+                {info.custom ? (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setEditingId(isEditing ? null : info.custom!.id)}
+                  >
+                    {isEditing ? "Close" : "Edit"}
+                  </button>
+                ) : null}
+                {/* Shown on touch screens, where there is nothing to drag with and no arrow keys. */}
+                <span className="fp-moves">
+                  <button type="button" className="iconbtn" aria-label={`Move ${info.name} up`} disabled={index === 0} onClick={() => move(section.id, index - 1)}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M12 19V5M6 11l6-6 6 6" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    className="iconbtn"
+                    aria-label={`Move ${info.name} down`}
+                    disabled={index === sections.length - 1}
+                    onClick={() => move(section.id, index + 1)}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M12 5v14M6 13l6 6 6-6" />
+                    </svg>
+                  </button>
+                </span>
+                <span className="fp-section-status">{section.on ? "Showing" : "Hidden"}</span>
+                <Switch label={`Show ${info.name}`} checked={section.on} onChange={(next) => props.onToggle(section.id, next)} />
+              </div>
+              {isEditing && info.custom ? (
+                <CustomSectionEditor
+                  key={info.custom.id}
+                  slug={props.slug}
+                  section={info.custom}
+                  onSave={props.onUpdateCustom}
+                  onRemove={() => {
+                    setEditingId(null);
+                    props.onRemoveCustom(info.custom!.id);
+                  }}
+                  onUploaded={props.onUploadedSectionImage}
+                  onClose={() => setEditingId(null)}
+                />
+              ) : null}
             </li>
           );
         })}
       </ul>
+      <div className="fp-add-section">
+        <label htmlFor="fp-new-section-kind" className="sr-only">
+          Custom section type
+        </label>
+        <select
+          id="fp-new-section-kind"
+          value={newKind}
+          disabled={atCustomLimit || adding}
+          onChange={(e) => setNewKind(e.target.value as CustomSectionKind)}
+        >
+          {CUSTOM_SECTION_KINDS.map((kind) => (
+            <option key={kind} value={kind}>
+              {CUSTOM_SECTION_KIND_LABEL[kind]}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className="btn"
+          disabled={atCustomLimit || adding}
+          onClick={async () => {
+            const beforeIds = new Set(props.draft.customSections.map((c) => c.id));
+            setAdding(true);
+            const ok = await props.onAddCustom(newKind);
+            setAdding(false);
+            if (ok) {
+              // Newly added section will appear in draft; user can click Edit or we open it if visible.
+              const newest = props.draft.customSections.find((c) => !beforeIds.has(c.id));
+              if (newest) setEditingId(newest.id);
+            }
+          }}
+        >
+          <Plus /> {adding ? "Adding…" : "Add section"}
+        </button>
+        {atCustomLimit ? <span className="help">Maximum of {MAX_CUSTOM_SECTIONS} custom sections reached.</span> : null}
+      </div>
       <p className="sr-only" role="status">
         {spoken}
       </p>
+      <Note notice={props.notice} />
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ Hero wording */
+
+function HeroCopyCard(props: {
+  draft: FrontPageSettings;
+  notice: Notice;
+  onSave: (heroCopy: { label: string; heading: string; intro: string }) => void;
+}) {
+  const [label, setLabel] = useState(props.draft.heroCopy.label);
+  const [heading, setHeading] = useState(props.draft.heroCopy.heading);
+  const [intro, setIntro] = useState(props.draft.heroCopy.intro);
+  const hasAny = Boolean(label.trim() || heading.trim() || intro.trim());
+
+  return (
+    <section className="card" aria-labelledby="hero-copy-h">
+      <h2 className="h2" id="hero-copy-h">
+        Hero wording
+      </h2>
+      <p className="help">
+        Optional. Leave any field blank to use the automatic default wording for this site.
+      </p>
+      <div className="fp-gap-14">
+        <div className="field">
+          <label htmlFor="fp-hero-label">Eyebrow / label</label>
+          <input
+            id="fp-hero-label"
+            type="text"
+            maxLength={120}
+            placeholder="Default: Group Facilitator(s)"
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="fp-hero-heading">Headline</label>
+          <input
+            id="fp-hero-heading"
+            type="text"
+            maxLength={180}
+            placeholder="Leave blank for automatic headline"
+            value={heading}
+            onChange={(e) => setHeading(e.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="fp-hero-intro">Intro paragraph</label>
+          <textarea
+            id="fp-hero-intro"
+            rows={3}
+            maxLength={1500}
+            placeholder="Leave blank for automatic bio / intro"
+            value={intro}
+            onChange={(e) => setIntro(e.target.value)}
+          />
+        </div>
+        <div className="fp-cs-actions">
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => props.onSave({ label, heading, intro })}
+          >
+            Save hero wording
+          </button>
+          {hasAny ? (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                setLabel("");
+                setHeading("");
+                setIntro("");
+                props.onSave({ label: "", heading: "", intro: "" });
+              }}
+            >
+              Reset to default
+            </button>
+          ) : null}
+        </div>
+      </div>
       <Note notice={props.notice} />
     </section>
   );

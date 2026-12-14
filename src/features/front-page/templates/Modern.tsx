@@ -4,6 +4,7 @@ import { telHref } from "../chairs";
 import { articleDate } from "../feed-parser";
 import type { FrontPageView, ViewChair } from "../view";
 import { roboto } from "@/ui/fonts";
+import { CustomSectionBlock } from "./CustomSectionBlock";
 import { VideoCard } from "./VideoCard";
 import {
   blocks,
@@ -218,8 +219,10 @@ export function ModernTemplate({ view }: { view: FrontPageView }) {
                     {view.co ? <div className="mo-who-title">{who.title}</div> : null}
                   </div>
                 </div>
+              ) : view.heroCopy?.label?.trim() ? (
+                <div className="mo-who-label">{who.label}</div>
               ) : null}
-              <h1 className="mo-h1">{QUOTE}</h1>
+              <h1 className="mo-h1">{who.customHeading || QUOTE}</h1>
               {who.bio ? <p className="mo-hero-bio">{who.bio}</p> : null}
               <div className="mo-hero-buttons">
                 <a className="mo-btn mo-btn-accent mo-btn-shadow" href={view.links.interview}>
@@ -432,8 +435,12 @@ export function ModernTemplate({ view }: { view: FrontPageView }) {
               </section>
             );
 
-          default:
-            return null;
+          default: {
+            const custom = view.customSections[block.id];
+            return custom ? (
+              <CustomSectionBlock key={block.id} section={custom} variant="modern" defaultCtaHref={view.links.interview} />
+            ) : null;
+          }
         }
       })}
       </main>

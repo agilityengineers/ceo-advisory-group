@@ -42,6 +42,8 @@ export type Facilitators = {
   names: string;
   /** "Vistage Chair" or "Vistage Co-Chairs". */
   title: string;
+  /** Optional custom hero headline that replaces the default name/title line when set. */
+  customHeading: string;
   /** The words under the headline: the chair's own bio, or the shared one for two chairs. */
   bio: string;
   /** The number printed across the page: the first chair's. */
@@ -49,25 +51,35 @@ export type Facilitators = {
 };
 
 export function facilitators(view: FrontPageView): Facilitators {
+  const copy = view.heroCopy ?? { label: "", heading: "", intro: "" };
+  const applyOverrides = (base: Omit<Facilitators, "customHeading">): Facilitators => ({
+    ...base,
+    label: copy.label.trim() || base.label,
+    customHeading: copy.heading.trim(),
+    bio: copy.intro.trim() || base.bio,
+  });
+
   // No name and no phone number: neither belongs to the platform's own site.
-  if (view.main) return { label: MAIN_LABEL, names: "", title: MAIN_TITLE, bio: CO_CHAIRS_BIO, phone: "" };
+  if (view.main) {
+    return applyOverrides({ label: MAIN_LABEL, names: "", title: MAIN_TITLE, bio: CO_CHAIRS_BIO, phone: "" });
+  }
   const [first, second] = view.chairs;
   if (view.co && first && second) {
-    return {
+    return applyOverrides({
       label: "Group Facilitators",
       names: `${first.name} & ${second.name}`,
       title: "Vistage Co-Chairs",
       bio: CO_CHAIRS_BIO,
       phone: first.phone || second.phone,
-    };
+    });
   }
-  return {
+  return applyOverrides({
     label: "Group Facilitator",
     names: first?.name ?? "",
     title: first?.title ?? "",
     bio: first?.bio ?? "",
     phone: first?.phone ?? "",
-  };
+  });
 }
 
 /** "© 2026 CEO Advisory Group | an Agility Engineers, LLC Brand All Rights Reserved. <address>. " */

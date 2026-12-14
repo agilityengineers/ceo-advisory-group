@@ -13,9 +13,10 @@ import {
   FrontPageError,
   publish,
   uploadPicture,
+  uploadSectionImage,
   type Editor,
 } from "./edit";
-import type { FrontPageSettings } from "./settings";
+import { customSectionIdSchema, type FrontPageSettings } from "./settings";
 import type { FrontPage } from "./store";
 import { logError } from "@/server/log";
 
@@ -117,6 +118,19 @@ export async function uploadLogoAction(slug: string, formData: FormData): Promis
 
 export async function uploadBannerAction(slug: string, formData: FormData): Promise<FrontPageResult> {
   return upload(slug, "banner", formData);
+}
+
+export async function uploadSectionImageAction(slug: string, sectionId: string, formData: FormData): Promise<FrontPageResult> {
+  try {
+    const editor = await editorFor(slug);
+    const parsedId = customSectionIdSchema.safeParse(sectionId);
+    if (!parsedId.success) return { ok: false, message: "That section could not be read." };
+    const file = formData.get("file");
+    if (!(file instanceof File)) return { ok: false, message: "Choose a file to upload." };
+    return done(editor, await uploadSectionImage(editor, parsedId.data, file), "Section image uploaded.");
+  } catch (error) {
+    return { ok: false, message: friendly(error) };
+  }
 }
 
 export async function publishFrontPageAction(slug: string): Promise<FrontPageResult> {

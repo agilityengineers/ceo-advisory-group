@@ -3,6 +3,7 @@ import { telHref } from "../chairs";
 import { articleDate } from "../feed-parser";
 import type { FrontPageView, ViewChair } from "../view";
 import { roboto } from "@/ui/fonts";
+import { CustomSectionBlock } from "./CustomSectionBlock";
 import { VideoCard } from "./VideoCard";
 import {
   blocks,
@@ -71,7 +72,9 @@ export function ClassicTemplate({ view }: { view: FrontPageView }) {
                 </div>
                 <img className="cl-divider cl-divider-hero" src="/front-page/divider-hero.png" alt="" />
                 <h2 className="cl-hero-label">{who.label}</h2>
-                {who.names ? (
+                {who.customHeading ? (
+                  <h3 className="cl-hero-name">{who.customHeading}</h3>
+                ) : who.names ? (
                   <h3 className="cl-hero-name">
                     <ChairNames chairs={view.chairs} />
                     {who.title ? `, ${who.title}` : ""}
@@ -257,9 +260,13 @@ export function ClassicTemplate({ view }: { view: FrontPageView }) {
                 </section>
               );
 
-            // The original page has no closing band, so Classic draws none.
-            default:
-              return null;
+            // The original page has no closing band, so Classic draws none; custom sections render here.
+            default: {
+              const custom = view.customSections[block.id];
+              return custom ? (
+                <CustomSectionBlock key={block.id} section={custom} variant="classic" defaultCtaHref={view.links.interview} />
+              ) : null;
+            }
           }
         })}
       </main>

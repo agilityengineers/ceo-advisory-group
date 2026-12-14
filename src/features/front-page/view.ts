@@ -5,7 +5,18 @@ import { chairLink, type ChairLink } from "@/features/chair-page/links";
 import { loadArticles } from "./articles";
 import { loadPublicChairs, type PublicChair } from "./chairs";
 import type { FeedArticle } from "./feed-parser";
-import { DEFAULT_LOGO, isSectionOn, type FrontPageSettings, type SectionId, type Template, type Video } from "./settings";
+import {
+  DEFAULT_LOGO,
+  isCustomSectionId,
+  isSectionOn,
+  type AnySectionId,
+  type CustomSection,
+  type FrontPageSettings,
+  type HeroCopy,
+  type SectionId,
+  type Template,
+  type Video,
+} from "./settings";
 import { loadFrontPage } from "./store";
 
 /**
@@ -47,7 +58,11 @@ export type FrontPageView = {
   co: boolean;
   chairs: ViewChair[];
   /** The sections to draw after the hero, in order. */
-  sections: SectionId[];
+  sections: AnySectionId[];
+  /** Custom sections keyed by their id (custom:<uuid>), with links validated. */
+  customSections: Record<string, CustomSection>;
+  /** Optional overrides for the hero's label, headline and intro text. */
+  heroCopy: HeroCopy;
   logo: { show: boolean; src: string; whiteBackground: boolean; isDefault: boolean };
   videos: { hero: Video | null; platform: Video | null; testimonials: Video[]; meeting: Video | null };
   articles: FeedArticle[];
@@ -89,6 +104,31 @@ function safeLink(raw: string): string {
   }
 }
 
+/** A link on a custom section: either a site path (/interview, etc.) or an http(s) URL. */
+function safeSectionLink(raw: string, links: PageLinks): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (trimmed === "/interview") return links.interview;
+  if (trimmed === "/contact") return links.contact;
+  if (trimmed === "/terms") return links.terms;
+  if (trimmed === "/privacy") return links.privacy;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return trimmed;
+  return safeLink(trimmed);
+}
+
+function hasCustomContent(section: CustomSection): boolean {
+  switch (section.kind) {
+    case "text-image":
+      return Boolean(section.heading.trim() || section.body.trim() || section.image);
+    case "callout":
+      return Boolean(section.heading.trim() || section.body.trim());
+    case "highlights":
+      return Boolean(section.heading.trim() || section.items.some((i) => i.title.trim() || i.text.trim() || i.value.trim()));
+    case "faq":
+      return Boolean(section.heading.trim() || section.items.some((i) => i.question.trim() || i.answer.trim()));
+  }
+}
+
 export function buildView(input: {
   siteName: string;
   settings: FrontPageSettings;
@@ -115,6 +155,15 @@ export function buildView(input: {
   const at = (placement: Video["placement"]) => settings.videos.filter((video) => video.placement === placement);
   const testimonials = at("testimonials");
 
+  const customSections: Record<string, CustomSection> = {};
+  for (const section of settings.customSections) {
+    if (section.kind === "text-image" || section.kind === "callout") {
+      customSections[section.id] = { ...section, buttonLink: safeSectionLink(section.buttonLink, input.links) };
+    } else {
+      customSections[section.id] = section;
+    }
+  }
+
   const shows: Record<SectionId, boolean> = {
     vistage: true,
     cochairs: co,
@@ -125,7 +174,16 @@ export function buildView(input: {
     articles: articles.length > 0,
     closing: true,
   };
-  const sections = settings.sections.filter((section) => section.on && shows[section.id]).map((section) => section.id);
+  const sections = settings.sections
+    .filter((section) => {
+      if (!section.on) return false;
+      if (isCustomSectionId(section.id)) {
+        const found = customSections[section.id];
+        return Boolean(found && hasCustomContent(found));
+      }
+      return shows[section.id];
+    })
+    .map((section) => section.id);
 
   return {
     siteName: input.siteName,
@@ -135,6 +193,8 @@ export function buildView(input: {
     co,
     chairs,
     sections,
+    customSections,
+    heroCopy: settings.heroCopy,
     logo: {
       show: settings.logo.show,
       src: settings.logo.src,
