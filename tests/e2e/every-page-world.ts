@@ -6,6 +6,7 @@ import { E2E_ENV } from "../../playwright.config";
 import { FEATURES, MAIN_SITE_FEATURES } from "../../src/features/access/registry";
 import { defaultSettings, mainSiteSettings } from "../../src/features/front-page/settings";
 import { startingDoc as eventStartingDoc } from "../../src/features/events/rules";
+import { MAIN_SITE_STAGES } from "../../src/features/leads/rules";
 import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/rules";
 
 /**
@@ -25,8 +26,8 @@ import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/r
  *   xray     chair xena, on the Midnight front page
  *   main     the platform's own site, as a first publish makes it: the
  *            Classic front page with no chair, only its front page and its
- *            board switched on, one person waiting for a chair and one
- *            already sent to zulu
+ *            board switched on, Send to a chair off, and two people who
+ *            asked there: one new, one the super admin took to Vistage
  *
  * Chair outreach's links are added only while the walk runs (addOutreachLinks).
  */
@@ -301,15 +302,14 @@ export async function seedEveryPageWorld(pool: Pool) {
   }
   await pool.query(`insert into site_front_pages (site_id, draft, published, published_at) values ($1, $2, $2, now())`, [main, JSON.stringify(mainSiteSettings())]);
   const mainStages: string[] = [];
-  for (const [index, name] of ["New request", "Initial call", "Information exchange", "Invited to a meeting", "Selection interview", "Signed member", "Holding pattern", "Not a fit"].entries()) {
+  for (const [index, name] of MAIN_SITE_STAGES.entries()) {
     mainStages.push((await one<{ id: string }>(`insert into lead_stages (site_id, name, sort, is_not_a_fit) values ($1, $2, $3, $4) returning id`, [main, name, index, name === "Not a fit"])).id);
   }
-  const sentTo = { siteId: zulu, chairs: "Zed Chair & Zia Cochair", address: "zulu.localhost", at: new Date(Date.now() - 86_400_000).toISOString(), by: "The owner" };
   await pool.query(
-    `insert into leads (site_id, kind, stage_id, name, email, phone, company, title, employees, revenue, message, source, source_label, details, consent_at) values
-       ($1, 'lead', $2, 'Wanda Waiting', 'wanda@example.com', '(404) 555-0191', 'Waiting Works', 'CEO', '11 to 50', '$5M to $20M', 'I would like to hear how a group works.', 'front', 'Front page', '{}', now()),
-       ($1, 'lead', $2, 'Sam Sent', 'sam@example.com', '(404) 555-0192', 'Sent & Sons', 'President', '51 to 200', 'Over $20M', null, 'front', 'Front page', $3, now())`,
-    [main, mainStages[0], JSON.stringify({ sentTo })],
+    `insert into leads (site_id, kind, stage_id, name, email, phone, company, title, city, state, employees, revenue, message, source, source_label, consent_at) values
+       ($1, 'lead', $2, 'Wanda Waiting', 'wanda@example.com', '(404) 555-0191', 'Waiting Works', 'CEO', 'Atlanta', 'GA', '11 to 50', '$5M to $20M', 'I would like to hear how a group works.', 'front', 'Front page', now()),
+       ($1, 'lead', $3, 'Vera Vistage', 'vera@example.com', '(503) 555-0192', 'Vera & Sons', 'President', 'Portland', 'OR', '51 to 200', 'Over $20M', null, 'front', 'Front page', now())`,
+    [main, mainStages[0], mainStages[MAIN_SITE_STAGES.indexOf("Submitted to Vistage")]],
   );
 }
 

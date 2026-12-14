@@ -80,6 +80,13 @@ export const leads = pgTable(
     title: text("title"),
     employees: text("employees"),
     revenue: text("revenue"),
+    /**
+     * Where the person is: asked on the platform's own site, where nobody
+     * is their chair yet, so the super admin knows which area they are in.
+     * `state` is the two-letter code of a US state.
+     */
+    city: text("city"),
+    state: text("state"),
     message: text("message"),
     source: text("source").$type<LeadSource>().notNull(),
     /** As shown on the card, such as "Group meeting page · Chief Executive". */

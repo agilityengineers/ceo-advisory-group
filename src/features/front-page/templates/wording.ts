@@ -25,13 +25,13 @@ export const VISTAGE_LOGO_ALT = "Vistage. Private advisory boards for CEOs, exec
 export const BOOK = "Book a CEO Interview";
 
 /**
- * The platform's own site, on the main domain, names no chair. It speaks
- * for all of them, in the words two chairs already share, and sends
- * visitors who want one chair to the "Meet the chairs" page.
+ * The platform's own site, on the main domain, names no chair and links
+ * to none. It speaks for all of them, in the words two chairs already
+ * share. A visitor who wants a chair asks, and the super admin makes the
+ * introduction.
  */
 export const MAIN_LABEL = "Group Facilitators";
 export const MAIN_TITLE = "Vistage Chairs";
-export const MEET_CHAIRS = "Meet the Chairs";
 /** Where "More Information About Vistage" leads when no one chair's page is meant. */
 export const VISTAGE_HOME = "https://www.vistage.com/";
 

@@ -8,7 +8,7 @@ import { recordAudit } from "@/server/audit";
 import { NotAllowedError } from "@/server/auth/guards";
 import type { Viewer } from "@/server/auth/viewer";
 import { platformDb, schema, siteDb } from "@/server/db/client";
-import { getFeaturesForSites } from "@/server/features";
+import { getFeaturesForSites, getSiteFeatures } from "@/server/features";
 import { findMainSite, primaryAddress } from "@/server/tenancy/sites";
 import { loadAdminSites } from "../queries";
 
@@ -17,10 +17,16 @@ import { loadAdminSites } from "../queries";
  *
  * The main site names no chair, so somebody who asks for a CEO interview
  * there lands on its Guests & leads board with nobody to call them. The
- * super admin chooses the chair. The person then arrives on that chair's
- * board exactly as any other person does (`createLead`, then
- * `notifyNewLead`), and stays on the main board as a record of where they
- * went.
+ * super admin gets in touch and makes the introduction themselves: often
+ * to a chair who is not on this platform, or through Vistage's own site.
+ *
+ * This is the optional step after that, for a chair who is on the
+ * platform: the person is put on that chair's board exactly as any other
+ * person arrives (`createLead`, then `notifyNewLead`), and stays on the
+ * main board as a record of where they went. It never happens on its
+ * own, and it is switched off (`send_to_chair`, a switch of the main site
+ * that starts off and has no control in the dashboard): while it is off
+ * the board shows nothing of it and `sendToChair` refuses.
  *
  * This crosses from one site to another, which only the super admin may
  * do: every function here checks for the super admin itself, whatever the
@@ -65,6 +71,7 @@ export async function loadChairChoices(viewer: Pick<Viewer, "isSuperAdmin">): Pr
 }
 
 const NOT_FOUND = "That person is no longer on this board.";
+export const SWITCHED_OFF = "Sending a person to a chair is switched off.";
 
 /**
  * Sends one person on the main board to a chair's board and tells that
@@ -77,6 +84,8 @@ export async function sendToChair(
   assertSuperAdmin(viewer);
   const main = await findMainSite();
   if (!main) throw new SendToChairError("The main site has not been set up yet.");
+  // Off until switched on for the main site: until then the super admin makes every introduction outside the board.
+  if (!(await getSiteFeatures(main.id)).isOn("send_to_chair")) throw new SendToChairError(SWITCHED_OFF);
   const choice = (await loadChairChoices(viewer)).find((candidate) => candidate.siteId === input.siteId);
   const target = choice
     ? (
@@ -128,6 +137,8 @@ export async function sendToChair(
       title: lead.title,
       employees: lead.employees,
       revenue: lead.revenue,
+      city: lead.city,
+      state: lead.state,
       message: lead.message,
       consentAt: lead.consentAt,
       actor,
@@ -188,6 +199,8 @@ export async function sendToChair(
     title: lead.title,
     employees: lead.employees,
     revenue: lead.revenue,
+    city: lead.city,
+    state: lead.state,
     message: lead.message,
     sourceLabel: arrived.sourceLabel,
     askedFor: ASKED_FOR[lead.kind],

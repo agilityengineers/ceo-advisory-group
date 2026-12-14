@@ -15,9 +15,10 @@ export default async function LeadsPage(props: { params: Promise<{ site: string 
   const { site } = context;
   const wanted = (await props.searchParams).person;
   // Who has left the board is worked out now, as the page is read.
-  // The platform's own board is where the super admin chooses a chair for each person.
+  // The platform's own board is where the super admin follows up each person. Sending one on to a
+  // chair from here is a switch of its own, which starts off.
   const main = isMainSite(site);
-  const sendsToChairs = main && context.viewer.isSuperAdmin;
+  const sendsToChairs = main && context.viewer.isSuperAdmin && context.features.isOn("send_to_chair");
   const [board, address, person, chairs] = await Promise.all([
     loadBoard(site.id),
     primaryAddress(site),
@@ -33,7 +34,7 @@ export default async function LeadsPage(props: { params: Promise<{ site: string 
       openPerson={person}
       canOpenTeam={context.can("site.team")}
       canEditMeetings={context.can("meetings.edit")}
-      mainSite={main ? { chairs } : null}
+      mainSite={main ? { sendTo: chairs } : null}
     />
   );
 }

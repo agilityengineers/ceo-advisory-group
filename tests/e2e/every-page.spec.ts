@@ -123,11 +123,11 @@ const VISITS: Visit[] = [
   { route: "app:/dashboard/[site]/meetings/[id]", state: "a published page", as: "zed", url: async () => `/dashboard/zulu/meetings/${await idOf("meeting_pages", "zulu", "zulu-coming")}` },
   { route: "app:/dashboard/[site]/leads", state: "empty", as: "yara", url: "/dashboard/yankee/leads" },
   { route: "app:/dashboard/[site]/leads", state: "with people on it", as: "zed", url: "/dashboard/zulu/leads" },
-  { route: "app:/dashboard/[site]/leads", state: "the main site's board: one person waiting for a chair, one sent", as: "owner", url: "/dashboard/main/leads" },
-  { route: "app:/dashboard/[site]/leads", state: "the main site's board, with a person open to send to a chair", as: "owner", url: "/dashboard/main/leads", then: async (page) => {
+  { route: "app:/dashboard/[site]/leads", state: "the main site's board: the people who asked there, each with their city and state", as: "owner", url: "/dashboard/main/leads" },
+  { route: "app:/dashboard/[site]/leads", state: "the main site's board, with a person open", as: "owner", url: "/dashboard/main/leads", then: async (page) => {
     await page.waitForLoadState("networkidle");
     await page.getByRole("link", { name: "Open Wanda Waiting" }).click();
-    await expect(page.getByLabel("Send to a chair")).toBeVisible();
+    await expect(page.getByRole("dialog").getByRole("heading", { name: "Wanda Waiting" })).toBeVisible();
   } },
   { route: "app:/dashboard/[site]/front-page", state: "the main site's front page settings", as: "owner", url: "/dashboard/main/front-page" },
   { route: "app:/dashboard/[site]/speakers", state: "one speaker", as: "zed", url: "/dashboard/zulu/speakers" },
@@ -154,8 +154,7 @@ const VISITS: Visit[] = [
   { route: "app:/preview/[site]/[[...page]]", state: "the interview page's draft", as: "zed", url: "/preview/zulu/interview" },
   { route: "app:/preview/[site]/[[...page]]", state: "a legal page's draft", as: "zed", url: "/preview/zulu/terms" },
   { route: "app:/preview/[site]/[[...page]]", state: "the main site's draft, with no chair on it", as: "owner", url: "/preview/main", keep: CLASSIC_AS_DRAWN },
-  { route: "app:/preview/[site]/[[...page]]", state: "the main site's Meet the chairs page", as: "owner", url: "/preview/main/chairs" },
-  { route: "app:/preview/[site]/[[...page]]", state: "Meet the chairs on a chair's site: not found", as: "zed", url: "/preview/zulu/chairs", status: 404 },
+  { route: "app:/preview/[site]/[[...page]]", state: "the main site's interview form, asking for city and state", as: "owner", url: "/preview/main/interview" },
   { route: "app:/preview/[site]/meetings/[id]", state: "a page never published", as: "zed", url: async () => `/preview/zulu/meetings/${await idOf("meeting_pages", "zulu", "zulu-draft")}` },
   { route: "app:/preview/[site]/speakers/[id]", state: "a speaker", as: "zed", url: async () => `/preview/zulu/speakers/${await idOf("speakers", "zulu", "sky-speaker")}` },
   { route: "app:/preview/[site]/events/[id]", state: "an event", as: "zed", url: async () => `/preview/zulu/events/${await idOf("events", "zulu", "zulu-summit")}` },
@@ -197,9 +196,8 @@ const VISITS: Visit[] = [
 
   /* -------------------------------------------------------------- the platform's own site */
   { route: "site:/", state: "the main site: Classic, with no chair on it", as: "visitor", url: at("main"), keep: CLASSIC_AS_DRAWN },
-  { route: "site:/chairs", state: "the chairs of the chair sites", as: "visitor", url: at("main", "/chairs") },
-  { route: "site:/chairs", state: "on a chair's site: not found", as: "visitor", url: at("zulu", "/chairs"), status: 404 },
-  { route: "site:/interview", state: "the main site's form", as: "visitor", url: at("main", "/interview") },
+  { route: "site:/[...path]", state: "the main site has no list of chairs: not found", as: "visitor", url: at("main", "/chairs"), status: 404 },
+  { route: "site:/interview", state: "the main site's form, asking for city and state", as: "visitor", url: at("main", "/interview") },
   { route: "site:/interview", state: "the main site's form, with mistakes", as: "visitor", url: at("main", "/interview"), then: sendEmpty("Send my request") },
   { route: "site:/contact", state: "the main site's own", as: "visitor", url: at("main", "/contact") },
 ];

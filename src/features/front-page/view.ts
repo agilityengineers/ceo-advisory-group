@@ -26,8 +26,6 @@ export type PageLinks = {
   terms: string;
   privacy: string;
   login: string;
-  /** "Meet the chairs": only the platform's own site has this page. */
-  chairs?: string;
 };
 
 /** A chair as a template draws them, with where their name links. */
@@ -153,14 +151,8 @@ export function buildView(input: {
     articleColumns: settings.articles.columns,
     banner: { image: settings.banner.image, link: safeLink(settings.banner.link) },
     footer: settings.footer,
-    // Only the platform's own site has a "Meet the chairs" page to link to.
-    links: main ? { ...input.links, chairs: input.links.chairs ?? chairsPath(input.links) } : input.links,
+    links: input.links,
   };
-}
-
-/** The "Meet the chairs" page, beside the front page it belongs to. */
-export function chairsPath(links: Pick<PageLinks, "home">): string {
-  return `${links.home.replace(/\/$/, "")}/chairs`;
 }
 
 /** The booking link visitors are sent to: the first chair shown who has one. */

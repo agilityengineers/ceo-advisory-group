@@ -113,7 +113,8 @@ export async function ensureMainSite(input: { name: string }): Promise<SiteRecor
     const slug = MAIN_SITE_SLUGS.find((candidate) => !taken.some((row) => row.slug === candidate));
     if (!slug) throw new Error("Every name kept for the main site is in use by another site.");
 
-    const created = await tx.insert(schema.sites).values({ slug, name: input.name, kind: "main" }).returning();
+    // Never a blank name, whatever the settings held.
+    const created = await tx.insert(schema.sites).values({ slug, name: input.name.trim() || "CEO Advisory Group", kind: "main" }).returning();
     const site = created[0];
     await tx.insert(schema.siteEmailSettings).values({ siteId: site.id });
     await tx.insert(schema.taVerifications).values({ siteId: site.id });

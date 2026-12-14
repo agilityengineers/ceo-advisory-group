@@ -13,7 +13,9 @@ import { sendToChair, SendToChairError } from "./store";
  * "Send to a chair" on the main site's Guests & leads board. Only the
  * super admin may move a person from one site to another, so this proves
  * the caller is the super admin before anything else, and the store
- * checks again. The answer carries the main board as it now stands.
+ * checks again. The store also refuses while the main site's switch for
+ * it is off, as it starts. The answer carries the main board as it now
+ * stands.
  */
 export async function sendToChairAction(leadId: string, siteId: string): Promise<BoardResult> {
   try {

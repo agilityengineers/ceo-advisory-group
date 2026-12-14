@@ -48,7 +48,7 @@ import { seedEveryPageWorld } from "./every-page-world";
  *   oscar     chair oli; AI landing pages switched on, no key yet; the site
  *             the phone tests of Landing pages change
  *   papa      chair pam, on a Modern front page; the chair the main site
- *             tests list on Meet the chairs and send a person to
+ *             tests pass a person on to, once Send to a chair is on
  *   owner     the super admin, with no site of their own
  *
  * lou@e2e.test belongs to no site: a chair invited to co-host who has no

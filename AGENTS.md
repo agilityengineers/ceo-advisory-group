@@ -178,24 +178,30 @@ outline of every design file.
   on the server `isMainSite(site)`; never look for it by slug or name. It
   is made once by `ensureMainSite`, and is left out of everything that
   lists chair sites.
-- A chair appears on the main site only on Meet the chairs (`/chairs`),
-  through `loadChairDirectory` (`src/server/main-site.ts`), which hands
-  over only what the chair shows on their own site. Do not read chair
-  sites from the main site any other way.
-- A person who asks on the main site has no chair. They land on the main
-  site's board and the super admin is told. Only the super admin moves a
-  person from one site's board to another, through `sendToChair`
-  (`src/features/admin/main-site/`), which checks for the super admin
-  itself and puts the person on the chair's board with `createLead` and
-  `notifyNewLead`.
+- No chair appears on the main site, and nothing on it links to a chair
+  or to a list of chairs. Do not add a chair directory, a "find a chair"
+  page or any automatic matching of a person to a chair: the owner has
+  said no to each.
+- A person who asks on the main site has no chair. The form there asks
+  their city and state (`mainInterviewSchema`; a chair's form does not),
+  they land on the main site's board, and the super admin is told. The
+  super admin follows them up by hand, often outside the platform. The
+  website sends nobody to a chair.
+- Only the super admin moves a person from one site's board to another,
+  through `sendToChair` (`src/features/admin/main-site/`), which checks
+  for the super admin itself and puts the person on the chair's board
+  with `createLead` and `notifyNewLead`. It is switched off
+  (`send_to_chair`, one of `MAIN_SITE_SWITCHES`): leave it off, and give
+  it no control in the dashboard, until the owner asks for it.
 
 ### Decisions made by the owner
 
 | Topic | Decision |
 | --- | --- |
 | Starter address | A subdomain per chair: `<slug>.<root domain>`. Reserved names in `src/server/tenancy/slugs.ts` |
-| Main domain | Shows a generic CEO Advisory Group site that names no chair. Each chair, the owner included, has their own site on its starter address. Chairs are found one step down, on Meet the chairs |
-| Requests on the main site | Go to the super admin, on the main site's Guests & leads board and by email. The super admin chooses the chair each person goes to |
+| Main domain | Shows a generic CEO Advisory Group site that names no chair. Each chair, the owner included, has their own site on its starter address. There is no list of chairs: nobody is taken to one |
+| Requests on the main site | The form asks the person's city and state (a list of US states). They go to the super admin, on the main site's Guests & leads board and by email. The super admin gets in touch personally and introduces the person to a chair in their area, or submits them on Vistage's own site. Nothing is done automatically by the website |
+| Send to a chair | Liked, but not ready: built, switched off by default, and not shown in the super admin's dashboard. Not every lead goes to a chair on the platform |
 | The owner's chair site | `clarence-williams.<root domain>`. The owner is a Vistage chair there: his public email and the reply address are his Vistage address |
 | Many domains on one app | Cloudflare for SaaS plus the Worker in `worker/`. Sign-in and dashboards live on the app host only; chair domains are public only |
 | Database and files | PostgreSQL; any S3-compatible store (AWS S3 or Cloudflare R2). A file may also be kept as a link, such as a Google Drive link |

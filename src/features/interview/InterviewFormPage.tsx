@@ -20,7 +20,7 @@ export function InterviewFormPage(props: {
 }) {
   const { view } = props;
   const names = view.chairs.map((chair) => chair.name);
-  // On the platform's own site no chair is chosen yet, so nobody's calendar comes next.
+  // On the platform's own site nobody is the visitor's chair, so nobody's calendar comes next.
   const steps = view.main ? INTERVIEW_MAIN.steps : INTERVIEW.steps;
   return (
     <SitePage view={view} title={INTERVIEW.heading}>
@@ -37,8 +37,8 @@ export function InterviewFormPage(props: {
       </ol>
       {props.preview && view.main ? (
         <p className="sp-text iv-preview">
-          On the main site, a visitor who sends this form is told a Vistage Chair will be in touch. Their request waits on the main site&apos;s Guests &amp; leads board for you to
-          choose the chair.
+          On the main site, a visitor who sends this form is told {view.siteName} will be in touch. Their request, with their city and state, lands on the main site&apos;s
+          Guests &amp; leads board for you to follow up.
         </p>
       ) : props.preview ? (
         <p className="sp-text iv-preview">
@@ -53,8 +53,10 @@ export function InterviewFormPage(props: {
       ) : null}
       <InterviewForm
         from={props.from}
-        inTouch={view.main ? INTERVIEW_MAIN.inTouch : names.join(" or ") || view.siteName}
+        inTouch={names.join(" or ") || view.siteName}
         button={view.main ? INTERVIEW_MAIN.button : INTERVIEW.button}
+        sent={view.main ? `${view.siteName} ${INTERVIEW_MAIN.sent}` : undefined}
+        askPlace={view.main}
         preview={props.preview}
       />
     </SitePage>

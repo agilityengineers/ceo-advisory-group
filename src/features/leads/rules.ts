@@ -64,6 +64,15 @@ export const DEFAULT_STAGES = [
   "Not a fit",
 ] as const;
 
+/**
+ * The stages the platform's own board starts with. Nobody who asks there
+ * has a chair: the super admin gets in touch, then introduces the person
+ * to a chair or takes their details to Vistage's own site. Like any
+ * site's stages they can be renamed, reordered, added to or removed. The
+ * last is the "not a fit" stage.
+ */
+export const MAIN_SITE_STAGES = ["New request", "Contacted", "Introduced to a chair", "Submitted to Vistage", "Not a fit"] as const;
+
 export const DEFAULT_NOT_A_FIT_DAYS = 14;
 export const MAX_NOT_A_FIT_DAYS = 365;
 export const MAX_STAGES = 16;
@@ -130,6 +139,36 @@ export const ASKED_FOR: Record<Kind, string> = {
 /** "Leaves the board in 3 days". */
 export function leavingNote(daysLeft: number): string {
   return `Leaves the board in ${daysLeft} ${daysLeft === 1 ? "day" : "days"}`;
+}
+
+/**
+ * The states a person can say they are in, as asked on the platform's own
+ * site: the fifty states and the District of Columbia, by name. The
+ * two-letter code is what is stored.
+ */
+export const US_STATES = [
+  ["AL", "Alabama"], ["AK", "Alaska"], ["AZ", "Arizona"], ["AR", "Arkansas"], ["CA", "California"], ["CO", "Colorado"],
+  ["CT", "Connecticut"], ["DE", "Delaware"], ["DC", "District of Columbia"], ["FL", "Florida"], ["GA", "Georgia"], ["HI", "Hawaii"],
+  ["ID", "Idaho"], ["IL", "Illinois"], ["IN", "Indiana"], ["IA", "Iowa"], ["KS", "Kansas"], ["KY", "Kentucky"],
+  ["LA", "Louisiana"], ["ME", "Maine"], ["MD", "Maryland"], ["MA", "Massachusetts"], ["MI", "Michigan"], ["MN", "Minnesota"],
+  ["MS", "Mississippi"], ["MO", "Missouri"], ["MT", "Montana"], ["NE", "Nebraska"], ["NV", "Nevada"], ["NH", "New Hampshire"],
+  ["NJ", "New Jersey"], ["NM", "New Mexico"], ["NY", "New York"], ["NC", "North Carolina"], ["ND", "North Dakota"], ["OH", "Ohio"],
+  ["OK", "Oklahoma"], ["OR", "Oregon"], ["PA", "Pennsylvania"], ["RI", "Rhode Island"], ["SC", "South Carolina"], ["SD", "South Dakota"],
+  ["TN", "Tennessee"], ["TX", "Texas"], ["UT", "Utah"], ["VT", "Vermont"], ["VA", "Virginia"], ["WA", "Washington"],
+  ["WV", "West Virginia"], ["WI", "Wisconsin"], ["WY", "Wyoming"],
+] as const;
+
+export const US_STATE_CODES = US_STATES.map(([code]) => code) as [string, ...string[]];
+
+/** "Georgia" for "GA". Anything that is not a state's code is given back as it is. */
+export function stateName(code: string | null | undefined): string {
+  const found = US_STATES.find(([candidate]) => candidate === code);
+  return found ? found[1] : (code ?? "");
+}
+
+/** "Atlanta, GA", leaving out what was not given. */
+export function placeLine(city: string | null | undefined, state: string | null | undefined): string {
+  return [city, state].filter(Boolean).join(", ");
 }
 
 /** "[Employees] · [revenue]", leaving out what was not given. */

@@ -23,7 +23,7 @@ The build brief holds the rules the screens cannot show.
 | 10 | AI landing pages: a page for one industry in the chair's area, drafted with the chair's own AI key | Done. Tested with stand-ins only: the first real draft needs a chair's own Anthropic or OpenAI key |
 | 11 | Add-ons and Chair outreach: the add-ons on every chair's dashboard, and the super admin's outreach to other chairs | Done. Tested with stand-ins only |
 | 12 | Launch: every page on a phone and at WCAG AA, the security pass, ready to publish | Done. Follow "Before you publish" below |
-| 13 | The main site: a front page on the main domain that names no chair, Meet the chairs, and requests the super admin sends to a chair | Done |
+| 13 | The main site: a front page on the main domain that names no chair, and requests, with the person's city and state, that the super admin follows up by hand | Done. Send to a chair is built and switched off |
 
 ## How it is put together
 
@@ -147,35 +147,54 @@ measured with the same letters on any machine.
 ## The main site
 
 The platform has one site of its own, on the main domain
-(`ceo-advisory-group.com` and its `www` form). It names no chair: where a
-chair's site prints the chair's name, bio, phone number and links, it
-prints "Group Facilitators, Vistage Chairs" and the words two chairs
-share, and "More Information About Vistage" leads to vistage.com. It is a
-row in `sites` like any other, marked `kind = 'main'` (there can be only
-one), so its front page is edited, previewed and published on the same
-Front page screen. It is not a chair site: All chair sites leaves it out,
-and only its front page and its Guests & leads board are switched on. The
-super admin reaches it from Main site in the sidebar.
+(`ceo-advisory-group.com` and its `www` form). It names no chair, and
+nothing on it leads to a chair or to a list of chairs: there is no such
+list anywhere. Where a chair's site prints the chair's name, bio, phone
+number and links, it prints "Group Facilitators, Vistage Chairs" and the
+words two chairs share, and "More Information About Vistage" leads to
+vistage.com. It is a row in `sites` like any other, marked
+`kind = 'main'` (there can be only one), so its front page is edited,
+previewed and published on the same Front page screen. It is not a chair
+site: All chair sites leaves it out, and only its front page and its
+Guests & leads board are switched on. The super admin reaches it from
+Main site in the sidebar.
 
 Each chair keeps a site of their own on its starter address, such as
-`clarence-williams.ceo-advisory-group.com`. A visitor to the main site
-finds the chairs one step down, on Meet the chairs (`/chairs`): the chair,
-or the two chairs, each chair site shows, with a link to that site. A site
-is listed once its chair has signed in, while the site is active and its
-"Listed on the main site" switch is on (it starts on). The list is read
-through `src/server/main-site.ts`, which hands over only what a chair
-already shows on their own site.
+`clarence-williams.ceo-advisory-group.com`.
 
-"Book a CEO Interview" on the main site is the same short form. Nobody's
-calendar comes next: the person lands on the main site's Guests & leads
-board and the `SUPER_ADMIN_EMAILS` addresses are emailed. The super admin
-opens the person there and chooses a chair under Send to a chair
-(`src/features/admin/main-site/`). The person then arrives on that chair's
-board as anyone new does (`createLead`, then `notifyNewLead`, so the
-chair's team is emailed), with "Front page · ceo-advisory-group.com" as
-where they came from and a note of who sent them. On the main board they
-leave the stages and stay under Sent to a chair, as the record of where
-they went. Only the super admin can send a person on.
+"Book a CEO Interview" on the main site is the same short form with two
+more questions: the city the person is in, and their state, from a list
+of the fifty states and the District of Columbia. Both are needed. A
+chair's own form asks for neither. Nobody's calendar comes next: the
+person is told CEO Advisory Group will be in touch to introduce them to a
+Vistage Chair in their area, lands on the main site's Guests & leads
+board with their city and state, and the `SUPER_ADMIN_EMAILS` addresses
+are emailed.
+
+From there the super admin works by hand. They get in touch with the
+person and introduce them to a chair in their area, who may not be on
+this platform at all, or take the person's details to Vistage's own site.
+The website sends nobody to a chair and tells no chair anything. The main
+board starts with stages for those steps (New request, Contacted,
+Introduced to a chair, Submitted to Vistage, Not a fit), which can be
+renamed and reordered like any board's, and people can be found by city
+or state.
+
+Send to a chair (`src/features/admin/main-site/`) is built and switched
+off. It lets the super admin pass a person from the main board to the
+board of a chair on this platform: the person arrives there as anyone new
+does (`createLead`, then `notifyNewLead`), with where they are and a note
+of who sent them, and stays on the main board under Sent to a chair. It
+never happens on its own. Its switch, `send_to_chair`, belongs to the main
+site alone (`MAIN_SITE_SWITCHES` in `src/features/access/registry.ts`),
+starts off, and has no control in the dashboard: while it is off the
+board shows nothing of it and the server refuses it. To switch it on:
+
+```sql
+insert into site_features (site_id, feature_key, enabled)
+select id, 'send_to_chair', true from sites where kind = 'main'
+on conflict (site_id, feature_key) do update set enabled = true;
+```
 
 The first publish makes the main site (`ensureMainSite` in
 `src/server/bootstrap.ts`) and nothing there runs again, so a later edit

@@ -29,6 +29,7 @@ import {
   REVENUE_RANGES,
   sizeLine,
   SOURCE_FILTERS,
+  stateName,
   STAGE_NAME_MAX,
   type Kind,
   type Source,
@@ -76,10 +77,11 @@ type Props = {
   canEditMeetings: boolean;
   /**
    * Set on the platform's own board only. People arrive there with no
-   * chair, and the super admin chooses one: `chairs` is who a person can
-   * be sent to, or null for anyone who is not the super admin.
+   * chair, and the super admin follows each one up. `sendTo` is the chairs
+   * a person can be sent on to from here, or null while Send to a chair is
+   * switched off (as it starts) or the viewer is not the super admin.
    */
-  mainSite?: { chairs: ChairChoice[] | null } | null;
+  mainSite?: { sendTo: ChairChoice[] | null } | null;
 };
 
 /**
@@ -232,7 +234,7 @@ export function BoardScreen(props: Props) {
     const words = find.trim().toLowerCase();
     return board.cards.filter(
       (card) =>
-        (!words || card.name.toLowerCase().includes(words) || card.company.toLowerCase().includes(words)) &&
+        (!words || card.name.toLowerCase().includes(words) || card.company.toLowerCase().includes(words) || card.place.toLowerCase().includes(words)) &&
         (!source || card.source === source) &&
         (!group || card.programId === group),
     );
@@ -280,10 +282,16 @@ export function BoardScreen(props: Props) {
           </button>
         </div>
       </header>
-      {props.mainSite ? (
+      {props.mainSite?.sendTo ? (
         <p className="page-lead gl-lead">
-          Everyone who asks for a CEO interview on the main site lands here. The main site names no chair, so nobody is theirs yet. Open a person and choose the chair
-          they go to: they move to that chair&apos;s board, and the chair is emailed.
+          Everyone who asks for a CEO interview on the main site lands here, with the city and state they are in. The main site names no chair, so nobody is theirs
+          yet. Get in touch with each person yourself. To pass one on to a chair on this platform, open them and choose the chair under Send to a chair.
+        </p>
+      ) : props.mainSite ? (
+        <p className="page-lead gl-lead">
+          Everyone who asks for a CEO interview on the main site lands here, with the city and state they are in. The main site names no chair, so nobody is theirs
+          yet. Get in touch with each person yourself and introduce them to a chair in their area. Nothing here is sent to a chair: use the stages and notes to
+          keep track of what you did.
         </p>
       ) : (
         <p className="page-lead gl-lead">
@@ -297,7 +305,7 @@ export function BoardScreen(props: Props) {
           <label className="lbl" htmlFor="gl-find">
             Find a person
           </label>
-          <input id="gl-find" className="field" type="search" placeholder="Name or company" value={find} onChange={(event) => setFind(event.target.value)} />
+          <input id="gl-find" className="field" type="search" placeholder={props.mainSite ? "Name, company, city or state" : "Name or company"} value={find} onChange={(event) => setFind(event.target.value)} />
         </div>
         <div style={{ flex: "0 1 220px" }}>
           <label className="lbl" htmlFor="gl-src">
@@ -372,6 +380,7 @@ export function BoardScreen(props: Props) {
                       {card.company ? <div className="gl-company">{card.company}</div> : null}
                       <div className="gl-source">{card.sourceLabel}</div>
                       {size ? <div className="gl-size">{size}</div> : null}
+                      {card.place ? <div className="gl-size">{card.place}</div> : null}
                       {card.leavesInDays !== null ? <div className="gl-leaving">{leavingNote(card.leavesInDays)}</div> : null}
                       <div className="gl-card-foot">
                         <a
@@ -489,8 +498,8 @@ export function BoardScreen(props: Props) {
         </section>
       ) : null}
 
-      {/* SECTION: people sent on to a chair. Only the platform's own board has this. */}
-      {props.mainSite ? (
+      {/* SECTION: people sent on to a chair. Only the platform's own board has this, and only while Send to a chair is on or somebody has been sent. */}
+      {props.mainSite && (props.mainSite.sendTo || board.sent.length > 0) ? (
         <section className="card gl-left" id="gl-sent" aria-labelledby="sn-h">
           <h2 className="h2" id="sn-h">
             Sent to a chair
@@ -549,7 +558,7 @@ export function BoardScreen(props: Props) {
 
       <div className="gl-lower">
         {/* SECTION: the chair's own stages */}
-        <StageEditor slug={slug} board={board} apply={apply} />
+        <StageEditor slug={slug} board={board} apply={apply} mainSite={Boolean(props.mainSite)} />
 
         <div className="gl-side">
           {/* SECTION: where people come from */}
@@ -624,7 +633,7 @@ export function BoardScreen(props: Props) {
             <p className="gl-who-can">
               {props.mainSite ? "The super admin, and any assistant added under " : "You, your co-chair and any assistant you added under "}
               {props.canOpenTeam ? <Link href={`/dashboard/${slug}/team`}>Team &amp; access</Link> : "Team & access"}.
-              {props.mainSite ? " Only the super admin can send a person to a chair." : ""}
+              {props.mainSite?.sendTo ? " Only the super admin can send a person to a chair." : ""}
             </p>
           </section>
         </div>
@@ -638,7 +647,7 @@ export function BoardScreen(props: Props) {
           stages={board.stages}
           timeZone={props.timeZone}
           canEditMeetings={props.canEditMeetings}
-          sendTo={props.mainSite?.chairs ?? undefined}
+          sendTo={props.mainSite?.sendTo ?? undefined}
           notice={notice}
           onClose={closePerson}
           run={(work) => startWork(async () => void apply(await work()))}
@@ -651,7 +660,7 @@ export function BoardScreen(props: Props) {
 
 /* ------------------------------------------------------------------ your stages */
 
-function StageEditor(props: { slug: string; board: Board; apply: (result: BoardResult, quiet?: boolean) => BoardResult }) {
+function StageEditor(props: { slug: string; board: Board; apply: (result: BoardResult, quiet?: boolean) => BoardResult; mainSite?: boolean }) {
   const { slug, board, apply } = props;
   const [names, setNames] = useState<Record<string, string>>({});
   const [order, setOrder] = useState<string[] | null>(null);
@@ -760,7 +769,11 @@ function StageEditor(props: { slug: string; board: Board; apply: (result: BoardR
       <h2 className="h2" id="sg-h">
         Your stages
       </h2>
-      <p className="help">Every chair has their own process. Rename, reorder, add or remove stages to match yours. This changes only your board.</p>
+      <p className="help">
+        {props.mainSite
+          ? "The steps you take with each person. Rename, reorder, add or remove stages to match how you follow people up. This changes only this board."
+          : "Every chair has their own process. Rename, reorder, add or remove stages to match yours. This changes only your board."}
+      </p>
       <div className="gl-stage-list" ref={list}>
         {stages.map((stage, index) => (
           <div className="gl-stage-row" key={stage.id} data-stage-row={stage.id}>
@@ -903,6 +916,8 @@ function PersonSheet(props: {
   if (person.phone) facts.push(["Mobile phone", <a key="p" href={`tel:${person.phone.replace(/[^0-9+]/g, "")}`}>{person.phone}</a>]);
   if (person.company) facts.push(["Company", person.company]);
   if (person.title) facts.push(["Title", person.title]);
+  if (person.city) facts.push(["City", person.city]);
+  if (person.state) facts.push(["State", stateName(person.state)]);
   if (person.employees) facts.push(["Number of employees", person.employees]);
   if (person.revenue) facts.push(["Annual revenue", person.revenue]);
 

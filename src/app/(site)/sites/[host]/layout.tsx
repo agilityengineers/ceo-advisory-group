@@ -1,18 +1,15 @@
-import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { originMaker } from "@/features/front-page/metadata";
-import { isChairSitePath, PATH_HEADER } from "@/server/tenancy/host";
-import { findFirstChairSite, findSiteByHost, isMainSite, primaryAddress } from "@/server/tenancy/sites";
+import { movedChairSiteLink } from "@/server/tenancy/moved-links";
+import { findSiteByHost } from "@/server/tenancy/sites";
 
 /**
  * Every public page of a site passes through here. The address the
  * visitor used decides the site; an address no site owns is "not found".
  *
  * The main domain used to show the first chair site, so links to that
- * chair's meeting, event, speaker and chair pages were shared with the
- * main domain in them. The platform's own site has no such pages: a
- * visitor who follows one of those links is sent on to the same page on
- * the chair's own address.
+ * chair's pages were shared with the main domain in them. The platform's
+ * own site has no such pages: a visitor who follows one of those links is
+ * sent on to the same page on the chair's own address.
  */
 export default async function SiteLayout(props: {
   children: React.ReactNode;
@@ -21,12 +18,7 @@ export default async function SiteLayout(props: {
   const { host } = await props.params;
   const site = await findSiteByHost(decodeURIComponent(host));
   if (!site) notFound();
-  if (isMainSite(site)) {
-    const asked = (await headers()).get(PATH_HEADER) ?? "";
-    if (isChairSitePath(asked.split("?")[0])) {
-      const first = await findFirstChairSite();
-      if (first) redirect(`${(await originMaker())(await primaryAddress(first))}${asked}`);
-    }
-  }
+  const moved = await movedChairSiteLink(site);
+  if (moved) redirect(moved);
   return props.children;
 }

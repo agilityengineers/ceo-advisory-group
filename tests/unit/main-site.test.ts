@@ -5,41 +5,44 @@ import type { Viewer } from "@/server/auth/viewer";
 /**
  * The platform's own site, on the main domain.
  *
- * It names no chair. Somebody who asks for a CEO interview there lands on
- * its Guests & leads board, the super admin is told, and the super admin
- * sends them to a chair. Chairs are found one step down, on "Meet the
- * chairs". The first chair site keeps everything it had, on its own
- * starter address.
+ * It names no chair and links to none: there is no list of chairs
+ * anywhere. Somebody who asks for a CEO interview there says which city
+ * and state they are in and lands on its Guests & leads board; the super
+ * admin is told and follows them up personally. Nothing is sent to a
+ * chair by the website. Passing a person on to a chair's board exists but
+ * is switched off. The first chair site keeps everything it had, on its
+ * own starter address.
  */
 const signedIn = vi.hoisted(() => ({ viewer: null as Viewer | null }));
+/** What the request proxy put on the request being answered: the path asked for, and the address used. */
+const asked = vi.hoisted(() => ({ headers: new Headers() }));
 vi.mock("@/server/auth/viewer", async (original) => ({ ...(await original<object>()), getViewer: async () => signedIn.viewer }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
-// Site addresses here have no port of their own to look up.
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("next/headers", () => ({ headers: async () => asked.headers }));
 
-const { FEATURES } = await import("@/features/access/registry");
+const { FEATURES, MAIN_SITE_SWITCHES } = await import("@/features/access/registry");
 const { sendToChairAction } = await import("@/features/admin/main-site/actions");
-const { loadChairChoices, sendToChair, SendToChairError } = await import("@/features/admin/main-site/store");
+const { loadChairChoices, sendToChair, SendToChairError, SWITCHED_OFF } = await import("@/features/admin/main-site/store");
 const { loadAdminSites } = await import("@/features/admin/queries");
 const { loadPublicChairs } = await import("@/features/front-page/chairs");
-const { frontPageMetadata, siteOrigin } = await import("@/features/front-page/metadata");
+const { frontPageMetadata } = await import("@/features/front-page/metadata");
 const { FIRST_SITE_CHAIR, MAIN_SITE_CONTACT, mainSiteSettings } = await import("@/features/front-page/settings");
 const { loadFrontPage } = await import("@/features/front-page/store");
 const { CO_CHAIRS_BIO, facilitators } = await import("@/features/front-page/templates/wording");
 const { buildView, loadFrontPageView, previewLinks, PUBLIC_LINKS } = await import("@/features/front-page/view");
 const { submitInterviewRequest } = await import("@/features/interview/requests");
-const { INTERVIEW_MAIN } = await import("@/features/interview/rules");
+const { INTERVIEW_MAIN, interviewSchema, mainInterviewSchema } = await import("@/features/interview/rules");
 const { newLeadRecipients } = await import("@/features/leads/notify");
-const { readSentTo } = await import("@/features/leads/rules");
+const { MAIN_SITE_STAGES, placeLine, readSentTo, stateName, US_STATES } = await import("@/features/leads/rules");
 const { addNote, createLead, loadBoard, loadPerson } = await import("@/features/leads/store");
 const { claimInvitations } = await import("@/server/auth/viewer");
 const { NotAllowedError } = await import("@/server/auth/guards");
 const { ensureFirstSite, ensureMainSite, ensureReferenceData } = await import("@/server/bootstrap");
 const { platformDb, schema, siteDb } = await import("@/server/db/client");
-const { getSiteFeatures } = await import("@/server/features");
-const { loadChairDirectory } = await import("@/server/main-site");
+const { FeatureSwitchError, getSiteFeatures, setSiteFeature } = await import("@/server/features");
 const { fakeWorld, resetFakeWorld } = await import("@/server/services/fake-world");
 const { isChairSitePath } = await import("@/server/tenancy/host");
+const { movedChairSiteLink } = await import("@/server/tenancy/moved-links");
 const { findFirstChairSite, findMainSite, findSiteByHost, forgetSiteCache, primaryAddress } = await import("@/server/tenancy/sites");
 const { checkSlug, MAIN_SITE_SLUGS } = await import("@/server/tenancy/slugs");
 const { makeMember, makeSite, makeUser, resetDatabase, switchOn } = await import("./helpers");
@@ -53,6 +56,7 @@ beforeEach(async () => {
   resetFakeWorld();
   forgetSiteCache();
   signedIn.viewer = null;
+  asked.headers = new Headers();
 });
 
 /** The platform as a first publish leaves it: the owner's chair site, and the main site. */
@@ -87,6 +91,8 @@ function interviewForm(changes: Record<string, string> = {}): FormData {
     phone: "(404) 555-0199",
     company: "Prospect Works",
     title: "CEO",
+    city: "Atlanta",
+    state: "GA",
     employees: "11 to 50",
     revenue: "$5M to $20M",
     message: "I want to hear how a group works.",
@@ -190,6 +196,12 @@ describe("setting up the main site", () => {
     for (const slug of MAIN_SITE_SLUGS) expect(checkSlug(slug)).toBe("reserved");
   });
 
+  it("is never left without a name, whatever the settings held", async () => {
+    // The example settings file leaves the main site's name empty.
+    const main = await ensureMainSite({ name: "   " });
+    expect(main.name).toBe("CEO Advisory Group");
+  });
+
   it("takes the next name when a chair already held the first before it was kept back", async () => {
     await makeSite("main");
     const main = await ensureMainSite({ name: "CEO Advisory Group" });
@@ -262,15 +274,15 @@ describe("the main site's front page names no chair", () => {
     expect(JSON.stringify([view.chairs, facilitators(view)])).not.toMatch(/Clarence|Williams|476-6300|calendly|linkedin/i);
   });
 
-  it("links to Meet the chairs, beside the front page it belongs to, and only on the main site", () => {
+  it("links to no list of chairs: the main site's links are a chair site's, and nothing more", () => {
     const main = buildView({ siteName: "Main", settings: mainSiteSettings(), chairs: [], articles: [], links: PUBLIC_LINKS, main: true });
-    expect(main.links.chairs).toBe("/chairs");
+    expect(main.links).toEqual(PUBLIC_LINKS);
+    expect(Object.keys(main.links).sort()).toEqual(["contact", "home", "interview", "login", "privacy", "terms"]);
     const preview = buildView({ siteName: "Main", settings: mainSiteSettings(), chairs: [], articles: [], links: previewLinks("main"), main: true });
-    expect(preview.links.chairs).toBe("/preview/main/chairs");
+    expect(JSON.stringify([main.links, preview.links])).not.toContain("chairs");
 
     const chairSiteView = buildView({ siteName: "Alpha", settings: mainSiteSettings(), chairs: [chair("Ann Lee")], articles: [], links: PUBLIC_LINKS });
     expect(chairSiteView.main).toBe(false);
-    expect(chairSiteView.links.chairs).toBeUndefined();
     expect(facilitators(chairSiteView)).toMatchObject({ label: "Group Facilitator", names: "Ann Lee", bio: "My own words.", phone: "(404) 476-6300" });
   });
 
@@ -299,6 +311,35 @@ describe("the main site's front page names no chair", () => {
     expect((await frontPageMetadata(main, "Contact Us")).title).toBe("Contact Us | CEO Advisory Group");
   });
 
+  it("sends an old link on the main domain on to the same address on the first chair site, files and private keys included", async () => {
+    const { first, main } = await platform();
+    const beta = await chairSite("beta", "Ann", "Lee");
+    const on = (path: string) => {
+      asked.headers = new Headers({ "x-cag-path": path });
+    };
+
+    // A page, and a file a page handed out, with the key that opens it.
+    on("/meetings/march-meeting");
+    expect(await movedChairSiteLink(main)).toBe(`https://clarence-williams.${ROOT}/meetings/march-meeting`);
+    on("/speakers/sky/resources/abc123?key=members-key");
+    expect(await movedChairSiteLink(main)).toBe(`https://clarence-williams.${ROOT}/speakers/sky/resources/abc123?key=members-key`);
+    on("/trusted-advisors/ann/resources/abc123?key=k");
+    expect(await movedChairSiteLink(main)).toBe(`https://clarence-williams.${ROOT}/trusted-advisors/ann/resources/abc123?key=k`);
+
+    // The main site's own pages go nowhere, and a chair's site is never sent anywhere.
+    for (const path of ["/", "/interview", "/contact?x=/meetings/a", "/chairs"]) {
+      on(path);
+      expect(await movedChairSiteLink(main), path).toBeNull();
+    }
+    on("/meetings/march-meeting");
+    expect(await movedChairSiteLink(first)).toBeNull();
+    expect(await movedChairSiteLink(beta.site)).toBeNull();
+
+    // With no chair site to send to, the link is simply not found.
+    await platformDb().update(schema.sites).set({ status: "suspended" }).where(eq(schema.sites.kind, "chair"));
+    expect(await movedChairSiteLink(main)).toBeNull();
+  });
+
   it("knows the pages only a chair's site has, so an old link on the main domain can be sent on", () => {
     for (const path of ["/chair/clarence-williams", "/meetings/march", "/events/summit", "/speakers", "/speakers/sky/resources/1", "/for/manufacturing", "/trusted-advisors"]) {
       expect(isChairSitePath(path), path).toBe(true);
@@ -309,84 +350,8 @@ describe("the main site's front page names no chair", () => {
   });
 });
 
-describe("Meet the chairs", () => {
-  const origin = (address: string) => siteOrigin(address);
-
-  it("lists the chair of each chair site, by name, with where their name leads and where their site is", async () => {
-    const { first } = await platform();
-    await ownerSignsIn();
-    const beta = await chairSite("beta", "Ann", "Lee", { cityState: "Atlanta, GA", vistageUrl: "https://vistage.com/chairs/ann.lee" });
-    await platformDb().insert(schema.chairPages).values({ siteId: beta.site.id, memberId: beta.chair.member.id, mode: "own", slug: "ann-lee" });
-    const [ownerMember] = await platformDb().select().from(schema.siteMembers).where(eq(schema.siteMembers.siteId, first.id));
-    await platformDb().insert(schema.chairPages).values({ siteId: first.id, memberId: ownerMember.id, mode: "vistage", slug: "clarence-williams" });
-
-    expect(await loadChairDirectory(origin)).toEqual([
-      {
-        siteId: beta.site.id,
-        siteName: beta.site.name,
-        origin: `https://beta.${ROOT}`,
-        chairs: [{ name: "Ann Lee", title: "Vistage Chair", city: "Atlanta, GA", photoUrl: null, about: { href: `https://beta.${ROOT}/chair/ann-lee`, external: false } }],
-      },
-      {
-        siteId: first.id,
-        siteName: "CEO Advisory Group",
-        origin: `https://clarence-williams.${ROOT}`,
-        chairs: [{ name: "Clarence Williams", title: "Vistage Chair", city: "", photoUrl: null, about: { href: "https://vistage.com/chairs/clarence.williams", external: true } }],
-      },
-    ]);
-  });
-
-  it("gives away nothing private: no sign-in address, phone number or email leaves the list", async () => {
-    await platform();
-    await ownerSignsIn();
-    await chairSite("beta", "Ann", "Lee", { phone: "(555) 010-2030", publicEmail: "ann@private.test", bookingUrl: "https://calendly.com/ann" });
-    const printed = JSON.stringify(await loadChairDirectory(origin));
-    expect(printed).not.toMatch(/chair@beta\.test|owner@platform\.test|010-2030|ann@private\.test|calendly|476-6300|vistagechair\.com/);
-  });
-
-  it("leaves out a site that is switched off the list, suspended, or still waiting for its chair to sign in", async () => {
-    const { main } = await platform();
-    const beta = await chairSite("beta", "Ann", "Lee");
-    const gamma = await chairSite("gamma", "Gus", "Hall");
-    // The first chair site's owner has not signed in: an invitation only.
-    expect((await loadChairDirectory(origin)).map((site) => site.chairs[0].name)).toEqual(["Ann Lee", "Gus Hall"]);
-
-    await switchOn(beta.site.id, "main_listing", false);
-    await platformDb().update(schema.sites).set({ status: "suspended" }).where(eq(schema.sites.id, gamma.site.id));
-    expect(await loadChairDirectory(origin)).toEqual([]);
-
-    await switchOn(beta.site.id, "main_listing", true);
-    expect((await loadChairDirectory(origin)).map((site) => site.siteId)).toEqual([beta.site.id]);
-    // The main site is never on its own list.
-    expect((await loadChairDirectory(origin)).some((site) => site.siteId === main.id)).toBe(false);
-  });
-
-  it("shows two chairs together only where the chair site itself does", async () => {
-    await platform();
-    const beta = await chairSite("beta", "Ann", "Lee");
-    const co = await makeMember(beta.site.id, "co_chair", "co@beta.test");
-    await platformDb().insert(schema.chairProfiles).values({ siteId: beta.site.id, memberId: co.member.id, firstName: "Ben", lastName: "Ray" });
-    expect((await loadChairDirectory(origin))[0].chairs.map((chair) => chair.name)).toEqual(["Ann Lee"]);
-
-    await platformDb().update(schema.sites).set({ chairsMode: "co" }).where(eq(schema.sites.id, beta.site.id));
-    expect((await loadChairDirectory(origin))[0].chairs.map((chair) => chair.name)).toEqual(["Ann Lee", "Ben Ray"]);
-
-    await switchOn(beta.site.id, "co_chairs", false);
-    expect((await loadChairDirectory(origin))[0].chairs.map((chair) => chair.name)).toEqual(["Ann Lee"]);
-  });
-
-  it("prints a name as plain text when the Chair page feature is off for that site", async () => {
-    await platform();
-    const beta = await chairSite("beta", "Ann", "Lee");
-    await platformDb().insert(schema.chairPages).values({ siteId: beta.site.id, memberId: beta.chair.member.id, mode: "own", slug: "ann-lee" });
-    expect((await loadChairDirectory(origin))[0].chairs[0].about).toEqual({ href: `https://beta.${ROOT}/chair/ann-lee`, external: false });
-    await switchOn(beta.site.id, "chair_page", false);
-    expect((await loadChairDirectory(origin))[0].chairs[0].about).toBeNull();
-  });
-});
-
 describe("a request on the main site", () => {
-  it("lands on the main site's board, tells the super admin, and hands the visitor to no booking link", async () => {
+  it("lands on the main site's board with the person's city and state, tells the super admin, and hands the visitor to no booking link", async () => {
     const { first, main } = await platform();
     await ownerSignsIn();
 
@@ -396,22 +361,60 @@ describe("a request on the main site", () => {
     expect(handOff).toBeNull();
 
     const board = await loadBoard(main.id);
-    expect(board.cards).toMatchObject([{ kind: "lead", name: "Pat Prospect", company: "Prospect Works", source: "front", sourceLabel: "Front page", stageId: board.stages[0].id }]);
+    expect(board.cards).toMatchObject([
+      { kind: "lead", name: "Pat Prospect", company: "Prospect Works", place: "Atlanta, GA", source: "front", sourceLabel: "Front page", stageId: board.stages[0].id },
+    ]);
+    expect(await loadPerson(main.id, board.cards[0].id)).toMatchObject({ city: "Atlanta", state: "GA", email: "pat@prospect.test", title: "CEO" });
     expect(board.sent).toEqual([]);
-    // Nothing reached the chair's own board.
+    // Nothing reached a chair: not the board of the owner's own chair site, and no email but the super admin's.
     expect((await loadBoard(first.id)).cards).toEqual([]);
 
     const mail = fakeWorld().sent;
     expect(mail.map((message) => [message.to, message.subject])).toEqual([[OWNER, "New CEO interview request: Pat Prospect"]]);
     expect(mail[0].replyTo).toBe("pat@prospect.test");
-    expect(mail[0].text).toContain("They have no chair yet. Open them to choose the chair they go to:");
+    expect(mail[0].text).toContain("City and state: Atlanta, GA");
+    expect(mail[0].text).toContain("Nobody is their chair: get in touch, and introduce them to a chair in their area.");
     expect(mail[0].text).toContain(`https://app.${ROOT}/dashboard/main/leads?person=${board.cards[0].id}`);
+  });
+
+  it("needs the city and the state, and takes a state only from its list", async () => {
+    const { main } = await platform();
+    const missing = await submitInterviewRequest(ROOT, "203.0.113.9", interviewForm({ city: "  ", state: "" }));
+    expect(missing.state).toMatchObject({ status: "error", errors: { city: "Enter your city.", state: "Choose your state." } });
+    // What was typed comes back, so nothing is lost.
+    expect(missing.state.values).toMatchObject({ name: "Pat Prospect", city: "  ", state: "" });
+
+    for (const state of ["Georgia", "ga", "ZZ", "<b>GA</b>"]) {
+      const refused = await submitInterviewRequest(ROOT, "203.0.113.9", interviewForm({ state }));
+      expect(refused.state.errors, state).toEqual({ state: "Choose your state." });
+    }
+    expect((await loadBoard(main.id)).cards).toEqual([]);
+    expect(fakeWorld().sent).toEqual([]);
+
+    // Every state on the list, and the District of Columbia, is taken; the city is tidied.
+    expect(US_STATES).toHaveLength(51);
+    expect((await submitInterviewRequest(ROOT, "203.0.113.9", interviewForm({ city: "  Washington  ", state: "DC" }))).state.status).toBe("sent");
+    expect((await loadBoard(main.id)).cards).toMatchObject([{ place: "Washington, DC" }]);
+    expect(stateName("DC")).toBe("District of Columbia");
+    expect(stateName("GA")).toBe("Georgia");
+    expect(placeLine("Atlanta", "GA")).toBe("Atlanta, GA");
+    expect(placeLine("", null)).toBe("");
   });
 
   it("arrives the same way on the www form of the main domain", async () => {
     const { main } = await platform();
     expect((await submitInterviewRequest(`www.${ROOT}`, "203.0.113.9", interviewForm())).state.status).toBe("sent");
     expect((await loadBoard(main.id)).cards).toHaveLength(1);
+  });
+
+  it("starts the main board with the steps the super admin takes, not a chair's", async () => {
+    const { first, main } = await platform();
+    const board = await loadBoard(main.id);
+    expect(board.stages.map((stage) => stage.name)).toEqual(["New request", "Contacted", "Introduced to a chair", "Submitted to Vistage", "Not a fit"]);
+    expect(board.stages.map((stage) => stage.name)).toEqual([...MAIN_SITE_STAGES]);
+    expect(board.stages.filter((stage) => stage.isNotAFit).map((stage) => stage.name)).toEqual(["Not a fit"]);
+    // A chair's board starts as it always has.
+    expect((await loadBoard(first.id)).stages).toHaveLength(8);
   });
 
   it("tells the super admin and anyone the board's own list names", async () => {
@@ -424,28 +427,77 @@ describe("a request on the main site", () => {
     expect(await newLeadRecipients(beta.site.id)).toEqual(["chair@beta.test"]);
   });
 
-  it("still hands a visitor on a chair's own site to that chair's booking link", async () => {
+  it("still hands a visitor on a chair's own site to that chair's booking link, and asks them for no city or state", async () => {
     const { first } = await platform();
     await ownerSignsIn();
-    const { state, handOff } = await submitInterviewRequest(`clarence-williams.${ROOT}`, "203.0.113.9", interviewForm());
+    // A chair's form has no such fields: a request without them is whole, and one that sends them anyway has them left out.
+    const { state, handOff } = await submitInterviewRequest(`clarence-williams.${ROOT}`, "203.0.113.9", interviewForm({ city: "", state: "" }));
     expect(state.status).toBe("sent");
     expect(handOff).toBe("https://calendly.com/clarencewilliams/ceo-private-peer-advisory-group-interview-15-mins?name=Pat+Prospect&email=pat%40prospect.test");
-    expect((await loadBoard(first.id)).cards).toMatchObject([{ name: "Pat Prospect", sourceLabel: "Front page" }]);
-    expect(fakeWorld().sent.map((message) => message.to)).toEqual([OWNER]);
+    await submitInterviewRequest(`clarence-williams.${ROOT}`, "203.0.113.9", interviewForm({ name: "Sent Anyway", city: "Atlanta", state: "GA" }));
+    const cards = (await loadBoard(first.id)).cards;
+    expect(cards.map((card) => [card.name, card.sourceLabel, card.place]).sort()).toEqual([
+      ["Pat Prospect", "Front page", ""],
+      ["Sent Anyway", "Front page", ""],
+    ]);
+    expect(fakeWorld().sent.map((message) => message.to)).toEqual([OWNER, OWNER]);
+    expect(fakeWorld().sent[0].text).not.toContain("City and state");
   });
 
   it("tells the visitor what happens next in the main site's own words", () => {
-    expect(INTERVIEW_MAIN.steps).toHaveLength(3);
-    expect(INTERVIEW_MAIN.steps[1]).toBe("A Vistage Chair gets in touch for a 15-minute call");
+    expect(INTERVIEW_MAIN.steps).toEqual(["Tell us about you", "We introduce you to a Vistage Chair in your area", "Decide together on a full CEO interview"]);
     expect(INTERVIEW_MAIN.button).toBe("Send my request");
-    expect(INTERVIEW_MAIN.inTouch).toBe("A Vistage Chair");
+    expect(`CEO Advisory Group ${INTERVIEW_MAIN.sent}`).toBe("CEO Advisory Group will be in touch to introduce you to a Vistage Chair in your area.");
+    // The two forms differ only in where the person is.
+    expect(Object.keys(mainInterviewSchema.shape).filter((key) => !(key in interviewSchema.shape))).toEqual(["city", "state"]);
   });
 });
 
-describe("sending a person to a chair", () => {
+describe("Send to a chair is switched off until the super admin's site has it switched on", () => {
+  it("starts off: nothing is sent to a chair, whoever asks and however", async () => {
+    const { main } = await platform();
+    const owner = await ownerSignsIn();
+    const beta = await chairSite("beta", "Ann", "Lee");
+    await submitInterviewRequest(ROOT, "203.0.113.9", interviewForm());
+    const [card] = (await loadBoard(main.id)).cards;
+    resetFakeWorld();
+
+    expect(MAIN_SITE_SWITCHES.map((feature) => [feature.key, feature.startsWith])).toEqual([["send_to_chair", "off"]]);
+    expect((await getSiteFeatures(main.id)).isOn("send_to_chair")).toBe(false);
+
+    // The super admin themselves is refused, by the store and through the action.
+    await expect(sendToChair(owner, { leadId: card.id, siteId: beta.site.id })).rejects.toThrow(SWITCHED_OFF);
+    signedIn.viewer = owner;
+    expect(await sendToChairAction(card.id, beta.site.id)).toEqual({ ok: false, message: "Sending a person to a chair is switched off." });
+
+    // Nothing moved, nothing was marked, nobody was emailed.
+    expect((await loadBoard(beta.site.id)).cards).toEqual([]);
+    const board = await loadBoard(main.id);
+    expect(board.cards.map((person) => person.id)).toEqual([card.id]);
+    expect(board.sent).toEqual([]);
+    expect((await loadPerson(main.id, card.id))?.sentTo).toBeNull();
+    expect(fakeWorld().sent).toEqual([]);
+  });
+
+  it("is a switch of the main site alone, and is not one of the features drawn on All chair sites", async () => {
+    const { first, main } = await platform();
+    const owner = await ownerSignsIn();
+    expect(FEATURES.map((feature) => feature.key)).not.toContain("send_to_chair");
+    await expect(setSiteFeature({ siteId: first.id, featureKey: "send_to_chair", enabled: true, actorUserId: owner.userId })).rejects.toBeInstanceOf(FeatureSwitchError);
+    expect((await getSiteFeatures(first.id)).isOn("send_to_chair")).toBe(false);
+
+    await setSiteFeature({ siteId: main.id, featureKey: "send_to_chair", enabled: true, actorUserId: owner.userId });
+    expect((await getSiteFeatures(main.id)).isOn("send_to_chair")).toBe(true);
+    await setSiteFeature({ siteId: main.id, featureKey: "send_to_chair", enabled: false, actorUserId: owner.userId });
+    expect((await getSiteFeatures(main.id)).isOn("send_to_chair")).toBe(false);
+  });
+});
+
+describe("sending a person to a chair, once it is switched on", () => {
   async function waiting() {
     const { first, main } = await platform();
     const owner = await ownerSignsIn();
+    await switchOn(main.id, "send_to_chair");
     await submitInterviewRequest(ROOT, "203.0.113.9", interviewForm());
     const [card] = (await loadBoard(main.id)).cards;
     resetFakeWorld();
@@ -478,10 +530,22 @@ describe("sending a person to a chair", () => {
 
     // On the chair's board: in their first stage, with every answer, where they came from, and the note.
     const theirs = await loadBoard(beta.site.id);
-    expect(theirs.cards).toMatchObject([{ kind: "lead", name: "Pat Prospect", company: "Prospect Works", source: "front", sourceLabel: `Front page · ${ROOT}`, stageId: theirs.stages[0].id }]);
+    expect(theirs.cards).toMatchObject([
+      { kind: "lead", name: "Pat Prospect", company: "Prospect Works", place: "Atlanta, GA", source: "front", sourceLabel: `Front page · ${ROOT}`, stageId: theirs.stages[0].id },
+    ]);
     expect(theirs.cards[0].id).toBe(sent.leadId);
     const person = await loadPerson(beta.site.id, theirs.cards[0].id);
-    expect(person).toMatchObject({ email: "pat@prospect.test", phone: "(404) 555-0199", title: "CEO", employees: "11 to 50", revenue: "$5M to $20M", message: "I want to hear how a group works.", sentTo: null });
+    expect(person).toMatchObject({
+      email: "pat@prospect.test",
+      phone: "(404) 555-0199",
+      title: "CEO",
+      city: "Atlanta",
+      state: "GA",
+      employees: "11 to 50",
+      revenue: "$5M to $20M",
+      message: "I want to hear how a group works.",
+      sentTo: null,
+    });
     const notes = person!.events.filter((event) => event.type === "note").map((event) => event.note);
     expect(notes).toHaveLength(2);
     expect(notes).toContain("Wants a group near Atlanta.");

@@ -183,7 +183,6 @@ export function ModernTemplate({ view }: { view: FrontPageView }) {
               {has("testimonials") || has("banner") ? <a href="#members">Members</a> : null}
               {has("meeting") ? <a href="#meeting">Group meetings</a> : null}
               {has("articles") ? <a href="#articles">Articles &amp; News</a> : null}
-              {view.links.chairs ? <a href={view.links.chairs}>Meet the chairs</a> : null}
             </nav>
             <div className="mo-head-actions">
               {tel ? (
@@ -229,11 +228,6 @@ export function ModernTemplate({ view }: { view: FrontPageView }) {
                 {tel ? (
                   <a className="mo-btn mo-btn-outline" href={tel}>
                     <Phone /> {who.phone}
-                  </a>
-                ) : null}
-                {view.links.chairs ? (
-                  <a className="mo-btn mo-btn-outline" href={view.links.chairs}>
-                    Meet the chairs
                   </a>
                 ) : null}
               </div>

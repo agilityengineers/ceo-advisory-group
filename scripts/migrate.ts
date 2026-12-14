@@ -30,11 +30,13 @@ async function main() {
   const { closeDb } = await import("../src/server/db/client");
   try {
     await ensureReferenceData();
+    // A setting left empty, as the example file leaves some, counts as not set.
+    const setting = (name: string, otherwise: string) => process.env[name]?.trim() || otherwise;
     await ensureFirstSite({
-      slug: process.env.FIRST_SITE_SLUG ?? "clarence-williams",
-      name: process.env.FIRST_SITE_NAME ?? "CEO Advisory Group",
+      slug: setting("FIRST_SITE_SLUG", "clarence-williams"),
+      name: setting("FIRST_SITE_NAME", "CEO Advisory Group"),
     });
-    await ensureMainSite({ name: process.env.MAIN_SITE_NAME ?? "CEO Advisory Group" });
+    await ensureMainSite({ name: setting("MAIN_SITE_NAME", "CEO Advisory Group") });
   } finally {
     await closeDb();
   }
