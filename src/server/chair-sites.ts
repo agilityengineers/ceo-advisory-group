@@ -58,7 +58,7 @@ function isUniqueViolation(error: unknown): boolean {
  * a message for the person filling in the form when the address cannot
  * be used. Returns the link the chair uses to set their password.
  */
-export async function createChairSite(input: NewChairSite): Promise<{ site: SiteRecord; acceptUrl: string }> {
+export async function createChairSite(input: NewChairSite): Promise<{ site: SiteRecord; invitationId: string; acceptUrl: string }> {
   const problem = checkSlug(input.slug);
   if (problem) throw new ChairSiteError(slugProblemMessage(problem), "slug");
   if (!(await slugIsFree(input.slug))) throw new ChairSiteError(SLUG_TAKEN, "slug");
@@ -95,7 +95,7 @@ export async function createChairSite(input: NewChairSite): Promise<{ site: Site
         tx,
       );
       if (input.alsoInTransaction) await input.alsoInTransaction(tx, site);
-      return { site, acceptUrl: invitation.acceptUrl };
+      return { site, invitationId: invitation.id, acceptUrl: invitation.acceptUrl };
     });
     forgetSiteCache();
     return made;

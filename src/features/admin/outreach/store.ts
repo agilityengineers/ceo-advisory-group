@@ -489,6 +489,9 @@ export async function sendOutreach(actor: Viewer, input: SendInput, now: Date = 
       subject,
       text: withUnsubscribe(fillPlaceholders(input.body, fill), linkAddress("unsubscribe", unsubscribe)),
       headers: unsubscribeHeaders(oneClickAddress(unsubscribe)),
+      // Outreach is the one kind of mail that counts opens. Its links are
+      // never rewritten: the join link is a chair's invitation.
+      trackOpens: true,
     });
     await db.insert(schema.outreachMessages).values({
       chairId: chair.id,

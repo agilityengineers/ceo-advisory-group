@@ -169,6 +169,13 @@
       "when": 1797204616522,
       "tag": "0023_lead_city_state",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797456529332,
+      "tag": "0024_invite_link_tokens",
+      "breakpoints": true
     }
   ]
 }

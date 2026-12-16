@@ -288,3 +288,10 @@
     padding: 28px 22px 26px;
   }
 }
+
+/* A link drawn as the yellow button, such as "Sign in" on an invitation page. */
+a.auth-submit,
+a.auth-submit:visited {
+  color: #10202d;
+  text-decoration: none;
+}

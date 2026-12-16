@@ -40,6 +40,8 @@ export type FakeSentEmail = {
   /** The plain text, so a test can follow the links in it. */
   text?: string;
   headers?: Record<string, string>;
+  /** SendGrid's tracking settings as they were sent. */
+  tracking?: { clickTracking: { enable: boolean; enableText: boolean }; openTracking: { enable: boolean } };
 };
 
 export type FakeAiAnswer = "fail" | "timeout" | "refuse" | "invalid" | { output: unknown };

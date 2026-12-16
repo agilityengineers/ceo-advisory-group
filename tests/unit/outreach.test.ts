@@ -372,7 +372,8 @@ describe("the links in a message", () => {
 
     const done = await submitJoin(join!, "203.0.113.1", joinForm({}));
     expect(done.state.status).toBe("done");
-    expect(done.handOff).toBe("https://app.platform.test/sign-in?invited=pat%40prospect.test");
+    // On to set their password, on our own page: never straight to Clerk.
+    expect(done.handOff).toMatch(/^https:\/\/app\.platform\.test\/invite\/[A-Za-z0-9_-]{43}$/);
 
     const [site] = await platformDb().select().from(schema.sites).where(eq(schema.sites.slug, "patgroup"));
     expect(site).toMatchObject({ name: "Pat's CEO Group", createdByUserId: admin.userId });

@@ -288,7 +288,9 @@ test("the chair joins through the join link, and gets a site of their own", asyn
   await expect(chair.getByLabel("First name")).toHaveValue("Pat");
   await chair.getByLabel("Site address").fill("patgroup");
   await chair.getByRole("button", { name: "Create my site" }).click();
-  // On to set their password: here, the test sign-in.
+  // On to set their password, on our own invitation page; here it leads to the test sign-in.
+  await chair.waitForURL(/\/invite\/[A-Za-z0-9_-]{43}$/);
+  await chair.getByRole("link", { name: "Continue" }).click();
   await chair.waitForURL(/\/sign-in\?invited=pat%40prospect\.test$/);
   expect((await mailTo(page, "pat@prospect.test")).mail?.subject).toBe("Your chair site is ready to set up");
   await chair.getByRole("button", { name: "Sign in" }).click();

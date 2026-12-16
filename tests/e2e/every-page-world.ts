@@ -38,6 +38,10 @@ export const EVERY_PAGE = {
   unsubscribeToken: "every-page-unsubscribe-token-00000000000001",
   membersKey: "zulu-members-key-0000000000000000000001",
   advisorsKey: "zulu-advisors-key-000000000000000000001",
+  /** Invitation links on xray, one for each state of the page (advisors, so Team & access lists none). */
+  inviteOpen: "every-page-invite-open-00000000000000000001",
+  inviteExpired: "every-page-invite-expired-000000000000000001",
+  inviteUsed: "every-page-invite-used-00000000000000000001",
   /** A picture anyone may see, and a speaker's file that only its own route may send. */
   publicFile: "00000000-0000-4000-8000-00000000f001",
   privateFile: "00000000-0000-4000-8000-00000000f002",
@@ -292,6 +296,17 @@ export async function seedEveryPageWorld(pool: Pool) {
     JSON.stringify({ ...defaultSettings(), template: "midnight" }),
   ]);
   await member(xray, "xena@e2e.test", "Xena", "Chair", "chair");
+  const xrayInvite = (email: string, token: string, status: "pending" | "accepted", expiresInDays: number) =>
+    pool.query(`insert into invitations (site_id, email, role, status, token_hash, expires_at) values ($1, $2, 'advisor', $3, $4, $5)`, [
+      xray,
+      email,
+      status,
+      hashToken(token),
+      new Date(Date.now() + expiresInDays * 86_400_000),
+    ]);
+  await xrayInvite("xavi@e2e.test", EVERY_PAGE.inviteOpen, "pending", 30);
+  await xrayInvite("xola@e2e.test", EVERY_PAGE.inviteExpired, "pending", -1);
+  await xrayInvite("xeno@e2e.test", EVERY_PAGE.inviteUsed, "accepted", 30);
 
   /* ---------------------------------------------------------------- main: the platform's own site */
   const main = (await one<{ id: string }>(`insert into sites (slug, name, kind) values ('main', 'CEO Advisory Group', 'main') returning id`)).id;

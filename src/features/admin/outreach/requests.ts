@@ -6,6 +6,7 @@ import { recordAudit } from "@/server/audit";
 import { ChairSiteError, createChairSite } from "@/server/chair-sites";
 import { platformDb, schema } from "@/server/db/client";
 import { allowPlatformForm } from "@/server/platform-forms";
+import { logInvite } from "@/server/invite-links";
 import { sendEmail } from "@/server/services/email";
 import { starterAddress } from "@/server/tenancy/sites";
 import { ANSWER_LIMIT, QUESTION_LIMITS } from "./rules";
@@ -118,7 +119,7 @@ export async function submitJoin(
       : undefined;
     const senderName = sender ? [sender.firstName, sender.lastName].filter(Boolean).join(" ").trim() : "";
     const siteAddress = starterAddress(made.site.slug);
-    await sendEmail({
+    const sent = await sendEmail({
       siteId: made.site.id,
       kind: "chair_invitation",
       to: found.chair.email,
@@ -139,6 +140,7 @@ export async function submitJoin(
         ...(senderName ? ["", senderName] : []),
       ].join("\n"),
     });
+    logInvite(sent.status === "failed" ? "failed" : "sent", made.invitationId, sent.status === "failed" ? "email not sent" : "chair, join link");
     return { state: { status: "done" }, handOff: made.acceptUrl };
   } catch (error) {
     logError("A join form failed", error);

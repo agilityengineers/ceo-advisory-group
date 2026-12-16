@@ -28,6 +28,8 @@ export type ChairMail = {
   text: string;
   html?: string;
   headers?: Record<string, string>;
+  /** SendGrid's per-message tracking settings; see trackingSettings in email.ts. */
+  trackingSettings?: { clickTracking: { enable: boolean; enableText: boolean }; openTracking: { enable: boolean } };
 };
 
 export interface ChairSendgrid {
@@ -134,6 +136,7 @@ class LiveSendgrid implements ChairSendgrid {
       text: mail.text,
       html: mail.html,
       headers: mail.headers,
+      trackingSettings: mail.trackingSettings,
     });
     return { messageId: String(response.headers["x-message-id"] ?? "") || undefined };
   }
@@ -198,6 +201,7 @@ class FakeSendgrid implements ChairSendgrid {
       subject: mail.subject,
       text: mail.text,
       headers: mail.headers ?? {},
+      tracking: mail.trackingSettings,
     });
     return { messageId: fakeId("msg") };
   }

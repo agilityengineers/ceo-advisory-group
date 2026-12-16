@@ -2,30 +2,27 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { platformDb, schema, type Db, type SiteTx } from "@/server/db/client";
 import type { SiteRole } from "@/server/db/schema";
-import { appHosts, env } from "@/server/env";
+import { env } from "@/server/env";
+import { appOrigin, inviteLink, newInviteToken } from "@/server/invite-links";
 import { logWarning } from "@/server/log";
 
-const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000;
-
-/** The address sign-in and the dashboards live at, with its scheme. */
-export function appOrigin(): string {
-  const host = appHosts()[0];
-  const local = host.startsWith("localhost") || host.includes(".localhost") || host.startsWith("127.");
-  return `${local ? "http" : "https"}://${host}`;
-}
+export { appOrigin };
 
 export type CreatedInvitation = {
   id: string;
-  /** The link to put in the invitation email. */
+  /** The link to put in the invitation email: `<app host>/invite/<token>`. */
   acceptUrl: string;
 };
 
 /**
  * Records an invitation and returns the link the person uses to accept it.
  *
- * Sign-up is by invitation only, so the link carries a one-time ticket
- * from Clerk. We ask Clerk not to email it: every invitation goes out from
- * the platform's own address through SendGrid, worded by us.
+ * The link leads to our own page on the app host, never straight to
+ * Clerk: mail filters open links before the person does, and opening ours
+ * uses nothing up (see invite-links.ts). The Clerk sign-up ticket is made
+ * only when the person sends the "Set your password" form. Every
+ * invitation goes out from the platform's own address through SendGrid,
+ * worded by us; Clerk sends nothing.
  */
 export async function createInvitation(
   input: {
@@ -35,18 +32,11 @@ export async function createInvitation(
     role: SiteRole;
     invitedByUserId: string | null;
     meta?: Record<string, unknown>;
-    /** Where someone who needs no new account signs in. A Trusted Advisor has their own sign-in. */
-    signInPath?: string;
-    /** Where the sign-up ticket leads. A Trusted Advisor has their own page for it. */
-    acceptPath?: string;
   },
   db: Db | SiteTx = platformDb(),
 ): Promise<CreatedInvitation> {
   const email = input.email.trim().toLowerCase();
-  const signInPath = input.signInPath ?? "/sign-in";
-  const ticket = await signUpTicket(email, signInPath, input.acceptPath);
-  let acceptUrl = ticket.url;
-  const clerkInvitationId = ticket.clerkInvitationId;
+  const link = newInviteToken();
 
   const rows = await db
     .insert(schema.invitations)
@@ -55,19 +45,15 @@ export async function createInvitation(
       email,
       name: input.name ?? null,
       role: input.role,
-      clerkInvitationId,
+      clerkInvitationId: null,
       invitedByUserId: input.invitedByUserId,
       meta: input.meta ?? {},
-      expiresAt: new Date(Date.now() + THIRTY_DAYS),
+      tokenHash: link.tokenHash,
+      expiresAt: link.expiresAt,
     })
     .returning({ id: schema.invitations.id });
 
-  if (env().AUTH_PROVIDER === "test") {
-    const url = new URL(signInPath, appOrigin());
-    url.searchParams.set("invited", email);
-    acceptUrl = url.toString();
-  }
-  return { id: rows[0].id, acceptUrl };
+  return { id: rows[0].id, acceptUrl: inviteLink(link.token) };
 }
 
 /**

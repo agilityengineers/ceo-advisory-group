@@ -5,6 +5,7 @@ import { emailAddress, line } from "@/features/leads/rules";
 import { recordAudit } from "@/server/audit";
 import { schema, siteDb } from "@/server/db/client";
 import { createInvitation } from "@/server/invitations";
+import { logInvite } from "@/server/invite-links";
 import { sendSiteEmail } from "@/server/services/email";
 import { advisorSlug, PROFESSION_MAX, readPage, startingProfile } from "./rules";
 import { addProfession, AdvisorError, ensurePage, takenSlugs } from "./store";
@@ -38,7 +39,7 @@ export async function inviteAdvisor(input: {
   const { name, email, profession } = parsed.data;
   const { site, actor } = input;
 
-  const { id, acceptUrl, groupName } = await siteDb(site.id, async (tx) => {
+  const { id, invitationId, acceptUrl, groupName } = await siteDb(site.id, async (tx) => {
     const member = await tx
       .select({ role: schema.siteMembers.role })
       .from(schema.siteMembers)
@@ -67,9 +68,6 @@ export async function inviteAdvisor(input: {
         role: "advisor",
         invitedByUserId: actor.userId,
         meta: { profession },
-        signInPath: `/advisor/sign-in?site=${encodeURIComponent(site.slug)}`,
-        // A path, not a query: Clerk adds its own query to this address.
-        acceptPath: `/advisor/accept-invitation/${site.slug}`,
       },
       tx,
     );
@@ -83,7 +81,7 @@ export async function inviteAdvisor(input: {
       { siteId: site.id, actorUserId: actor.userId, action: "advisor.invited", targetType: "advisor", targetId: made.id, metadata: { email, slug } },
       tx,
     );
-    return { id: made.id, acceptUrl: invitation.acceptUrl, groupName: readPage(page.draft).groupName };
+    return { id: made.id, invitationId: invitation.id, acceptUrl: invitation.acceptUrl, groupName: readPage(page.draft).groupName };
   });
 
   const group = groupName || `${site.name} Trusted Advisors`;
@@ -104,5 +102,6 @@ export async function inviteAdvisor(input: {
       "The link works for 30 days.",
     ].join("\n"),
   });
+  logInvite(sent.status === "failed" ? "failed" : "sent", invitationId, sent.status === "failed" ? "email not sent" : "advisor");
   return { id, email, name, emailed: sent.status !== "failed" };
 }
