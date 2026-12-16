@@ -15,7 +15,7 @@ function ClerkSignOut({ to, className }: { to: string; className?: string }) {
  * Signs out through Clerk, or through the test sign-in when that is in
  * use. A Trusted Advisor goes back to their own sign-in.
  */
-export function SignOut({ provider, to = "/sign-in", className }: { provider: "clerk" | "test"; to?: "/sign-in" | "/advisor/sign-in"; className?: string }) {
+export function SignOut({ provider, to = "/sign-in", className }: { provider: "clerk" | "test"; to?: "/sign-in" | "/advisor/sign-in" | `/invite/${string}`; className?: string }) {
   if (provider === "test") {
     return (
       <form action="/api/test-auth/sign-out" method="post" className={className ? `${className}-form` : undefined}>

@@ -42,7 +42,26 @@ export type OutgoingEmail = {
    * sets itself (From, To, Subject, Reply-To and the like).
    */
   headers?: Record<string, string>;
+  /**
+   * Count opens for this message. Off unless asked for, and only outreach
+   * asks. Click tracking is always off: SendGrid would wrap every link in
+   * its own redirect, and mail filters such as Mimecast then wrap that
+   * again, so an invitation or sign-in link must reach the inbox exactly as
+   * we wrote it.
+   */
+  trackOpens?: boolean;
 };
+
+/**
+ * SendGrid's per-message tracking settings. These override the account's
+ * own settings, so a link is never rewritten whatever the account says.
+ */
+export function trackingSettings(trackOpens = false) {
+  return {
+    clickTracking: { enable: false, enableText: false },
+    openTracking: { enable: trackOpens },
+  };
+}
 
 export type SendResult = { status: "sent" | "logged" | "failed"; error?: string };
 
@@ -72,6 +91,7 @@ async function deliver(message: Omit<OutgoingEmail, "sender" | "fromName" | "rep
         text: message.text,
         html: message.html,
         headers: message.headers,
+        trackingSettings: trackingSettings(message.trackOpens),
       });
       providerMessageId = sent.messageId;
       result = { status: "sent" };
@@ -91,6 +111,7 @@ async function deliver(message: Omit<OutgoingEmail, "sender" | "fromName" | "rep
           subject: message.subject,
           text: message.text,
           headers: message.headers ?? {},
+          tracking: trackingSettings(message.trackOpens),
         });
       }
       result = { status: "logged" };
@@ -104,6 +125,7 @@ async function deliver(message: Omit<OutgoingEmail, "sender" | "fromName" | "rep
         text: message.text,
         html: message.html,
         headers: message.headers,
+        trackingSettings: trackingSettings(message.trackOpens),
       });
       providerMessageId = String(response.headers["x-message-id"] ?? "") || undefined;
       result = { status: "sent" };
@@ -149,6 +171,7 @@ export type SiteEmail = {
   text: string;
   html?: string;
   headers?: Record<string, string>;
+  trackOpens?: boolean;
 };
 
 /**

@@ -10,6 +10,7 @@ import { platformDb, schema } from "@/server/db/client";
 import { refreshSiteDomain } from "@/server/domains";
 import { FeatureSwitchError, setSiteFeature } from "@/server/features";
 import { saveLink, saveUpload, UploadError } from "@/server/files";
+import { logInvite } from "@/server/invite-links";
 import { sendEmail } from "@/server/services/email";
 import { forgetSiteCache, starterAddress } from "@/server/tenancy/sites";
 import {
@@ -182,7 +183,7 @@ export async function createChairSiteAction(_prev: FormState, formData: FormData
   const input = parsed.data;
 
   try {
-    const { site, acceptUrl } = await createChairSite({
+    const { site, invitationId, acceptUrl } = await createChairSite({
       siteName: input.siteName,
       slug: input.slug,
       chairName: input.chairName,
@@ -215,6 +216,7 @@ export async function createChairSiteAction(_prev: FormState, formData: FormData
       ].join("\n"),
     });
 
+    logInvite(sent.status === "failed" ? "failed" : "sent", invitationId, sent.status === "failed" ? "email not sent" : "chair");
     revalidatePath(PAGE);
     if (sent.status === "failed") {
       return {

@@ -12,6 +12,7 @@ import {
 import { schema, siteDb } from "@/server/db/client";
 import type { SiteRole } from "@/server/db/schema";
 import { createInvitation, revokeSignUpTicket } from "@/server/invitations";
+import { logInvite } from "@/server/invite-links";
 import { sendSiteEmail } from "@/server/services/email";
 import { canChangeAccess, canInvite, canRemove, roleChoices, TEAM_ROLES, type TeamActor, type TeamTarget } from "./rules";
 
@@ -97,7 +98,7 @@ export async function invitePerson(
     );
   }
 
-  const acceptUrl = await siteDb(site.id, async (tx) => {
+  const { id: invitationId, acceptUrl } = await siteDb(site.id, async (tx) => {
     const member = await tx
       .select({ id: schema.siteMembers.id })
       .from(schema.siteMembers)
@@ -130,7 +131,7 @@ export async function invitePerson(
       },
       tx,
     );
-    return invitation.acceptUrl;
+    return { id: invitation.id, acceptUrl: invitation.acceptUrl };
   });
 
   const as = role === "co_chair" ? "a co-chair" : "an assistant";
@@ -151,6 +152,7 @@ export async function invitePerson(
       "The link works for 30 days.",
     ].join("\n"),
   });
+  logInvite(sent.status === "failed" ? "failed" : "sent", invitationId, sent.status === "failed" ? "email not sent" : role);
   return { email, role, emailed: sent.status !== "failed" };
 }
 

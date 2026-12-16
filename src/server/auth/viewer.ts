@@ -5,6 +5,7 @@ import { recordAudit } from "@/server/audit";
 import { platformDb, schema, type SiteTx } from "@/server/db/client";
 import type { SiteRole } from "@/server/db/schema";
 import { superAdminEmails } from "@/server/env";
+import { logInvite } from "@/server/invite-links";
 import { cleanGrants, isChairRole } from "./permissions";
 import { currentIdentity, type Identity } from "./identity";
 
@@ -90,6 +91,7 @@ async function claimWaitingInvitations(tx: SiteTx, userId: string, email: string
       .update(schema.invitations)
       .set({ status: "accepted", acceptedAt: new Date() })
       .where(eq(schema.invitations.id, invitation.id));
+    logInvite("accepted", invitation.id, invitation.role);
     await recordAudit(
       {
         siteId: invitation.siteId,

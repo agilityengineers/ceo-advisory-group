@@ -129,12 +129,19 @@ export const invitations = pgTable(
     }),
     /** Role-specific extras, such as an advisor's profession. */
     meta: jsonb("meta").$type<Record<string, unknown>>().notNull().default({}),
+    /**
+     * A hash of the token in the invitation link (`/invite/<token>`). The
+     * token itself is only ever in the email. Opening the link changes
+     * nothing; the invitation is used when the person sets a password.
+     */
+    tokenHash: text("token_hash"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
   },
   (t) => [
     index("invitations_site_idx").on(t.siteId),
+    uniqueIndex("invitations_token_hash_idx").on(t.tokenHash),
     index("invitations_email_idx").on(t.email),
     check("invitations_email_lowercase", sql`${t.email} = lower(${t.email})`),
     check("invitations_role_valid", sql`${t.role} in ('chair','co_chair','assistant','advisor')`),

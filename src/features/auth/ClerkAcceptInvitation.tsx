@@ -1,25 +1,60 @@
 "use client";
 
 import { useSignUp } from "@clerk/nextjs";
+import Link from "next/link";
 import { useState } from "react";
+import { signUpTicketAction } from "@/features/invite/public-actions";
 import { Arrow } from "./AuthFrame";
 
 /**
- * The page an invitation link opens. The link carries a one-time ticket
- * from Clerk; the person sets their name and password and is signed in.
+ * "Set your password", where an invitation is accepted.
+ *
+ * From our own invitation link (`inviteToken`), the one-time ticket from
+ * Clerk is made only when the form is sent, so a mail filter that opens
+ * the link first uses nothing up. An older link straight from Clerk
+ * brings its ticket with it (`ticket`).
  */
-export function ClerkAcceptInvitation({ ticket, destination = "/dashboard" }: { ticket: string; destination?: "/dashboard" | "/advisor" }) {
+export function ClerkAcceptInvitation({
+  ticket,
+  inviteToken,
+  destination = "/dashboard",
+  defaults,
+}: {
+  ticket?: string;
+  inviteToken?: string;
+  destination?: "/dashboard" | "/advisor";
+  defaults?: { firstName?: string; lastName?: string };
+}) {
   const { signUp, errors, fetchStatus } = useSignUp();
   const [message, setMessage] = useState<string | null>(null);
-  const busy = fetchStatus === "fetching";
+  const [signInPath, setSignInPath] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  const busy = fetchStatus === "fetching" || asking;
 
   async function submit(formData: FormData) {
     setMessage(null);
+    setSignInPath(null);
     const firstName = String(formData.get("firstName") ?? "").trim();
     const lastName = String(formData.get("lastName") ?? "").trim();
     const password = String(formData.get("password") ?? "");
 
-    const { error } = await signUp.create({ strategy: "ticket", ticket, firstName, lastName, password });
+    let useTicket = ticket;
+    if (inviteToken) {
+      setAsking(true);
+      const answer = await signUpTicketAction(inviteToken).finally(() => setAsking(false));
+      if (!answer.ok) {
+        setMessage(answer.message);
+        setSignInPath(answer.signInPath ?? null);
+        return;
+      }
+      useTicket = answer.ticket;
+    }
+    if (!useTicket) {
+      setMessage("This invitation link did not work. Ask for a new invitation.");
+      return;
+    }
+
+    const { error } = await signUp.create({ strategy: "ticket", ticket: useTicket, firstName, lastName, password });
     if (error) {
       const first =
         errors?.global?.[0]?.message ?? errors?.fields?.password?.message ?? errors?.fields?.firstName?.message;
@@ -45,15 +80,21 @@ export function ClerkAcceptInvitation({ ticket, destination = "/dashboard" }: { 
         {message ? (
           <p role="alert" className="auth-error">
             {message}
+            {signInPath ? (
+              <>
+                {" "}
+                <Link href={signInPath}>Sign in</Link>
+              </>
+            ) : null}
           </p>
         ) : null}
         <div>
           <label htmlFor="ai-first">First name</label>
-          <input id="ai-first" name="firstName" autoComplete="given-name" required />
+          <input id="ai-first" name="firstName" autoComplete="given-name" required defaultValue={defaults?.firstName ?? ""} />
         </div>
         <div>
           <label htmlFor="ai-last">Last name</label>
-          <input id="ai-last" name="lastName" autoComplete="family-name" required />
+          <input id="ai-last" name="lastName" autoComplete="family-name" required defaultValue={defaults?.lastName ?? ""} />
         </div>
         <div>
           <label htmlFor="ai-pass">Password</label>
