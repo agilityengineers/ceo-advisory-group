@@ -23,7 +23,7 @@ const inviteSchema = z.object({
   profession: line(PROFESSION_MAX),
 });
 
-export type Invited = { id: string; email: string; name: string; emailed: boolean };
+export type Invited = { id: string; email: string; name: string; emailed: boolean; emailError?: string };
 
 export async function inviteAdvisor(input: {
   site: { id: string; slug: string; name: string };
@@ -103,5 +103,5 @@ export async function inviteAdvisor(input: {
     ].join("\n"),
   });
   logInvite(sent.status === "failed" ? "failed" : "sent", invitationId, sent.status === "failed" ? "email not sent" : "advisor");
-  return { id, email, name, emailed: sent.status !== "failed" };
+  return { id, email, name, emailed: sent.status !== "failed", emailError: sent.status === "failed" ? sent.error : undefined };
 }

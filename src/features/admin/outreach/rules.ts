@@ -43,7 +43,12 @@ export type StageFacts = {
   /** A stage set by hand with the More button, and when. */
   override: OutreachStage | null;
   overrideAt: Date | null;
-  /** When they made a site through their join link. */
+  /**
+   * When they made a site through their join link. Kept for the record,
+   * but it does not make them Joined: a site is made before the chair has
+   * a password, and a mail filter that opens links must never move a chair
+   * on. Only signing in does (memberSince).
+   */
   joinedAt: Date | null;
   /** When a person with their email address first held a chair or co-chair membership. */
   memberSince: Date | null;
@@ -51,14 +56,11 @@ export type StageFacts = {
   feedbackAt: Date | null;
 };
 
-const earliest = (...dates: (Date | null)[]): Date | null =>
-  dates.filter((d): d is Date => d instanceof Date).sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
-
 /** Where a chair stands from what they did themselves, and since when. */
 export function automaticStage(facts: StageFacts): { stage: OutreachStage; since: Date | null } {
   if (facts.feedbackAt) return { stage: "feedback", since: facts.feedbackAt };
-  const joined = earliest(facts.joinedAt, facts.memberSince);
-  if (joined) return { stage: "joined", since: joined };
+  // Joined means signed in: their membership is made only when they first sign in.
+  if (facts.memberSince) return { stage: "joined", since: facts.memberSince };
   return { stage: "invited", since: null };
 }
 

@@ -143,9 +143,12 @@ export function SendMessage(props: {
       const report = result.data;
       const parts = [`Sent to ${report.sent === 1 ? "1 chair" : `${report.sent} chairs`}.`];
       if (report.skipped > 0) parts.push(`Skipped ${report.skipped} who unsubscribed.`);
-      if (report.failed > 0) parts.push(`${report.failed} could not be sent. Check the platform's SendGrid key and try those again.`);
+      if (report.failed > 0) {
+        parts.push(`${report.failed === 1 ? "1 could not be sent" : `${report.failed} could not be sent`}. ${report.problems.length > 0 ? `Reason: ${report.problems.join(" ")}` : ""} Fix that, then send to those chairs again.`.replace(/\s+/g, " "));
+      }
       if (report.added > 0) parts.push(`${report.added === 1 ? "1 new chair is" : `${report.added} new chairs are`} on your list at Invited.`);
-      setSaid({ ok: report.failed === 0, message: parts.join(" ") });
+      // When nothing went at all, say only what went wrong.
+      setSaid({ ok: report.failed === 0, message: report.sent === 0 && report.failed > 0 ? parts.slice(1).join(" ") : parts.join(" ") });
       setState((current) => ({ ...current, invite: "", picked: [] }));
     });
   const testIt = () =>

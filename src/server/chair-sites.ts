@@ -1,10 +1,12 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { recordAudit } from "@/server/audit";
 import { platformDb, schema, type SiteTx } from "@/server/db/client";
 import { createInvitation } from "@/server/invitations";
+import { INVITE_DAYS, renewInviteToken } from "@/server/invite-links";
+import { sendEmail, type SendResult } from "@/server/services/email";
 import { checkSlug, slugProblemMessage } from "@/server/tenancy/slugs";
-import { forgetSiteCache, type SiteRecord } from "@/server/tenancy/sites";
+import { forgetSiteCache, starterAddress, type SiteRecord } from "@/server/tenancy/sites";
 
 /**
  * Making a chair site. The super admin's "Add a chair site" and a chair's
@@ -104,4 +106,76 @@ export async function createChairSite(input: NewChairSite): Promise<{ site: Site
     if (isUniqueViolation(error)) throw new ChairSiteError(SLUG_TAKEN, "slug");
     throw error;
   }
+}
+
+export type WaitingChair = { invitationId: string; siteId: string; email: string; name: string | null };
+
+/**
+ * The chair or co-chair invitation still waiting on a site, for an email
+ * address when one is given: one nobody has signed in with yet, expired
+ * or not. Taken-back and used ones are left out.
+ */
+export async function waitingChairInvitation(siteId: string, email?: string): Promise<WaitingChair | null> {
+  const rows = await platformDb()
+    .select()
+    .from(schema.invitations)
+    .where(
+      and(
+        eq(schema.invitations.siteId, siteId),
+        inArray(schema.invitations.role, ["chair", "co_chair"]),
+        inArray(schema.invitations.status, ["pending", "expired"]),
+        ...(email ? [eq(schema.invitations.email, email.trim().toLowerCase())] : []),
+      ),
+    )
+    .orderBy(desc(schema.invitations.createdAt))
+    .limit(1);
+  const row = rows[0];
+  return row ? { invitationId: row.id, siteId: row.siteId, email: row.email, name: row.name } : null;
+}
+
+/**
+ * A new, working link for a waiting chair invitation, for another 30
+ * days. The old link stops working. Whatever stage Chair outreach shows,
+ * this is the link that gets a chair signed in to the site already made
+ * for them.
+ */
+export async function freshChairInviteLink(invitationId: string, now: Date = new Date()): Promise<string> {
+  return renewInviteToken(invitationId, now);
+}
+
+/** The email that sends a chair their link to set a password, worded once for every way it goes out. */
+export async function sendChairInviteEmail(input: {
+  siteId: string;
+  siteName: string;
+  siteSlug: string;
+  to: string;
+  firstName: string;
+  link: string;
+  /** The super admin sending it, by name. */
+  senderName?: string;
+  replyTo?: string;
+  kind?: string;
+}): Promise<SendResult> {
+  const address = starterAddress(input.siteSlug);
+  return sendEmail({
+    siteId: input.siteId,
+    kind: input.kind ?? "chair_invitation",
+    to: input.to,
+    sender: "chairInvite",
+    fromName: input.senderName || undefined,
+    replyTo: input.replyTo,
+    subject: "Your chair site is ready to set up",
+    text: [
+      `Hi ${input.firstName || "there"},`,
+      "",
+      `Your site is ready: ${input.siteName}.`,
+      `It is live at ${address} and you can connect your own domain later.`,
+      "",
+      "Use this link to set your password and sign in:",
+      input.link,
+      "",
+      `The link works for ${INVITE_DAYS} days.`,
+      ...(input.senderName ? ["", input.senderName] : []),
+    ].join("\n"),
+  });
 }

@@ -69,6 +69,50 @@ export type AdminDomainRow = {
   lastCheckedAt: string | null;
 };
 
+export type WaitingChairRow = {
+  invitationId: string;
+  siteName: string;
+  address: string;
+  /** The chair's name, or their email address. */
+  who: string;
+  email: string;
+  role: "chair" | "co_chair";
+  sentAt: Date;
+  expired: boolean;
+};
+
+/**
+ * Chairs and co-chairs invited to a site who have not signed in yet: the
+ * sites All chair sites shows as "(invited)". Each can be sent a new link.
+ */
+export async function loadWaitingChairs(sites: AdminSite[], now: Date = new Date()): Promise<WaitingChairRow[]> {
+  if (sites.length === 0) return [];
+  const rows = await platformDb()
+    .select()
+    .from(schema.invitations)
+    .where(
+      and(
+        inArray(schema.invitations.siteId, sites.map((site) => site.id)),
+        inArray(schema.invitations.status, ["pending", "expired"]),
+        inArray(schema.invitations.role, ["chair", "co_chair"]),
+      ),
+    )
+    .orderBy(asc(schema.invitations.createdAt));
+  return rows.map((row) => {
+    const site = sites.find((candidate) => candidate.id === row.siteId)!;
+    return {
+      invitationId: row.id,
+      siteName: site.name,
+      address: site.address,
+      who: row.name || row.email,
+      email: row.email,
+      role: row.role === "co_chair" ? "co_chair" : "chair",
+      sentAt: row.createdAt,
+      expired: row.status === "expired" || (row.expiresAt !== null && row.expiresAt <= now),
+    };
+  });
+}
+
 /** Every chair site, oldest first. The platform's own site is not one, so it is left out. */
 export async function loadAdminSites(): Promise<AdminSite[]> {
   const db = platformDb();
@@ -118,7 +162,8 @@ export async function loadAdminSites(): Promise<AdminSite[]> {
       .where(
         and(
           inArray(schema.invitations.siteId, ids),
-          eq(schema.invitations.status, "pending"),
+          // Waiting until they sign in, expired or not: the same rule Chair outreach uses for Invited.
+          inArray(schema.invitations.status, ["pending", "expired"]),
           inArray(schema.invitations.role, ["chair", "co_chair"]),
         ),
       ),
