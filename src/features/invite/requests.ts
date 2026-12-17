@@ -1,7 +1,7 @@
 import "server-only";
 import { allowPublicForm, honeypotTripped, TOO_MANY } from "@/features/leads/protect";
 import { recordAudit } from "@/server/audit";
-import { inviteForRenewal, issueSignUpTicket, LINK_NOT_OPEN, logInvite, renewInviteToken, INVITE_DAYS, type TicketResult } from "@/server/invite-links";
+import { inviteForRenewal, issueSignUpTicket, readInvite, LINK_NOT_OPEN, logInvite, renewInviteToken, INVITE_DAYS, type TicketResult } from "@/server/invite-links";
 import { logError } from "@/server/log";
 import { sendEmail, sendSiteEmail } from "@/server/services/email";
 
@@ -65,5 +65,21 @@ export async function requestNewLink(token: string, address: string, formData: F
   } catch (error) {
     logError("A new invitation link failed", error);
     return { status: "error", message: SOMETHING_WRONG };
+  }
+}
+
+/**
+ * Clerk refused the sign-up after the ticket was made: records its error
+ * code against the invitation, so the log shows where it broke. Only a
+ * short code from Clerk's own list is kept; anything else is "other".
+ */
+export async function noteSignUpFailure(token: string, code: string, address: string, now: Date = new Date()): Promise<void> {
+  try {
+    if (!(await allowPublicForm({ siteId: null, form: "invite_signup_failed", address, now }))) return;
+    const invite = await readInvite(token, now);
+    const safe = /^[a-z0-9_]{1,60}$/.test(code) ? code : "other";
+    logInvite("failed", invite.state === "gone" ? null : invite.id, `Clerk refused the sign-up, ${safe}`);
+  } catch (error) {
+    logError("Noting a failed sign-up failed", error);
   }
 }

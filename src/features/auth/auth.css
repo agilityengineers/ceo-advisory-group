@@ -295,3 +295,22 @@ a.auth-submit:visited {
   color: #10202d;
   text-decoration: none;
 }
+
+/* "I agree to the Terms of Service and Privacy Policy", on Set your password. */
+.auth-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.auth-consent input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+}
+.auth-consent label {
+  font-weight: 400;
+  margin: 0;
+}
