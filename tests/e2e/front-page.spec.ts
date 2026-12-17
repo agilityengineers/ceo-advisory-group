@@ -373,6 +373,7 @@ test("a chair whose profile came with the site lands on Front page, with every c
   await expect(page.locator(".page-kicker")).toHaveText("delta.localhost");
   await expect(page.getByRole("heading", { level: 2 })).toHaveText([
     "Sections",
+    "Hero wording",
     "Logo",
     "Videos",
     "Footer and legal pages",

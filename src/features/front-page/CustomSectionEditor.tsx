@@ -44,11 +44,12 @@ export function CustomSectionEditor(props: {
         </button>
       </div>
 
-      <div className="field">
-        <label htmlFor={`cs-h-${draft.id}`}>Heading</label>
+      <div>
+        <label className="lbl" htmlFor={`cs-h-${draft.id}`}>Heading</label>
         <input
           id={`cs-h-${draft.id}`}
           type="text"
+          className="field"
           maxLength={160}
           value={effectiveDraft.heading}
           onChange={(e) => setDraft({ ...effectiveDraft, heading: e.target.value })}
@@ -57,10 +58,11 @@ export function CustomSectionEditor(props: {
 
       {effectiveDraft.kind === "text-image" ? (
         <>
-          <div className="field">
-            <label htmlFor={`cs-b-${draft.id}`}>Body text</label>
+          <div>
+            <label className="lbl" htmlFor={`cs-b-${draft.id}`}>Body text</label>
             <textarea
               id={`cs-b-${draft.id}`}
+              className="field fp-cs-text"
               rows={5}
               maxLength={4000}
               value={effectiveDraft.body}
@@ -69,8 +71,8 @@ export function CustomSectionEditor(props: {
             <p className="help">Separate paragraphs with a blank line. Start lines with &ldquo;- &rdquo; for bullets.</p>
           </div>
 
-          <div className="field">
-            <label>Image (optional)</label>
+          <div>
+            <div className="lbl">Image (optional)</div>
             <div className="fp-cs-img-row">
               {effectiveDraft.image ? (
                 <img className="fp-cs-thumb" src={effectiveDraft.image} alt={effectiveDraft.imageAlt || ""} />
@@ -110,20 +112,22 @@ export function CustomSectionEditor(props: {
 
           {effectiveDraft.image ? (
             <div className="fp-cs-two">
-              <div className="field">
-                <label htmlFor={`cs-alt-${draft.id}`}>Image description (alt text)</label>
+              <div>
+                <label className="lbl" htmlFor={`cs-alt-${draft.id}`}>Image description (alt text)</label>
                 <input
                   id={`cs-alt-${draft.id}`}
                   type="text"
+                  className="field"
                   maxLength={200}
                   value={effectiveDraft.imageAlt}
                   onChange={(e) => setDraft({ ...effectiveDraft, imageAlt: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label htmlFor={`cs-side-${draft.id}`}>Image placement</label>
+              <div>
+                <label className="lbl" htmlFor={`cs-side-${draft.id}`}>Image placement</label>
                 <select
                   id={`cs-side-${draft.id}`}
+                  className="field"
                   value={effectiveDraft.imageSide}
                   onChange={(e) =>
                     setDraft({ ...effectiveDraft, imageSide: e.target.value === "left" ? "left" : "right" })
@@ -137,22 +141,24 @@ export function CustomSectionEditor(props: {
           ) : null}
 
           <div className="fp-cs-two">
-            <div className="field">
-              <label htmlFor={`cs-bl-${draft.id}`}>Button label (optional)</label>
+            <div>
+              <label className="lbl" htmlFor={`cs-bl-${draft.id}`}>Button label (optional)</label>
               <input
                 id={`cs-bl-${draft.id}`}
                 type="text"
+                className="field"
                 maxLength={80}
                 placeholder="e.g. Book a CEO Interview"
                 value={effectiveDraft.buttonLabel}
                 onChange={(e) => setDraft({ ...effectiveDraft, buttonLabel: e.target.value })}
               />
             </div>
-            <div className="field">
-              <label htmlFor={`cs-bu-${draft.id}`}>Button link</label>
+            <div>
+              <label className="lbl" htmlFor={`cs-bu-${draft.id}`}>Button link</label>
               <input
                 id={`cs-bu-${draft.id}`}
                 type="text"
+                className="field"
                 maxLength={500}
                 placeholder="/interview or https://..."
                 value={effectiveDraft.buttonLink}
@@ -165,10 +171,11 @@ export function CustomSectionEditor(props: {
 
       {effectiveDraft.kind === "callout" ? (
         <>
-          <div className="field">
-            <label htmlFor={`cs-cb-${draft.id}`}>Supporting text</label>
+          <div>
+            <label className="lbl" htmlFor={`cs-cb-${draft.id}`}>Supporting text</label>
             <textarea
               id={`cs-cb-${draft.id}`}
+              className="field fp-cs-text"
               rows={3}
               maxLength={1200}
               value={effectiveDraft.body}
@@ -176,21 +183,23 @@ export function CustomSectionEditor(props: {
             />
           </div>
           <div className="fp-cs-two">
-            <div className="field">
-              <label htmlFor={`cs-cbl-${draft.id}`}>Button label</label>
+            <div>
+              <label className="lbl" htmlFor={`cs-cbl-${draft.id}`}>Button label</label>
               <input
                 id={`cs-cbl-${draft.id}`}
                 type="text"
+                className="field"
                 maxLength={80}
                 value={effectiveDraft.buttonLabel}
                 onChange={(e) => setDraft({ ...effectiveDraft, buttonLabel: e.target.value })}
               />
             </div>
-            <div className="field">
-              <label htmlFor={`cs-cbu-${draft.id}`}>Button link</label>
+            <div>
+              <label className="lbl" htmlFor={`cs-cbu-${draft.id}`}>Button link</label>
               <input
                 id={`cs-cbu-${draft.id}`}
                 type="text"
+                className="field"
                 maxLength={500}
                 placeholder="/interview or https://..."
                 value={effectiveDraft.buttonLink}
@@ -203,11 +212,12 @@ export function CustomSectionEditor(props: {
 
       {effectiveDraft.kind === "highlights" ? (
         <>
-          <div className="field">
-            <label htmlFor={`cs-hi-${draft.id}`}>Intro line (optional)</label>
+          <div>
+            <label className="lbl" htmlFor={`cs-hi-${draft.id}`}>Intro line (optional)</label>
             <input
               id={`cs-hi-${draft.id}`}
               type="text"
+              className="field"
               maxLength={600}
               value={effectiveDraft.intro}
               onChange={(e) => setDraft({ ...effectiveDraft, intro: e.target.value })}
@@ -234,11 +244,12 @@ export function CustomSectionEditor(props: {
                   ) : null}
                 </div>
                 <div className="fp-cs-two">
-                  <div className="field">
-                    <label htmlFor={`cs-hv-${draft.id}-${idx}`}>Stat / short value (optional)</label>
+                  <div>
+                    <label className="lbl" htmlFor={`cs-hv-${draft.id}-${idx}`}>Stat / short value (optional)</label>
                     <input
                       id={`cs-hv-${draft.id}-${idx}`}
                       type="text"
+                      className="field"
                       maxLength={40}
                       placeholder="e.g. 12–16 or 1:1"
                       value={item.value}
@@ -250,11 +261,12 @@ export function CustomSectionEditor(props: {
                       }
                     />
                   </div>
-                  <div className="field">
-                    <label htmlFor={`cs-ht-${draft.id}-${idx}`}>Title</label>
+                  <div>
+                    <label className="lbl" htmlFor={`cs-ht-${draft.id}-${idx}`}>Title</label>
                     <input
                       id={`cs-ht-${draft.id}-${idx}`}
                       type="text"
+                      className="field"
                       maxLength={120}
                       value={item.title}
                       onChange={(e) =>
@@ -266,10 +278,11 @@ export function CustomSectionEditor(props: {
                     />
                   </div>
                 </div>
-                <div className="field">
-                  <label htmlFor={`cs-hx-${draft.id}-${idx}`}>Description</label>
+                <div>
+                  <label className="lbl" htmlFor={`cs-hx-${draft.id}-${idx}`}>Description</label>
                   <textarea
                     id={`cs-hx-${draft.id}-${idx}`}
+                    className="field fp-cs-text"
                     rows={2}
                     maxLength={500}
                     value={item.text}
@@ -303,11 +316,12 @@ export function CustomSectionEditor(props: {
 
       {effectiveDraft.kind === "faq" ? (
         <>
-          <div className="field">
-            <label htmlFor={`cs-fi-${draft.id}`}>Intro line (optional)</label>
+          <div>
+            <label className="lbl" htmlFor={`cs-fi-${draft.id}`}>Intro line (optional)</label>
             <input
               id={`cs-fi-${draft.id}`}
               type="text"
+              className="field"
               maxLength={600}
               value={effectiveDraft.intro}
               onChange={(e) => setDraft({ ...effectiveDraft, intro: e.target.value })}
@@ -333,11 +347,12 @@ export function CustomSectionEditor(props: {
                     </button>
                   ) : null}
                 </div>
-                <div className="field">
-                  <label htmlFor={`cs-fq-${draft.id}-${idx}`}>Question</label>
+                <div>
+                  <label className="lbl" htmlFor={`cs-fq-${draft.id}-${idx}`}>Question</label>
                   <input
                     id={`cs-fq-${draft.id}-${idx}`}
                     type="text"
+                    className="field"
                     maxLength={240}
                     value={item.question}
                     onChange={(e) =>
@@ -348,10 +363,11 @@ export function CustomSectionEditor(props: {
                     }
                   />
                 </div>
-                <div className="field">
-                  <label htmlFor={`cs-fa-${draft.id}-${idx}`}>Answer</label>
+                <div>
+                  <label className="lbl" htmlFor={`cs-fa-${draft.id}-${idx}`}>Answer</label>
                   <textarea
                     id={`cs-fa-${draft.id}-${idx}`}
+                    className="field fp-cs-text"
                     rows={3}
                     maxLength={2000}
                     value={item.answer}

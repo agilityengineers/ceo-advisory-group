@@ -461,7 +461,7 @@ function SectionsCard(props: {
       <h2 className="h2" id="sec-h">
         Sections
       </h2>
-      <p className="help">Choose which sections appear on the front page, add custom sections, and drag to change the order.</p>
+      <p className="help">Choose which sections appear on the front page. Drag to change the order.</p>
       <p className="sr-only" id={helpId}>
         To move a section with the keyboard, focus its handle and press the up or down arrow key.
       </p>
@@ -533,6 +533,9 @@ function SectionsCard(props: {
                   <button
                     type="button"
                     className="btn btn-sm"
+                    // Said in full, so one Edit can be told from the next.
+                    aria-label={`${isEditing ? "Close" : "Edit"} ${info.name}`}
+                    aria-expanded={isEditing}
                     onClick={() => setEditingId(isEditing ? null : info.custom!.id)}
                   >
                     {isEditing ? "Close" : "Edit"}
@@ -578,12 +581,17 @@ function SectionsCard(props: {
           );
         })}
       </ul>
+      {/* Custom sections are not in the drawing: their own line says what they are, and the drawn help above stays as drawn. */}
+      <p className="help fp-gap-14" id="fp-new-section-help">
+        Add a section of your own, then choose Edit to write it.
+      </p>
       <div className="fp-add-section">
         <label htmlFor="fp-new-section-kind" className="sr-only">
           Custom section type
         </label>
         <select
           id="fp-new-section-kind"
+          aria-describedby="fp-new-section-help"
           value={newKind}
           disabled={atCustomLimit || adding}
           onChange={(e) => setNewKind(e.target.value as CustomSectionKind)}
@@ -642,11 +650,14 @@ function HeroCopyCard(props: {
       <p className="help">
         Optional. Leave any field blank to use the automatic default wording for this site.
       </p>
-      <div className="fp-gap-14">
-        <div className="field">
-          <label htmlFor="fp-hero-label">Eyebrow / label</label>
+      <div className="fp-stack">
+        <div>
+          <label className="lbl" htmlFor="fp-hero-label">
+            Eyebrow / label
+          </label>
           <input
             id="fp-hero-label"
+            className="field"
             type="text"
             maxLength={120}
             placeholder="Default: Group Facilitator(s)"
@@ -654,10 +665,13 @@ function HeroCopyCard(props: {
             onChange={(e) => setLabel(e.target.value)}
           />
         </div>
-        <div className="field">
-          <label htmlFor="fp-hero-heading">Headline</label>
+        <div>
+          <label className="lbl" htmlFor="fp-hero-heading">
+            Headline
+          </label>
           <input
             id="fp-hero-heading"
+            className="field"
             type="text"
             maxLength={180}
             placeholder="Leave blank for automatic headline"
@@ -665,10 +679,13 @@ function HeroCopyCard(props: {
             onChange={(e) => setHeading(e.target.value)}
           />
         </div>
-        <div className="field">
-          <label htmlFor="fp-hero-intro">Intro paragraph</label>
+        <div>
+          <label className="lbl" htmlFor="fp-hero-intro">
+            Intro paragraph
+          </label>
           <textarea
             id="fp-hero-intro"
+            className="field fp-cs-text"
             rows={3}
             maxLength={1500}
             placeholder="Leave blank for automatic bio / intro"

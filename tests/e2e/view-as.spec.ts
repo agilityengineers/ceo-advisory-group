@@ -6,26 +6,10 @@ import { answered, e2eDb, expectNotFound, open, ready, sidebarLinks, signIn } fr
  * person. Every check of what opens goes to the server by address.
  *
  * It works on a site of its own, victor (chair vera, assistant vic), made
- * here and touched by no other test. For a Trusted Advisor and a co-host
- * it only looks, through the people every-page-world.ts makes on zulu.
+ * in global-setup.ts and touched by no other test. For a Trusted Advisor
+ * and a co-host it only looks, through the people every-page-world.ts
+ * makes on zulu.
  */
-
-async function ensureVictor() {
-  const db = e2eDb();
-  if ((await db.query(`select 1 from sites where slug = 'victor'`)).rows[0]) return;
-  const site = (await db.query(`insert into sites (slug, name) values ('victor', 'Victor CEO Group') returning id`)).rows[0].id as string;
-  await db.query(`insert into site_email_settings (site_id) values ($1)`, [site]);
-  await db.query(`insert into ta_verifications (site_id) values ($1)`, [site]);
-  for (const [email, first, last, role] of [
-    ["vera@e2e.test", "Vera", "Chair", "chair"],
-    ["vic@e2e.test", "Vic", "Assistant", "assistant"],
-  ]) {
-    const user = (await db.query(`insert into users (email, first_name, last_name) values ($1, $2, $3) returning id`, [email, first, last])).rows[0].id as string;
-    await db.query(`insert into site_members (site_id, user_id, role) values ($1, $2, $3)`, [site, user, role]);
-  }
-}
-
-test.beforeAll(ensureVictor);
 
 const bar = (page: Page) => page.getByRole("complementary", { name: "View as" });
 

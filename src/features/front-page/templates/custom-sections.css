@@ -114,6 +114,15 @@
 .cs-cta:hover {
   filter: brightness(0.95);
 }
+/*
+ * Each template colours its own links (.cl a, .mo a), which would otherwise
+ * win here and print the button's words in blue, or in the callout's white,
+ * on the accent yellow.
+ */
+.cs a.cs-cta,
+.cs a.cs-cta:hover {
+  color: var(--cs-accent-ink);
+}
 
 /* Text & Image */
 .cs-single {
@@ -183,15 +192,16 @@
   background: var(--cs-card);
   border: 1px solid var(--cs-line);
 }
+/* The figure is in the brand's blue on a light card. Accent yellow is kept for Midnight's dark cards, where it can be read. */
 .cs-stat {
   font-size: 34px;
   line-height: 1.1;
   font-weight: 800;
-  color: var(--cs-accent);
+  color: var(--cs-brand);
   margin-bottom: 10px;
 }
-.cs-classic .cs-stat {
-  color: #003f5e;
+.mo[data-template="midnight"] .cs-stat {
+  color: var(--cs-accent);
 }
 .cs-card-title {
   margin: 0;

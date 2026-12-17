@@ -220,6 +220,19 @@ outline of every design file.
   left out while `viewer.impersonatedBy` is set: it would open the super
   admin's own account.
 
+- A dashboard screen is built from the shared parts in
+  `src/ui/dashboard.css`. A field is a `label.lbl` above an `input.field`
+  (or `textarea.field`, `select.field`): never put `field` on a wrapper
+  or leave a box bare, which draws a box 21 pixels tall and fails the
+  walk.
+- Hero wording and custom sections on Front page are the owner's
+  additions and are not in the drawings. The drawn wording on that screen
+  stays as drawn; what is added gets its own line. On a public page, a
+  link drawn as a button sets its own colour with a selector stronger
+  than the template's link rule (`.cl a`, `.mo a`), as `.cs a.cs-cta`
+  does. The walk reads one custom section of each kind in all three
+  templates (`tests/e2e/every-page-world.ts`).
+
 ### Decisions made by the owner
 
 | Topic | Decision |

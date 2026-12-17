@@ -21,7 +21,7 @@ import { e2eDb, phoneAt } from "./helpers";
  *   - one main heading, and a page title.
  *
  * The inventory fails when a page is added under src/app and left out.
- * It walks zulu, yankee, xray and main, which no other test touches
+ * It walks zulu, yankee, xray, whiskey and main, which no other test touches
  * (every-page-world.ts); a page of another site would fetch and keep its
  * articles before that site's own tests set them up.
  */
@@ -135,6 +135,19 @@ const VISITS: Visit[] = [
   } },
   { route: "app:/dashboard/[site]/team", state: "a chair, a co-chair and an assistant", as: "zed", url: "/dashboard/zulu/team" },
   { route: "app:/dashboard/[site]/front-page", state: "a Modern page with co-chairs", as: "zed", url: "/dashboard/zulu/front-page" },
+  ...["Why CEOs join a peer advisory group", "Ready to explore a private CEO peer group?", "What members gain", "Frequently asked questions"].map(
+    (heading): Visit => ({
+      route: "app:/dashboard/[site]/front-page",
+      state: `a custom section open for editing: ${heading}`,
+      as: "zed",
+      url: "/dashboard/zulu/front-page",
+      then: async (page) => {
+        await page.waitForLoadState("networkidle");
+        await page.getByRole("button", { name: `Edit ${heading}` }).click();
+        await expect(page.locator("[data-custom-editor]").getByLabel("Heading", { exact: true })).toHaveValue(heading);
+      },
+    }),
+  ),
   { route: "app:/dashboard/[site]/chair-page", state: "a page on the chair's own site", as: "zed", url: "/dashboard/zulu/chair-page" },
   { route: "app:/dashboard/[site]/meetings", state: "three pages", as: "zed", url: "/dashboard/zulu/meetings" },
   { route: "app:/dashboard/[site]/meetings", state: "empty", as: "yara", url: "/dashboard/yankee/meetings" },
@@ -182,9 +195,10 @@ const VISITS: Visit[] = [
   { route: "app:/preview/[site]/landing-pages/[id]", state: "a landing page", as: "zed", url: async () => `/preview/zulu/landing-pages/${await idOf("landing_pages", "zulu", "manufacturing-north-atlanta")}` },
 
   /* -------------------------------------------------------------- a chair's site */
-  { route: "site:/", state: "Modern, with co-chairs", as: "visitor", url: at("zulu") },
+  { route: "site:/", state: "Modern, with co-chairs and one custom section of each kind", as: "visitor", url: at("zulu") },
   { route: "site:/", state: "Classic", as: "visitor", url: at("yankee"), keep: CLASSIC_AS_DRAWN },
-  { route: "site:/", state: "Midnight", as: "visitor", url: at("xray") },
+  { route: "site:/", state: "Classic, with one custom section of each kind", as: "visitor", url: at("whiskey"), keep: CLASSIC_AS_DRAWN },
+  { route: "site:/", state: "Midnight, with one custom section of each kind", as: "visitor", url: at("xray") },
   { route: "site:/chair/[slug]", state: "a full chair page", as: "visitor", url: at("zulu", "/chair/zed-chair") },
   { route: "site:/chair/[slug]", state: "a chair page with little on it", as: "visitor", url: at("zulu", "/chair/zia") },
   { route: "site:/contact", state: "the site's own", as: "visitor", url: at("zulu", "/contact") },
