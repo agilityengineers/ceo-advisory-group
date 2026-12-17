@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { AdvisorForm } from "@/features/advisors/AdvisorForm";
-import { ReviewPanel, YourPageCard } from "@/features/advisors/parts";
+import { ReviewDecision, ReviewPanel, YourPageCard } from "@/features/advisors/parts";
 import { visitorRows } from "@/features/advisors/self";
 import { loadAdvisorForChair, loadSetup } from "@/features/advisors/store";
 import { publicOrigin } from "@/features/front-page/metadata";
@@ -36,40 +36,44 @@ export default async function EditAdvisorPage(props: { params: Promise<{ site: s
       <a className="ap-back" href={`/dashboard/${site.slug}/trusted-advisors`}>
         All Trusted Advisors
       </a>
-      <AdvisorForm
-        key={version}
-        mode={{ kind: "chair", siteSlug: site.slug, advisorId: advisor.id }}
-        kicker={address}
-        title={name}
-        previewHref={previewHref}
-        start={advisor.start}
-        professions={setup.draft.professions}
-        photoUrl={advisor.photoUrl}
-        resourceTypes={advisor.resourceTypes}
-        contactShown={advisor.contactShown}
-        visitorSees={visitorRows(advisor.live, advisor.contactShown)}
-        above={
-          advisor.pending ? (
+      {/* Outside the form, which starts again when changes are approved: the confirmation stays. */}
+      <ReviewDecision>
+        <AdvisorForm
+          key={version}
+          mode={{ kind: "chair", siteSlug: site.slug, advisorId: advisor.id }}
+          kicker={address}
+          title={name}
+          previewHref={previewHref}
+          start={advisor.start}
+          professions={setup.draft.professions}
+          photoUrl={advisor.photoUrl}
+          resourceTypes={advisor.resourceTypes}
+          contactShown={advisor.contactShown}
+          visitorSees={visitorRows(advisor.live, advisor.contactShown)}
+          above={
             <ReviewPanel
               siteSlug={site.slug}
               advisorId={advisor.id}
               name={name}
-              parts={advisor.pending.parts}
-              sentOn={advisor.pending.at ? formatLongDate(advisor.pending.at, site.timeZone) : ""}
+              pending={
+                advisor.pending
+                  ? { parts: advisor.pending.parts, sentOn: advisor.pending.at ? formatLongDate(advisor.pending.at, site.timeZone) : "" }
+                  : null
+              }
               previewHref={previewHref}
             />
-          ) : null
-        }
-        sideTop={
-          <YourPageCard
-            title="Their page"
-            live={setup.isPublished}
-            address={`${address}${path}`}
-            url={`${origin}${path}`}
-            note={advisor.membersOnly ? "Members only: visitors need your private link to open it." : advisor.status === "invited" ? `Invited as ${advisor.email}. They have not signed in yet.` : undefined}
-          />
-        }
-      />
+          }
+          sideTop={
+            <YourPageCard
+              title="Their page"
+              live={setup.isPublished}
+              address={`${address}${path}`}
+              url={`${origin}${path}`}
+              note={advisor.membersOnly ? "Members only: visitors need your private link to open it." : advisor.status === "invited" ? `Invited as ${advisor.email}. They have not signed in yet.` : undefined}
+            />
+          }
+        />
+      </ReviewDecision>
     </>
   );
 }
