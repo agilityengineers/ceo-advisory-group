@@ -51,12 +51,14 @@ export async function invitePersonAction(slug: string, _prev: TeamState, formDat
       role: String(formData.get("role") ?? ""),
     });
     refresh(slug);
-    return {
-      ok: true,
-      message: invited.emailed
-        ? `An invitation is on its way to ${invited.email} as ${ROLE_LABEL[invited.role].toLowerCase()}.`
-        : `${invited.email} was invited, but the email could not be sent. Remove the invitation and send it again.`,
-    };
+    if (!invited.emailed) {
+      // Shown as an error: the invitation is saved, but nobody was told.
+      return {
+        ok: false,
+        message: `${invited.email} was invited, but the email could not be sent. ${invited.emailError ?? ""} Remove the invitation and send it again.`.replace(/\s+/g, " "),
+      };
+    }
+    return { ok: true, message: `An invitation is on its way to ${invited.email} as ${ROLE_LABEL[invited.role].toLowerCase()}.` };
   } catch (error) {
     return { ok: false, message: friendly(error) };
   }

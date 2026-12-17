@@ -156,7 +156,7 @@ export async function sendTestAction(input: unknown): Promise<OutreachResult> {
   try {
     const viewer = await assertSuperAdmin();
     const sent = await sendTestToSelf(viewer, sendSchema.parse(input));
-    return sent ? { ok: true, message: `A test copy is on its way to ${viewer.email}.` } : { ok: false, message: "The test copy could not be sent. Check the platform's SendGrid key." };
+    return sent.status !== "failed" ? { ok: true, message: `A test copy is on its way to ${viewer.email}.` } : { ok: false, message: `The test copy could not be sent. ${sent.error ?? ""}`.trim() };
   } catch (error) {
     return refused(error);
   }

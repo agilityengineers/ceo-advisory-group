@@ -86,7 +86,7 @@ const inviteSchema = z.object({
 export async function invitePerson(
   context: TeamContext,
   input: { email: string; role: string },
-): Promise<{ email: string; role: SiteRole; emailed: boolean }> {
+): Promise<{ email: string; role: SiteRole; emailed: boolean; emailError?: string }> {
   const parsed = inviteSchema.safeParse(input);
   if (!parsed.success) throw new TeamError(parsed.error.issues[0]?.message ?? "Enter the person's email address.");
   const { email, role } = parsed.data;
@@ -153,7 +153,7 @@ export async function invitePerson(
     ].join("\n"),
   });
   logInvite(sent.status === "failed" ? "failed" : "sent", invitationId, sent.status === "failed" ? "email not sent" : role);
-  return { email, role, emailed: sent.status !== "failed" };
+  return { email, role, emailed: sent.status !== "failed", emailError: sent.status === "failed" ? sent.error : undefined };
 }
 
 /** Removes a member, or takes back an invitation that has not been used. */

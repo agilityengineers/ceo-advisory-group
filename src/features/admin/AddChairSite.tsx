@@ -61,7 +61,7 @@ export function AddChairSite({ rootDomain }: { rootDomain: string }) {
       </button>
 
       {state.ok && state.message ? (
-        <div role="status" className="notice" style={{ flexBasis: "100%" }}>
+        <div role={state.emailFailed ? "alert" : "status"} className={state.emailFailed ? "notice notice-error" : "notice"} style={{ flexBasis: "100%" }}>
           {state.message}
         </div>
       ) : null}

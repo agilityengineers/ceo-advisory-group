@@ -65,6 +65,29 @@ export function trackingSettings(trackOpens = false) {
 
 export type SendResult = { status: "sent" | "logged" | "failed"; error?: string };
 
+export const NO_PLATFORM_KEY = "No SendGrid key is set for the platform, so nothing was sent.";
+
+/**
+ * Why SendGrid refused a message, in its own words. Its library's error
+ * says only "Bad Request" or "Forbidden"; the reason is in the answer's
+ * body, such as "The from address does not match a verified Sender
+ * Identity". Never the key: SendGrid does not send it back.
+ */
+export function sendgridReason(error: unknown): string {
+  const failure = error as { code?: number; message?: string; response?: { body?: { errors?: { message?: string; field?: string | null }[] } } } | null;
+  const details = (failure?.response?.body?.errors ?? [])
+    .map((e) => [e.message, e.field ? `(${e.field})` : ""].filter(Boolean).join(" "))
+    .filter(Boolean);
+  const status = typeof failure?.code === "number" ? `SendGrid answered ${failure.code}` : null;
+  const base = failure?.message || (error instanceof Error ? error.message : "Unknown error");
+  return [status ?? base, ...details].join(": ");
+}
+
+/** What to tell the person who sent it, when a message did not go. */
+export function failureMessage(result: SendResult): string {
+  return result.error ? `The email could not be sent. ${result.error.replace(/\.?$/, ".")}` : "The email could not be sent.";
+}
+
 type Envelope = {
   fromEmail: string;
   fromName?: string;
@@ -95,11 +118,17 @@ async function deliver(message: Omit<OutgoingEmail, "sender" | "fromName" | "rep
       });
       providerMessageId = sent.messageId;
       result = { status: "sent" };
+    } else if (!platformKey && !fake && env().NODE_ENV === "production") {
+      // A live site with no key sends nothing: say so, never "sent".
+      logError(`Email not sent (${message.kind})`, "No SendGrid key is set for the platform");
+      result = { status: "failed", error: NO_PLATFORM_KEY };
     } else if (!platformKey || fake) {
       if (env().NODE_ENV !== "test" && !fake) {
         // Never the address: email addresses stay out of the server log.
         logInfo(`[email not sent: no SendGrid key] ${message.kind}`);
       }
+      const refused = fake ? fakeWorld().refuseMail[message.to] : undefined;
+      if (refused) throw Object.assign(new Error("Forbidden"), { code: 403, response: { body: { errors: [{ message: refused, field: "from" }] } } });
       if (fake) {
         fakeWorld().sent.push({
           via: "platform",
@@ -132,7 +161,7 @@ async function deliver(message: Omit<OutgoingEmail, "sender" | "fromName" | "rep
     }
   } catch (error) {
     // SendGrid's error text can be long; keep the reason, never the key.
-    const reason = error instanceof Error ? error.message : "Unknown error";
+    const reason = sendgridReason(error);
     logError(`Email failed (${message.kind})`, reason);
     result = { status: "failed", error: reason.slice(0, 500) };
   }

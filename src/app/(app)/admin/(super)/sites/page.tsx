@@ -10,7 +10,9 @@ import {
   loadPlatformEmail,
   loadProgramPdfs,
   loadTaRows,
+  loadWaitingChairs,
 } from "@/features/admin/queries";
+import { WaitingChairsTable } from "@/features/admin/WaitingChairsTable";
 import { TaGroupsTable } from "@/features/admin/TaGroupsTable";
 import { requireSuperAdmin } from "@/server/auth/guards";
 import { env } from "@/server/env";
@@ -22,11 +24,12 @@ export const metadata = { title: "All chair sites" };
 export default async function AllChairSitesPage() {
   await requireSuperAdmin();
   const sites = await loadAdminSites();
-  const [featureRows, taRows, programPdfs, domainRows] = await Promise.all([
+  const [featureRows, taRows, programPdfs, domainRows, waitingChairs] = await Promise.all([
     loadFeatureAccess(sites),
     loadTaRows(sites),
     loadProgramPdfs(),
     loadAdminDomains(sites),
+    loadWaitingChairs(sites),
   ]);
   const platformEmail = loadPlatformEmail();
 
@@ -53,6 +56,18 @@ export default async function AllChairSitesPage() {
         ) : null}
         <FeatureAccessTable sites={sites} rows={featureRows} taRows={taRows} />
       </section>
+
+      {waitingChairs.length > 0 ? (
+        <section className="card card-gap" aria-labelledby="wc-h">
+          <h2 className="h2" id="wc-h">
+            Chairs who have not signed in yet
+          </h2>
+          <p className="help" style={{ maxWidth: 860 }}>
+            Their site is made, but they have not set a password. Resend invite emails them a new link that works for 30 days. The link in any earlier invite stops working.
+          </p>
+          <WaitingChairsTable rows={waitingChairs} />
+        </section>
+      ) : null}
 
       <section className="card card-gap" aria-labelledby="cd-h">
         <h2 className="h2" id="cd-h">

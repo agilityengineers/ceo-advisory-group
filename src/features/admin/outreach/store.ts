@@ -6,7 +6,9 @@ import { recordAudit } from "@/server/audit";
 import { NotAllowedError } from "@/server/auth/guards";
 import type { Viewer } from "@/server/auth/viewer";
 import { platformDb, schema, type Db, type SiteTx } from "@/server/db/client";
+import { freshChairInviteLink, waitingChairInvitation } from "@/server/chair-sites";
 import { appOrigin } from "@/server/invitations";
+import { logInvite } from "@/server/invite-links";
 import { sendEmail } from "@/server/services/email";
 import {
   chairSchema,
@@ -69,6 +71,8 @@ export type OutreachChair = {
   addOns: string[];
   feedback: { question: string; answer: string }[] | null;
   feedbackAt: Date | null;
+  /** The site they made through their join link, if they did. */
+  joinedSiteId: string | null;
 };
 
 /** Every chair on the list, with where they stand worked out now. */
@@ -114,6 +118,7 @@ export async function loadOutreachChairs(): Promise<OutreachChair[]> {
       addOns: introduced,
       feedback: chair.feedback,
       feedbackAt: chair.feedbackAt,
+      joinedSiteId: chair.joinedSiteId,
     };
   });
 }
@@ -341,7 +346,7 @@ export async function findLink(purpose: LinkPurpose, token: string, now: Date = 
 
 // ---------------------------------------------------------------- sending
 
-type Recipient = { id: string; name: string | null; email: string };
+type Recipient = { id: string; name: string | null; email: string; joinedSiteId?: string | null };
 
 export type Recipients = {
   /** Who it goes to: subscribed chairs on the list, then addresses not on it yet. */
@@ -379,7 +384,7 @@ export async function resolveRecipients(input: SendInput): Promise<Recipients> {
 
   const unsubscribed = targets.filter((chair) => chair.unsubscribed).length;
   return {
-    chairs: targets.filter((chair) => !chair.unsubscribed).map(({ id, name, email }) => ({ id, name, email })),
+    chairs: targets.filter((chair) => !chair.unsubscribed).map(({ id, name, email, joinedSiteId }) => ({ id, name, email, joinedSiteId })),
     newEmails,
     unsubscribed,
     invalid,
@@ -435,13 +440,39 @@ export async function previewSend(actor: Viewer, input: SendInput): Promise<Send
   };
 }
 
-export type SendReport = { sent: number; skipped: number; failed: number; added: number; invalid: string[] };
+export type SendReport = {
+  sent: number;
+  skipped: number;
+  failed: number;
+  added: number;
+  invalid: string[];
+  /** Why messages did not go, in SendGrid's words, each reason once. */
+  problems: string[];
+};
 
 const EMAIL_KIND: Record<OutreachKind, string> = {
   invitation: "outreach_invitation",
   feedback: "outreach_feedback",
   addon: "outreach_addon",
 };
+
+/**
+ * The [Join link] for one chair. A chair who already made their site
+ * through it, and has not signed in yet, gets a new link to set their
+ * password on that site instead: the join link would only tell them
+ * their site is made. Anyone else gets a join link of their own.
+ */
+async function joinLinkFor(chair: Recipient, link: (purpose: LinkPurpose) => Promise<string>): Promise<string> {
+  if (chair.joinedSiteId) {
+    const waiting = await waitingChairInvitation(chair.joinedSiteId, chair.email);
+    if (waiting) {
+      const fresh = await freshChairInviteLink(waiting.invitationId);
+      logInvite("resent", waiting.invitationId, "chair, outreach reminder");
+      return fresh;
+    }
+  }
+  return linkAddress("join", await link("join"));
+}
 
 /**
  * Sends one message to each chair it goes to, so nobody sees another
@@ -471,12 +502,13 @@ export async function sendOutreach(actor: Viewer, input: SendInput, now: Date = 
   const needs = linksNeeded(input);
   let sent = 0;
   let failed = 0;
+  const problems: string[] = [];
   const one = async (chair: Recipient) => {
     const link = (purpose: LinkPurpose) => issueLink({ chairId: chair.id, purpose, sentByUserId: actor.userId, now });
     const unsubscribe = await link("unsubscribe");
     const fill = {
       firstName: firstNameOf(chair.name),
-      joinLink: needs.join ? linkAddress("join", await link("join")) : undefined,
+      joinLink: needs.join ? await joinLinkFor(chair, link) : undefined,
       feedbackLink: needs.feedback ? linkAddress("feedback", await link("feedback")) : undefined,
     };
     const subject = fillPlaceholders(input.subject, fill);
@@ -502,8 +534,11 @@ export async function sendOutreach(actor: Viewer, input: SendInput, now: Date = 
       sentByUserId: actor.userId,
       createdAt: now,
     });
-    if (result.status === "failed") failed += 1;
-    else sent += 1;
+    if (result.status === "failed") {
+      failed += 1;
+      const reason = result.error ?? "No reason was given.";
+      if (!problems.includes(reason)) problems.push(reason);
+    } else sent += 1;
   };
   // A few at a time: quick enough for 500, gentle on the mail service.
   for (let start = 0; start < all.length; start += 5) await Promise.all(all.slice(start, start + 5).map(one));
@@ -514,7 +549,7 @@ export async function sendOutreach(actor: Viewer, input: SendInput, now: Date = 
     targetType: "outreach_message",
     metadata: { kind: input.kind, addOn: addOn?.name ?? null, sent, skipped: recipients.unsubscribed, failed, added },
   });
-  return { sent, skipped: recipients.unsubscribed, failed, added, invalid: recipients.invalid };
+  return { sent, skipped: recipients.unsubscribed, failed, added, invalid: recipients.invalid, problems };
 }
 
 /** One filled-in copy to the super admin alone. Its links are examples that lead nowhere. */
@@ -532,5 +567,5 @@ export async function sendTestToSelf(actor: Viewer, input: SendInput) {
     subject: `Test: ${fillPlaceholders(input.subject, fill)}`,
     text: withUnsubscribe(fillPlaceholders(input.body, fill), sample("unsubscribe")),
   });
-  return result.status !== "failed";
+  return result;
 }

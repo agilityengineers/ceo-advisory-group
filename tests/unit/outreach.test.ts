@@ -37,7 +37,10 @@ import {
   stageCounts,
   unsubscribeChair,
 } from "@/features/admin/outreach/store";
+import { loadAdminSites } from "@/features/admin/queries";
 import { allowPublicForm } from "@/features/leads/protect";
+import { claimInvitations } from "@/server/auth/viewer";
+import { readInvite } from "@/server/invite-links";
 import { addOnsForSite, ensureStartingAddOns, siteGaveFeedback } from "@/server/add-ons";
 import { makeSiteContext, NotAllowedError } from "@/server/auth/guards";
 import type { Viewer } from "@/server/auth/viewer";
@@ -96,7 +99,8 @@ describe("where a chair stands", () => {
   it("moves from Invited to Joined to Gave feedback on what the chair does", () => {
     expect(outreachStage(none)).toBe("invited");
     expect(outreachStage({ ...none, memberSince: at(1) })).toBe("joined");
-    expect(outreachStage({ ...none, joinedAt: at(1) })).toBe("joined");
+    // A site made through the join link is not joining: only signing in is.
+    expect(outreachStage({ ...none, joinedAt: at(1) })).toBe("invited");
     expect(outreachStage({ ...none, memberSince: at(1), feedbackAt: at(2) })).toBe("feedback");
   });
 
@@ -237,7 +241,7 @@ describe("sending a message", () => {
     await addChair(admin, { name: "Ann Able", email: "ann@chairs.test", city: "", state: "" });
     const ann = (await loadOutreachChairs())[0];
     const report = await sendOutreach(admin, message("invitation", { invite: "ben@chairs.test\nnot an address\nann@chairs.test", picked: [ann.id] }));
-    expect(report).toEqual({ sent: 2, skipped: 0, failed: 0, added: 1, invalid: ["not an address"] });
+    expect(report).toEqual({ sent: 2, skipped: 0, failed: 0, added: 1, invalid: ["not an address"], problems: [] });
 
     const sent = fakeWorld().sent;
     expect(sent.map((m) => m.to).sort()).toEqual(["ann@chairs.test", "ben@chairs.test"]);
@@ -330,7 +334,7 @@ describe("sending a message", () => {
     expect(fakeWorld().sent).toEqual([]);
     expect(await loadOutreachChairs()).toHaveLength(1);
 
-    expect(await sendTestToSelf(admin, message("feedback"))).toBe(true);
+    expect((await sendTestToSelf(admin, message("feedback"))).status).not.toBe("failed");
     expect(fakeWorld().sent).toHaveLength(1);
     expect(fakeWorld().sent[0]).toMatchObject({ to: "owner@platform.test", subject: "Test: How is your site working for you?" });
     expect(fakeWorld().sent[0].text).toMatch(/^Hi Olive,/);
@@ -391,18 +395,33 @@ describe("the links in a message", () => {
     const audit = await platformDb().select().from(schema.auditLog).where(and(eq(schema.auditLog.action, "site.created"), eq(schema.auditLog.siteId, site.id)));
     expect(audit[0].metadata).toMatchObject({ slug: "patgroup", through: "chair_outreach" });
 
-    // They are at Joined now.
-    expect((await loadOutreachChairs())[0]).toMatchObject({ stage: "joined" });
+    // Making a site is not joining: they are still Invited until they sign in,
+    // and All chair sites shows them as invited too.
+    expect((await loadOutreachChairs())[0]).toMatchObject({ stage: "invited" });
+    expect((await loadAdminSites()).find((s) => s.slug === "patgroup")?.chairs).toBe("Pat Prospect (invited)");
 
-    // The link makes one site only, and so does any other join link of theirs.
+    // The link makes one site only.
     expect(await joinLinkState(join!)).toBe("used");
     expect((await submitJoin(join!, "203.0.113.1", joinForm({ slug: "patgroup-two" }))).state.message).toBe(JOIN_USED);
-    await sendOutreach(admin, message("invitation", { invite: "pat@prospect.test" }));
-    const second = linksTo("pat@prospect.test").join!;
-    expect(second).not.toBe(join);
-    expect(await joinLinkState(second)).toBe("used");
-    expect((await submitJoin(second, "203.0.113.1", joinForm({ slug: "patgroup-three" }))).state.message).toBe(JOIN_USED);
     expect(await platformDb().select().from(schema.sites).where(eq(schema.sites.slug, "patgroup-two"))).toEqual([]);
+
+    // A reminder carries a new link to set their password on the site they made,
+    // not a join link that would only say the site is made. The old link stops working.
+    const firstInvite = done.handOff!.split("/invite/")[1];
+    await sendOutreach(admin, message("invitation", { invite: "pat@prospect.test" }));
+    const reminder = linksTo("pat@prospect.test");
+    expect(reminder.join).toBeNull();
+    const fresh = reminder.mail?.text?.match(/\/invite\/([A-Za-z0-9_-]{43})/)?.[1];
+    expect(fresh).toBeTruthy();
+    expect(fresh).not.toBe(firstInvite);
+    expect((await readInvite(fresh!)).state).toBe("open");
+    expect((await readInvite(firstInvite)).state).toBe("gone");
+
+    // Joined once they sign in, on both screens.
+    const pat = await makeUser("pat@prospect.test");
+    await claimInvitations({ userId: pat.id, email: pat.email });
+    expect((await loadOutreachChairs())[0]).toMatchObject({ stage: "joined" });
+    expect((await loadAdminSites()).find((s) => s.slug === "patgroup")?.chairs).not.toContain("(invited)");
 
     expect((await submitJoin("not-a-real-token-at-all-000000", "203.0.113.1", joinForm({}))).state.message).toBe(LINK_GONE);
   });

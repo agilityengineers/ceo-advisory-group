@@ -128,12 +128,14 @@ export async function inviteAdvisorAction(slug: string, values: { name: string; 
     const input = z.object({ name: z.string().max(400), email: z.string().max(400), profession: z.string().max(200) }).parse(values);
     const invited = await inviteAdvisor({ site: context.site, actor: { userId: context.viewer.userId, name: context.viewer.name }, values: input });
     refresh(context);
-    return {
-      ok: true,
-      message: invited.emailed
-        ? `An invitation is on its way to ${invited.email}.`
-        : `${invited.name} was added, but the email could not be sent. Remove them and invite them again.`,
-    };
+    if (!invited.emailed) {
+      // Shown as an error: they are added, but nobody was told.
+      return {
+        ok: false,
+        message: `${invited.name} was added, but the email could not be sent. ${invited.emailError ?? ""} Remove them and invite them again.`.replace(/\s+/g, " "),
+      };
+    }
+    return { ok: true, message: `An invitation is on its way to ${invited.email}.` };
   } catch (error) {
     return refused(error);
   }

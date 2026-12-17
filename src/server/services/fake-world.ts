@@ -51,6 +51,8 @@ export type FakeWorld = {
   customHostnames: { id: string; hostname: string }[];
   sendgridDomains: { id: string; domain: string }[];
   sent: FakeSentEmail[];
+  /** Addresses the stand-in SendGrid refuses, with the reason it gives, as the real one answers a 400 or 403. */
+  refuseMail: Record<string, string>;
   /** Pretend RSS feeds: what each address answers with. Any other address is "not found". */
   feeds: Record<string, string>;
   /** What the stand-in AI services answer with next, one entry per request. */
@@ -63,7 +65,7 @@ export type FakeWorld = {
 const holder = globalThis as unknown as { cagFakeWorld?: FakeWorld };
 
 function empty(): FakeWorld {
-  return { dns: [], customHostnames: [], sendgridDomains: [], sent: [], feeds: {}, aiQueue: [], calls: [], nextId: 1 };
+  return { dns: [], customHostnames: [], sendgridDomains: [], sent: [], refuseMail: {}, feeds: {}, aiQueue: [], calls: [], nextId: 1 };
 }
 
 export function fakeWorld(): FakeWorld {

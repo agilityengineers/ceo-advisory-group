@@ -6,6 +6,14 @@ import { e2eDb, expectAccessible, fakeServices, open, ready, signIn } from "./he
  * it before the person does. Opening it must use nothing up.
  */
 
+// Alpha is shared with other tests, which expect Alice as its only chair: take the co-chair away again.
+test.afterEach(async () => {
+  const db = e2eDb();
+  await db.query(`delete from site_members where user_id in (select id from users where email = 'cleo@e2e.test')`);
+  await db.query(`delete from invitations where email = 'cleo@e2e.test'`);
+  await db.query(`delete from users where email = 'cleo@e2e.test'`);
+});
+
 const linkIn = (text: string | undefined) => text?.split("\n").map((line) => line.trim()).find((line) => /\/invite\/[A-Za-z0-9_-]{43}$/.test(line));
 
 test("a co-chair's invitation link can be opened twice, then accepted, and is used only then", async ({ page, browser, request }) => {

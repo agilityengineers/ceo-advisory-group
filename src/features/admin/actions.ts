@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { recordAudit } from "@/server/audit";
 import { assertSuperAdmin, NotAllowedError } from "@/server/auth/guards";
-import { ChairSiteError, createChairSite } from "@/server/chair-sites";
+import { ChairSiteError, createChairSite, freshChairInviteLink, sendChairInviteEmail } from "@/server/chair-sites";
 import { platformDb, schema } from "@/server/db/client";
 import { refreshSiteDomain } from "@/server/domains";
 import { FeatureSwitchError, setSiteFeature } from "@/server/features";
@@ -34,6 +34,8 @@ const PAGE = "/admin/sites";
 export type FormState = {
   ok: boolean;
   message?: string;
+  /** The work was done, but an email it needed did not go: shown as an error. */
+  emailFailed?: boolean;
   errors?: Record<string, string>;
 };
 
@@ -221,7 +223,8 @@ export async function createChairSiteAction(_prev: FormState, formData: FormData
     if (sent.status === "failed") {
       return {
         ok: true,
-        message: `${site.name} was created at ${address}, but the invitation email could not be sent. Check the platform's SendGrid key, then invite the chair again.`,
+        emailFailed: true,
+        message: `${site.name} was created at ${address}, but the invitation email could not be sent. ${sent.error ?? ""} Fix that, then use Resend invite under Chairs who have not signed in yet.`.replace(/\s+/g, " "),
       };
     }
     return {
@@ -230,6 +233,58 @@ export async function createChairSiteAction(_prev: FormState, formData: FormData
     };
   } catch (error) {
     if (error instanceof ChairSiteError && error.field) return { ok: false, errors: { [error.field]: error.message } };
+    return { ok: false, message: friendly(error) };
+  }
+}
+
+/**
+ * "Resend invite": a new, working link for a chair or co-chair who has not
+ * signed in yet, whatever their stage in Chair outreach. The old link
+ * stops working. A link that ran out works again with this.
+ */
+export async function resendChairInviteAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  try {
+    const viewer = await assertSuperAdmin();
+    const invitationId = z.uuid().parse(formData.get("invitationId"));
+    const [row] = await platformDb()
+      .select({ invitation: schema.invitations, site: schema.sites })
+      .from(schema.invitations)
+      .innerJoin(schema.sites, eq(schema.sites.id, schema.invitations.siteId))
+      .where(eq(schema.invitations.id, invitationId))
+      .limit(1);
+    const invitation = row?.invitation;
+    if (!row || !invitation || !["chair", "co_chair"].includes(invitation.role) || !["pending", "expired"].includes(invitation.status)) {
+      return { ok: false, message: "That invitation has been used or taken back. Refresh the page to see where things stand." };
+    }
+
+    const link = await freshChairInviteLink(invitation.id);
+    const firstName = (invitation.name ?? "").split(/\s+/)[0] ?? "";
+    const sent = await sendChairInviteEmail({
+      siteId: row.site.id,
+      siteName: row.site.name,
+      siteSlug: row.site.slug,
+      to: invitation.email,
+      firstName,
+      link,
+      senderName: viewer.name,
+      replyTo: viewer.email,
+      kind: "chair_invitation_resent",
+    });
+    logInvite(sent.status === "failed" ? "failed" : "resent", invitation.id, sent.status === "failed" ? "email not sent" : "chair, from All chair sites");
+    await recordAudit({
+      siteId: row.site.id,
+      actorUserId: viewer.userId,
+      action: "invitation.resent",
+      targetType: "invitation",
+      targetId: invitation.id,
+      metadata: { role: invitation.role, emailed: sent.status !== "failed" },
+    });
+    revalidatePath(PAGE);
+    if (sent.status === "failed") {
+      return { ok: false, emailFailed: true, message: `The invite to ${invitation.email} could not be sent. ${sent.error ?? ""}`.trim() };
+    }
+    return { ok: true, message: `A new invite is on its way to ${invitation.email}. The link in any earlier invite no longer works.` };
+  } catch (error) {
     return { ok: false, message: friendly(error) };
   }
 }
