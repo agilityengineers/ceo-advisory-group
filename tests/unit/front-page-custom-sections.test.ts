@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { applyChange } from "@/features/front-page/edit";
 import {
+  CUSTOM_SECTION_KIND_LABEL,
+  CUSTOM_SECTION_KIND_NOTE,
   CUSTOM_SECTION_KINDS,
   defaultSettings,
   MAX_CUSTOM_SECTIONS,
@@ -129,5 +131,20 @@ describe("front-page custom sections and hero copy", () => {
     });
     const publicCallout = publicView.customSections[callout.id];
     expect(publicCallout.kind === "callout" && publicCallout.buttonLink).toBe("/interview");
+  });
+
+  it("names the four kinds in plain words", () => {
+    expect(CUSTOM_SECTION_KIND_LABEL).toEqual({
+      "text-image": "Text and image",
+      callout: "Call to action",
+      highlights: "Highlights",
+      faq: "Questions and answers",
+    });
+    // As the screen prints them: "Highlights: one to four cards, ...". No shorthand, slashes or trade words.
+    for (const kind of CUSTOM_SECTION_KINDS) {
+      const line = `${CUSTOM_SECTION_KIND_LABEL[kind]}: ${CUSTOM_SECTION_KIND_NOTE[kind]}`;
+      expect(line).not.toMatch(/CTA|FAQ|Q&A|\bstats?\b|responsive|grid|copy\b|[&/]/i);
+      expect(line.endsWith(".")).toBe(true);
+    }
   });
 });

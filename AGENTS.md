@@ -260,6 +260,7 @@ outline of every design file.
 | New-person email | Sent from the platform's no-reply address to everyone ticked under "Email when someone new arrives". A group meeting page's own "Send requests to" decides which chairs get that page's requests |
 | Meeting pages over time | A draft is "not found" for visitors. A page whose date has passed stays up without its form |
 | Keep me signed in | Left off the sign-in screen: Clerk sets one session length for everyone |
+| Hero wording and custom sections | Kept. They are the owner's additions to Front page and are not in the drawings. Hero wording has Small heading, Headline and Opening paragraph. A custom section is one of four kinds: Text and image, Call to action, Highlights, Questions and answers. Their labels follow the plain-wording rule like the rest of the product: no "eyebrow", "CTA", "stats" or "FAQ" |
 | View as | The super admin can use the platform as any other person (asked for as "impersonate"): People in the sidebar, then View as. Full use, not look-only. Built in the app, with nothing done in Clerk. The limits are the build's own until the owner says otherwise: it ends after an hour, on Stop or on sign-out; nobody is viewed as a super admin; the person is not told; their waiting invitations and their sign-in email and password are left to them |
 | Clerk | Make no changes in the owner's Clerk account until asked. Build against the existing sign-in layer; tests use `AUTH_PROVIDER=test` |
 

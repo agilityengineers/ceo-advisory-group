@@ -135,16 +135,23 @@ const VISITS: Visit[] = [
   } },
   { route: "app:/dashboard/[site]/team", state: "a chair, a co-chair and an assistant", as: "zed", url: "/dashboard/zulu/team" },
   { route: "app:/dashboard/[site]/front-page", state: "a Modern page with co-chairs", as: "zed", url: "/dashboard/zulu/front-page" },
-  ...["Why CEOs join a peer advisory group", "Ready to explore a private CEO peer group?", "What members gain", "Frequently asked questions"].map(
-    (heading): Visit => ({
+  ...[
+    ["Text and image", "Why CEOs join a peer advisory group"],
+    ["Call to action", "Ready to explore a private CEO peer group?"],
+    ["Highlights", "What members gain"],
+    ["Questions and answers", "Frequently asked questions"],
+  ].map(
+    ([kind, heading]): Visit => ({
       route: "app:/dashboard/[site]/front-page",
-      state: `a custom section open for editing: ${heading}`,
+      state: `a custom section open for editing: ${kind}`,
       as: "zed",
       url: "/dashboard/zulu/front-page",
       then: async (page) => {
         await page.waitForLoadState("networkidle");
         await page.getByRole("button", { name: `Edit ${heading}` }).click();
-        await expect(page.locator("[data-custom-editor]").getByLabel("Heading", { exact: true })).toHaveValue(heading);
+        const editor = page.locator("[data-custom-editor]");
+        await expect(editor.getByText(`${kind} section`, { exact: true })).toBeVisible();
+        await expect(editor.getByLabel("Heading", { exact: true })).toHaveValue(heading);
       },
     }),
   ),

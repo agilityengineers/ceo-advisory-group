@@ -221,6 +221,17 @@ copy. The three templates are `templates/Classic.tsx` (the original page,
 kept exactly as drawn) and `templates/Modern.tsx` (Modern and Midnight are
 one design with two sets of colours).
 
+Two parts of the Front page screen are the owner's additions and are not
+in the drawings. **Hero wording** lets a chair replace three things at the
+top of the page (the small heading, the headline and the opening
+paragraph); a box left empty keeps the page's usual wording. **Custom
+sections** are sections a chair adds to the page, up to twelve, of four
+kinds: Text and image, Call to action, Highlights, and Questions and
+answers. They sit in the Sections list with the drawn ones, so they are
+switched on and off and moved the same way, and like everything else
+there they stay in the draft until Publish. Their labels follow the
+plain-wording rule.
+
 Videos load nothing from YouTube or Vimeo until a visitor presses play.
 Articles come from the site's RSS feeds, kept in the database and asked for
 again when a page is read more than half an hour later. Any address a chair

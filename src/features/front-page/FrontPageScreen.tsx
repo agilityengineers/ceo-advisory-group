@@ -18,6 +18,7 @@ import { CustomSectionEditor } from "./CustomSectionEditor";
 import { resolveLegalText } from "./legal-defaults";
 import {
   CUSTOM_SECTION_KIND_LABEL,
+  CUSTOM_SECTION_KIND_NOTE,
   CUSTOM_SECTION_KINDS,
   DEFAULT_BANNER,
   isCustomSectionId,
@@ -583,11 +584,11 @@ function SectionsCard(props: {
       </ul>
       {/* Custom sections are not in the drawing: their own line says what they are, and the drawn help above stays as drawn. */}
       <p className="help fp-gap-14" id="fp-new-section-help">
-        Add a section of your own, then choose Edit to write it.
+        Add a section of your own, then choose Edit to write it. {CUSTOM_SECTION_KIND_LABEL[newKind]}: {CUSTOM_SECTION_KIND_NOTE[newKind]}
       </p>
       <div className="fp-add-section">
         <label htmlFor="fp-new-section-kind" className="sr-only">
-          Custom section type
+          Kind of section
         </label>
         <select
           id="fp-new-section-kind"
@@ -618,9 +619,9 @@ function SectionsCard(props: {
             }
           }}
         >
-          <Plus /> {adding ? "Adding…" : "Add section"}
+          <Plus /> {adding ? "Adding" : "Add section"}
         </button>
-        {atCustomLimit ? <span className="help">Maximum of {MAX_CUSTOM_SECTIONS} custom sections reached.</span> : null}
+        {atCustomLimit ? <span className="help">A front page can hold {MAX_CUSTOM_SECTIONS} custom sections. Remove one to add another.</span> : null}
       </div>
       <p className="sr-only" role="status">
         {spoken}
@@ -647,20 +648,18 @@ function HeroCopyCard(props: {
       <h2 className="h2" id="hero-copy-h">
         Hero wording
       </h2>
-      <p className="help">
-        Optional. Leave any field blank to use the automatic default wording for this site.
-      </p>
+      <p className="help">Optional. Leave a box empty and the page uses its usual wording there.</p>
       <div className="fp-stack">
         <div>
           <label className="lbl" htmlFor="fp-hero-label">
-            Eyebrow / label
+            Small heading
           </label>
           <input
             id="fp-hero-label"
             className="field"
             type="text"
             maxLength={120}
-            placeholder="Default: Group Facilitator(s)"
+            placeholder="Group Facilitator"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
           />
@@ -674,21 +673,21 @@ function HeroCopyCard(props: {
             className="field"
             type="text"
             maxLength={180}
-            placeholder="Leave blank for automatic headline"
+            placeholder="Leave empty for the usual headline"
             value={heading}
             onChange={(e) => setHeading(e.target.value)}
           />
         </div>
         <div>
           <label className="lbl" htmlFor="fp-hero-intro">
-            Intro paragraph
+            Opening paragraph
           </label>
           <textarea
             id="fp-hero-intro"
             className="field fp-cs-text"
             rows={3}
             maxLength={1500}
-            placeholder="Leave blank for automatic bio / intro"
+            placeholder="Leave empty for the usual paragraph"
             value={intro}
             onChange={(e) => setIntro(e.target.value)}
           />
@@ -712,7 +711,7 @@ function HeroCopyCard(props: {
                 props.onSave({ label: "", heading: "", intro: "" });
               }}
             >
-              Reset to default
+              Use the usual wording
             </button>
           ) : null}
         </div>

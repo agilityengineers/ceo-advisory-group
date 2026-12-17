@@ -381,6 +381,11 @@ test("a chair whose profile came with the site lands on Front page, with every c
     "Articles & RSS feeds",
     "Promo banner (ad)",
   ]);
+  // Hero wording is not in the drawing: its three boxes, in plain words.
+  const heroWording = page.locator("section[aria-labelledby='hero-copy-h']");
+  await expect(heroWording.locator("label")).toHaveText(["Small heading", "Headline", "Opening paragraph"]);
+  // And the four kinds of section a chair can add.
+  await expect(page.getByLabel("Kind of section").locator("option")).toHaveText(["Text and image", "Call to action", "Highlights", "Questions and answers"]);
 
   await expect(page.locator(".fp-section-name")).toHaveText([
     "Header and hero",
