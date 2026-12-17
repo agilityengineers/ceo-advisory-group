@@ -50,7 +50,7 @@ const PUBLIC_FORMS: Record<string, { handsOverTo: string[]; actions: string[] }>
     actions: ["speakerRequestAction", "enterCodeAction", "saveSelfAction", "uploadSelfFileAction"],
   },
   "src/features/admin/outreach/public-actions.ts": { handsOverTo: ["./requests"], actions: ["joinAction", "feedbackAction", "unsubscribeAction"] },
-  "src/features/invite/public-actions.ts": { handsOverTo: ["./requests"], actions: ["signUpTicketAction", "newLinkAction"] },
+  "src/features/invite/public-actions.ts": { handsOverTo: ["./requests"], actions: ["signUpTicketAction", "newLinkAction", "signUpFailedAction"] },
 };
 
 /** Actions any signed-in person takes for themselves, on an invitation sent to their own email. */

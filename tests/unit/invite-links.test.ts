@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
-import { requestNewLink, requestSignUpTicket, NEW_LINK_SENT } from "@/features/invite/requests";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { noteSignUpFailure, requestNewLink, requestSignUpTicket, NEW_LINK_SENT } from "@/features/invite/requests";
 import { invitePerson, type TeamContext } from "@/features/team/team";
 import { claimInvitations } from "@/server/auth/viewer";
 import { platformDb, schema } from "@/server/db/client";
@@ -131,5 +131,21 @@ describe("tracking in SendGrid", () => {
   it("counts opens only when asked, and never clicks", async () => {
     await sendEmail({ kind: "chair_outreach", to: "pat@prospect.test", sender: "chairInvite", subject: "Hello", text: "Hi", trackOpens: true });
     expect(fakeWorld().sent[0].tracking).toEqual({ clickTracking: { enable: false, enableText: false }, openTracking: { enable: true } });
+  });
+});
+
+describe("a sign-up Clerk refuses", () => {
+  it("is noted in the log with Clerk's code and the invitation's reference, and nothing else", async () => {
+    const { token } = await coChairInvite();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await noteSignUpFailure(token, "form_param_missing", "203.0.113.5");
+    await noteSignUpFailure(token, "<script>alert(1)</script>", "203.0.113.5");
+    const lines = warn.mock.calls.map((call) => String(call[0]));
+    warn.mockRestore();
+    expect(lines[0]).toMatch(/^invite failed ref [0-9a-f]{8} \(Clerk refused the sign-up, form_param_missing\)$/);
+    expect(lines[1]).toContain("Clerk refused the sign-up, other");
+    expect(lines.join("\n")).not.toContain(token);
+    // The invitation is still waiting.
+    expect((await readInvite(token)).state).toBe("open");
   });
 });
