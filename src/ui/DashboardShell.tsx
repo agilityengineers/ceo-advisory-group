@@ -38,7 +38,8 @@ export function DashboardShell(props: {
         navEnd={props.navEnd}
         who={
           <>
-            Signed in as
+            {/* The person the super admin is viewing as is not the one signed in. */}
+            {props.viewer.impersonatedBy ? "Viewing as" : "Signed in as"}
             <br />
             <strong>{props.whoName ?? props.viewer.name}</strong> · {props.roleLabel}
             {props.navEnd ? null : <SignOut provider={env().AUTH_PROVIDER} />}

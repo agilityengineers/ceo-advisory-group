@@ -269,7 +269,7 @@ describe("the main site's front page names no chair", () => {
     expect(view.main).toBe(true);
     expect(view.chairs).toEqual([]);
     expect(view.co).toBe(false);
-    expect(facilitators(view)).toEqual({ label: "Group Facilitators", names: "", title: "Vistage Chairs", bio: CO_CHAIRS_BIO, phone: "" });
+    expect(facilitators(view)).toEqual({ label: "Group Facilitators", names: "", title: "Vistage Chairs", bio: CO_CHAIRS_BIO, phone: "", customHeading: "" });
     // The words it prints name nobody.
     expect(JSON.stringify([view.chairs, facilitators(view)])).not.toMatch(/Clarence|Williams|476-6300|calendly|linkedin/i);
   });

@@ -194,6 +194,32 @@ outline of every design file.
   (`send_to_chair`, one of `MAIN_SITE_SWITCHES`): leave it off, and give
   it no control in the dashboard, until the owner asks for it.
 
+- "View as" is the super admin using the platform as another person. It
+  lives in the sign-in layer (`src/server/auth/impersonation.ts`):
+  `getViewer` answers with the person being viewed as, with
+  `impersonatedBy` saying who is really there, so every guard checks that
+  person's access. Never give a page or an action the super admin's
+  access while it lasts: ask `getViewer` and the guards, as always. Only
+  the bar and the action that ends it ask who is really signed in
+  (`getSignedInViewer`, `assertSuperAdminSelf`), and
+  `tests/unit/guards-scan.test.ts` refuses any other caller.
+- It starts and stops through `startViewingAs` and `stopViewingAs`
+  (`src/features/admin/people/store.ts`), which check for the super admin
+  themselves. Nobody is viewed as a super admin. The token is kept only as
+  a hash, in a cookie scripts cannot read: never return, show or log it.
+  `impersonations` is the platform's own table: no `site_id`, granted to
+  no role but the owner.
+- `recordAudit` adds the super admin's id (`impersonator_user_id`) by
+  itself. Record what a person does with `recordAudit` and the viewer's
+  own id; never insert into `audit_log` by hand.
+- What only the person can agree to stays theirs. While the super admin
+  is viewing as them, `assertSignedIn` refuses and `claimInvitations`
+  leaves their invitations waiting: a new action of that kind starts
+  with `assertSignedIn`. A control that
+  opens the sign-in service's own account window (email, password) is
+  left out while `viewer.impersonatedBy` is set: it would open the super
+  admin's own account.
+
 ### Decisions made by the owner
 
 | Topic | Decision |
@@ -221,6 +247,7 @@ outline of every design file.
 | New-person email | Sent from the platform's no-reply address to everyone ticked under "Email when someone new arrives". A group meeting page's own "Send requests to" decides which chairs get that page's requests |
 | Meeting pages over time | A draft is "not found" for visitors. A page whose date has passed stays up without its form |
 | Keep me signed in | Left off the sign-in screen: Clerk sets one session length for everyone |
+| View as | The super admin can use the platform as any other person (asked for as "impersonate"): People in the sidebar, then View as. Full use, not look-only. Built in the app, with nothing done in Clerk. The limits are the build's own until the owner says otherwise: it ends after an hour, on Stop or on sign-out; nobody is viewed as a super admin; the person is not told; their waiting invitations and their sign-in email and password are left to them |
 | Clerk | Make no changes in the owner's Clerk account until asked. Build against the existing sign-in layer; tests use `AUTH_PROVIDER=test` |
 
 ### How work is organised

@@ -64,6 +64,70 @@ body {
   }
 }
 
+/*
+ * "View as" (ViewingAsBar.tsx): the bar across the top of every page while
+ * the super admin is viewing as someone. The amber of the dashboard's
+ * warning notes, so it reads as neither the sidebar nor the page.
+ */
+.view-as {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  box-sizing: border-box;
+  padding: 8px 20px;
+  border-bottom: 1px solid #e3cf95;
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.view-as-text {
+  flex: 1 1 280px;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.view-as-text strong {
+  font-weight: 700;
+  color: var(--ink);
+}
+.view-as form {
+  margin: 0;
+}
+.view-as-stop {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--warn-fg);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.view-as-stop:hover {
+  background: var(--page);
+}
+.view-as-stop[disabled] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+/* The dashboard fills what the bar leaves of the window, so its sidebar still ends at the bottom edge. */
+body:has(> .view-as):has(> .dash) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  min-height: 100vh;
+}
+body:has(> .view-as) > .dash {
+  min-height: 0;
+}
+
 /* "Page not found" and "Something went wrong" (StatusPage.tsx), as the app's front door is drawn. */
 .status-page {
   max-width: 560px;

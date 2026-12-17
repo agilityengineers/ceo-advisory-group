@@ -59,6 +59,15 @@ const OWN_INVITATION_ACTIONS: Record<string, string[]> = {
 };
 const OWN_INVITATION_GUARDS = new Set(["assertSignedIn"]);
 
+/**
+ * Ending "View as": the one action that asks who is really signed in,
+ * because every other check sees the person the super admin is viewing as.
+ */
+const STOP_VIEW_AS_ACTIONS: Record<string, string[]> = {
+  "src/features/admin/people/actions.ts": ["stopViewingAsAction"],
+};
+const STOP_VIEW_AS_GUARDS = new Set(["assertSuperAdminSelf"]);
+
 /** Reading the request itself is not work. */
 const REQUEST_READERS = new Set(["headers", "cookies"]);
 
@@ -229,7 +238,11 @@ describe("every server action starts with its check", () => {
           continue;
         }
         const first = steps[0];
-        const guards = OWN_INVITATION_ACTIONS[name]?.includes(action) ? OWN_INVITATION_GUARDS : ACTION_GUARDS;
+        const guards = OWN_INVITATION_ACTIONS[name]?.includes(action)
+          ? OWN_INVITATION_GUARDS
+          : STOP_VIEW_AS_ACTIONS[name]?.includes(action)
+            ? STOP_VIEW_AS_GUARDS
+            : ACTION_GUARDS;
         if (first?.kind !== "guard" || !guards.has(first.name)) problems.push(`${where} starts with ${describeStep(first)}`);
       }
     }
@@ -242,6 +255,22 @@ describe("every server action starts with its check", () => {
       expect(hasDirective(file, "use server"), name).toBe(true);
       expect([...exportedFunctions(file).keys()].sort(), name).toEqual([...form.actions].sort());
     }
+  });
+
+  it("lets only the action that ends View as ask who is really signed in", () => {
+    const callers: string[] = [];
+    for (const file of walk(SRC).map(source)) {
+      const name = relative(file.fileName);
+      if (GUARD_MODULES.includes(name) || name === "src/server/auth/viewer.ts") continue;
+      const visit = (node: ts.Node) => {
+        if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && ["assertSuperAdminSelf", "getSignedInViewer"].includes(node.expression.text)) {
+          callers.push(`${name}: ${node.expression.text}`);
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(file);
+    }
+    expect(callers).toEqual(["src/features/admin/people/actions.ts: assertSuperAdminSelf"]);
   });
 
   it("keeps every action in a file of its own, never inside a component", () => {

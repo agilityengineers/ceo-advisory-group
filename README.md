@@ -24,6 +24,7 @@ The build brief holds the rules the screens cannot show.
 | 11 | Add-ons and Chair outreach: the add-ons on every chair's dashboard, and the super admin's outreach to other chairs | Done. Tested with stand-ins only |
 | 12 | Launch: every page on a phone and at WCAG AA, the security pass, ready to publish | Done. Follow "Before you publish" below |
 | 13 | The main site: a front page on the main domain that names no chair, and requests, with the person's city and state, that the super admin follows up by hand | Done. Send to a chair is built and switched off |
+| 14 | People and View as: the super admin's list of everyone who has signed in, and using the platform as one of them | Done. There is no drawing for the People screen: it is built from the parts All chair sites is drawn with |
 
 ## How it is put together
 
@@ -140,6 +141,9 @@ measured with the same letters on any machine.
 - **Limits per address.** The visitor's address is worked out by the proxy,
   so a typed `X-Forwarded-For` cannot dodge the limits on public forms,
   codes and links.
+- **View as.** Only the super admin can use the platform as another
+  person, for an hour at most, with a bar on every page and both names in
+  the record. See "People and View as" below.
 - **The log.** Every line goes through `src/server/log.ts`, which leaves out
   emails, phone numbers, keys, codes and the values of a failed query. A
   lint rule refuses `console` anywhere else. Error pages show plain words.
@@ -486,6 +490,59 @@ The links live on the app's own address, never a chair's domain:
 Each token is random, kept only as a hash, and stops working after 60
 days. The join and feedback forms carry the hidden robot field and the
 same limit as every public form.
+
+## People and View as
+
+The super admin has a People screen (`/admin/people`,
+`src/features/admin/people/`): everyone who has signed in, apart from
+super admins, with what each can open (chair, co-chair, assistant, Trusted
+Advisor or event co-host, site by site) and a field to find one of them.
+Somebody invited who has not set a password yet is not a person yet, so
+they are not listed.
+
+**View as** lets the super admin use the platform as one of those people,
+to see exactly what that person sees: their landing screen, their menu,
+their screens, and "not found" for everything they cannot open, the super
+admin's own screens included. It is the only way the super admin reaches
+a Trusted Advisor's own screen or a co-host's.
+
+How it works (`src/server/auth/impersonation.ts`):
+
+- The super admin stays signed in as themselves. Nothing is done in
+  Clerk, and the other person is not signed in or out and is not told.
+- Starting it stores one row in `impersonations` and puts a random token
+  in a cookie that scripts cannot read. Only the token's hash is stored.
+- On every request the sign-in layer checks that the row is still good:
+  not stopped, not past its hour, started by the person really signed in,
+  who is still a super admin, in this same sign-in. Then `getViewer`
+  answers with the other person, so every page and action checks that
+  person's access and never the super admin's. Signing out ends it.
+- Nobody is viewed as a super admin.
+- A bar across the top of every page says who is being viewed as, with
+  Stop viewing as. The sidebar says "Viewing as" in place of "Signed in
+  as".
+- It holds for the whole browser, every tab: a tab still showing a super
+  admin screen is refused until Stop is pressed.
+
+It is full use, not look-only: what the super admin changes while viewing
+as a person is changed for that person. The record keeps both names:
+every line `recordAudit` writes then carries the person in
+`actor_user_id` and the super admin in `impersonator_user_id`, and
+starting and stopping are lines of their own (`view_as.started`,
+`view_as.stopped`). To see what was done as other people:
+
+```sql
+select log.created_at, admin.email as super_admin, actor.email as viewed_as, log.action, log.target_type, log.target_id
+from audit_log log
+join users admin on admin.id = log.impersonator_user_id
+left join users actor on actor.id = log.actor_user_id
+order by log.created_at desc;
+```
+
+Three things stay the person's own. An invitation waiting for them is
+left for them to accept, and so is an invitation to co-host an event. On
+Profile & integrations, Change email and Change password are left out:
+they open the account of whoever is really signed in.
 
 ## Guests & leads
 

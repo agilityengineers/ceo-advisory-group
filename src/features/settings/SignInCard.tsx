@@ -17,16 +17,24 @@ function ClerkButtons() {
   );
 }
 
-/** The Sign-in card: the email the person signs in with, and where to change it. */
-export function SignInCard(props: { email: string; provider: "clerk" | "test" }) {
+/**
+ * The Sign-in card: the email the person signs in with, and where to change it.
+ *
+ * While the super admin is viewing as this person the buttons are left
+ * out: the account window they open belongs to whoever is really signed
+ * in, which would be the super admin's own.
+ */
+export function SignInCard(props: { email: string; provider: "clerk" | "test"; viewingAs?: boolean }) {
   return (
     <section className="card" aria-labelledby="si-h">
       <h2 className="h2" id="si-h">
         Sign-in
       </h2>
-      <p className="prose">You sign in with your email and a password.</p>
+      <p className="prose">{props.viewingAs ? "They sign in with their email and a password." : "You sign in with your email and a password."}</p>
       <div className="signin-email">{props.email}</div>
-      {props.provider === "clerk" ? (
+      {props.viewingAs ? (
+        <p className="help">Only they can change their email or password, signed in as themselves.</p>
+      ) : props.provider === "clerk" ? (
         <ClerkButtons />
       ) : (
         <>

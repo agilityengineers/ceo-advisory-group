@@ -8,6 +8,7 @@ import { superAdminEmails } from "@/server/env";
 import { logInvite } from "@/server/invite-links";
 import { cleanGrants, isChairRole } from "./permissions";
 import { currentIdentity, type Identity } from "./identity";
+import { currentImpersonation } from "./impersonation";
 
 export type Membership = {
   memberId: string;
@@ -26,6 +27,12 @@ export type Viewer = {
   name: string;
   isSuperAdmin: boolean;
   memberships: Membership[];
+  /**
+   * Set while the super admin is viewing as this person: who is really
+   * signed in. Everything else here is the person being viewed as, so
+   * every check that reads a viewer checks that person's access.
+   */
+  impersonatedBy?: { userId: string; email: string; name: string } | null;
 };
 
 type UserRow = typeof schema.users.$inferSelect;
@@ -111,7 +118,9 @@ async function claimWaitingInvitations(tx: SiteTx, userId: string, email: string
  * For someone who already has an account and is invited to another site:
  * claims what is waiting for them. Returns how many were claimed.
  */
-export async function claimInvitations(viewer: Pick<Viewer, "userId" | "email">): Promise<number> {
+export async function claimInvitations(viewer: Pick<Viewer, "userId" | "email" | "impersonatedBy">): Promise<number> {
+  // Accepting an invitation is the person's own doing. The super admin viewing as them leaves it waiting.
+  if (viewer.impersonatedBy) return 0;
   return platformDb().transaction((tx) => claimWaitingInvitations(tx, viewer.userId, viewer.email));
 }
 
@@ -174,11 +183,23 @@ async function loadMemberships(userId: string): Promise<Membership[]> {
   return rows;
 }
 
+function toViewer(user: UserRow, memberships: Membership[]): Viewer {
+  const name = [user.firstName, user.lastName].filter(Boolean).join(" ").trim();
+  return {
+    userId: user.id,
+    email: user.email,
+    name: name || user.email,
+    isSuperAdmin: user.isSuperAdmin,
+    memberships,
+  };
+}
+
 /**
- * The signed-in person, or null. Cached for the length of one request, so
- * every page, layout and action can ask without repeating the work.
+ * The person who is really signed in, or null, whoever they are viewing
+ * as. Only "View as" itself asks this (the bar that shows it, and the
+ * action that ends it): everything else asks `getViewer`.
  */
-export const getViewer = cache(async (): Promise<Viewer | null> => {
+export const getSignedInViewer = cache(async (): Promise<Viewer | null> => {
   const identity = await currentIdentity();
   if (!identity) return null;
 
@@ -190,14 +211,29 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
     .limit(1);
   const user = found[0] ?? (await provision(identity));
   if (!user) return null;
+  return toViewer(user, await loadMemberships(user.id));
+});
 
-  const memberships = await loadMemberships(user.id);
-  const name = [user.firstName, user.lastName].filter(Boolean).join(" ").trim();
+/**
+ * The signed-in person, or null. Cached for the length of one request, so
+ * every page, layout and action can ask without repeating the work.
+ *
+ * While the super admin is viewing as someone, this is that person, with
+ * `impersonatedBy` saying who is really there. They are never a super
+ * admin, so no super admin screen or action opens while it lasts.
+ */
+export const getViewer = cache(async (): Promise<Viewer | null> => {
+  const signedIn = await getSignedInViewer();
+  // Only a super admin can view as someone: the cookie means nothing on anyone else.
+  if (!signedIn?.isSuperAdmin) return signedIn;
+  const acting = await currentImpersonation();
+  if (!acting || acting.adminUserId !== signedIn.userId) return signedIn;
+
+  const found = await platformDb().select().from(schema.users).where(eq(schema.users.id, acting.targetUserId)).limit(1);
+  const user = found[0];
+  if (!user || user.isSuperAdmin) return signedIn;
   return {
-    userId: user.id,
-    email: user.email,
-    name: name || user.email,
-    isSuperAdmin: user.isSuperAdmin,
-    memberships,
+    ...toViewer(user, await loadMemberships(user.id)),
+    impersonatedBy: { userId: signedIn.userId, email: signedIn.email, name: signedIn.name },
   };
 });

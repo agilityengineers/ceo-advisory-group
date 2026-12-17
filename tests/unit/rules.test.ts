@@ -112,6 +112,7 @@ describe("sidebar", () => {
       "All chair sites",
       "Chair outreach",
       "Main site",
+      "People",
     ]);
   });
 

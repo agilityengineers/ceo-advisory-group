@@ -121,7 +121,7 @@ export default async function ProfilePage(props: {
             addOnsHref={context.can("addons.view") ? `${base}/add-ons` : null}
           />
 
-          <SignInCard email={viewer.email} provider={env().AUTH_PROVIDER} />
+          <SignInCard email={viewer.email} provider={env().AUTH_PROVIDER} viewingAs={Boolean(viewer.impersonatedBy)} />
 
           <section className="card" aria-labelledby="wc-h">
             <h2 className="h2" id="wc-h">

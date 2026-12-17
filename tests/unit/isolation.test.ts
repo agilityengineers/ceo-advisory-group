@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { platformDb, schema, siteDb } from "@/server/db/client";
-import { makeMember, makeSite, resetDatabase } from "./helpers";
+import { makeMember, makeSite, makeUser, resetDatabase } from "./helpers";
 
 /**
  * One site never sees another site's data.
@@ -184,6 +184,7 @@ describe("site isolation", () => {
     outreach_settings: "Chair outreach's feedback questions",
     outreach_tokens: "the links in outreach messages, kept as hashes",
     platform_form_hits: "the limits on forms that belong to no site",
+    impersonations: "who the super admin viewed as, and when, with each token kept as a hash",
   };
 
   it("has every table either locked to a site or listed as the platform's own", async () => {
@@ -216,7 +217,10 @@ describe("site isolation", () => {
   it("gives the site door nothing from the platform's own tables that hold anything private", async () => {
     const site = await makeSite("alpha");
     await platformDb().insert(schema.platformFormHits).values({ form: "outreach_join", addressHash: "x".repeat(64) });
-    for (const table of ["outreach_chairs", "outreach_tokens", "outreach_messages", "platform_form_hits", "add_on_asks"]) {
+    const owner = await makeUser("owner@platform.test", { superAdmin: true });
+    const person = await makeUser("person@alpha.test");
+    await platformDb().insert(schema.impersonations).values({ adminUserId: owner.id, targetUserId: person.id, tokenHash: "y".repeat(64), expiresAt: new Date(Date.now() + 60_000) });
+    for (const table of ["outreach_chairs", "outreach_tokens", "outreach_messages", "platform_form_hits", "add_on_asks", "impersonations"]) {
       const seen = await siteDb(site.id, async (tx) => Number((await tx.execute(sql.raw(`select count(*)::int as n from ${table}`))).rows[0].n)).catch(() => 0);
       expect(seen, table).toBe(0);
     }

@@ -101,6 +101,20 @@ const VISITS: Visit[] = [
   { route: "app:/admin/sites", state: "the super admin, every site", as: "owner", url: "/admin/sites" },
   { route: "app:/admin/outreach", state: "the super admin, with a chair on the list", as: "owner", url: "/admin/outreach" },
   { route: "app:/admin/sites", state: "a chair: not found", as: "zed", url: "/admin/sites", status: 404 },
+  { route: "app:/admin/people", state: "the super admin, everyone who has signed in", as: "owner", url: "/admin/people" },
+  { route: "app:/admin/people", state: "nobody matches what was typed", as: "owner", url: "/admin/people", then: async (page) => {
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("Find a person").fill("nobody at all");
+    await expect(page.getByText("Nobody matches that.")).toBeVisible();
+  } },
+  { route: "app:/admin/people", state: "a chair: not found", as: "zed", url: "/admin/people", status: 404 },
+  { route: "app:/dashboard/[site]/meetings", state: "the super admin viewing as an assistant, with the bar across the top", as: "owner", url: "/admin/people", then: async (page) => {
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("Find a person").fill("zack@e2e.test");
+    await page.getByRole("button", { name: "View as Zack Assistant" }).click();
+    await page.waitForURL(/\/dashboard\/zulu\/meetings$/);
+    await expect(page.getByRole("complementary", { name: "View as" })).toBeVisible();
+  } },
   { route: "app:/admin/main-site", state: "the super admin is sent on to the main site's board", as: "owner", url: "/admin/main-site" },
   { route: "app:/admin/main-site", state: "a chair: not found", as: "zed", url: "/admin/main-site", status: 404 },
   { route: "app:/advisor/sign-in/[[...rest]]", state: "signed out", as: "visitor", url: "/advisor/sign-in" },
