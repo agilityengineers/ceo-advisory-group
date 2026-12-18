@@ -26,10 +26,11 @@ import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/r
  *            something on every screen: a chair page, meeting pages (one
  *            coming up, one past, one draft), a speaker with an access code,
  *            an event with sign-ups and a co-host (cora, who has no site),
- *            a Trusted Advisors page with one advisor (abe), a published
- *            landing page showing two rows of its own videos, and one
- *            custom section of each kind and two rows of member videos on
- *            its Modern front page
+ *            a Trusted Advisors page with one advisor (abe), two published
+ *            landing pages (the co-chairs together, with two rows of its
+ *            own videos and articles below, and the co-chairs side by
+ *            side), and one custom section of each kind and two rows of
+ *            member videos on its Modern front page
  *   yankee   chair yara; the features a new site starts with, and nothing
  *            made yet: the empty states, the screens and pages of the
  *            features that start off, and the Classic front page with its
@@ -56,6 +57,8 @@ export const EVERY_PAGE = {
   inviteOpen: "every-page-invite-open-00000000000000000001",
   inviteExpired: "every-page-invite-expired-000000000000000001",
   inviteUsed: "every-page-invite-used-00000000000000000001",
+  /** The feed zulu's landing page reads for itself. Its posts are kept with the site, so nothing is fetched. */
+  landingFeed: "https://articles.example.com/feed.xml",
   /** A picture anyone may see, and a speaker's file that only its own route may send. */
   publicFile: "00000000-0000-4000-8000-00000000f001",
   privateFile: "00000000-0000-4000-8000-00000000f002",
@@ -283,7 +286,8 @@ export async function seedEveryPageWorld(pool: Pool) {
     [zulu, invitation.id, JSON.stringify(abeProfile)],
   );
 
-  // A landing page, published.
+  // A landing page, published, with meeting wording written for the meeting coming up and its speaker,
+  // the two co-chairs together, and articles from a feed of its own.
   const landing = {
     slug: "manufacturing-north-atlanta",
     industry: "Manufacturing",
@@ -294,10 +298,15 @@ export async function seedEveryPageWorld(pool: Pool) {
     angle: "Growth without losing the family culture",
     provider: "anthropic",
     meeting: { mode: "next", meetingId: "" },
-    sections: { challenges: true, chair: true, videos: true, faq: true },
+    sections: { meeting: true, challenges: true, chair: true, videos: true, faq: true },
     // Its own videos, two rows of them: seven chosen, so each visit is dealt six.
     memberVideos: { count: 6, ids: [...LANDING_ONLY, ...MORE_TESTIMONIALS].map((video) => video.id) },
+    noteFor: { meetingId: coming.id, speaker: "sky speaker | pricing with confidence" },
+    chairs: { order: [], hidden: [], look: "together" },
+    articles: { on: true, source: "own", url: EVERY_PAGE.landingFeed },
+    answers: [{ question: "What kinds of companies are already in the group?", answer: "Makers of industrial parts and packaging." }],
     copy: {
+      meetingNote: "Sky Speaker leads a session on pricing, and the group then works on the issues members bring. It is a working day with peers who run companies like yours.",
       audience: "manufacturing CEOs",
       areaName: "North Atlanta",
       headline: "A peer group for manufacturing CEOs in North Atlanta",
@@ -321,6 +330,30 @@ export async function seedEveryPageWorld(pool: Pool) {
   await pool.query(
     `insert into landing_pages (site_id, slug, status, draft, published, published_at) values ($1, 'manufacturing-north-atlanta', 'published', $2, $2, now())`,
     [zulu, JSON.stringify(landing)],
+  );
+  // What the page's feed last said, kept as the app keeps it and good for the whole run, so the walk asks no feed.
+  const posts = [
+    { title: "Three numbers every CEO should watch", link: "https://articles.example.com/three-numbers", excerpt: "Most dashboards show too much. These three tell you whether the business is getting stronger.", image: null, date: day(-9) },
+    { title: "What a peer group hears that your team will not say", link: "https://articles.example.com/peer-group", excerpt: "The people who report to you have a stake in your decisions. A room of peers does not.", image: null, date: day(-24) },
+    { title: "Pricing with confidence when costs keep moving", link: "https://articles.example.com/pricing", excerpt: "Raising prices is a decision most owners put off for too long.", image: null, date: day(-38) },
+  ];
+  await pool.query(`insert into site_feed_cache (site_id, url, title, items, status, fetched_at) values ($1, $2, 'Zulu Articles', $3, 'ok', now() + interval '1 day')`, [
+    zulu,
+    EVERY_PAGE.landingFeed,
+    JSON.stringify(posts),
+  ]);
+  // A second landing page: the co-chairs side by side, the co-chair first, and no articles.
+  const side = {
+    ...landing,
+    slug: "construction-north-atlanta",
+    industry: "Construction",
+    chairs: { order: [zia.memberId, zed.memberId], hidden: [], look: "side" },
+    articles: { on: false, source: "front", url: "" },
+    copy: { ...landing.copy, audience: "construction CEOs", headline: "A peer group for construction CEOs in North Atlanta", seoTitle: "Construction CEO peer group in North Atlanta" },
+  };
+  await pool.query(
+    `insert into landing_pages (site_id, slug, status, draft, published, published_at) values ($1, 'construction-north-atlanta', 'published', $2, $2, now())`,
+    [zulu, JSON.stringify(side)],
   );
 
   // Two stored files, kept where the app's local storage keeps them.
@@ -387,6 +420,26 @@ export async function seedEveryPageWorld(pool: Pool) {
        ($1, 'lead', $2, 'Wanda Waiting', 'wanda@example.com', '(404) 555-0191', 'Waiting Works', 'CEO', 'Atlanta', 'GA', '11 to 50', '$5M to $20M', 'I would like to hear how a group works.', 'front', 'Front page', now()),
        ($1, 'lead', $3, 'Vera Vistage', 'vera@example.com', '(503) 555-0192', 'Vera & Sons', 'President', 'Portland', 'OR', '51 to 200', 'Over $20M', null, 'front', 'Front page', now())`,
     [main, mainStages[0], mainStages[MAIN_SITE_STAGES.indexOf("Submitted to Vistage")]],
+  );
+
+  /* ---------------------------------------------------------------- zulu again: a list of landing pages */
+  // Two more, so "Your landing pages" has something to find, show and arrange: a draft, and a page for another group type.
+  const another = (slug: string, industry: string, programId: string, area: string, audience: string) => ({
+    ...landing,
+    slug,
+    industry,
+    programId,
+    area,
+    copy: { ...landing.copy, audience, areaName: area, headline: `A peer group for ${audience} in ${area}` },
+  });
+  // The draft's meeting wording was written before the meeting had its speaker, so its row says "Meeting wording needs a refresh".
+  await pool.query(`insert into landing_pages (site_id, slug, status, draft) values ($1, 'healthcare-alpharetta', 'draft', $2)`, [
+    zulu,
+    JSON.stringify({ ...another("healthcare-alpharetta", "Healthcare", "ce", "Alpharetta", "healthcare CEOs"), noteFor: { meetingId: coming.id, speaker: "" } }),
+  ]);
+  await pool.query(
+    `insert into landing_pages (site_id, slug, status, draft, published, published_at, visits, interview_clicks) values ($1, 'home-services-gwinnett', 'published', $2, $2, now(), 88, 6)`,
+    [zulu, JSON.stringify(another("home-services-gwinnett", "Home services", "sb", "Gwinnett County", "home services owners"))],
   );
 }
 

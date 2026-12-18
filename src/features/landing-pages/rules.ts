@@ -55,14 +55,83 @@ export const MEETING_MODE_LABEL: Record<MeetingMode, string> = {
 };
 
 /** The sections a chair can switch off. The hero, the program, the local area and the closing always show. */
-export const SECTION_IDS = ["challenges", "chair", "videos", "faq"] as const;
+export const SECTION_IDS = ["meeting", "challenges", "chair", "videos", "faq"] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
 export const SECTIONS: { id: SectionId; name: string; desc: string }[] = [
+  { id: "meeting", name: "Next meeting", desc: "What is on at the meeting, and its speaker when there is one" },
   { id: "challenges", name: "Industry challenges", desc: "The issues this audience is working through" },
   { id: "chair", name: "Chair profile", desc: "Your photo, short bio and LinkedIn link" },
   { id: "videos", name: "Member videos", desc: "The videos you choose below, or your front page's testimonials" },
   { id: "faq", name: "Questions and answers", desc: "The questions this audience asks" },
 ];
+
+/* ------------------------------------------------------------------ the chairs a page shows */
+
+/**
+ * How two chairs are shown: together in one card, their round photos
+ * overlapping, or side by side with a card each. One chair has one look.
+ */
+export const CHAIR_LOOKS = ["together", "side"] as const;
+export type ChairLook = (typeof CHAIR_LOOKS)[number];
+export const CHAIR_LOOK_LABEL: Record<ChairLook, string> = {
+  together: "Together, photos overlapping",
+  side: "Side by side, a card each",
+};
+
+/**
+ * A chair's choices for the chairs on one page. Nothing about a chair is
+ * kept here but which of them it is: names, photos, bios and links are
+ * read from their profiles as the page is read.
+ */
+export type ChairChoice = {
+  /** Who comes first, by key (see `chairKey`). A chair not listed follows, in the site's own order. */
+  order: string[];
+  /** The chairs left off this page. */
+  hidden: string[];
+  look: ChairLook;
+};
+
+/** What a page calls one chair: their membership, or their name until they have one. */
+export function chairKey(chair: { memberId?: string; name: string }): string {
+  return chair.memberId ?? `name:${chair.name}`;
+}
+
+/**
+ * The site's chairs as one page shows them. `all` is every chair in the
+ * page's order; `shown` leaves out the ones the page hides. A chair who
+ * joins later shows, at the end, until the page says otherwise.
+ */
+export function arrangeChairs<T extends { memberId?: string; name: string }>(chairs: T[], choice: Pick<ChairChoice, "order" | "hidden">): { all: T[]; shown: T[] } {
+  const place = (chair: T) => {
+    const at = choice.order.indexOf(chairKey(chair));
+    return at === -1 ? choice.order.length + chairs.indexOf(chair) : at;
+  };
+  const all = [...chairs].sort((a, b) => place(a) - place(b));
+  return { all, shown: all.filter((chair) => !choice.hidden.includes(chairKey(chair))) };
+}
+
+/** "NC" for Nina Chair: what a round photo shows for a chair with no photo. */
+export function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "";
+  const letters = words.length === 1 ? [words[0]] : [words[0], words[words.length - 1]];
+  return letters.map((word) => word.charAt(0).toUpperCase()).join("");
+}
+
+/* ------------------------------------------------------------------ articles at the bottom */
+
+/** Where a page's articles come from: the feeds on the site's front page, or one feed of the page's own. */
+export const ARTICLE_SOURCES = ["front", "own"] as const;
+export type ArticleSource = (typeof ARTICLE_SOURCES)[number];
+export const ARTICLE_SOURCE_LABEL: Record<ArticleSource, string> = {
+  front: "The feed on my front page",
+  own: "Another RSS feed address",
+};
+/** How many posts the section shows. */
+export const ARTICLE_COUNT = 3;
+
+/** The articles section: off until the chair switches it on. */
+export type ArticleChoice = { on: boolean; source: ArticleSource; url: string };
 
 /* ------------------------------------------------------------------ what the AI writes */
 
@@ -90,6 +159,12 @@ export type LandingCopy = {
   /** For search engines and shared links. */
   seoTitle: string;
   seoDescription: string;
+  /**
+   * Two or three sentences on why the meeting the page promotes is worth
+   * this audience's time. Empty when the page promotes no meeting. It
+   * names no date, place or seat count: the page prints those itself.
+   */
+  meetingNote: string;
 };
 
 /** What the AI's answer must fit. A little tighter than what a chair may type, so a chair can always add a word. */
@@ -109,6 +184,10 @@ export const AI_LIMITS = {
   areaIntro: [20, 320],
   seoTitle: [10, 80],
   seoDescription: [40, 200],
+  meetingNote: [60, 500],
+  /** A question the AI asks the chair before drafting, and how many it asks. */
+  ask: [10, 200],
+  asks: [3, 5],
 } as const;
 
 /** What the review screen accepts. */
@@ -128,7 +207,11 @@ export const EDIT_LIMITS = {
   areaIntro: 400,
   seoTitle: 90,
   seoDescription: 300,
+  meetingNote: 600,
 } as const;
+
+/** The questions the AI asks a chair before it drafts, and what a chair may answer. */
+export const ANSWER_LIMITS = { question: 200, answer: 600, answers: 5 } as const;
 
 const ENTITIES: Record<string, string> = { "&nbsp;": " ", "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&apos;": "'" };
 
@@ -170,6 +253,19 @@ function aiText([min, max]: readonly [number, number], what: string) {
 
 const L = AI_LIMITS;
 
+/** The meeting wording: nothing at all (the page promotes no meeting), or a few sentences held to their length. */
+const aiNote = z
+  .string()
+  .optional()
+  .transform((value) => plainText(value ?? ""))
+  .pipe(
+    z
+      .string()
+      .max(L.meetingNote[1], "The meeting wording is too long.")
+      .refine((value) => value === "" || value.length >= L.meetingNote[0], "The meeting wording is too short.")
+      .refine((value) => !LINKISH.test(value), "The meeting wording has a link or an email address in it."),
+  );
+
 /**
  * The check the AI's answer must pass before anything is saved. Keys it
  * was not asked for (a different button, program facts, a link) are
@@ -196,6 +292,7 @@ export const aiCopySchema = z.object({
   areaIntro: aiText(L.areaIntro, "The local area sentence"),
   seoTitle: aiText(L.seoTitle, "The page title"),
   seoDescription: aiText(L.seoDescription, "The description"),
+  meetingNote: aiNote,
 });
 
 /**
@@ -218,7 +315,52 @@ export const aiCopyShape = z.object({
   areaIntro: z.string().describe("One sentence about members leading companies across this area, close enough to meet in person every month."),
   seoTitle: z.string().describe("The page title for search results and shared links, under 70 characters."),
   seoDescription: z.string().describe("The description for search results and shared links, under 160 characters."),
+  meetingNote: z
+    .string()
+    .describe("Two or three sentences on why the meeting the page promotes is worth this audience's time, with no date, time, place or seat count. An empty string when no meeting is given."),
 });
+
+/** The shape of the questions the AI asks a chair before it drafts. */
+export const aiQuestionsShape = z.object({
+  questions: z.array(z.string().describe("One short question for the Chair, ending with a question mark.")).describe("Three to five questions."),
+});
+
+export type QuestionsCheck = { ok: true; questions: string[] } | { ok: false };
+
+/**
+ * Checks the questions the AI sent back: plain text, a sensible length, no
+ * links, no repeats. A question that does not fit is left out; with fewer
+ * than three left, the answer is refused.
+ */
+export function checkAiQuestions(raw: unknown): QuestionsCheck {
+  const parsed = z.object({ questions: z.array(z.string()).max(20) }).safeParse(raw);
+  if (!parsed.success) return { ok: false };
+  const seen = new Set<string>();
+  const questions: string[] = [];
+  for (const asked of parsed.data.questions) {
+    const question = plainText(asked);
+    const key = question.toLowerCase();
+    if (question.length < L.ask[0] || question.length > L.ask[1] || LINKISH.test(question) || seen.has(key)) continue;
+    seen.add(key);
+    questions.push(question);
+  }
+  if (questions.length < L.asks[0]) return { ok: false };
+  return { ok: true, questions: questions.slice(0, L.asks[1]) };
+}
+
+/** The shape of the meeting wording on its own, for "Draft this wording again". */
+export const aiNoteShape = z.object({
+  meetingNote: z.string().describe("Two or three sentences on why this meeting is worth this audience's time, with no date, time, place or seat count."),
+});
+
+export type NoteCheck = { ok: true; note: string } | { ok: false };
+
+/** Checks meeting wording drafted on its own. Here it may not be empty: it was asked for. */
+export function checkAiNote(raw: unknown): NoteCheck {
+  const parsed = z.object({ meetingNote: aiNote }).safeParse(raw);
+  if (!parsed.success || parsed.data.meetingNote === "") return { ok: false };
+  return { ok: true, note: parsed.data.meetingNote };
+}
 
 export type AiCheck = { ok: true; copy: LandingCopy } | { ok: false; problems: string[] };
 
@@ -261,6 +403,18 @@ export type LandingDoc = {
   /** Member videos: how many one visit shows, and the videos the chair chose for this page. */
   memberVideos: MemberVideos;
   copy: LandingCopy;
+  /**
+   * The meeting the meeting wording was written or last checked for.
+   * Visitors see the wording only while that is still the meeting the page
+   * promotes, with the same speaker and talk.
+   */
+  noteFor: NoteFor | null;
+  /** What the chair answered when the AI asked before drafting. Facts for the AI, never printed on the page. */
+  answers: Answer[];
+  /** Which chairs the page shows, in what order, and how two are shown. */
+  chairs: ChairChoice;
+  /** The articles section at the bottom of the page. */
+  articles: ArticleChoice;
 };
 
 /**
@@ -270,13 +424,36 @@ export type LandingDoc = {
  */
 export type MemberVideos = { count: VideoCount; ids: string[] };
 
+export type Answer = { question: string; answer: string };
+
+/** A meeting, and the speaker and talk it had, as one small record to compare. */
+export type NoteFor = { meetingId: string; speaker: string };
+
+/** A speaker and their talk as one line to compare, or nothing when the meeting has no speaker. */
+export function speakerKey(speaker: { name: string; talkTitle: string } | null | undefined): string {
+  if (!speaker) return "";
+  return `${speaker.name} | ${speaker.talkTitle}`.replace(/\s+/g, " ").trim().toLowerCase().slice(0, 300);
+}
+
+/**
+ * True while the meeting wording still belongs on the page: it was written
+ * for the meeting the page promotes now, and that meeting has the same
+ * speaker and talk as it had then.
+ */
+export function noteIsCurrent(noteFor: NoteFor | null, now: NoteFor | null): boolean {
+  return noteFor !== null && now !== null && noteFor.meetingId === now.meetingId && noteFor.speaker === now.speaker;
+}
+
+/** More chairs than any site shows: a guard on what a stored page may hold. */
+const MAX_CHAIRS = 8;
+
 const text = (value: unknown, max: number): string => (typeof value === "string" ? value.slice(0, max) : "");
 const flag = (value: unknown, fallback: boolean): boolean => (typeof value === "boolean" ? value : fallback);
 const pick = <T extends string>(options: readonly T[], value: unknown, fallback: T): T => options.find((option) => option === value) ?? fallback;
 const list = (value: unknown, max: number): unknown[] => (Array.isArray(value) ? value.slice(0, max) : []);
 
 export function emptyCopy(): LandingCopy {
-  return { audience: "", areaName: "", headline: "", intro: "", challenges: [], faqs: [], towns: [], areaIntro: "", seoTitle: "", seoDescription: "" };
+  return { audience: "", areaName: "", headline: "", intro: "", challenges: [], faqs: [], towns: [], areaIntro: "", seoTitle: "", seoDescription: "", meetingNote: "" };
 }
 
 /** Reads a stored page, whatever was stored, into the shape the pages expect. */
@@ -286,7 +463,13 @@ export function readDoc(raw: unknown): LandingDoc {
   const sections = (doc.sections && typeof doc.sections === "object" ? doc.sections : {}) as Record<string, unknown>;
   const copy = (doc.copy && typeof doc.copy === "object" ? doc.copy : {}) as Record<string, unknown>;
   const memberVideos = (doc.memberVideos && typeof doc.memberVideos === "object" ? doc.memberVideos : {}) as Record<string, unknown>;
+  const noteFor = (doc.noteFor && typeof doc.noteFor === "object" ? doc.noteFor : null) as Record<string, unknown> | null;
+  const noteMeeting = noteFor ? text(noteFor.meetingId, 36) : "";
+  const chairs = (doc.chairs && typeof doc.chairs === "object" ? doc.chairs : {}) as Record<string, unknown>;
+  const articles = (doc.articles && typeof doc.articles === "object" ? doc.articles : {}) as Record<string, unknown>;
+  const keys = (value: unknown): string[] => [...new Set(list(value, MAX_CHAIRS).flatMap((key) => (typeof key === "string" && key.length > 0 && key.length <= 200 ? [key] : [])))];
   const E = EDIT_LIMITS;
+  const A = ANSWER_LIMITS;
   const meetingId = text(meeting.meetingId, 36);
   return {
     slug: text(doc.slug, 60),
@@ -299,6 +482,8 @@ export function readDoc(raw: unknown): LandingDoc {
     provider: pick(PROVIDERS, doc.provider, "anthropic"),
     meeting: { mode: pick(MEETING_MODES, meeting.mode, "next"), meetingId: uuid.safeParse(meetingId).success ? meetingId : "" },
     sections: {
+      // A page made before this section existed keeps the page it had until its chair switches the section on.
+      meeting: flag(sections.meeting, false),
       challenges: flag(sections.challenges, true),
       chair: flag(sections.chair, true),
       videos: flag(sections.videos, true),
@@ -334,7 +519,19 @@ export function readDoc(raw: unknown): LandingDoc {
       areaIntro: text(copy.areaIntro, E.areaIntro),
       seoTitle: text(copy.seoTitle, E.seoTitle),
       seoDescription: text(copy.seoDescription, E.seoDescription),
+      meetingNote: text(copy.meetingNote, E.meetingNote),
     },
+    noteFor: noteFor && uuid.safeParse(noteMeeting).success ? { meetingId: noteMeeting, speaker: text(noteFor.speaker, 300) } : null,
+    answers: list(doc.answers, A.answers).flatMap((item): Answer[] => {
+      if (!item || typeof item !== "object") return [];
+      const row = item as Record<string, unknown>;
+      const question = text(row.question, A.question).trim();
+      const answer = text(row.answer, A.answer).trim();
+      return question && answer ? [{ question, answer }] : [];
+    }),
+    // A page made before the choice existed keeps a card for each chair, as it had.
+    chairs: { order: keys(chairs.order), hidden: keys(chairs.hidden), look: pick(CHAIR_LOOKS, chairs.look, "side") },
+    articles: { on: flag(articles.on, false), source: pick(ARTICLE_SOURCES, articles.source, "front"), url: text(articles.url, 500).trim() },
   };
 }
 
@@ -355,6 +552,12 @@ export const generateSchema = z.object({
   meetingMode: z.enum(MEETING_MODES, "Choose the meeting to promote."),
   meetingId: z.union([z.literal(""), uuid]),
   provider: z.enum(PROVIDERS, "Choose an AI model."),
+  /** The AI's questions with the chair's answers. A question left unanswered is dropped. */
+  answers: z
+    .array(z.object({ question: line(ANSWER_LIMITS.question), answer: block(ANSWER_LIMITS.answer) }))
+    .max(ANSWER_LIMITS.answers, `Answer ${ANSWER_LIMITS.answers} questions or fewer.`)
+    .default([])
+    .transform((rows) => rows.filter((row) => row.question && row.answer)),
 });
 export type GenerateInput = z.infer<typeof generateSchema>;
 
@@ -367,8 +570,22 @@ export const editSchema = z.object({
     .max(200)
     .transform((value) => value.trim().toLowerCase()),
   meeting: z.object({ mode: z.enum(MEETING_MODES), meetingId: z.union([z.literal(""), uuid]) }),
-  sections: z.object({ challenges: z.boolean(), chair: z.boolean(), videos: z.boolean(), faq: z.boolean() }),
+  sections: z.object({ meeting: z.boolean(), challenges: z.boolean(), chair: z.boolean(), videos: z.boolean(), faq: z.boolean() }),
   memberVideos: z.object({ count: videoCountSchema, ids: z.array(uuid).max(MAX_VIDEOS) }),
+  /** "Keep this wording": the chair has read the meeting wording against the meeting the page promotes now. */
+  keepNote: z.boolean().optional(),
+  /**
+   * The meeting, with its speaker and talk, that the screen was showing
+   * when this was sent, or null when it showed none. Wording is tied to a
+   * meeting only if this is still the meeting the page promotes.
+   */
+  seenMeeting: z.object({ meetingId: uuid, speaker: z.string().max(300) }).nullable().optional(),
+  chairs: z.object({
+    order: z.array(z.string().min(1).max(200)).max(MAX_CHAIRS),
+    hidden: z.array(z.string().min(1).max(200)).max(MAX_CHAIRS),
+    look: z.enum(CHAIR_LOOKS),
+  }),
+  articles: z.object({ on: z.boolean(), source: z.enum(ARTICLE_SOURCES), url: line(500) }),
   copy: z.object({
     audience: line(E.audience),
     areaName: line(E.areaName),
@@ -382,12 +599,26 @@ export const editSchema = z.object({
     areaIntro: block(E.areaIntro),
     seoTitle: line(E.seoTitle),
     seoDescription: block(E.seoDescription),
+    meetingNote: block(E.meetingNote),
   }),
 });
 export type EditInput = z.infer<typeof editSchema>;
 
 /** "Search and share text" on the Landing pages screen. */
 export const searchTextSchema = z.object({ seoTitle: line(E.seoTitle), seoDescription: block(E.seoDescription) });
+
+/**
+ * Which meeting the meeting wording belongs to after a save. Wording the
+ * chair rewrote, or chose to keep, is theirs for the meeting the page
+ * promotes now. Wording left as it was stays with the meeting it was
+ * written for, so a save of something else never puts old wording back
+ * on the page.
+ */
+export function noteForAfterEdit(before: LandingDoc, after: LandingDoc, now: NoteFor | null, keep: boolean): NoteFor | null {
+  if (!after.copy.meetingNote) return null;
+  const rewritten = after.copy.meetingNote !== before.copy.meetingNote;
+  return (rewritten || keep) && now ? now : before.noteFor;
+}
 
 /** The edited page as it will be stored: empty rows dropped. */
 export function applyEdit(doc: LandingDoc, values: EditInput): LandingDoc {
@@ -398,6 +629,8 @@ export function applyEdit(doc: LandingDoc, values: EditInput): LandingDoc {
     meeting: values.meeting.mode === "specific" ? values.meeting : { mode: values.meeting.mode, meetingId: "" },
     sections: values.sections,
     memberVideos: values.memberVideos,
+    chairs: values.chairs,
+    articles: values.articles,
     copy: {
       ...copy,
       challenges: copy.challenges.filter((row) => row.title || row.text),
@@ -420,6 +653,9 @@ export function draftProblems(doc: LandingDoc): Record<string, string> {
     if (!row.question) errors[`copy.faqs.${index}.question`] = "Enter the question, or remove it.";
     if (!row.answer) errors[`copy.faqs.${index}.answer`] = "Enter the answer, or remove it.";
   });
+  if (doc.articles.on && doc.articles.source === "own" && !doc.articles.url) {
+    errors["articles.url"] = "Enter the address of an RSS feed, or choose the feed on your front page.";
+  }
   return errors;
 }
 

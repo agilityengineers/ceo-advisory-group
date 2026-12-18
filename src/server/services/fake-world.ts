@@ -23,7 +23,9 @@ import "server-only";
  * What they write is taken from `aiQueue`, one entry per request: "fail",
  * "timeout", "refuse", "invalid" (an answer of the wrong shape), or
  * `{ output }` to answer with exactly that. With the queue empty they
- * answer with the stand-in draft the request carries.
+ * answer with the stand-in draft the request carries. What they were
+ * asked is kept in `aiAsked` (never a key), so a test can read what the
+ * AI was told.
  */
 
 export type FakeDnsRecord = { id: string; type: string; name: string; content: string };
@@ -57,6 +59,8 @@ export type FakeWorld = {
   feeds: Record<string, string>;
   /** What the stand-in AI services answer with next, one entry per request. */
   aiQueue: FakeAiAnswer[];
+  /** What the stand-in AI services were asked, in order: which answer shape, and the two messages. */
+  aiAsked: { provider: string; schemaName: string; system: string; prompt: string }[];
   /** Every call a fake service received, for tests that assert "was not called". */
   calls: string[];
   nextId: number;
@@ -65,7 +69,7 @@ export type FakeWorld = {
 const holder = globalThis as unknown as { cagFakeWorld?: FakeWorld };
 
 function empty(): FakeWorld {
-  return { dns: [], customHostnames: [], sendgridDomains: [], sent: [], refuseMail: {}, feeds: {}, aiQueue: [], calls: [], nextId: 1 };
+  return { dns: [], customHostnames: [], sendgridDomains: [], sent: [], refuseMail: {}, feeds: {}, aiQueue: [], aiAsked: [], calls: [], nextId: 1 };
 }
 
 export function fakeWorld(): FakeWorld {

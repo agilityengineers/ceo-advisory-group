@@ -179,6 +179,11 @@ const VISITS: Visit[] = [
   { route: "app:/dashboard/[site]/events/[id]/sign-ups", state: "a seat and a request", as: "zed", url: async () => `/dashboard/zulu/events/${await idOf("events", "zulu", "zulu-summit")}/sign-ups` },
   { route: "app:/dashboard/[site]/trusted-advisors", state: "verified, with an advisor", as: "zed", url: "/dashboard/zulu/trusted-advisors" },
   { route: "app:/dashboard/[site]/trusted-advisors", state: "locked: Ask to be verified", as: "yara", url: "/dashboard/yankee/trusted-advisors" },
+  { route: "app:/dashboard/[site]/landing-pages", state: "the list of three pages, with nothing found", as: "zed", url: "/dashboard/zulu/landing-pages", then: async (page) => {
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("Find a page").fill("plumbing");
+    await expect(page.getByRole("button", { name: "Show every page" })).toBeVisible();
+  } },
   { route: "app:/dashboard/[site]/trusted-advisors/[id]", state: "an advisor open for editing", as: "zed", url: async () => `/dashboard/zulu/trusted-advisors/${await idOf("advisors", "zulu", "abe-abbott")}` },
   { route: "app:/dashboard/[site]/landing-pages", state: "no AI key: the form is greyed out", as: "zed", url: "/dashboard/zulu/landing-pages" },
   { route: "app:/dashboard/[site]/landing-pages/[id]", state: "a published page, with its own videos ticked", as: "zed", url: async () => `/dashboard/zulu/landing-pages/${await idOf("landing_pages", "zulu", "manufacturing-north-atlanta")}` },
@@ -230,7 +235,8 @@ const VISITS: Visit[] = [
   { route: "site:/events/[slug]", state: "switched off: not found", as: "visitor", url: at("yankee", "/events/zulu-summit"), status: 404 },
   { route: "site:/trusted-advisors", state: "one advisor", as: "visitor", url: at("zulu", "/trusted-advisors") },
   { route: "site:/trusted-advisors/[slug]", state: "an advisor's profile", as: "visitor", url: at("zulu", "/trusted-advisors/abe-abbott") },
-  { route: "site:/for/[slug]", state: "a published landing page, with two rows of its own videos", as: "visitor", url: at("zulu", "/for/manufacturing-north-atlanta") },
+  { route: "site:/for/[slug]", state: "a published landing page: the co-chairs together, a speaker, two rows of its own videos, and articles at the bottom", as: "visitor", url: at("zulu", "/for/manufacturing-north-atlanta") },
+  { route: "site:/for/[slug]", state: "the co-chairs side by side, the co-chair first", as: "visitor", url: at("zulu", "/for/construction-north-atlanta") },
   { route: "site:/admin", state: "Login on a chair's site: sent on to sign in on the app's own address", as: "visitor", url: at("zulu", "/admin") },
   { route: "site:/[...path]", state: "an address that does not exist", as: "visitor", url: at("zulu", "/no-such-page"), status: 404 },
 

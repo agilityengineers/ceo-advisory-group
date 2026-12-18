@@ -76,6 +76,7 @@ const generateInput = (changes: Partial<GenerateInput> = {}): GenerateInput => (
   meetingMode: "next",
   meetingId: "",
   provider: "anthropic",
+  answers: [],
   ...changes,
 });
 
@@ -126,6 +127,8 @@ function edit(
     sections: { ...doc.sections, ...changes.sections },
     memberVideos: { ...doc.memberVideos, ...changes.memberVideos },
     copy: { ...doc.copy, ...changes.copy },
+    chairs: doc.chairs,
+    articles: doc.articles,
   });
 }
 
@@ -154,7 +157,7 @@ describe("a landing page's rules, on their own", () => {
     expect(checked.ok).toBe(true);
     if (!checked.ok) return;
     expect(Object.keys(checked.copy).sort()).toEqual(
-      ["areaIntro", "areaName", "audience", "challenges", "faqs", "headline", "intro", "seoDescription", "seoTitle", "towns"].sort(),
+      ["areaIntro", "areaName", "audience", "challenges", "faqs", "headline", "intro", "meetingNote", "seoDescription", "seoTitle", "towns"].sort(),
     );
     expect(JSON.stringify(checked.copy)).not.toContain("Platinum");
     expect(JSON.stringify(checked.copy)).not.toContain("evil.example");
@@ -182,7 +185,7 @@ describe("a landing page's rules, on their own", () => {
 
   it("asks the AI for exactly the parts it writes, and tells it not to invent anything", () => {
     expect(Object.keys(aiCopyShape.shape).sort()).toEqual(
-      ["areaIntro", "areaName", "audience", "challenges", "faqs", "headline", "intro", "seoDescription", "seoTitle", "towns"].sort(),
+      ["areaIntro", "areaName", "audience", "challenges", "faqs", "headline", "intro", "meetingNote", "seoDescription", "seoTitle", "towns"].sort(),
     );
     expect(SYSTEM_PROMPT).toContain("Do not make up statistics");
     expect(SYSTEM_PROMPT).toContain("quotes, testimonials");
@@ -196,6 +199,10 @@ describe("a landing page's rules, on their own", () => {
       program: { name: "Chief Executive Program", who: "CEOs of companies.", format: "Monthly meetings." },
       chairFirstNames: "Ann",
       siteName: "Alpha CEO Group",
+      chairCity: "",
+      knownTowns: [],
+      answers: [],
+      meeting: null,
     });
     expect(prompt).toContain("Industry: Manufacturing");
     expect(prompt).toContain("Angle or pain points from the Chair: None given");
@@ -203,7 +210,7 @@ describe("a landing page's rules, on their own", () => {
     // OpenAI's strict format: every object closed, every field required.
     const schema = openAiSchema(aiCopyShape) as { additionalProperties: boolean; required: string[]; $schema?: string };
     expect(schema.additionalProperties).toBe(false);
-    expect(schema.required).toHaveLength(10);
+    expect(schema.required).toHaveLength(11);
     expect(schema.$schema).toBeUndefined();
   });
 
@@ -270,7 +277,7 @@ describe("a landing page's member videos, on their own", () => {
     expect(readDoc({ memberVideos: { count: 4, ids: "all" } }).memberVideos).toEqual({ count: 3, ids: [] });
 
     const doc = readDoc({ slug: "makers" });
-    const sent = { slug: doc.slug, meeting: doc.meeting, sections: doc.sections, copy: doc.copy };
+    const sent = { slug: doc.slug, meeting: doc.meeting, sections: doc.sections, copy: doc.copy, chairs: doc.chairs, articles: doc.articles };
     expect(editSchema.safeParse({ ...sent, memberVideos: { count: 6, ids: [meeting.id] } }).success).toBe(true);
     expect(editSchema.safeParse({ ...sent, memberVideos: { count: 5, ids: [] } }).success).toBe(false);
     expect(editSchema.safeParse({ ...sent, memberVideos: { count: 3, ids: ["https://evil.example/video"] } }).success).toBe(false);
@@ -644,9 +651,13 @@ describe("the meeting a page promotes", () => {
     expect((await view()).meeting).toEqual({
       label: "Next Chief Executive group meeting",
       sentence: "The next Chief Executive group meeting",
+      heading: "At the next Chief Executive group meeting",
       date: day(10),
       where: "",
       seatsLeft: 5,
+      // No speaker is attached, so none is shown (landing-meeting.test.ts follows the speaker and the wording).
+      speaker: null,
+      note: expect.stringContaining("The group works on the issues members bring"),
     });
 
     const choices = await meetingChoices(site);

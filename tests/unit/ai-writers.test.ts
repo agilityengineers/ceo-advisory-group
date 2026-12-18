@@ -85,7 +85,7 @@ describe("Claude (Anthropic), answered in its place", () => {
     const body = asked.body as Record<string, unknown> & { output_config: { format: { type: string; schema: { required: string[] } } } };
     expect(body).toMatchObject({ system: "System words.", messages: [{ role: "user", content: "Prompt words." }], fallbacks: "default" });
     expect(body.output_config.format.type).toBe("json_schema");
-    expect(body.output_config.format.schema.required).toHaveLength(10);
+    expect(body.output_config.format.schema.required).toHaveLength(11);
     expect(JSON.stringify(body)).not.toContain(KEY);
 
     answerWith({ status: 200, body: message([], "refusal") });

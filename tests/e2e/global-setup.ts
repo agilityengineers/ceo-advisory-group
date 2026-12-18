@@ -7,6 +7,7 @@ import { defaultSettings, FIRST_SITE_CHAIR, firstSiteSettings } from "../../src/
 import { PROGRAMS } from "../../src/features/programs/programs.data";
 import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/rules";
 import { seedEveryPageWorld } from "./every-page-world";
+import { seedLandingWorld } from "./landing-world";
 
 /**
  * Starts every run from the same small world:
@@ -47,6 +48,11 @@ import { seedEveryPageWorld } from "./every-page-world";
  *             meeting coming up; the site the Landing pages tests change
  *   oscar     chair oli; AI landing pages switched on, no key yet; the site
  *             the phone tests of Landing pages change
+ *   quebec    chair quinn (a photo, a chair page on the site) and co-chair
+ *             quade (no photo, his page on vistage.com), shown together on
+ *             a Modern front page that reads one feed; AI landing pages
+ *             switched on and one landing page published; the site the
+ *             landing page tests change when they need two chairs
  *   papa      chair pam, on a Modern front page; the chair the main site
  *             tests pass a person on to, once Send to a chair is on
  *   victor    chair vera and assistant vic, who have both signed in
@@ -504,6 +510,9 @@ export default async function globalSetup() {
       const user = (await pool.query(`insert into users (email, first_name, last_name) values ($1, $2, $3) returning id`, [email, first, last])).rows[0].id as string;
       await pool.query(`insert into site_members (site_id, user_id, role) values ($1, $2, $3)`, [victor, user, role]);
     }
+
+    // quebec: two co-chairs and a published landing page (landing-world.ts).
+    await seedLandingWorld(pool);
 
     // zulu, yankee, xray, whiskey, the main site and the outreach links that every-page.spec.ts walks.
     await seedEveryPageWorld(pool);
