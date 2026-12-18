@@ -1,11 +1,13 @@
 import type { CSSProperties, ReactNode } from "react";
-import { ChairNameLink } from "@/features/chair-page/ChairNameLink";
+import { ChairAboutLink, ChairNameLink, ChairNames } from "@/features/chair-page/ChairNameLink";
 import { telHref } from "@/features/front-page/chairs";
+import { articleDate } from "@/features/front-page/feed-parser";
 import { PRESETS } from "@/features/front-page/templates/Modern";
 import { VideoCard } from "@/features/front-page/templates/VideoCard";
 import { BOOK, footerLine, MEMBERS_HEADING } from "@/features/front-page/templates/wording";
+import type { ViewChair } from "@/features/front-page/view";
 import { formatDay } from "@/features/time/zones";
-import { firstName, forWho, seatsText, servingLine } from "./rules";
+import { firstName, forWho, initials, seatsText, servingLine } from "./rules";
 import type { LandingView } from "./view";
 import "@/features/chair-page/chair-link.css";
 import "@/features/front-page/templates/video.css";
@@ -49,6 +51,47 @@ function monthDay(date: string): string {
 }
 
 /**
+ * A chair's round photo. It leads where their name leads, when there is
+ * somewhere to go. A chair with no photo gets their initials.
+ */
+function ChairBubble(props: { chair: ViewChair }) {
+  const { chair } = props;
+  const picture = chair.photoUrl ? (
+    // Beside a linked name the photo says nothing more, so it has no words of its own.
+    <img src={chair.photoUrl} alt={chair.about ? "" : chair.name} />
+  ) : (
+    <span className="lpg-chair-initials" aria-hidden="true">
+      {initials(chair.name)}
+    </span>
+  );
+  // With nowhere to link to, the photo stands on its own.
+  if (!chair.about) return <div className="lpg-chair-photo">{picture}</div>;
+  return (
+    <ChairAboutLink about={chair.about} className="lpg-chair-photo" quiet>
+      {picture}
+    </ChairAboutLink>
+  );
+}
+
+/** "About Nina" and "Connect on LinkedIn", each only when the chair has it. */
+function ChairLinks(props: { chair: ViewChair; button?: boolean }) {
+  const { chair } = props;
+  return (
+    <>
+      <ChairAboutLink about={chair.about} className={props.button ? "lpg-about lpg-about-button" : "lpg-about"}>
+        About {firstName(chair.name)} <Arrow />
+      </ChairAboutLink>
+      {chair.linkedinUrl ? (
+        <a className="lpg-linkedin" href={chair.linkedinUrl} target="_blank" rel="noopener">
+          Connect on LinkedIn <Arrow />
+          <span className="sr-only"> (opens in a new tab)</span>
+        </a>
+      ) : null}
+    </>
+  );
+}
+
+/**
  * An industry landing page. Design file: LandingPage.dc.html.
  *
  * The headline, introduction, challenges, questions, towns, the area
@@ -61,6 +104,12 @@ function monthDay(date: string): string {
  * The next meeting section is the owner's addition and is not in the
  * drawing: it shows only when the page promotes a meeting and there is
  * wording or a speaker to show.
+ *
+ * So are the round chair photos that lead to each chair's own page, the
+ * two looks for co-chairs (together, their photos overlapping, or side
+ * by side) in the order the chair chose, and the articles above the
+ * closing section, which start switched off. One chair keeps the card as
+ * drawn.
  */
 export function LandingPage(props: { view: LandingView }) {
   const { view } = props;
@@ -87,10 +136,14 @@ export function LandingPage(props: { view: LandingView }) {
     "--lpg-focus-light": midnight ? "#ffb400" : t.link,
   } as CSSProperties;
 
-  const chairs = front.chairs;
-  const phone = chairs.find((chair) => chair.phone)?.phone ?? "";
+  // The chairs this page features, and every chair the site shows, both in the page's own order.
+  const { chairs, hosts } = view;
+  const phone = hosts.find((chair) => chair.phone)?.phone ?? "";
   const tel = telHref(phone);
-  const names = chairs.map((chair) => firstName(chair.name)).filter(Boolean).join(" or ");
+  const names = hosts.map((chair) => firstName(chair.name)).filter(Boolean).join(" or ");
+  const together = chairs.length === 2 && view.look === "together";
+  const cities = [...new Set(chairs.map((chair) => (chair.city ?? "").trim()).filter(Boolean))];
+  const posts = view.articles;
   const book = view.interviewHref;
   const serving = servingLine(copy.towns);
   const showChallenges = sections.challenges && copy.challenges.length > 0;
@@ -307,40 +360,67 @@ export function LandingPage(props: { view: LandingView }) {
           </div>
         </section>
 
-        {/* SECTION: local chair profile (optional) */}
+        {/* SECTION: the local chair, or co-chairs, in round photos that lead to each chair's own page (optional) */}
         {showChair ? (
-          <section className="lpg-chair-sec lpg-light" data-section="chair">
-            <div className="lpg-wrap lpg-chairs">
-              {chairs.map((chair) => (
-                <div className="lpg-chair" key={chair.name}>
-                  {chair.photoUrl ? (
-                    <div className="lpg-chair-photo">
-                      <img src={chair.photoUrl} alt={chair.name} />
-                    </div>
-                  ) : null}
-                  <div className="lpg-chair-text">
-                    <div className="lpg-chair-kicker">
-                      Your {chair.title} in {copy.areaName}
-                    </div>
+          <section className="lpg-chair-sec lpg-light" data-section="chair" data-look={together ? "together" : chairs.length > 1 ? "side" : "one"}>
+            {together ? (
+              <div className="lpg-wrap">
+                <div className="lpg-duo">
+                  <div className="lpg-bubbles">
+                    {chairs.map((chair) => (
+                      <ChairBubble chair={chair} key={chair.name} />
+                    ))}
+                  </div>
+                  <div className="lpg-duo-text">
+                    <div className="lpg-chair-kicker">Your Vistage Co-Chairs in {copy.areaName}</div>
                     <h2>
-                      <ChairNameLink name={chair.name} about={chair.about} />
+                      <ChairNames chairs={chairs} />
                     </h2>
-                    {chair.bio ? <p>{chair.bio}</p> : null}
-                    {chair.city ? (
+                    {cities.length > 0 ? (
                       <ul className="lpg-chips">
-                        <li>Based in {chair.city}</li>
+                        {cities.map((city) => (
+                          <li key={city}>Based in {city}</li>
+                        ))}
                       </ul>
                     ) : null}
-                    {chair.linkedinUrl ? (
-                      <a className="lpg-linkedin" href={chair.linkedinUrl} target="_blank" rel="noopener">
-                        Connect on LinkedIn <Arrow />
-                        <span className="sr-only"> (opens in a new tab)</span>
-                      </a>
-                    ) : null}
+                  </div>
+                  <div className="lpg-duo-cols">
+                    {chairs.map((chair) => (
+                      <div className="lpg-duo-col" key={chair.name}>
+                        <h3>
+                          <ChairNameLink name={chair.name} about={chair.about} />
+                        </h3>
+                        {chair.bio ? <p>{chair.bio}</p> : null}
+                        <ChairLinks chair={chair} />
+                      </div>
+                    ))}
                   </div>
                 </div>
-              ))}
-            </div>
+              </div>
+            ) : (
+              <div className={chairs.length > 1 ? "lpg-wrap lpg-chairs lpg-chairs-side" : "lpg-wrap lpg-chairs"}>
+                {chairs.map((chair) => (
+                  <div className="lpg-chair" key={chair.name}>
+                    <ChairBubble chair={chair} />
+                    <div className="lpg-chair-text">
+                      <div className="lpg-chair-kicker">
+                        Your {chair.title} in {copy.areaName}
+                      </div>
+                      <h2>
+                        <ChairNameLink name={chair.name} about={chair.about} />
+                      </h2>
+                      {chair.bio ? <p>{chair.bio}</p> : null}
+                      {chair.city ? (
+                        <ul className="lpg-chips">
+                          <li>Based in {chair.city}</li>
+                        </ul>
+                      ) : null}
+                      <ChairLinks chair={chair} button={chairs.length === 1} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
         ) : null}
 
@@ -398,6 +478,31 @@ export function LandingPage(props: { view: LandingView }) {
                     <h3>{faq.question}</h3>
                     <p>{faq.answer}</p>
                   </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {/* SECTION: articles from the chair's feed (optional, off until switched on). Text from outside, printed as plain text. */}
+        {posts.length > 0 ? (
+          <section className="lpg-sec lpg-alt lpg-light" data-section="articles">
+            <div className="lpg-wrap">
+              <div className="lpg-bar" />
+              <h2 className="lpg-h2">Articles &amp; News</h2>
+              <div className="lpg-g3 lpg-posts">
+                {posts.map((post) => (
+                  <article className="lpg-post" key={post.link}>
+                    {post.image ? <img className="lpg-post-img" src={post.image} alt="" loading="lazy" /> : <div className="lpg-post-img lpg-post-noimg" />}
+                    <div className="lpg-post-body">
+                      {post.date ? <span className="lpg-post-date">{articleDate(post.date)}</span> : null}
+                      <h3>{post.title}</h3>
+                      {post.excerpt ? <p>{post.excerpt}</p> : null}
+                      <a className="lpg-post-more" href={post.link} aria-label={`Read more: ${post.title}`}>
+                        Read more <Arrow />
+                      </a>
+                    </div>
+                  </article>
                 ))}
               </div>
             </div>

@@ -113,6 +113,8 @@ function edit(doc: LandingDoc, changes: { slug?: string; copy?: Partial<LandingD
     meeting: changes.meeting ?? doc.meeting,
     sections: { ...doc.sections, ...changes.sections },
     copy: { ...doc.copy, ...changes.copy },
+    chairs: doc.chairs,
+    articles: doc.articles,
   });
 }
 

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { cache } from "react";
+import { refreshFeeds } from "@/features/front-page/articles";
 import { frontPageMetadata, siteOrigin } from "@/features/front-page/metadata";
 import { PUBLIC_LINKS } from "@/features/front-page/view";
 import { LandingPage } from "@/features/landing-pages/LandingPage";
@@ -69,6 +71,10 @@ export default async function SiteLandingPage({ params }: Props) {
   // No cookies and no outside analytics: a plain count, leaving out programs that read pages.
   if (!looksLikeBot(request.get("user-agent"))) {
     await countVisit(site.id, view.id).catch(() => logWarning("A landing page visit could not be counted"));
+  }
+  if (view.staleFeeds.length > 0) {
+    // Ask the feeds again once this visitor has their page.
+    after(() => refreshFeeds(site.id, view.staleFeeds));
   }
   const data = landingStructuredData(view, siteOrigin(await primaryAddress(site)));
   return (

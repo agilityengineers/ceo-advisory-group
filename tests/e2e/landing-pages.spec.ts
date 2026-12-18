@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { E2E_PORT } from "../../playwright.config";
-import { acceptDialogs, answered, expectAccessible, expectNotFound, expectToMatchDesign, fakeServices, open, sidebarLinks, signIn, type DesignPart } from "./helpers";
+import { acceptDialogs, answered, expectAccessible, expectNotFound, expectToMatchDesign, fakeServices, open, rssFeed, setFeed, sidebarLinks, signIn, type DesignPart } from "./helpers";
 
 /**
  * AI landing pages, end to end: the Landing pages screen with its AI
@@ -14,6 +14,10 @@ import { acceptDialogs, answered, expectAccessible, expectNotFound, expectToMatc
  * Landing pages) and assistant ned (the usual two screens), with one
  * Chief Executive meeting coming up. Runs in order; each test builds on
  * the one before. No test calls a real AI service.
+ *
+ * The last three tests are on "quebec" (landing-world.ts), which has two
+ * co-chairs and a published landing page: the chairs in round photos,
+ * who comes first, the two looks, and the articles at the bottom.
  */
 test.describe.configure({ mode: "serial" });
 
@@ -504,6 +508,229 @@ test("taking the page down and removing the key", async ({ page, browser }) => {
   await expect(page.getByRole("status").filter({ hasText: "Removed." })).toBeVisible();
   await expect(page.locator('[data-provider="anthropic"] .lp-pill')).toHaveText("Not connected");
   await expect(page.locator(".lp-gen")).toHaveAttribute("aria-disabled", "true");
+});
+
+/* ------------------------------------------------------------------ two co-chairs, and articles, on quebec */
+
+const Q_PAGE = at("quebec", PAGE);
+
+/** Opens the review screen of quebec's one landing page. */
+async function openQuebecReview(page: Page) {
+  await signIn(page, "quinn@e2e.test");
+  await open(page, "/dashboard/quebec/landing-pages");
+  await page.getByRole("link", { name: /^Review/ }).click();
+  await page.waitForURL(/\/dashboard\/quebec\/landing-pages\/[0-9a-f-]{36}$/);
+  await page.waitForLoadState("networkidle");
+}
+
+async function publish(page: Page) {
+  await answered(page, () => page.getByRole("button", { name: "Publish page" }).click());
+  await expect(page.getByRole("status").filter({ hasText: "Published. This is now what visitors see." })).toBeVisible();
+  await expect(page.locator(".lp")).toHaveAttribute("data-dirty", "false");
+}
+
+test("two co-chairs show together in round photos, and each photo and name leads to that chair's own page", async ({ browser }) => {
+  const guest = await visitor(browser);
+  await guest.goto(Q_PAGE);
+  const chair = guest.locator('[data-section="chair"]');
+  await expect(chair).toHaveAttribute("data-look", "together");
+  await expect(chair.locator(".lpg-chair-kicker")).toHaveText("Your Vistage Co-Chairs in North Atlanta");
+  // Quade's name leads to vistage.com, so a screen reader is told it opens in a new tab.
+  await expect(chair.getByRole("heading", { level: 2 })).toHaveText("Quinn Chair & Quade Cochair (opens in a new tab)");
+  // Each is based somewhere else, and both are said.
+  await expect(chair.locator(".lpg-chips li")).toHaveText(["Based in Alpharetta, GA", "Based in Roswell, GA"]);
+
+  // Two round photos that overlap, side by side. Quinn has a photo; Quade has none, so his initials stand in.
+  const photos = chair.locator(".lpg-bubbles .lpg-chair-photo");
+  await expect(photos).toHaveCount(2);
+  await expect(photos.nth(0).locator("img")).toHaveAttribute("src", /^\/files\//);
+  await expect(photos.nth(1)).toHaveText("QC");
+  const [first, second] = [(await photos.nth(0).boundingBox())!, (await photos.nth(1).boundingBox())!];
+  expect(first.width).toBe(148);
+  expect(await photos.nth(0).evaluate((element) => getComputedStyle(element).borderTopLeftRadius)).toBe("50%");
+  expect(second.x).toBeGreaterThan(first.x);
+  expect(second.x).toBeLessThan(first.x + first.width);
+  expect(Math.abs(second.y - first.y)).toBeLessThan(1);
+
+  // Quinn chose a page on the site; Quade chose his page on vistage.com, which opens in a new tab.
+  await expect(photos.nth(0)).toHaveAttribute("href", "/chair/quinn-chair");
+  await expect(photos.nth(1)).toHaveAttribute("href", "https://www.vistage.com/chairs/quade.cochair");
+  await expect(photos.nth(1)).toHaveAttribute("target", "_blank");
+  // A photo sits beside its linked name, so the keyboard meets each link once: on the name.
+  await expect(photos.nth(0)).toHaveAttribute("tabindex", "-1");
+  const columns = chair.locator(".lpg-duo-col");
+  await expect(columns.locator("h3")).toHaveText(["Quinn Chair", /^Quade Cochair/]);
+  await expect(columns.nth(0).locator("p")).toHaveText("Quinn has chaired peer groups of chief executives for a decade.");
+  await expect(columns.nth(0).getByRole("link", { name: "About Quinn" })).toHaveAttribute("href", "/chair/quinn-chair");
+  await expect(columns.nth(1).getByRole("link", { name: /^About Quade/ })).toHaveAttribute("href", "https://www.vistage.com/chairs/quade.cochair");
+  await expect(columns.nth(0).getByRole("link", { name: /Connect on LinkedIn/ })).toHaveAttribute("href", "https://www.linkedin.com/in/quinn-chair-example");
+  await expect(columns.nth(1).getByRole("link", { name: /Connect on LinkedIn/ })).toHaveCount(0);
+
+  // Both are who a CEO interview is with, and the first chair's phone number leads.
+  await expect(guest.locator("#interview .lpg-steps li").first()).toHaveText("1Book a CEO interview with Quinn or Quade.");
+  await expect(guest.locator(".lpg-phone")).toContainText("(404) 555-0191");
+  // The articles start switched off.
+  await expect(guest.locator('[data-section="articles"]')).toHaveCount(0);
+  await expectAccessible(guest);
+
+  // The name leads to the chair's own page.
+  await chair.getByRole("heading", { level: 2 }).getByRole("link", { name: "Quinn Chair" }).click();
+  await expect(guest).toHaveURL(at("quebec", "/chair/quinn-chair"));
+  await expect(guest.getByRole("heading", { level: 1 })).toContainText("Quinn Chair");
+  await guest.context().close();
+});
+
+test("the chair switches positions, chooses side by side and leaves a chair off, and visitors see each once it is published", async ({ page, browser }) => {
+  await openQuebecReview(page);
+  const card = page.locator('[data-card="chairs"]');
+  await expect(card.locator(".lp-section-name")).toHaveText(["Quinn Chair", "Quade Cochair"]);
+  await expect(card.locator(".lp-section-desc")).toHaveText(["First · Vistage Chair", "Second · Vistage Chair"]);
+  await expect(page.getByTestId("chair-order")).toHaveText("Quinn Chair comes first.");
+  await expect(page.getByLabel("When both show")).toHaveValue("together");
+  // The small round photos: Quinn's picture, Quade's initials.
+  await expect(card.locator(".lp-chair-dot img")).toHaveCount(1);
+  await expect(card.locator(".lp-chair-dot").nth(1)).toHaveText("QC");
+
+  await page.getByRole("button", { name: "Switch positions" }).click();
+  await expect(page.getByTestId("chair-order")).toHaveText("Quade Cochair comes first.");
+  await expect(card.locator(".lp-section-name")).toHaveText(["Quade Cochair", "Quinn Chair"]);
+  await page.getByLabel("When both show").selectOption("side");
+  await expect(page.locator(".lp")).toHaveAttribute("data-dirty", "true");
+  await expectAccessible(page);
+
+  // Nothing has been published, so visitors still see the page as it was.
+  const guest = await visitor(browser);
+  await guest.goto(Q_PAGE);
+  const chair = guest.locator('[data-section="chair"]');
+  await expect(chair).toHaveAttribute("data-look", "together");
+  await expect(chair.locator(".lpg-duo-col h3")).toHaveText(["Quinn Chair", /^Quade Cochair/]);
+
+  await publish(page);
+  await guest.reload();
+  await expect(chair).toHaveAttribute("data-look", "side");
+  const cards = chair.locator(".lpg-chair");
+  await expect(cards.locator("h2")).toHaveText([/^Quade Cochair/, "Quinn Chair"]);
+  await expect(cards.locator(".lpg-chair-kicker")).toHaveText(["Your Vistage Chair in North Atlanta", "Your Vistage Chair in North Atlanta"]);
+  // A card each, next to each other.
+  const [left, right] = [(await cards.nth(0).boundingBox())!, (await cards.nth(1).boundingBox())!];
+  expect(Math.abs(left.y - right.y)).toBeLessThan(1);
+  expect(right.x).toBeGreaterThan(left.x + left.width);
+  await expect(cards.nth(0).locator(".lpg-chair-photo")).toHaveText("QC");
+  // Whoever comes first is named first, and their phone number leads.
+  await expect(guest.locator("#interview .lpg-steps li").first()).toHaveText("1Book a CEO interview with Quade or Quinn.");
+  await expect(guest.locator(".lpg-phone")).toContainText("(404) 555-0192");
+  const described = JSON.parse((await guest.locator('script[type="application/ld+json"]').textContent()) ?? "{}") as { "@graph": { provider?: { name: string }[] }[] };
+  expect(described["@graph"][1].provider?.map((person) => person.name)).toEqual(["Quade Cochair", "Quinn Chair"]);
+  await expectAccessible(guest);
+
+  // One chair left off this page: the other has the page's one card, with a button to their own page.
+  await page.getByRole("switch", { name: "Show Quade Cochair" }).click();
+  await expect(card.locator('[data-chair="Quade Cochair"] .lp-section-status')).toHaveText("Hidden");
+  await publish(page);
+  await guest.reload();
+  await expect(chair).toHaveAttribute("data-look", "one");
+  await expect(chair.locator(".lpg-chair h2")).toHaveText(["Quinn Chair"]);
+  await expect(chair.getByRole("link", { name: "About Quinn" })).toHaveClass(/lpg-about-button/);
+  await expect(chair.getByRole("link", { name: "About Quinn" })).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expectAccessible(guest);
+
+  // Nobody showing: the section is left out, and the screen says so.
+  await page.getByRole("switch", { name: "Show Quinn Chair" }).click();
+  await expect(card.getByText("With nobody showing, the Chair profile section is left out.")).toBeVisible();
+  await publish(page);
+  await guest.reload();
+  await expect(chair).toHaveCount(0);
+  await expect(guest.locator('[data-section="closing"]')).toBeVisible();
+
+  // Back as it was: both showing, together, Quinn first.
+  await page.getByRole("switch", { name: "Show Quinn Chair" }).click();
+  await page.getByRole("switch", { name: "Show Quade Cochair" }).click();
+  await page.getByRole("button", { name: "Switch positions" }).click();
+  await page.getByLabel("When both show").selectOption("together");
+  await expect(page.getByTestId("chair-order")).toHaveText("Quinn Chair comes first.");
+  await publish(page);
+  await guest.reload();
+  await expect(chair).toHaveAttribute("data-look", "together");
+  await expect(chair.getByRole("heading", { level: 2 })).toHaveText(/^Quinn Chair & Quade Cochair/);
+  await guest.context().close();
+});
+
+test("articles start switched off, then show the latest posts from the front page's feed or from the page's own", async ({ page, browser, request }) => {
+  await openQuebecReview(page);
+  const card = page.locator('[data-card="articles"]');
+  const shows = page.getByRole("switch", { name: "Show Articles & News" });
+  await expect(shows).toHaveAttribute("aria-checked", "false");
+  await expect(card.locator(".lp-section-status")).toHaveText("Hidden");
+  await expect(page.getByLabel("Where the posts come from")).toHaveCount(0);
+
+  // Switched on: the feed the front page already reads, with nothing to type.
+  await shows.click();
+  await expect(page.getByLabel("Where the posts come from")).toHaveValue("front");
+  await expect(page.getByTestId("no-front-feed")).toHaveCount(0);
+  await expect(page.getByLabel("RSS feed address")).toHaveCount(0);
+  await publish(page);
+
+  const guest = await visitor(browser);
+  await guest.goto(Q_PAGE);
+  const articles = guest.locator('[data-section="articles"]');
+  await expect(articles.getByRole("heading", { level: 2 })).toHaveText("Articles & News");
+  // The three latest of the feed's four posts, newest first.
+  await expect(articles.locator(".lpg-post h3")).toHaveText(["Three numbers every CEO should watch", "What a peer group hears first", "Pricing when costs keep moving"]);
+  await expect(articles.locator(".lpg-post").first().getByRole("link", { name: "Read more: Three numbers every CEO should watch" })).toHaveAttribute(
+    "href",
+    "https://news.quebec.example.com/three-numbers-every-ceo-should-watch",
+  );
+  // At the bottom: after the questions, before the closing section.
+  const [faq, posts, closing] = [(await guest.locator('[data-section="faq"]').boundingBox())!, (await articles.boundingBox())!, (await guest.locator('[data-section="closing"]').boundingBox())!];
+  expect(posts.y).toBeGreaterThan(faq.y);
+  expect(closing.y).toBeGreaterThan(posts.y);
+  // Three across on a wide screen.
+  const tops = await articles.locator(".lpg-post").evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
+  await expectAccessible(guest);
+
+  // The page's own feed. An address that is not a feed is refused, and nothing is saved.
+  await page.getByLabel("Where the posts come from").selectOption("own");
+  await page.getByLabel("RSS feed address").fill("https://blog.quebec.example.com/missing.xml");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Nothing was saved yet. Check the fields marked below." })).toBeVisible();
+  await expect(page.getByLabel("RSS feed address")).toHaveAttribute("aria-invalid", "true");
+  await expect(card.locator(".form-error")).toHaveText(/could not find/);
+  await expectAccessible(page);
+  // With no address at all, the page is not saved either.
+  await page.getByLabel("RSS feed address").fill("");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(card.locator(".form-error")).toHaveText("Enter the address of an RSS feed, or choose the feed on your front page.");
+
+  // A real feed, typed without its https. Text in it is printed as text, never as markup.
+  await setFeed(
+    request,
+    "https://blog.quebec.example.com/rss.xml",
+    rssFeed("Quebec Blog", [
+      { title: "A <b>bold</b> claim & a plain one", date: "Thu, 05 Nov 2026 10:00:00 GMT", excerpt: "What members <script>alert(1)</script> said.", link: "https://blog.quebec.example.com/bold" },
+      { title: "An older post", date: "Mon, 02 Nov 2026 10:00:00 GMT", excerpt: "From earlier in the week.", link: "https://blog.quebec.example.com/older" },
+    ]),
+  );
+  await page.getByLabel("RSS feed address").fill("blog.quebec.example.com/rss.xml");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Draft saved." })).toBeVisible();
+  await expect(page.getByLabel("RSS feed address")).toHaveValue("https://blog.quebec.example.com/rss.xml");
+  // Still the front page's posts for visitors, until the page is published.
+  await guest.reload();
+  await expect(articles.locator(".lpg-post h3").first()).toHaveText("Three numbers every CEO should watch");
+  await publish(page);
+  await guest.reload();
+  await expect(articles.locator(".lpg-post h3")).toHaveText(["A bold claim & a plain one", "An older post"]);
+  await expect(articles.locator("script")).toHaveCount(0);
+  await expect(articles.locator("b")).toHaveCount(0);
+  await expect(articles.locator(".lpg-post p").first()).toContainText("What members");
+
+  // Switched off again: the section is gone.
+  await shows.click();
+  await publish(page);
+  await guest.reload();
+  await expect(articles).toHaveCount(0);
+  await guest.context().close();
 });
 
 const SETUP_PARTS: DesignPart[] = [

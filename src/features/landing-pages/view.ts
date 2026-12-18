@@ -1,13 +1,15 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
-import { loadFrontPageView, type FrontPageView, type PageLinks } from "@/features/front-page/view";
+import { loadArticles } from "@/features/front-page/articles";
+import type { FeedArticle } from "@/features/front-page/feed-parser";
+import { loadFrontPageView, type FrontPageView, type PageLinks, type ViewChair } from "@/features/front-page/view";
 import type { MeetingSpeaker } from "@/features/meetings/speaker";
 import { schema, siteDb } from "@/server/db/client";
 import type { SiteFeatures } from "@/server/features";
 import { programPdfHref } from "@/server/program-pdfs";
 import type { SiteRecord } from "@/server/tenancy/sites";
 import { loadPromoted, noteStamp } from "./meeting";
-import { landingFrom, noteIsCurrent, type LandingDoc } from "./rules";
+import { ARTICLE_COUNT, arrangeChairs, landingFrom, noteIsCurrent, type ChairLook, type LandingDoc } from "./rules";
 import type { PublicLanding } from "./store";
 
 /**
@@ -53,6 +55,20 @@ export type LandingView = {
   slug: string;
   doc: LandingDoc;
   front: FrontPageView;
+  /**
+   * The chairs the page features, in the order its chair chose, each with
+   * where their name and photo lead. Read from their profiles as the page
+   * is read. Empty when the page hides them all.
+   */
+  chairs: ViewChair[];
+  /** Every chair the site shows, in the page's order: who a CEO interview is with, and whose phone number leads. */
+  hosts: ViewChair[];
+  /** How two chairs are shown. */
+  look: ChairLook;
+  /** The latest posts from the page's feed, newest first. Empty with the section off, or nothing to show. */
+  articles: FeedArticle[];
+  /** Feeds whose kept copy has gone stale: the page that sent this asks them again afterwards. */
+  staleFeeds: string[];
   program: LandingProgram;
   /** Where "Download the program overview (PDF)" leads, or null when the program has no file. */
   pdfHref: string | null;
@@ -100,16 +116,26 @@ export async function loadLandingView(
 ): Promise<LandingView | null> {
   const program = await loadProgram(site.id, page.doc.programId);
   if (!program) return null;
-  const [{ view }, pdfHref, meeting] = await Promise.all([
+  const [{ view, settings }, pdfHref, meeting] = await Promise.all([
     loadFrontPageView(site, "published", links, { articles: false }),
     programPdfHref(site.id, program.id),
     promotedMeeting(site, features, page.doc, links),
   ]);
+  const chairs = arrangeChairs(view.chairs, page.doc.chairs);
+  // The page's own feed, or the feeds the front page reads. What they say is text from outside: the page prints it as plain text.
+  const { articles: choice } = page.doc;
+  const feeds = !choice.on ? [] : choice.source === "own" ? (choice.url ? [{ url: choice.url }] : []) : settings.feeds;
+  const posts = feeds.length > 0 ? await loadArticles(site.id, feeds, ARTICLE_COUNT) : { articles: [], stale: [] };
   return {
     id: page.id,
     slug: page.slug,
     doc: page.doc,
     front: view,
+    chairs: chairs.shown,
+    hosts: chairs.all,
+    look: page.doc.chairs.look,
+    articles: posts.articles,
+    staleFeeds: posts.stale,
     program,
     pdfHref,
     meeting,

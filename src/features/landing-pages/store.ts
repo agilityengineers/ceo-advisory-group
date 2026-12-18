@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
+import { findFeed } from "@/features/front-page/articles";
 import { loadFrontPageView, PUBLIC_LINKS } from "@/features/front-page/view";
 import { upcomingMeetings } from "@/features/meetings/store";
 import { formatDay } from "@/features/time/zones";
@@ -333,6 +334,9 @@ export async function generateLandingPage(context: GenerateActor, input: Generat
     copy,
     noteFor: copy.meetingNote ? noteStamp(promoted) : null,
     answers,
+    // Two chairs start together, their photos overlapping; the articles start switched off.
+    chairs: { order: [], hidden: [], look: "together" },
+    articles: { on: false, source: "front", url: "" },
   });
 
   return siteDb(site.id, async (tx) => {
@@ -436,6 +440,22 @@ export async function saveLandingPage(input: { siteId: string; id: string; value
     if (isUniqueViolation(error)) throw new LandingError(NOT_SAVED, { slug: SLUG_TAKEN });
     throw error;
   }
+}
+
+/**
+ * A page's own feed address, checked before it is kept: the feed must
+ * answer and read as a feed, exactly as on the Front page screen. An
+ * address already kept with the page is not asked again. Gives back the
+ * articles choice with the address as it will be stored (a blog's own
+ * address becomes the feed it names).
+ */
+export async function checkOwnFeed(siteId: string, id: string, articles: EditInput["articles"]): Promise<EditInput["articles"]> {
+  if (articles.source !== "own" || !articles.url) return articles;
+  const page = await loadLandingPage(siteId, id);
+  if (page && page.draft.articles.source === "own" && page.draft.articles.url === articles.url) return articles;
+  const found = await findFeed(siteId, articles.url);
+  if (!found.ok) throw new LandingError(NOT_SAVED, { "articles.url": found.message });
+  return { ...articles, url: found.url };
 }
 
 /**
@@ -588,6 +608,24 @@ export async function loadPublicLanding(siteId: string, slug: string): Promise<P
   );
   const page = rows[0];
   return page ? { id: page.id, slug: page.slug, doc: readDoc(page.published) } : null;
+}
+
+/**
+ * The feeds the site's landing pages read for themselves, drafts
+ * included. What those feeds last said is kept with the front page's
+ * (`site_feed_cache`), so the front page's clean-up asks here first.
+ */
+export async function ownFeedUrls(siteId: string): Promise<string[]> {
+  const rows = await siteDb(siteId, (tx) => tx.select({ draft: schema.landingPages.draft, published: schema.landingPages.published }).from(schema.landingPages));
+  const urls = new Set<string>();
+  for (const row of rows) {
+    for (const stored of [row.draft, row.published]) {
+      if (!stored) continue;
+      const { articles } = readDoc(stored);
+      if (articles.source === "own" && articles.url) urls.add(articles.url);
+    }
+  }
+  return [...urls];
 }
 
 /** The site's published pages, for its sitemap: each page name, and when it was last published. */

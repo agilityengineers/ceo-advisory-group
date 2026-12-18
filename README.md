@@ -25,6 +25,7 @@ The build brief holds the rules the screens cannot show.
 | 12 | Launch: every page on a phone and at WCAG AA, the security pass, ready to publish | Done. Follow "Before you publish" below |
 | 13 | The main site: a front page on the main domain that names no chair, and requests, with the person's city and state, that the super admin follows up by hand | Done. Send to a chair is built and switched off |
 | 14 | People and View as: the super admin's list of everyone who has signed in, and using the platform as one of them | Done. There is no drawing for the People screen: it is built from the parts All chair sites is drawn with |
+| 16 | Chairs and articles on landing pages: each chair in a round photo that leads to their own page, two co-chairs together or side by side in the order they choose, and an articles section at the bottom that starts switched off | Done. Tested with stand-ins only |
 | 15 | Landing pages that know their meeting: the meeting's speaker read from the speaker pages, wording written for the meeting, questions for the chair before a draft, and a sitemap and page description for search engines | Done. Tested with stand-ins only. Not built yet: promoting an event, choosing which chair a page shows, and the Classic look |
 
 ## How it is put together
@@ -480,6 +481,51 @@ shows the speaker; with neither, the section is left out.
 A page made before this section existed keeps the page it had: the
 section starts switched off there until its chair switches it on.
 
+### The chairs on a page
+
+The Chair profile section shows each chair in a round photo. The photo,
+the name and an "About" link all lead where `chairLink` says: the
+chair's own page on the site, their page on vistage.com in a new tab, or
+nowhere when they have neither or Chair page is switched off. A chair
+with no photo gets their initials.
+
+One chair has the card as drawn. Two co-chairs have two looks, chosen on
+the review screen under "Chairs on this page": together, in one card
+with their photos overlapping, or side by side with a card each. The
+same card has a switch for each chair, so a page can show one of them
+alone, and "Switch positions", so the co-chairs decide who comes first.
+Whoever comes first is also named first in "Book a CEO interview with",
+and their phone number is the one at the top of the page. A page that
+hides a chair still names both there: the interview request goes to the
+site, not to one chair.
+
+A page keeps only which chairs it shows, who comes first and the look
+(`chairs` in the page's document, read by `arrangeChairs`). Names,
+photos, bios, cities and links are read from Profile & integrations as
+the page is read, so a changed profile shows at once and a co-chair who
+joins later appears without anyone editing the page. Like everything
+else on the review screen, the choices are a draft until Publish page.
+The chairs offered are the ones the site shows: both only when the
+front page is set to co-chairs and Co-chairs is switched on.
+
+A page made before these choices existed keeps a card for each chair.
+New drafts start with the two together.
+
+### Articles at the bottom
+
+"Articles at the bottom" on the review screen is a switch that starts
+off. Switched on, the page shows the three latest posts just above the
+closing section, from the feeds the site's front page already reads or
+from one RSS feed address of the page's own. An address somebody typed
+is tried before it is kept, exactly as on the Front page screen
+(`findFeed` in `src/features/front-page/articles.ts`, through
+`fetchOutside`): it must answer and read as a feed, and a blog's own
+address becomes the feed it names. What a feed says is text from
+outside and is printed as plain text. What each feed last said is kept
+with the front page's (`site_feed_cache`) and asked for again after
+half an hour, once the page has been sent. With nothing to show, the
+section is left out.
+
 ### Search engines
 
 Each site answers `/robots.txt` and `/sitemap.xml` on its own address
@@ -495,7 +541,8 @@ service with who leads it and the towns it serves, and its questions
 and answers. It says only what the page shows, so a section the chair
 switched off is left out, and the meeting is not described. It is data
 in a `<script type="application/ld+json">` tag that carries the
-request's nonce like every other script tag, and it runs nothing.
+request's nonce like every other script tag, and it runs nothing. The
+chairs it names are the ones the page shows, in the page's order.
 
 "Generate draft" saves a draft. Like a meeting page, a page is kept
 twice: the review screen's Save draft and Preview page

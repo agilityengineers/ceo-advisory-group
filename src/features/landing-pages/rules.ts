@@ -63,6 +63,74 @@ export const SECTIONS: { id: SectionId; name: string; desc: string }[] = [
   { id: "faq", name: "Questions and answers", desc: "The questions this audience asks" },
 ];
 
+/* ------------------------------------------------------------------ the chairs a page shows */
+
+/**
+ * How two chairs are shown: together in one card, their round photos
+ * overlapping, or side by side with a card each. One chair has one look.
+ */
+export const CHAIR_LOOKS = ["together", "side"] as const;
+export type ChairLook = (typeof CHAIR_LOOKS)[number];
+export const CHAIR_LOOK_LABEL: Record<ChairLook, string> = {
+  together: "Together, photos overlapping",
+  side: "Side by side, a card each",
+};
+
+/**
+ * A chair's choices for the chairs on one page. Nothing about a chair is
+ * kept here but which of them it is: names, photos, bios and links are
+ * read from their profiles as the page is read.
+ */
+export type ChairChoice = {
+  /** Who comes first, by key (see `chairKey`). A chair not listed follows, in the site's own order. */
+  order: string[];
+  /** The chairs left off this page. */
+  hidden: string[];
+  look: ChairLook;
+};
+
+/** What a page calls one chair: their membership, or their name until they have one. */
+export function chairKey(chair: { memberId?: string; name: string }): string {
+  return chair.memberId ?? `name:${chair.name}`;
+}
+
+/**
+ * The site's chairs as one page shows them. `all` is every chair in the
+ * page's order; `shown` leaves out the ones the page hides. A chair who
+ * joins later shows, at the end, until the page says otherwise.
+ */
+export function arrangeChairs<T extends { memberId?: string; name: string }>(chairs: T[], choice: Pick<ChairChoice, "order" | "hidden">): { all: T[]; shown: T[] } {
+  const place = (chair: T) => {
+    const at = choice.order.indexOf(chairKey(chair));
+    return at === -1 ? choice.order.length + chairs.indexOf(chair) : at;
+  };
+  const all = [...chairs].sort((a, b) => place(a) - place(b));
+  return { all, shown: all.filter((chair) => !choice.hidden.includes(chairKey(chair))) };
+}
+
+/** "NC" for Nina Chair: what a round photo shows for a chair with no photo. */
+export function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "";
+  const letters = words.length === 1 ? [words[0]] : [words[0], words[words.length - 1]];
+  return letters.map((word) => word.charAt(0).toUpperCase()).join("");
+}
+
+/* ------------------------------------------------------------------ articles at the bottom */
+
+/** Where a page's articles come from: the feeds on the site's front page, or one feed of the page's own. */
+export const ARTICLE_SOURCES = ["front", "own"] as const;
+export type ArticleSource = (typeof ARTICLE_SOURCES)[number];
+export const ARTICLE_SOURCE_LABEL: Record<ArticleSource, string> = {
+  front: "The feed on my front page",
+  own: "Another RSS feed address",
+};
+/** How many posts the section shows. */
+export const ARTICLE_COUNT = 3;
+
+/** The articles section: off until the chair switches it on. */
+export type ArticleChoice = { on: boolean; source: ArticleSource; url: string };
+
 /* ------------------------------------------------------------------ what the AI writes */
 
 /** One challenge card: a short title and a sentence or two. */
@@ -339,6 +407,10 @@ export type LandingDoc = {
   noteFor: NoteFor | null;
   /** What the chair answered when the AI asked before drafting. Facts for the AI, never printed on the page. */
   answers: Answer[];
+  /** Which chairs the page shows, in what order, and how two are shown. */
+  chairs: ChairChoice;
+  /** The articles section at the bottom of the page. */
+  articles: ArticleChoice;
 };
 
 export type Answer = { question: string; answer: string };
@@ -361,6 +433,9 @@ export function noteIsCurrent(noteFor: NoteFor | null, now: NoteFor | null): boo
   return noteFor !== null && now !== null && noteFor.meetingId === now.meetingId && noteFor.speaker === now.speaker;
 }
 
+/** More chairs than any site shows: a guard on what a stored page may hold. */
+const MAX_CHAIRS = 8;
+
 const text = (value: unknown, max: number): string => (typeof value === "string" ? value.slice(0, max) : "");
 const flag = (value: unknown, fallback: boolean): boolean => (typeof value === "boolean" ? value : fallback);
 const pick = <T extends string>(options: readonly T[], value: unknown, fallback: T): T => options.find((option) => option === value) ?? fallback;
@@ -378,6 +453,9 @@ export function readDoc(raw: unknown): LandingDoc {
   const copy = (doc.copy && typeof doc.copy === "object" ? doc.copy : {}) as Record<string, unknown>;
   const noteFor = (doc.noteFor && typeof doc.noteFor === "object" ? doc.noteFor : null) as Record<string, unknown> | null;
   const noteMeeting = noteFor ? text(noteFor.meetingId, 36) : "";
+  const chairs = (doc.chairs && typeof doc.chairs === "object" ? doc.chairs : {}) as Record<string, unknown>;
+  const articles = (doc.articles && typeof doc.articles === "object" ? doc.articles : {}) as Record<string, unknown>;
+  const keys = (value: unknown): string[] => [...new Set(list(value, MAX_CHAIRS).flatMap((key) => (typeof key === "string" && key.length > 0 && key.length <= 200 ? [key] : [])))];
   const E = EDIT_LIMITS;
   const A = ANSWER_LIMITS;
   const meetingId = text(meeting.meetingId, 36);
@@ -435,6 +513,9 @@ export function readDoc(raw: unknown): LandingDoc {
       const answer = text(row.answer, A.answer).trim();
       return question && answer ? [{ question, answer }] : [];
     }),
+    // A page made before the choice existed keeps a card for each chair, as it had.
+    chairs: { order: keys(chairs.order), hidden: keys(chairs.hidden), look: pick(CHAIR_LOOKS, chairs.look, "side") },
+    articles: { on: flag(articles.on, false), source: pick(ARTICLE_SOURCES, articles.source, "front"), url: text(articles.url, 500).trim() },
   };
 }
 
@@ -476,6 +557,12 @@ export const editSchema = z.object({
   sections: z.object({ meeting: z.boolean(), challenges: z.boolean(), chair: z.boolean(), videos: z.boolean(), faq: z.boolean() }),
   /** "Keep this wording": the chair has read the meeting wording against the meeting the page promotes now. */
   keepNote: z.boolean().optional(),
+  chairs: z.object({
+    order: z.array(z.string().min(1).max(200)).max(MAX_CHAIRS),
+    hidden: z.array(z.string().min(1).max(200)).max(MAX_CHAIRS),
+    look: z.enum(CHAIR_LOOKS),
+  }),
+  articles: z.object({ on: z.boolean(), source: z.enum(ARTICLE_SOURCES), url: line(500) }),
   copy: z.object({
     audience: line(E.audience),
     areaName: line(E.areaName),
@@ -518,6 +605,8 @@ export function applyEdit(doc: LandingDoc, values: EditInput): LandingDoc {
     slug: values.slug,
     meeting: values.meeting.mode === "specific" ? values.meeting : { mode: values.meeting.mode, meetingId: "" },
     sections: values.sections,
+    chairs: values.chairs,
+    articles: values.articles,
     copy: {
       ...copy,
       challenges: copy.challenges.filter((row) => row.title || row.text),
@@ -540,6 +629,9 @@ export function draftProblems(doc: LandingDoc): Record<string, string> {
     if (!row.question) errors[`copy.faqs.${index}.question`] = "Enter the question, or remove it.";
     if (!row.answer) errors[`copy.faqs.${index}.answer`] = "Enter the answer, or remove it.";
   });
+  if (doc.articles.on && doc.articles.source === "own" && !doc.articles.url) {
+    errors["articles.url"] = "Enter the address of an RSS feed, or choose the feed on your front page.";
+  }
   return errors;
 }
 

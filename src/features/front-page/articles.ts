@@ -2,8 +2,8 @@ import "server-only";
 import { and, eq, inArray, lte } from "drizzle-orm";
 import { schema, siteDb } from "@/server/db/client";
 import { feedSource, type FeedSource } from "@/server/services/feeds";
-import { refusalMessage } from "@/server/services/outside-fetch";
-import { parseFeed, type FeedArticle } from "./feed-parser";
+import { checkOutsideUrl, refusalMessage } from "@/server/services/outside-fetch";
+import { feedLinkInPage, parseFeed, type FeedArticle } from "./feed-parser";
 import type { Feed } from "./settings";
 import { logWarning } from "@/server/log";
 
@@ -68,6 +68,42 @@ export async function refreshFeed(
   });
   if (parsed && !failure) return { ok: true, title: parsed.title, count: parsed.items.length };
   return { ok: false, message: failure ?? "That feed could not be read." };
+}
+
+/** The feed address a web page gives for itself, checked like any typed address. */
+async function feedNamedBy(pageUrl: string, source: FeedSource): Promise<string | null> {
+  const page = await source.read(pageUrl);
+  if (!page.ok) return null;
+  const named = feedLinkInPage(page.body, pageUrl);
+  if (!named || named === pageUrl) return null;
+  return checkOutsideUrl(named).ok ? named : null;
+}
+
+export type FoundFeed = { ok: true; url: string; title: string } | { ok: false; message: string };
+
+/**
+ * A feed address as somebody typed it, checked and tried: the feed must
+ * answer and read as a feed before any page keeps it. When the address
+ * is a blog's own page that names its feed, the feed it names is used.
+ * What the feed said is kept, so the page that uses it shows at once.
+ */
+export async function findFeed(siteId: string, input: string, source: FeedSource = feedSource()): Promise<FoundFeed> {
+  const text = input.trim();
+  if (!text) return { ok: false, message: "Enter the address of an RSS feed." };
+  const checked = checkOutsideUrl(/^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`);
+  if (!checked.ok) return { ok: false, message: refusalMessage(checked.reason) };
+  let url = checked.url.toString();
+
+  let read = await refreshFeed(siteId, url, source);
+  if (!read.ok) {
+    // Perhaps this is the blog's own address. If the page names its feed, use that.
+    const named = await feedNamedBy(url, source);
+    const second = named ? await refreshFeed(siteId, named, source) : null;
+    if (!named || !second?.ok) return { ok: false, message: read.message };
+    url = named;
+    read = second;
+  }
+  return { ok: true, url, title: (read.title || checked.url.hostname.replace(/^www\./, "")).slice(0, 120) };
 }
 
 /** Refreshes feeds that have gone stale. Quiet on failure: the kept copy stays. */

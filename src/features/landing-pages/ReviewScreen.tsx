@@ -6,13 +6,22 @@ import { useEffect, useState, useTransition } from "react";
 import { draftMeetingNoteAction, publishLandingAction, removeLandingAction, saveLandingAction, unpublishLandingAction, type LandingState } from "./actions";
 import type { PromotedInfo } from "./meeting";
 import {
+  ARTICLE_SOURCE_LABEL,
+  ARTICLE_SOURCES,
+  arrangeChairs,
+  CHAIR_LOOK_LABEL,
+  CHAIR_LOOKS,
+  chairKey,
   EDIT_LIMITS,
+  initials,
   MEETING_MODE_LABEL,
   MEETING_MODES,
   noteForAfterEdit,
   noteIsCurrent,
   PROVIDER_INFO,
   SECTIONS,
+  type ArticleSource,
+  type ChairLook,
   type LandingDoc,
   type MeetingMode,
   type SectionId,
@@ -60,11 +69,21 @@ type Props = {
   meetingInfo: Record<string, PromotedInfo>;
   /** An AI key is connected, so wording can be drafted again. */
   aiConnected: boolean;
+  /**
+   * The chairs the site shows, in the site's own order: one, or two
+   * co-chairs. Their names and photos are read from their profiles.
+   */
+  chairs: SiteChair[];
+  /** How many feeds the site's front page reads. */
+  frontFeeds: number;
 };
+
+/** One of the site's chairs, as the "Chairs on this page" card lists them. */
+export type SiteChair = { memberId?: string; name: string; title: string; photoUrl: string | null };
 
 /** What the review screen sends: the parts a chair may change here. */
 function editValues(doc: LandingDoc, keepNote: boolean) {
-  return { slug: doc.slug, meeting: doc.meeting, sections: doc.sections, copy: doc.copy, keepNote };
+  return { slug: doc.slug, meeting: doc.meeting, sections: doc.sections, copy: doc.copy, keepNote, chairs: doc.chairs, articles: doc.articles };
 }
 
 /**
@@ -125,8 +144,10 @@ export function ReviewScreen(props: Props) {
       if (!result.ok) return;
       // The server ties the wording to the meeting by the same rule.
       const noteFor = noteForAfterEdit(saved, sending, promoting?.stamp ?? null, keepNote);
-      setSaved({ ...sending, noteFor });
-      setDoc((current) => ({ ...current, noteFor }));
+      // A feed address is kept as it was checked: with its https, or as the feed a blog's own page names.
+      const articles = { ...sending.articles, url: result.feedUrl ?? sending.articles.url };
+      setSaved({ ...sending, noteFor, articles });
+      setDoc((current) => ({ ...current, noteFor, articles: current.articles.url === sending.articles.url ? { ...current.articles, url: articles.url } : current.articles }));
       setKeepNote(false);
       if (kind === "publish" && result.publishedSlug) {
         setStatus("published");
@@ -196,6 +217,14 @@ export function ReviewScreen(props: Props) {
     "aria-invalid": errors[key] ? (true as const) : undefined,
     "aria-describedby": errors[key] ? `r-${key.replace(/\./g, "-")}-error` : undefined,
   });
+
+  // The site's chairs in this page's order, and which of them the page shows.
+  const arranged = arrangeChairs(props.chairs, doc.chairs);
+  const shownKeys = new Set(arranged.shown.map(chairKey));
+  const setChairs = (chairs: Partial<LandingDoc["chairs"]>) => setDoc((current) => ({ ...current, chairs: { ...current.chairs, ...chairs } }));
+  const toggleChair = (key: string) => setChairs({ hidden: shownKeys.has(key) ? [...doc.chairs.hidden, key] : doc.chairs.hidden.filter((hidden) => hidden !== key) });
+  const switchPositions = () => setChairs({ order: [...arranged.all].reverse().map(chairKey) });
+  const setArticles = (articles: Partial<LandingDoc["articles"]>) => setDoc((current) => ({ ...current, articles: { ...current.articles, ...articles } }));
 
   // A problem with one town is shown under the whole list.
   const townsError = Object.keys(errors).find((key) => key.startsWith("copy.towns")) ?? "copy.towns";
@@ -670,6 +699,141 @@ export function ReviewScreen(props: Props) {
                 );
               })}
             </div>
+          </section>
+
+          {/* SECTION: which chairs the page shows, who comes first, and how two are shown */}
+          <section className="card" aria-labelledby="r-chairs-h" data-card="chairs">
+            <h2 className="h2" id="r-chairs-h">
+              Chairs on this page
+            </h2>
+            <p className="help">
+              Shown in round photos in the Chair profile section. Each photo and name leads to that chair&apos;s own page. Photos, names and bios come from Profile &amp; integrations, so there
+              is nothing to type here.
+            </p>
+            {arranged.all.length === 0 ? (
+              <div className="note">No chair has a name on their profile yet.</div>
+            ) : (
+              <div className="lp-sections">
+                {arranged.all.map((chair, index) => {
+                  const key = chairKey(chair);
+                  const on = shownKeys.has(key);
+                  return (
+                    <div className="lp-section" key={key} data-chair={chair.name}>
+                      <span className="lp-chair-dot">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- a small round photo from the site's own files */}
+                        {chair.photoUrl ? <img src={chair.photoUrl} alt="" /> : <span aria-hidden="true">{initials(chair.name)}</span>}
+                      </span>
+                      <div className="lp-section-text">
+                        <div className="lp-section-name">{chair.name}</div>
+                        <div className="lp-section-desc">{arranged.all.length > 1 ? `${index === 0 ? "First" : "Second"} · ${chair.title}` : chair.title}</div>
+                      </div>
+                      <span className="lp-section-status">{on ? "Showing" : "Hidden"}</span>
+                      <button type="button" role="switch" className="sw" aria-checked={on} aria-label={`Show ${chair.name}`} onClick={() => toggleChair(key)}>
+                        <span className="sw-track">
+                          <span className="sw-knob" />
+                        </span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {arranged.all.length === 2 ? (
+              <>
+                <div className="lp-chair-order">
+                  <button type="button" className="btn" onClick={switchPositions}>
+                    Switch positions
+                  </button>
+                  <span className="lp-chair-order-note" role="status" data-testid="chair-order">
+                    {arranged.all[0].name} comes first.
+                  </span>
+                </div>
+                <div className="lp-form">
+                  <div>
+                    <label className="lbl" htmlFor="r-look">
+                      When both show
+                    </label>
+                    <select id="r-look" className="field" value={doc.chairs.look} onChange={(event) => setChairs({ look: event.target.value as ChairLook })}>
+                      {CHAIR_LOOKS.map((look) => (
+                        <option key={look} value={look}>
+                          {CHAIR_LOOK_LABEL[look]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <p className="help">Whoever comes first is also named first in &quot;Book a CEO interview with&quot;, and their phone number is the one at the top of the page.</p>
+              </>
+            ) : null}
+            {!doc.sections.chair ? (
+              <p className="help">The Chair profile section is switched off, so no chair shows on this page.</p>
+            ) : arranged.all.length > 0 && arranged.shown.length === 0 ? (
+              <p className="help">With nobody showing, the Chair profile section is left out.</p>
+            ) : null}
+          </section>
+
+          {/* SECTION: articles at the bottom of the page */}
+          <section className="card" aria-labelledby="r-art-h" data-card="articles">
+            <h2 className="h2" id="r-art-h">
+              Articles at the bottom
+            </h2>
+            <p className="help">Your three latest posts, just above the closing section. Off until you switch it on.</p>
+            <div className="lp-sections">
+              <div className="lp-section">
+                <div className="lp-section-text">
+                  <div className="lp-section-name">Articles &amp; News</div>
+                  <div className="lp-section-desc">The latest posts from your feed</div>
+                </div>
+                <span className="lp-section-status">{doc.articles.on ? "Showing" : "Hidden"}</span>
+                <button type="button" role="switch" className="sw" aria-checked={doc.articles.on} aria-label="Show Articles & News" onClick={() => setArticles({ on: !doc.articles.on })}>
+                  <span className="sw-track">
+                    <span className="sw-knob" />
+                  </span>
+                </button>
+              </div>
+            </div>
+            {doc.articles.on ? (
+              <div className="lp-form">
+                <div>
+                  <label className="lbl" htmlFor="r-art-source">
+                    Where the posts come from
+                  </label>
+                  <select id="r-art-source" className="field" value={doc.articles.source} onChange={(event) => setArticles({ source: event.target.value as ArticleSource })}>
+                    {ARTICLE_SOURCES.map((source) => (
+                      <option key={source} value={source}>
+                        {ARTICLE_SOURCE_LABEL[source]}
+                      </option>
+                    ))}
+                  </select>
+                  {doc.articles.source === "front" && props.frontFeeds === 0 ? (
+                    <p className="help" data-testid="no-front-feed">
+                      Your front page has no feed yet, so there is nothing to show. Add one under Front page, or choose another RSS feed address.
+                    </p>
+                  ) : null}
+                </div>
+                {doc.articles.source === "own" ? (
+                  <div>
+                    <label className="lbl" htmlFor="r-art-url">
+                      RSS feed address
+                    </label>
+                    <input
+                      id="r-art-url"
+                      className="field"
+                      type="text"
+                      inputMode="url"
+                      autoComplete="off"
+                      maxLength={500}
+                      placeholder="For example: yourblog.com/feed"
+                      value={doc.articles.url}
+                      onChange={(event) => setArticles({ url: event.target.value })}
+                      {...invalid("articles.url")}
+                    />
+                    {errorLine("articles.url")}
+                    <p className="help">Checked when you save. You can also give your blog&apos;s own address, and we look for its feed.</p>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </section>
 
           {/* SECTION: visits and interview clicks */}

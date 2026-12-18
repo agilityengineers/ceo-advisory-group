@@ -15,7 +15,8 @@ export function landingStructuredData(view: LandingView, origin: string): Record
   const { doc, front, program } = view;
   const { copy, sections } = doc;
   const url = `${origin}/for/${view.slug}`;
-  const chairs = sections.chair ? front.chairs : [];
+  // The chairs the page features, in its own order, and only while their section shows.
+  const chairs = sections.chair ? view.chairs : [];
   const provider =
     chairs.length > 0
       ? chairs.map((chair) => ({
