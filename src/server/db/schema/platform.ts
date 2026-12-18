@@ -162,6 +162,11 @@ export const auditLog = pgTable(
     id: bigserial("id", { mode: "number" }).primaryKey(),
     siteId: uuid("site_id").references(() => sites.id, { onDelete: "cascade" }),
     actorUserId: uuid("actor_user_id").references(() => users.id, { onDelete: "set null" }),
+    /**
+     * Set when the super admin did this while viewing as someone else: the
+     * super admin's own id. `actor_user_id` is then the person they viewed as.
+     */
+    impersonatorUserId: uuid("impersonator_user_id").references(() => users.id, { onDelete: "set null" }),
     action: text("action").notNull(),
     targetType: text("target_type"),
     targetId: text("target_id"),
@@ -171,5 +176,42 @@ export const auditLog = pgTable(
   (t) => [
     index("audit_log_site_idx").on(t.siteId, t.createdAt),
     index("audit_log_action_idx").on(t.action),
+  ],
+);
+
+/**
+ * "View as": the super admin using the platform as another person, to see
+ * what that person sees. One row per time it was started. It belongs to
+ * the platform, not to a site: no site's door can read it.
+ *
+ * The browser holds a random token; only its hash is kept here. The row
+ * is good while `ended_at` is empty and `expires_at` has not passed, and
+ * only for the sign-in it was started in (`session_hash`).
+ */
+export const impersonations = pgTable(
+  "impersonations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** The super admin who is really signed in. */
+    adminUserId: uuid("admin_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** The person they are viewing as. Never a super admin. */
+    targetUserId: uuid("target_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    /** A hash of the sign-in service's id for the super admin's session, when it has one. */
+    sessionHash: text("session_hash"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    /** Set when the super admin stops, or starts viewing as someone else. */
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("impersonations_token_hash_key").on(t.tokenHash),
+    index("impersonations_admin_idx").on(t.adminUserId, t.startedAt),
+    index("impersonations_target_idx").on(t.targetUserId, t.startedAt),
+    check("impersonations_not_self", sql`${t.adminUserId} <> ${t.targetUserId}`),
   ],
 );

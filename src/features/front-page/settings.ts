@@ -43,18 +43,20 @@ export function isCustomSectionId(id: string): id is CustomSectionId {
 export const CUSTOM_SECTION_KINDS = ["text-image", "callout", "highlights", "faq"] as const;
 export type CustomSectionKind = (typeof CUSTOM_SECTION_KINDS)[number];
 
+/** What each kind is called, in the product's plain words. */
 export const CUSTOM_SECTION_KIND_LABEL: Record<CustomSectionKind, string> = {
-  "text-image": "Text & Image",
-  callout: "Callout / CTA",
-  highlights: "Highlights / Stats",
-  faq: "FAQ / Q&A",
+  "text-image": "Text and image",
+  callout: "Call to action",
+  highlights: "Highlights",
+  faq: "Questions and answers",
 };
 
+/** What each kind holds, written to follow its name and a colon. */
 export const CUSTOM_SECTION_KIND_NOTE: Record<CustomSectionKind, string> = {
-  "text-image": "Heading, paragraphs or bullets, optional image and button",
-  callout: "Bold headline, short supporting copy and call-to-action button",
-  highlights: "2 to 4 highlight or stat cards in a responsive grid",
-  faq: "Expandable questions and answers",
+  "text-image": "a heading and text, with an image and a button if you want them.",
+  callout: "a band with a short heading, a line of text and a button.",
+  highlights: "one to four cards, each with a figure, a title and a line of text.",
+  faq: "questions that open to show their answers.",
 };
 
 export const MAX_CUSTOM_SECTIONS = 12;
@@ -197,7 +199,7 @@ export function newCustomSection(kind: CustomSectionKind, id: CustomSectionId): 
         id,
         kind: "text-image",
         heading: "Why CEOs join a peer advisory group",
-        body: "Share your perspective here. Separate paragraphs with a blank line, or start a line with \"- \" for a bullet point.",
+        body: "Write your own words here. Leave an empty line between paragraphs, or start a line with \"- \" to make a list.",
         image: "",
         imageAlt: "",
         imageSide: "right",

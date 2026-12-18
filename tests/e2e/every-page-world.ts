@@ -4,7 +4,7 @@ import path from "node:path";
 import type { Pool } from "pg";
 import { E2E_ENV } from "../../playwright.config";
 import { FEATURES, MAIN_SITE_FEATURES } from "../../src/features/access/registry";
-import { defaultSettings, mainSiteSettings } from "../../src/features/front-page/settings";
+import { CUSTOM_SECTION_KINDS, defaultSettings, mainSiteSettings, newCustomSection, type CustomSectionId } from "../../src/features/front-page/settings";
 import { startingDoc as eventStartingDoc } from "../../src/features/events/rules";
 import { MAIN_SITE_STAGES } from "../../src/features/leads/rules";
 import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/rules";
@@ -18,12 +18,16 @@ import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/r
  *            something on every screen: a chair page, meeting pages (one
  *            coming up, one past, one draft), a speaker with an access code,
  *            an event with sign-ups and a co-host (cora, who has no site),
- *            a Trusted Advisors page with one advisor (abe), and a
- *            published landing page
+ *            a Trusted Advisors page with one advisor (abe), a published
+ *            landing page, and one custom section of each kind on its
+ *            Modern front page
  *   yankee   chair yara; the features a new site starts with, and nothing
  *            made yet: the empty states, the screens and pages of the
  *            features that start off, and the Classic front page
- *   xray     chair xena, on the Midnight front page
+ *   xray     chair xena, on the Midnight front page, with one custom
+ *            section of each kind
+ *   whiskey  chair wes, on the Classic front page, with one custom section
+ *            of each kind
  *   main     the platform's own site, as a first publish makes it: the
  *            Classic front page with no chair, only its front page and its
  *            board switched on, Send to a chair off, and two people who
@@ -46,6 +50,18 @@ export const EVERY_PAGE = {
   publicFile: "00000000-0000-4000-8000-00000000f001",
   privateFile: "00000000-0000-4000-8000-00000000f002",
 } as const;
+
+/**
+ * One custom front page section of each kind, exactly as "Add section"
+ * makes them, so the walk reads them in all three templates. The text and
+ * image one is given a button, as a chair would add.
+ */
+function customSections() {
+  return CUSTOM_SECTION_KINDS.map((kind, index) => {
+    const section = newCustomSection(kind, `custom:00000000-0000-4000-8000-0000000000c${index + 1}` as CustomSectionId);
+    return section.kind === "text-image" ? { ...section, buttonLabel: "Book a CEO Interview", buttonLink: "/interview" } : section;
+  });
+}
 
 // A real one-pixel PNG.
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
@@ -88,7 +104,7 @@ export async function seedEveryPageWorld(pool: Pool) {
   for (const feature of ["events", "event_partners", "speaker_prework", "ai_landing_pages", "trusted_advisors"]) {
     await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, $2, true)`, [zulu, feature]);
   }
-  const settings = { ...defaultSettings(), template: "modern", chairsMode: "co" };
+  const settings = { ...defaultSettings(), template: "modern", chairsMode: "co", customSections: customSections() };
   await pool.query(`insert into site_front_pages (site_id, draft, published, published_at) values ($1, $2, $2, now())`, [zulu, JSON.stringify(settings)]);
   const zed = await member(zulu, "zed@e2e.test", "Zed", "Chair", "chair");
   const zia = await member(zulu, "zia@e2e.test", "Zia", "Cochair", "co_chair");
@@ -293,7 +309,7 @@ export async function seedEveryPageWorld(pool: Pool) {
   const xray = await site("xray", "Xray CEO Group");
   await pool.query(`insert into site_front_pages (site_id, draft, published, published_at) values ($1, $2, $2, now())`, [
     xray,
-    JSON.stringify({ ...defaultSettings(), template: "midnight" }),
+    JSON.stringify({ ...defaultSettings(), template: "midnight", customSections: customSections() }),
   ]);
   await member(xray, "xena@e2e.test", "Xena", "Chair", "chair");
   const xrayInvite = (email: string, token: string, status: "pending" | "accepted", expiresInDays: number) =>
@@ -307,6 +323,14 @@ export async function seedEveryPageWorld(pool: Pool) {
   await xrayInvite("xavi@e2e.test", EVERY_PAGE.inviteOpen, "pending", 30);
   await xrayInvite("xola@e2e.test", EVERY_PAGE.inviteExpired, "pending", -1);
   await xrayInvite("xeno@e2e.test", EVERY_PAGE.inviteUsed, "accepted", 30);
+
+  /* ---------------------------------------------------------------- whiskey: Classic, with custom sections */
+  const whiskey = await site("whiskey", "Whiskey CEO Group");
+  await pool.query(`insert into site_front_pages (site_id, draft, published, published_at) values ($1, $2, $2, now())`, [
+    whiskey,
+    JSON.stringify({ ...defaultSettings(), customSections: customSections() }),
+  ]);
+  await member(whiskey, "wes@e2e.test", "Wes", "Chair", "chair");
 
   /* ---------------------------------------------------------------- main: the platform's own site */
   const main = (await one<{ id: string }>(`insert into sites (slug, name, kind) values ('main', 'CEO Advisory Group', 'main') returning id`)).id;

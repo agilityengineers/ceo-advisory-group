@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { CopyIcon, Eye } from "@/features/speakers/parts";
 import { approveChangesAction, discardChangesAction } from "./actions";
 
@@ -40,10 +40,36 @@ export function YourPageCard(props: { title: string; live: boolean; address: str
   );
 }
 
-/** The chair's review of what an advisor sent: what changed, a preview, and approve or discard. */
-export function ReviewPanel(props: { siteSlug: string; advisorId: string; name: string; parts: string[]; sentOn: string; previewHref: string }) {
+type Decision = { ok: boolean; text: string } | null;
+const DecisionContext = createContext<{ decision: Decision; setDecision: (decision: Decision) => void } | null>(null);
+
+/**
+ * Remembers what the chair decided about an advisor's changes. It sits
+ * outside the form on purpose: approving changes what is stored, so the
+ * form starts again from it, and the confirmation has to outlast that.
+ */
+export function ReviewDecision(props: { children: ReactNode }) {
+  const [decision, setDecision] = useState<Decision>(null);
+  return <DecisionContext.Provider value={{ decision, setDecision }}>{props.children}</DecisionContext.Provider>;
+}
+
+/**
+ * The chair's review of what an advisor sent: what changed, a preview, and
+ * approve or discard. Once nothing is waiting it shows what was decided,
+ * so the chair is told it worked after the card has gone.
+ */
+export function ReviewPanel(props: {
+  siteSlug: string;
+  advisorId: string;
+  name: string;
+  pending: { parts: string[]; sentOn: string } | null;
+  previewHref: string;
+}) {
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [own, setOwn] = useState<Decision>(null);
+  const kept = useContext(DecisionContext);
+  const message = kept ? kept.decision : own;
+  const setMessage = kept ? kept.setDecision : setOwn;
   const decide = async (approve: boolean) => {
     if (!approve && !window.confirm(`Discard the changes ${props.name} sent? Their page stays as it is.`)) return;
     setBusy(true);
@@ -51,17 +77,26 @@ export function ReviewPanel(props: { siteSlug: string; advisorId: string; name: 
     setMessage({ ok: result.ok, text: result.message ?? (result.ok ? "Done." : "Not changed.") });
     setBusy(false);
   };
+  if (!props.pending) {
+    return message?.ok ? (
+      <p role="status" className="notice">
+        {message.text}
+      </p>
+    ) : null;
+  }
+  // What was decided last time belongs to the changes that have gone: only a refusal is about these.
+  const refusal = message && !message.ok ? message.text : "";
   return (
     <section className="card ap-review" aria-labelledby="rv-h">
       <h2 className="h2" id="rv-h">
         Changes to review
       </h2>
       <p className="help">
-        {props.name} sent changes{props.sentOn ? ` on ${props.sentOn}` : ""}. They show on their page once you approve them.
+        {props.name} sent changes{props.pending.sentOn ? ` on ${props.pending.sentOn}` : ""}. They show on their page once you approve them.
       </p>
-      {props.parts.length > 0 ? (
+      {props.pending.parts.length > 0 ? (
         <ul>
-          {props.parts.map((part) => (
+          {props.pending.parts.map((part) => (
             <li key={part}>{part}</li>
           ))}
         </ul>
@@ -77,8 +112,8 @@ export function ReviewPanel(props: { siteSlug: string; advisorId: string; name: 
           Discard changes
         </button>
       </div>
-      <p role={message && !message.ok ? "alert" : "status"} className={message ? (message.ok ? "help" : "form-error") : "sr-only"}>
-        {message?.text ?? ""}
+      <p role="alert" className={refusal ? "form-error" : "sr-only"}>
+        {refusal}
       </p>
     </section>
   );

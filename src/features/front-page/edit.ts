@@ -315,7 +315,7 @@ export async function uploadPicture(editor: Editor, kind: "logo" | "banner", fil
   });
 }
 
-/** Upload an image for a Text & Image custom section. */
+/** Upload an image for a "Text and image" custom section. */
 export async function uploadSectionImage(editor: Editor, sectionId: CustomSectionId, file: File): Promise<FrontPage> {
   return changeDraft(editor.siteId, async (draft, tx) => {
     const target = draft.customSections.find((s) => s.id === sectionId && s.kind === "text-image");

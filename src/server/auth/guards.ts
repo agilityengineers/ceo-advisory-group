@@ -4,7 +4,7 @@ import type { SiteRole } from "@/server/db/schema";
 import { getSiteFeatures, type SiteFeatures } from "@/server/features";
 import { findSiteBySlug, type SiteRecord } from "@/server/tenancy/sites";
 import { CAPABILITY_FEATURE, capabilitiesFor, isChairRole, type Capability } from "./permissions";
-import { getViewer, type Viewer } from "./viewer";
+import { getSignedInViewer, getViewer, type Viewer } from "./viewer";
 
 /**
  * The checks every page and every action starts with. Hiding a link is
@@ -53,6 +53,8 @@ export async function requireViewer(signIn: "/sign-in" | "/advisor/sign-in" = "/
 export async function assertSignedIn(): Promise<Viewer> {
   const viewer = await getViewer();
   if (!viewer) throw new NotAllowedError("Sign in to continue.");
+  // An answer in a person's own name is theirs to give, not the super admin's while viewing as them.
+  if (viewer.impersonatedBy) throw new NotAllowedError(`Only ${viewer.name} can answer this. You are viewing as them.`);
   return viewer;
 }
 
@@ -63,9 +65,23 @@ export async function requireSuperAdmin(): Promise<Viewer> {
   return viewer;
 }
 
-/** For super admin actions: throws instead of redirecting. */
+/**
+ * For super admin actions: throws instead of redirecting. While the super
+ * admin is viewing as someone this refuses, as it would refuse that person.
+ */
 export async function assertSuperAdmin(): Promise<Viewer> {
   const viewer = await getViewer();
+  if (!viewer || !viewer.isSuperAdmin) throw new NotAllowedError();
+  return viewer;
+}
+
+/**
+ * For ending "View as", and nothing else: the super admin who is really
+ * signed in, whoever they are viewing as. Every other check asks about
+ * the person being viewed as.
+ */
+export async function assertSuperAdminSelf(): Promise<Viewer> {
+  const viewer = await getSignedInViewer();
   if (!viewer || !viewer.isSuperAdmin) throw new NotAllowedError();
   return viewer;
 }

@@ -24,6 +24,19 @@
 .fp-gap-16 {
   margin-top: 16px;
 }
+/* Fields one under another, each with its label above it. */
+.fp-stack {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+/* A box for more than a line of wording. */
+.fp-cs-text {
+  display: block;
+  resize: vertical;
+  line-height: 1.5;
+}
 .fp-gap-18 {
   margin-top: 18px;
 }
@@ -59,7 +72,7 @@
   width: 100%;
 }
 .fp-add-section {
-  margin-top: 14px;
+  margin-top: 8px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -123,6 +136,10 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+/* "Add card" and "Add question" keep their own width under the list. */
+.fp-cs-items > .btn {
+  align-self: flex-start;
 }
 .fp-cs-item-head {
   display: flex;

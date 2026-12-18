@@ -383,7 +383,10 @@ test("a speaker opens their page with the right code, adds to it, and the chair 
   const speaker = await visitor(browser, { address: "198.51.100.30" });
   // No code yet: the link is not open.
   await speaker.goto(at("india", "/speakers/sam-rivera/edit"));
-  await expect(speaker.getByRole("alert")).toHaveText("This link is not open right now. Ask your chair to send it again.");
+  // By its words: once the page's scripts have loaded, the framework's own announcer is an alert too.
+  await expect(speaker.getByRole("alert").filter({ hasText: "This link is not open right now" })).toHaveText(
+    "This link is not open right now. Ask your chair to send it again.",
+  );
   await expect(speaker.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
 
   await page.getByLabel("Access code").fill("river-42");

@@ -14,6 +14,11 @@ import { env } from "@/server/env";
 export type Identity = {
   /** The sign-in service's id for the person. */
   externalId: string;
+  /**
+   * The sign-in service's id for this one sign-in, when it has one. "View
+   * as" is tied to it, so signing out ends it. The test sign-in has none.
+   */
+  sessionId: string | null;
   /** Loads the verified email and name. Only called the first time we see someone. */
   loadProfile(): Promise<{ email: string; firstName: string | null; lastName: string | null } | null>;
 };
@@ -42,15 +47,17 @@ export async function currentIdentity(): Promise<Identity | null> {
     if (!email) return null;
     return {
       externalId: `test:${email}`,
+      sessionId: null,
       loadProfile: async () => ({ email, firstName: null, lastName: null }),
     };
   }
 
   const { auth, currentUser } = await import("@clerk/nextjs/server");
-  const { userId } = await auth();
+  const { userId, sessionId } = await auth();
   if (!userId) return null;
   return {
     externalId: userId,
+    sessionId: sessionId ?? null,
     loadProfile: async () => {
       const user = await currentUser();
       const primary = user?.primaryEmailAddress;

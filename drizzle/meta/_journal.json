@@ -176,6 +176,20 @@
       "when": 1797456529332,
       "tag": "0024_invite_link_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797515278452,
+      "tag": "0025_view_as",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797515279119,
+      "tag": "0026_view_as_lock",
+      "breakpoints": true
     }
   ]
 }

@@ -49,12 +49,14 @@ import { seedEveryPageWorld } from "./every-page-world";
  *             the phone tests of Landing pages change
  *   papa      chair pam, on a Modern front page; the chair the main site
  *             tests pass a person on to, once Send to a chair is on
+ *   victor    chair vera and assistant vic, who have both signed in
+ *             before; the site the View as tests change
  *   owner     the super admin, with no site of their own
  *
  * lou@e2e.test belongs to no site: a chair invited to co-host who has no
  * site on the platform.
  *
- * zulu, yankee and xray are every-page.spec.ts's own (see every-page-world.ts).
+ * zulu, yankee, xray and whiskey are every-page.spec.ts's own (see every-page-world.ts).
  * So is "main", the platform's own site: there can only be one, so
  * main-site.spec.ts uses it too, and adds only a person of its own.
  *
@@ -73,7 +75,7 @@ export default async function globalSetup() {
         groups, chair_pages, public_form_hits, lead_events, leads, lead_board_settings, lead_stages,
         meeting_pages, speaker_attachments, speakers, speaker_access_tries, speaker_list_settings,
         event_signups, event_hosts, events, advisors, advisor_pages, landing_pages, landing_ai_keys,
-        add_on_asks, add_ons, outreach_messages, outreach_tokens, outreach_chairs, outreach_settings, platform_form_hits, sites
+        add_on_asks, add_ons, outreach_messages, outreach_tokens, outreach_chairs, outreach_settings, platform_form_hits, impersonations, sites
       restart identity cascade
     `);
     // The meeting types, exactly as the platform seeds them.
@@ -493,7 +495,17 @@ export default async function globalSetup() {
       shortBio: "Pam chairs a group of chief executives.",
     });
 
-    // zulu, yankee, xray, the main site and the outreach links that every-page.spec.ts walks.
+    // The View as tests' own site. Its people have already signed in, so People lists them.
+    const victor = await site("victor", "Victor CEO Group");
+    for (const [email, first, last, role] of [
+      ["vera@e2e.test", "Vera", "Chair", "chair"],
+      ["vic@e2e.test", "Vic", "Assistant", "assistant"],
+    ]) {
+      const user = (await pool.query(`insert into users (email, first_name, last_name) values ($1, $2, $3) returning id`, [email, first, last])).rows[0].id as string;
+      await pool.query(`insert into site_members (site_id, user_id, role) values ($1, $2, $3)`, [victor, user, role]);
+    }
+
+    // zulu, yankee, xray, whiskey, the main site and the outreach links that every-page.spec.ts walks.
     await seedEveryPageWorld(pool);
   } finally {
     await pool.end();

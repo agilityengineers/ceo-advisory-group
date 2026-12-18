@@ -1,0 +1,15 @@
+/* People: the super admin's list of everyone who has signed in. Built from the dashboard's shared parts. */
+
+.pp-find {
+  max-width: 420px;
+  margin-top: 16px;
+}
+
+.pp-access {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

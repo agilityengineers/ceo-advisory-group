@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
+import { ViewingAsBar } from "@/features/admin/people/ViewingAsBar";
 import { openSans } from "@/ui/fonts";
 import "@/ui/base.css";
 
@@ -28,6 +29,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <a href="#main" className="sr-only">
           Skip to main content
         </a>
+        {/* Shown only while the super admin is viewing as someone, on every page there is. */}
+        <ViewingAsBar />
         {/* dynamic: the sign-in service's scripts carry this request's nonce (see src/proxy.ts). */}
         {useClerk ? (
           <ClerkProvider dynamic signInUrl="/sign-in">
