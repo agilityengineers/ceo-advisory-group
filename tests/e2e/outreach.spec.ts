@@ -294,8 +294,11 @@ test("the chair joins through the join link, and gets a site of their own", asyn
   await chair.waitForURL(/\/sign-in\?invited=pat%40prospect\.test$/);
   expect((await mailTo(page, "pat@prospect.test")).mail?.subject).toBe("Your chair site is ready to set up");
   await chair.getByRole("button", { name: "Sign in" }).click();
-  // A first and last name were given, so they land on Front page.
-  await chair.waitForURL(/\/dashboard\/patgroup\/front-page$/);
+  // A new chair begins with the guided set-up, which starts from the first and last name they gave.
+  await chair.waitForURL(/\/dashboard\/patgroup\/get-started$/);
+  await expect(chair.getByRole("heading", { level: 2, name: "About you" })).toBeVisible();
+  await expect(chair.getByLabel("First name")).toHaveValue("Pat");
+  await expect(chair.getByLabel("Last name")).toHaveValue("Prospect");
 
   // The link made one site; opening it again says so.
   await chair.goto(patJoin);

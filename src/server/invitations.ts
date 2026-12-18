@@ -3,10 +3,18 @@ import { eq } from "drizzle-orm";
 import { platformDb, schema, type Db, type SiteTx } from "@/server/db/client";
 import type { SiteRole } from "@/server/db/schema";
 import { env } from "@/server/env";
+import { isChairRole } from "@/server/auth/permissions";
 import { appOrigin, inviteLink, newInviteToken } from "@/server/invite-links";
 import { logWarning } from "@/server/log";
 
 export { appOrigin };
+
+/**
+ * The mark on a chair's or co-chair's invitation that says they begin
+ * with the guided set-up (`src/features/onboarding`). An invitation made
+ * before that screen existed, or made by hand, carries none.
+ */
+export const ONBOARDING_META = "onboarding";
 
 export type CreatedInvitation = {
   id: string;
@@ -37,6 +45,8 @@ export async function createInvitation(
 ): Promise<CreatedInvitation> {
   const email = input.email.trim().toLowerCase();
   const link = newInviteToken();
+  // A chair or co-chair starts with Get started, unless whoever invites them says otherwise.
+  const meta = { ...(isChairRole(input.role) ? { [ONBOARDING_META]: true } : {}), ...(input.meta ?? {}) };
 
   const rows = await db
     .insert(schema.invitations)
@@ -47,7 +57,7 @@ export async function createInvitation(
       role: input.role,
       clerkInvitationId: null,
       invitedByUserId: input.invitedByUserId,
-      meta: input.meta ?? {},
+      meta,
       tokenHash: link.tokenHash,
       expiresAt: link.expiresAt,
     })

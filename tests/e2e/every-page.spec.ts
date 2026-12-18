@@ -28,13 +28,18 @@ import { e2eDb, phoneAt } from "./helpers";
 
 const at = (slug: string, pathname = "/") => `http://${slug}.localhost:${E2E_PORT}${pathname}`;
 
-type Person = "visitor" | "zed" | "yara" | "zack" | "cora" | "abe" | "owner";
+type Person = "visitor" | "zed" | "yara" | "zack" | "cora" | "abe" | "xena" | "xia" | "xan" | "wes" | "owner";
 const EMAILS: Record<Exclude<Person, "visitor">, string> = {
   zed: "zed@e2e.test",
   yara: "yara@e2e.test",
   zack: "zack@e2e.test",
   cora: "cora@e2e.test",
   abe: "abe@e2e.test",
+  // Get started: xena's set-up is open three steps in, xia's is finished, xan has only just begun, and wes's site has it switched off.
+  xena: "xena@e2e.test",
+  xia: "xia@e2e.test",
+  xan: "xan@e2e.test",
+  wes: "wes@e2e.test",
   owner: "owner@e2e.test",
 };
 
@@ -83,6 +88,16 @@ const sendEmpty = (button: string | RegExp) => async (page: Page) => {
   await expect(page.getByRole("alert").first()).toBeVisible();
 };
 
+/** Get started, for the chair whose set-up is open on xray. */
+const GET_STARTED = "/dashboard/xray/get-started";
+
+/** The step of Get started that is on screen, by its heading. */
+const onStep = (title: string) => async (page: Page) => {
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("heading", { level: 1, name: "Get started" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: title, exact: true })).toBeVisible();
+};
+
 const VISITS: Visit[] = [
   /* -------------------------------------------------------------- the app's own address */
   { route: "app:/", state: "signed out", as: "visitor", url: "/" },
@@ -126,6 +141,59 @@ const VISITS: Visit[] = [
   { route: "app:/co-host/[site]/[id]", state: "the event, as its co-host", as: "cora", url: async () => `/co-host/zulu/${await idOf("events", "zulu", "zulu-summit")}` },
   { route: "app:/co-host/[site]/[id]/sign-ups", state: "the sign-ups, as its co-host", as: "cora", url: async () => `/co-host/zulu/${await idOf("events", "zulu", "zulu-summit")}/sign-ups` },
   { route: "app:/dashboard", state: "a chair is sent on to their front page", as: "zed", url: "/dashboard" },
+  { route: "app:/dashboard/[site]/get-started", state: "About you, filled in", as: "xena", url: `${GET_STARTED}?step=about`, then: onStep("About you") },
+  { route: "app:/dashboard/[site]/get-started", state: "About you, with mistakes", as: "xena", url: `${GET_STARTED}?step=about`, then: async (page) => {
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("First name").fill("");
+    await page.getByLabel("Last name").fill("");
+    await page.getByRole("button", { name: "Save and continue" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Nothing was saved yet. Check the fields marked below." })).toBeVisible();
+    await expect(page.getByText("Enter your first name.")).toBeVisible();
+    await expect(page.getByText("Enter your last name.")).toBeVisible();
+  } },
+  { route: "app:/dashboard/[site]/get-started", state: "Your groups: three groups, one of a type the chair named", as: "xena", url: `${GET_STARTED}?step=groups`, then: onStep("Your groups") },
+  { route: "app:/dashboard/[site]/get-started", state: "Your groups, with mistakes", as: "xena", url: `${GET_STARTED}?step=groups`, then: async (page) => {
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("Group name").nth(1).fill("");
+    await page.getByRole("button", { name: "Save and continue" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Nothing was saved yet. Check the fields marked below." })).toBeVisible();
+    await expect(page.getByText("Give the group a name.")).toBeVisible();
+  } },
+  { route: "app:/dashboard/[site]/get-started", state: "When and where you meet: a page drafted here, one drafted elsewhere, and a group with no date yet", as: "xena", url: `${GET_STARTED}?step=logistics`, then: async (page) => {
+    await onStep("When and where you meet")(page);
+    await expect(page.getByText("A meeting page is drafted for this date.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open that meeting page" })).toBeVisible();
+    await expect(page.getByLabel("Next meeting date for Xray Peer Circle")).toHaveValue("");
+  } },
+  { route: "app:/dashboard/[site]/get-started", state: "Your website: where a chair three steps in is sent after signing in", as: "xena", url: "/dashboard", then: onStep("Your website") },
+  { route: "app:/dashboard/[site]/get-started", state: "Review and publish, with a front page change and a meeting page to publish", as: "xena", url: `${GET_STARTED}?step=review`, then: async (page) => {
+    await onStep("Review and publish")(page);
+    await expect(page.getByText("Your front page changes go live at xray.localhost, in the Midnight design.")).toBeVisible();
+    await expect(page.getByText(/^Your Small Business meeting page for .+ goes live, with the form guests use to ask for a seat\.$/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Publish and finish" })).toBeVisible();
+  } },
+  { route: "app:/dashboard/[site]/get-started", state: "Your groups, with nothing added: asked for at least one", as: "xan", url: `${GET_STARTED}?step=groups`, then: async (page) => {
+    await onStep("Your groups")(page);
+    await page.getByRole("button", { name: "Save and continue" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Add at least one group, or choose Skip this step." })).toBeVisible();
+  } },
+  { route: "app:/dashboard/[site]/get-started", state: "When and where you meet, for a chair with no group yet: one meeting and its type", as: "xan", url: `${GET_STARTED}?step=logistics`, then: async (page) => {
+    await onStep("When and where you meet")(page);
+    await expect(page.getByLabel("Meeting type")).toBeVisible();
+    await expect(page.getByLabel("Next meeting date", { exact: true })).toBeVisible();
+  } },
+  { route: "app:/dashboard/[site]/get-started", state: "Review and publish, refused: the chair's name is still needed", as: "xan", url: `${GET_STARTED}?step=review`, then: async (page) => {
+    await onStep("Review and publish")(page);
+    await expect(page.getByText("Still needed: your first name and your last name.")).toBeVisible();
+    await page.getByRole("button", { name: "Finish without publishing" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Not finished yet. Go back to About you and add your first name and your last name." })).toBeVisible();
+  } },
+  { route: "app:/dashboard/[site]/get-started", state: "finished: You are set up", as: "xia", url: GET_STARTED, then: async (page) => {
+    await expect(page.getByRole("heading", { level: 2, name: "You are set up" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Your chair page" })).toBeVisible();
+  } },
+  { route: "app:/dashboard/[site]/get-started", state: "an assistant: not found", as: "zack", url: "/dashboard/zulu/get-started", status: 404 },
+  { route: "app:/dashboard/[site]/get-started", state: "switched off: not found", as: "wes", url: "/dashboard/whiskey/get-started", status: 404 },
   { route: "app:/dashboard/[site]/profile", state: "filled", as: "zed", url: "/dashboard/zulu/profile" },
   { route: "app:/dashboard/[site]/profile", state: "with mistakes", as: "zed", url: "/dashboard/zulu/profile", then: async (page) => {
     await page.waitForLoadState("networkidle");

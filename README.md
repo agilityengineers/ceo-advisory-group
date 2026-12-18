@@ -25,6 +25,7 @@ The build brief holds the rules the screens cannot show.
 | 12 | Launch: every page on a phone and at WCAG AA, the security pass, ready to publish | Done. Follow "Before you publish" below |
 | 13 | The main site: a front page on the main domain that names no chair, and requests, with the person's city and state, that the super admin follows up by hand | Done. Send to a chair is built and switched off |
 | 14 | People and View as: the super admin's list of everyone who has signed in, and using the platform as one of them | Done. There is no drawing for the People screen: it is built from the parts All chair sites is drawn with |
+| 15 | Get started: a guided first set-up for a new chair, asked in the same order as Insta Newsletter's own set-up | Done. There is no drawing for it: it is built from the dashboard's shared parts. The answers can be said in Insta Newsletter's words; passing them between the two products is the next step (see "Working with Insta Newsletter") |
 
 ## How it is put together
 
@@ -555,6 +556,148 @@ Three things stay the person's own. An invitation waiting for them is
 left for them to accept, and so is an invitation to co-host an event. On
 Profile & integrations, Change email and Change password are left out:
 they open the account of whoever is really signed in.
+
+## Get started
+
+A chair or co-chair who accepts an invitation lands on Get started
+(`/dashboard/<site>/get-started`, `src/features/onboarding/`): five short
+steps, about fifteen minutes, that leave them with a profile, their
+groups, a first meeting page and a front page in the design they chose.
+There is no drawing for the screen: it is built from the dashboard's
+shared parts, with the step list of "Getting set up" on Profile &
+integrations.
+
+| Step | What it asks | Where the answer is kept |
+| --- | --- | --- |
+| About you | Name, photo, title, phone, email, city, LinkedIn link, booking link, short bio. Only the name is needed | The chair's profile (`saveProfile`): the same fields as Profile & integrations |
+| Your groups | Each group's name, its type, and who it is for | `groups` (`saveChairGroups`): the list the Chair page screen edits |
+| When and where you meet | The time zone, how the group usually meets, and a date for each group's next meeting | `sites.time_zone`; a draft meeting page for each date (`saveMeeting`), with the usual times and place; the usual meeting itself with the chair's progress |
+| Your website | The front page's design, the footer line and address, and where the chair's own page lives | The front page's draft (`changeFrontPage`); the chair page (`saveChairPage`), which like its own screen is live on Save |
+| Review and publish | Nothing new: what was entered, and what publishing would change for visitors | `publish` for the front page, `publishMeeting` for each page |
+
+Nothing is kept twice. A step writes through the function its own screen
+uses, so what a chair types here is what Profile & integrations, Chair
+page, Group meeting pages and Front page show, and a change made there
+shows here. The one table of its own, `chair_onboarding`, holds a chair's
+progress (which steps are ticked off, and whether they finished or put it
+aside) and the two things no other table has a place for: how the group
+usually meets, and which meeting page each date made.
+
+Each step saves on its own. Skip this step moves on and ticks nothing.
+Finish later puts the whole set-up aside: nothing sends the chair there
+again, and the link stays first in the menu until they finish. The last
+step lists what Publish and finish will make live (the front page's
+changes, and each drafted meeting page that is ready) and offers Finish
+without publishing beside it; a meeting page that is not ready stays a
+draft and says why. Only the chair's name is needed to finish.
+
+How it starts and who it is for:
+
+- `createInvitation` marks every chair's and co-chair's invitation
+  (`meta.onboarding`). Accepting a marked invitation makes the chair's
+  row, and `landingPath` sends them to Get started while it is in
+  progress. So it follows Add a chair site, a chair's own join link and a
+  co-chair invited on Team & access alike.
+- A chair who was here before the screen existed has no row: nothing
+  sends them there and the address is "not found". The first chair site,
+  whose invitation the platform makes by hand, starts without it too. The
+  migration marks invitations that were still waiting, so a chair invited
+  earlier who signs in later does get it.
+- It is each chair's own. A co-chair has a set-up of their own, with
+  their own profile and groups; the time zone and the front page are the
+  site's, so they find those as the chair left them. An assistant has no
+  Get started, whatever screens they hold, and neither has the main site.
+  The super admin reaches a chair's set-up through View as, as that
+  chair, and can finish it for them.
+- A step is shown only while its screen is switched on: Your groups needs
+  Chair page, and When and where you meet needs Group meeting pages. The
+  whole of it has a switch of its own, Get started, on All chair sites.
+  Off, there is no link, the address is "not found", nobody is sent
+  there and the server refuses every save.
+
+To give a guided set-up to a chair who has none, or to start one again:
+
+```sql
+insert into chair_onboarding (site_id, member_id)
+select m.site_id, m.id from site_members m
+join users u on u.id = m.user_id join sites s on s.id = m.site_id
+where u.email = 'chair@example.com' and s.slug = 'their-site' and m.role in ('chair', 'co_chair')
+on conflict (member_id) do update set status = 'in_progress', completed_at = null;
+```
+
+## Working with Insta Newsletter
+
+Insta Newsletter is the owner's other product for Vistage chairs, listed
+here on the Add-ons page. A chair who uses both should set up once. The
+two products are being brought together in three stages; the first is
+built.
+
+**1. The same questions, in the same words (built).** A Vistage Chair's
+set-up in Insta Newsletter opens with About you, Your group(s) and
+Meeting logistics. Get started opens with the same three, in the same
+order, and stores the shared choices with the same values: how often the
+group meets (`monthly`, `six_weeks`, `other`), which week (`first` to
+`last`), which day (`monday` to `friday`), and the group types (Chief
+Executive, Key Executive, Small Business, Trusted Advisor, Emerging
+Leader, Advancing Leader). So a chair meets one set-up, twice at most,
+and never two different ones.
+
+`src/features/onboarding/newsletter.ts` is the dictionary between the
+two. `toNewsletterAnswers` takes what this platform knows about a chair
+and says it in the answer keys of Insta Newsletter's Chair questionnaire;
+`fromNewsletterAnswers` reads a set of those answers back into what Get
+started asks. It is a pure module: it reads and sends nothing.
+
+| This platform | Insta Newsletter answer |
+| --- | --- |
+| The chair's name, public email, phone, photo, LinkedIn link, short bio | `full_name`, `email`, `mobile_phone`, `headshot`, `linkedin_url`, `bio` |
+| The site's own address | `website_url` |
+| Each group: name and type; the chair's city and state | `groups[]`: `name`, `type`, `city`, `state`, each with a lasting `id` |
+| The time zone, and the usual meeting from When and where you meet | `timezone`, `cadence`, `recurrence_ordinal`, `recurrence_weekday`, `recurrence_note`, `start_time`, `end_time`, `venue_name`, `venue_address` |
+| Meeting pages still to come, with their speakers | `upcoming_speakers[]`: `date`, `name`, `topic`, a time or place of its own, `group` |
+| The next published meeting page, where a guest asks for a seat | `guest_link` |
+| Phone, email, LinkedIn link, booking link | `footer_phone`, `footer_email`, `footer_linkedin`, `footer_booking_link` |
+
+`tests/unit/newsletter.test.ts` holds a copy of that questionnaire's keys,
+field types and choices, taken from Insta Newsletter's Chair set-up at
+seed version 8, and fails if the dictionary writes anything the
+questionnaire would refuse. When the questionnaire changes there, refresh
+the copy here.
+
+**2. Passing the answers across (next; needs a small addition to Insta
+Newsletter).** Insta Newsletter's API (`/v1`, one key per account) adds
+audiences and subscribers today; it has no way to read or write set-up
+answers. The addition is two calls, each a thin wrapper over what its own
+set-up screen already does:
+
+- `GET /v1/setup`, with a new `setup:read` permission on the key: the
+  account's answers and whether set-up is finished.
+- `PUT /v1/setup`, with `setup:write`: answers to merge in, saved a step
+  at a time through the same checks as the screen, filling only what the
+  chair has not answered. It never finishes set-up for them: the last
+  step there is a promise only the chair can make.
+
+On this side, Insta Newsletter then becomes a fourth row under
+Integrations (the catalogue row, a key tested with `GET /v1/me` before it
+is saved, stored encrypted like every other key), behind an interface
+with a stand-in like every outside service. Finishing Get started sends
+the chair's answers to their newsletter; About you offers "Fill in from
+my newsletter" to a chair who set that up first.
+
+**3. One invitation for both (later).** Insta Newsletter invitations can
+already carry answers, which become the account's own when the chair
+accepts. With a key shared by the two platforms, adding a chair site
+here could also invite the chair there, answers filled in, so a new
+chair types nothing twice and pastes no key. This stage has decisions
+that are the owner's: which plan or trial such a chair starts on, and
+that the two products may tell each other about a chair.
+
+What works today with no change to either product: the answers a chair
+gives are the same in both, so the second set-up goes quickly; a chair's
+site address, booking link and next meeting page are what Insta
+Newsletter asks for as its website, booking and guest links; and a Call
+to action section on the front page can lead to the chair's newsletter
+sign-up page.
 
 ## Guests & leads
 

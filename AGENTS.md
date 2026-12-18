@@ -220,6 +220,29 @@ outline of every design file.
   left out while `viewer.impersonatedBy` is set: it would open the super
   admin's own account.
 
+- Get started (`src/features/onboarding/`) keeps nothing twice. A step
+  saves through the store function its own screen uses (`saveProfile`,
+  `saveChairGroups`, `saveMeeting`, `changeFrontPage`, `saveChairPage`);
+  `chair_onboarding` holds only a chair's progress and the answers no
+  other table has a place for. A new question goes on the screen that
+  owns its answer first, and the step then saves through that screen's
+  function.
+- It is a chair's or co-chair's own (`onboardingAccess`): never the main
+  site's, an assistant's, or the super admin's on a site they do not
+  chair. It starts from the mark `createInvitation` puts on a chair's
+  invitation; a chair with no row is never sent there. Only `landingPath`
+  sends anyone to it: do not redirect from a layout or from the proxy.
+- Publishing from Get started is the ordinary Publish: `finishOnboarding`
+  calls `publish` and `publishMeeting` for exactly what the last step
+  listed (`loadPublishPlan`), and only for pages Get started itself made.
+- Its first three steps, and the stored values of their choices (how
+  often, which week, which day, the group types), follow the set-up a
+  Vistage Chair answers in Insta Newsletter. `newsletter.ts` in that
+  folder is the one place that says this platform's data in that
+  questionnaire's keys, held to a pinned copy of them in
+  `tests/unit/newsletter.test.ts`. Change a shared choice in both
+  products, or not at all.
+
 - A dashboard screen is built from the shared parts in
   `src/ui/dashboard.css`. A field is a `label.lbl` above an `input.field`
   (or `textarea.field`, `select.field`): never put `field` on a wrapper
@@ -245,7 +268,9 @@ outline of every design file.
 | Many domains on one app | Cloudflare for SaaS plus the Worker in `worker/`. Sign-in and dashboards live on the app host only; chair domains are public only |
 | Database and files | PostgreSQL; any S3-compatible store (AWS S3 or Cloudflare R2). A file may also be kept as a link, such as a Google Drive link |
 | Call Flow Tracker | Switch plus the Not available and Coming soon states only. No connection yet |
-| After sign-in | Front page once the chair's profile has a first and last name; before that, Profile & integrations |
+| After sign-in | Get started while a chair's first set-up is open: until they finish it or choose Finish later. Otherwise as before: Front page once the chair's profile has a first and last name; before that, Profile & integrations |
+| Get started | A chair or co-chair who accepts an invitation goes through a guided first set-up of about fifteen minutes: About you, Your groups, When and where you meet, Your website, Review and publish. Asked for as "an onboarding process". There is no drawing. The limits are the build's own until the owner says otherwise: only the chair's name is needed to finish; each step can be skipped; nothing reaches visitors until Publish and finish, apart from what is live on Save on its own screen too (profile, groups, chair page); an assistant has none; chairs who were already here are not sent to it; it has a switch of its own on All chair sites, on for a new site |
+| Insta Newsletter | The two products ask a chair the same set-up questions in the same order and are meant to share one set of answers, so nobody types them twice. Built here: the questions, and the translation of the answers into the newsletter's own keys. Not built: passing the answers between the products, which needs an addition to Insta Newsletter. Make no change in the Insta Newsletter repository until asked |
 | Assistants | The chair chooses, per assistant, which screens the assistant can use. Group meeting pages and Guests & leads are on by default. Any screen can be granted, including Profile & integrations and Team & access. Keys stay hidden from assistants. Only a chair, co-chair or the super admin can change what an assistant may use |
 | Co-chair profiles | Each chair and co-chair has their own profile; domain, email and integrations are shared by the site |
 | Removing a chair | Only the super admin can remove a chair or co-chair. Chairs can remove assistants and Trusted Advisors |

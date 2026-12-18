@@ -200,10 +200,11 @@ test("only the super admin can remove a co-chair or make one an assistant", asyn
   await expect(cara.locator("td").nth(1)).toHaveText("Everything, the same as the chair");
   await expect(cara.locator("td").nth(2)).toHaveText("Invite sent");
 
-  // The co-chair signs in: a chair like any other, starting on their own empty profile.
+  // The co-chair signs in: a chair like any other, beginning with a guided set-up of their own.
   await signIn(page, "cara@e2e.test");
-  await expect(page).toHaveURL(/\/dashboard\/alpha\/profile$/);
+  await expect(page).toHaveURL(/\/dashboard\/alpha\/get-started$/);
   await expect(page.getByText("Signed in as")).toContainText("Co-chair");
+  // Their own profile starts empty.
   await open(page, "/dashboard/alpha/profile");
   await expect(page.getByLabel("First name")).toHaveValue("");
   const chooser = page.getByRole("combobox", { name: "Chair you are editing" });

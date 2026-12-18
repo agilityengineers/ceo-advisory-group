@@ -252,19 +252,7 @@ export async function saveChairPage(input: {
         if (slugProblem) errors.slug = slugProblem;
         else if (taken.has(values.slug)) errors.slug = "Another chair on this site already uses that page name. Choose another.";
 
-        const programIds = [...new Set(values.groups.flatMap((group) => (group.programId ? [group.programId] : [])))];
-        const programs = programIds.length
-          ? await tx
-              .select({ id: schema.programs.id })
-              .from(schema.programs)
-              .where(and(inArray(schema.programs.id, programIds), eq(schema.programs.hasProgram, true)))
-          : [];
-        const known = new Set(programs.map((program) => program.id));
-        values.groups.forEach((group, index) => {
-          if (group.programId ? !known.has(group.programId) : !group.customType) {
-            errors[`groups.${index}`] = `Choose a type for ${group.name}.`;
-          }
-        });
+        Object.assign(errors, await groupTypeProblems(tx, values.groups));
         if (Object.keys(errors).length > 0) {
           throw new ChairPageError("Nothing was saved yet. Check the fields marked below.", errors);
         }
@@ -357,6 +345,59 @@ function isUniqueViolation(error: unknown, constraint: string): boolean {
     current = candidate.cause;
   }
   return false;
+}
+
+/** A group needs a type: one of the Vistage programs, or one the chair typed. Problems are named by row. */
+async function groupTypeProblems(tx: SiteTx, groups: ChairPageInput["groups"]): Promise<Record<string, string>> {
+  const errors: Record<string, string> = {};
+  const programIds = [...new Set(groups.flatMap((group) => (group.programId ? [group.programId] : [])))];
+  const programs = programIds.length
+    ? await tx
+        .select({ id: schema.programs.id })
+        .from(schema.programs)
+        .where(and(inArray(schema.programs.id, programIds), eq(schema.programs.hasProgram, true)))
+    : [];
+  const known = new Set(programs.map((program) => program.id));
+  groups.forEach((group, index) => {
+    if (group.programId ? !known.has(group.programId) : !group.customType) {
+      errors[`groups.${index}`] = `Choose a type for ${group.name}.`;
+    }
+  });
+  return errors;
+}
+
+/** The groups one chair leads, in their own order. Empty when they are not a chair of this site. */
+export async function loadChairGroups(siteId: string, memberId: string): Promise<GroupView[]> {
+  return siteDb(siteId, (tx) => groupsOf(tx, memberId));
+}
+
+/**
+ * Saves one chair's list of groups and nothing else of their chair page:
+ * the list Get started asks for before a chair has a page. Like the Chair
+ * page screen's own Save, it is live at once, and the stored list is made
+ * to match the one sent. Returns the list as stored, with each group's id.
+ */
+export async function saveChairGroups(input: {
+  siteId: string;
+  memberId: string;
+  groups: ChairPageInput["groups"];
+  actorUserId: string;
+}): Promise<GroupView[]> {
+  const { siteId, memberId, groups, actorUserId } = input;
+  return siteDb(siteId, async (tx) => {
+    const row = await chairRow(tx, memberId);
+    if (!row) throw new ChairPageError("That chair is not part of this site.");
+    const errors = await groupTypeProblems(tx, groups);
+    if (Object.keys(errors).length > 0) {
+      throw new ChairPageError("Nothing was saved yet. Check the groups marked below.", errors);
+    }
+    await saveGroups(tx, siteId, memberId, groups);
+    await recordAudit(
+      { siteId, actorUserId, action: "chair_groups.saved", targetType: "member", targetId: memberId, metadata: { groups: groups.length } },
+      tx,
+    );
+    return groupsOf(tx, memberId);
+  });
 }
 
 /** Makes the chair's stored groups match the list on the screen: same order, new ones added, missing ones removed. */

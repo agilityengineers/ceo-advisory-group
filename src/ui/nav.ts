@@ -32,6 +32,8 @@ export type NavInput = {
   isSuperAdmin: boolean;
   /** Which sidebar grouping preset to use. Defaults to "original". */
   grouping?: MenuGroupingMode;
+  /** This person's guided set-up is still open: Get started leads the menu until they finish it. */
+  gettingStarted?: boolean;
 };
 
 export function buildNav(input: NavInput): NavGroup[] {
@@ -80,8 +82,12 @@ export function buildNav(input: NavInput): NavGroup[] {
       "Trusted Advisors",
     );
     const addOnsLinks = link(input.can("addons.view"), "add-ons", "Add-ons");
+    // Not in the drawings: the owner's addition, first in the menu while a chair's first set-up is open.
+    const getStartedLinks = link(input.gettingStarted === true, "get-started", "Get started");
 
     if (grouping === "by_area") {
+      // "Set up your site" has no place in this grouping, so the link gets a heading of its own.
+      groups.push({ label: "Start here", links: getStartedLinks });
       groups.push({
         label: "Website & pages",
         links: [...frontPageLinks, ...chairPageLinks, ...landingPagesLinks, ...advisorsLinks],
@@ -101,7 +107,7 @@ export function buildNav(input: NavInput): NavGroup[] {
     } else {
       groups.push({
         label: "Set up your site",
-        links: [...profileLinks, ...frontPageLinks, ...chairPageLinks, ...teamLinks],
+        links: [...getStartedLinks, ...profileLinks, ...frontPageLinks, ...chairPageLinks, ...teamLinks],
       });
       groups.push({
         label: "Meetings & events",

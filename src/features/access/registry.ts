@@ -88,6 +88,13 @@ export const FEATURES = [
     startsWith: "off",
     needsVerifiedTaGroup: true,
   },
+  // Not in the drawings: the owner's addition, so it takes the last line of its own.
+  {
+    key: "onboarding",
+    name: "Get started",
+    description: "A guided first set-up for a new chair: their profile, groups, first meeting page and website.",
+    startsWith: "on",
+  },
 ] as const satisfies readonly FeatureDef[];
 
 export type FeatureKey = (typeof FEATURES)[number]["key"];

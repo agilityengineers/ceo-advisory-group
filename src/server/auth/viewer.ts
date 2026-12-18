@@ -5,6 +5,7 @@ import { recordAudit } from "@/server/audit";
 import { platformDb, schema, type SiteTx } from "@/server/db/client";
 import type { SiteRole } from "@/server/db/schema";
 import { superAdminEmails } from "@/server/env";
+import { ONBOARDING_META } from "@/server/invitations";
 import { logInvite } from "@/server/invite-links";
 import { cleanGrants, isChairRole } from "./permissions";
 import { currentIdentity, type Identity } from "./identity";
@@ -93,6 +94,10 @@ async function claimWaitingInvitations(tx: SiteTx, userId: string, email: string
         .insert(schema.chairProfiles)
         .values({ siteId: invitation.siteId, memberId: member[0].id, ...starter })
         .onConflictDoNothing();
+    }
+    // An invitation that asked for the guided set-up starts it now: the chair is sent to Get started.
+    if (isChairRole(invitation.role) && invitation.meta[ONBOARDING_META] === true) {
+      await tx.insert(schema.chairOnboarding).values({ siteId: invitation.siteId, memberId: member[0].id }).onConflictDoNothing();
     }
     await tx
       .update(schema.invitations)

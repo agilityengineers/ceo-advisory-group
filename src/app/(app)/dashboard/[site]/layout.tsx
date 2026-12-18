@@ -1,5 +1,6 @@
 import { DEFAULT_LOGO } from "@/features/front-page/settings";
 import { loadFrontPage } from "@/features/front-page/store";
+import { onboardingStanding } from "@/features/onboarding/store";
 import { requireSiteAccess } from "@/server/auth/guards";
 import { isMainSite } from "@/server/tenancy/sites";
 import { DashboardShell } from "@/ui/DashboardShell";
@@ -12,7 +13,7 @@ export default async function SiteDashboardLayout(props: {
 }) {
   const { site } = await props.params;
   const context = await requireSiteAccess(site);
-  const { nav, roleLabel, prefs } = shellForSite(context);
+  const { nav, roleLabel, prefs } = shellForSite(context, (await onboardingStanding(context)).open);
   // The sidebar wears the logo the chair is working on, as the Front page screen draws it.
   const { logo } = (await loadFrontPage(context.site.id)).draft;
   return (

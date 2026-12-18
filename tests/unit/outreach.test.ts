@@ -390,7 +390,8 @@ describe("the links in a message", () => {
     expect(features.isOn("events")).toBe(false);
     const [invitation] = await platformDb().select().from(schema.invitations).where(eq(schema.invitations.siteId, site.id));
     expect(invitation).toMatchObject({ email: "pat@prospect.test", role: "chair", status: "pending", name: "Pat Prospect" });
-    expect(invitation.meta).toEqual({ profile: { firstName: "Pat", lastName: "Prospect" } });
+    // Their name, and the mark that starts them on Get started when they first sign in.
+    expect(invitation.meta).toEqual({ onboarding: true, profile: { firstName: "Pat", lastName: "Prospect" } });
     expect(fakeWorld().sent.at(-1)).toMatchObject({ to: "pat@prospect.test", subject: "Your chair site is ready to set up", from: "chair-invite@platform.test" });
     const audit = await platformDb().select().from(schema.auditLog).where(and(eq(schema.auditLog.action, "site.created"), eq(schema.auditLog.siteId, site.id)));
     expect(audit[0].metadata).toMatchObject({ slug: "patgroup", through: "chair_outreach" });

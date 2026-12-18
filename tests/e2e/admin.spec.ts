@@ -31,6 +31,13 @@ test("shows the feature table as drawn, with one column per chair site", async (
     "papa.localhost",
     // view-as.spec.ts's own site.
     "victor.localhost",
+    // get-started.spec.ts's own sites, and the one its phone test uses.
+    "quebec.localhost",
+    "romeo.localhost",
+    "sierra.localhost",
+    "tango.localhost",
+    "uniform.localhost",
+    "omega.localhost",
     // every-page.spec.ts's own sites.
     "zulu.localhost",
     "yankee.localhost",
@@ -49,6 +56,7 @@ test("shows the feature table as drawn, with one column per chair site", async (
     "Speaker pre-work",
     "AI landing pages",
     "Trusted Advisors page",
+    "Get started",
     "Connect SendGrid",
     "Connect Cloudflare",
     "Connect Call Flow Tracker",
@@ -159,9 +167,12 @@ test("Add a chair site creates the site with the launch defaults and invites the
   await expect(page.getByRole("switch", { name: "Events for charlie.localhost" })).not.toBeChecked();
   await expect(page.getByRole("region", { name: "Trusted Advisor groups" }).getByRole("row", { name: /charlie\.localhost/ })).toContainText("Carol Chair (invited)");
 
-  // The invited chair signs in and lands in their own new site.
+  await expect(page.getByRole("switch", { name: "Get started for charlie.localhost" })).toBeChecked();
+
+  // The invited chair signs in and lands in their own new site, on the guided set-up every new chair begins with.
   await signIn(page, "carol@e2e.test");
-  await expect(page).toHaveURL(/\/dashboard\/charlie\/profile$/);
+  await expect(page).toHaveURL(/\/dashboard\/charlie\/get-started$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Get started" })).toBeVisible();
 });
 
 test("a program PDF can be uploaded, replaced by a link, and is served", async ({ page }) => {
