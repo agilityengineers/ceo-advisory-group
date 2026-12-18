@@ -1,5 +1,8 @@
 import { notFound } from "next/navigation";
 import { publicOrigin } from "@/features/front-page/metadata";
+import { loadFrontPageView, PUBLIC_LINKS } from "@/features/front-page/view";
+import { loadAiConnections } from "@/features/landing-pages/keys";
+import { loadPromotedChoices } from "@/features/landing-pages/meeting";
 import { ReviewScreen } from "@/features/landing-pages/ReviewScreen";
 import { loadGroupTypes, loadLandingPage, meetingChoices } from "@/features/landing-pages/store";
 import { requireSiteAccess } from "@/server/auth/guards";
@@ -18,11 +21,15 @@ export default async function ReviewLandingPage(props: { params: Promise<{ site:
   const page = await loadLandingPage(site.id, id);
   if (!page) notFound();
   const meetingsOn = features.isOn("meetings");
-  const [groupTypes, meetings, address, origin] = await Promise.all([
+  const [groupTypes, meetings, meetingInfo, connections, address, origin, front] = await Promise.all([
     loadGroupTypes(site.id),
     meetingsOn ? meetingChoices(site) : [],
+    loadPromotedChoices(site, features, page.draft.programId),
+    loadAiConnections(site.id),
     primaryAddress(site),
     publicOrigin(site),
+    // The chairs as the site shows them (one, or two co-chairs), and the feeds its front page reads.
+    loadFrontPageView(site, "published", PUBLIC_LINKS, { articles: false }),
   ]);
   return (
     <ReviewScreen
@@ -40,6 +47,10 @@ export default async function ReviewLandingPage(props: { params: Promise<{ site:
       groupType={groupTypes.find((type) => type.id === page.draft.programId)?.short ?? ""}
       meetingChoices={meetings}
       meetingsOn={meetingsOn}
+      meetingInfo={meetingInfo}
+      aiConnected={connections.anthropic || connections.openai}
+      chairs={front.view.chairs.map((chair) => ({ memberId: chair.memberId, name: chair.name, title: chair.title, photoUrl: chair.photoUrl }))}
+      frontFeeds={front.settings.feeds.length}
     />
   );
 }

@@ -25,6 +25,8 @@ The build brief holds the rules the screens cannot show.
 | 12 | Launch: every page on a phone and at WCAG AA, the security pass, ready to publish | Done. Follow "Before you publish" below |
 | 13 | The main site: a front page on the main domain that names no chair, and requests, with the person's city and state, that the super admin follows up by hand | Done. Send to a chair is built and switched off |
 | 14 | People and View as: the super admin's list of everyone who has signed in, and using the platform as one of them | Done. There is no drawing for the People screen: it is built from the parts All chair sites is drawn with |
+| 16 | Chairs and articles on landing pages: each chair in a round photo that leads to their own page, two co-chairs together or side by side in the order they choose, and an articles section at the bottom that starts switched off | Done. Tested with stand-ins only |
+| 15 | Landing pages that know their meeting: the meeting's speaker read from the speaker pages, wording written for the meeting, questions for the chair before a draft, and a sitemap and page description for search engines | Done. Tested with stand-ins only. Not built yet: promoting an event, choosing which chair a page shows, and the Classic look |
 
 ## How it is put together
 
@@ -420,18 +422,137 @@ every test, no AI service is called.
 The AI writes only the parts in `LandingCopy` (`rules.ts`): the
 headline and introduction, who the page is for and the area's name, the
 industry challenges, the questions and answers, the towns, the sentence
-about the area, and the page title and description. It is asked for a
-fixed JSON shape, and what comes back is checked by `checkAiCopy`:
-markup taken out, plain text only, no links, every length and count
-held. A draft that fails is asked for once more, then refused; nothing
-is saved. Everything else on the page comes from the site: the program
-facts, Explore link and PDF, the chairs (printed with `ChairNameLink`),
-the front page's member videos, the meeting card and the buttons.
+about the area, the page title and description, and a few sentences on
+the meeting the page promotes. It is asked for a fixed JSON shape, and
+what comes back is checked by `checkAiCopy`: markup taken out, plain
+text only, no links, every length and count held. A draft that fails is
+asked for once more, then refused; nothing is saved. Everything else on
+the page comes from the site: the program facts, Explore link and PDF,
+the chairs (printed with `ChairNameLink`), the front page's member
+videos, the meeting card, the meeting's speaker and the buttons.
+
+What the AI is told (`prompt.ts`) is the site's own data and what the
+chair typed, passed as facts and never as instructions: the industry,
+area and company size, the program, the chairs' first names and where
+they are based (the city and state on their profiles), the towns
+already published on the site's other landing pages, and the meeting
+with its agenda and its speaker's talk. It is never told where a
+meeting is held or how many seats are left, and it is told to state no
+date, time, place or seat count: the page prints those itself.
+
+"Ask me a few questions first" is optional. The AI reads what the chair
+typed and the meeting the page would promote, and asks three to five
+questions only the chair can answer (`proposeQuestions`,
+`checkAiQuestions`). Nothing is saved by asking. The answers go in with
+"Generate draft" as facts, a question left empty is dropped, and the
+answers are kept with the page ("What you told the AI" on the review
+screen) so the meeting wording can be drafted again from them. They are
+never printed on a page.
+
+### The meeting and its speaker
+
+A page's Next meeting section sits under the top of the page, and the
+chair can switch it off. It holds two things.
+
+The speaker is read from the site's own speaker pages each time the
+landing page is read (`loadPromoted` in `meeting.ts`, the one place
+that works out which meeting a page promotes): the speaker attached to
+that meeting under Speakers, with the talk chosen for it and a link to
+the speaker's page. A new speaker, another talk or a change to the
+speaker's page shows at once, with no publish. With no speaker
+attached, a speaker page that is not published, Speaker pages switched
+off, or a meeting page that hides its speaker, the landing page shows
+no speaker and says nothing about one.
+
+The meeting wording is the AI's draft as the chair reviewed it, and it
+belongs to one meeting: the page keeps the meeting it was written for,
+with the speaker and talk that meeting had (`noteFor`). Visitors see
+the wording only while that is still the meeting the page promotes,
+with the same speaker and talk (`noteIsCurrent`). When the meeting has
+taken place, or its speaker changes, the wording drops off by itself as
+the page is read, and the Landing pages screen says "Meeting wording
+needs a refresh". On the review screen the chair then chooses "Draft
+this wording again" (the AI writes it from the meeting as it is now,
+and nothing is saved until the chair saves), types it, or chooses
+"Keep this wording". Saving something else never puts old wording back
+on the page (`noteForAfterEdit`). Wording is tied only to the meeting
+the chair was looking at: a review screen left open while the meeting
+moved on, or its speaker changed, is told so when it saves, and nothing
+is saved until it is reloaded. With no wording, the section still
+shows the speaker; with neither, the section is left out.
+
+A page made before this section existed keeps the page it had: the
+section starts switched off there until its chair switches it on.
+
+### The chairs on a page
+
+The Chair profile section shows each chair in a round photo. The photo,
+the name and an "About" link all lead where `chairLink` says: the
+chair's own page on the site, their page on vistage.com in a new tab, or
+nowhere when they have neither or Chair page is switched off. A chair
+with no photo gets their initials.
+
+One chair has the card as drawn. Two co-chairs have two looks, chosen on
+the review screen under "Chairs on this page": together, in one card
+with their photos overlapping, or side by side with a card each. The
+same card has a switch for each chair, so a page can show one of them
+alone, and "Switch positions", so the co-chairs decide who comes first.
+Whoever comes first is also named first in "Book a CEO interview with",
+and their phone number is the one at the top of the page. A page that
+hides a chair still names both there: the interview request goes to the
+site, not to one chair.
+
+A page keeps only which chairs it shows, who comes first and the look
+(`chairs` in the page's document, read by `arrangeChairs`). Names,
+photos, bios, cities and links are read from Profile & integrations as
+the page is read, so a changed profile shows at once and a co-chair who
+joins later appears without anyone editing the page. Like everything
+else on the review screen, the choices are a draft until Publish page.
+The chairs offered are the ones the site shows: both only when the
+front page is set to co-chairs and Co-chairs is switched on.
+
+A page made before these choices existed keeps a card for each chair.
+New drafts start with the two together.
+
+### Articles at the bottom
+
+"Articles at the bottom" on the review screen is a switch that starts
+off. Switched on, the page shows the three latest posts just above the
+closing section, from the feeds the site's front page already reads or
+from one RSS feed address of the page's own. An address somebody typed
+is tried before it is kept, exactly as on the Front page screen
+(`findFeed` in `src/features/front-page/articles.ts`, through
+`fetchOutside`): it must answer and read as a feed, and a blog's own
+address becomes the feed it names. What a feed says is text from
+outside and is printed as plain text. What each feed last said is kept
+with the front page's (`site_feed_cache`) and asked for again after
+half an hour, once the page has been sent. With nothing to show, the
+section is left out.
+
+### Search engines
+
+Each site answers `/robots.txt` and `/sitemap.xml` on its own address
+(`src/features/front-page/sitemap.ts`). The sitemap lists the front
+page, the published landing pages and the published meeting pages
+still to come: only pages a visitor can open, on the site's own
+address, and nothing of any other site. A landing page is linked from
+nowhere on the site, so the sitemap is how a search engine finds one.
+
+A published landing page also carries a description of itself in the
+schema.org vocabulary (`structured-data.ts`): the page, the group as a
+service with who leads it and the towns it serves, and its questions
+and answers. It says only what the page shows, so a section the chair
+switched off is left out, and the meeting is not described. It is data
+in a `<script type="application/ld+json">` tag that carries the
+request's nonce like every other script tag, and it runs nothing. The
+chairs it names are the ones the page shows, in the page's order.
 
 "Generate draft" saves a draft. Like a meeting page, a page is kept
 twice: the review screen's Save draft and Preview page
 (`/preview/<site>/landing-pages/<id>`) change only the draft, and
 Publish page makes it what visitors see. A draft is "not found".
+
+### The meeting card, the buttons and the counts
 
 The meeting card shows, as the chair chose, the next published meeting
 of the page's group type, one meeting chosen by name, or none (then the

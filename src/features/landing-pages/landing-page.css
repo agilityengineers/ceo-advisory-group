@@ -353,6 +353,84 @@
   color: var(--lpg-body);
 }
 
+/* the next meeting: its wording, and its speaker when there is one (not in the drawing) */
+.lpg-speaker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px 40px;
+  align-items: flex-start;
+  box-sizing: border-box;
+  max-width: 1000px;
+  margin: 32px auto 0;
+  padding: 34px 38px;
+  background: var(--lpg-card);
+  border: 1px solid var(--lpg-line);
+  border-radius: 16px;
+  box-shadow: 0 10px 28px rgba(0, 20, 40, 0.07);
+}
+.lpg-speaker-photo {
+  flex: 0 0 auto;
+  width: 132px;
+  height: 132px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 4px solid var(--lpg-accent);
+  background: #f1f5f8;
+}
+.lpg-speaker-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.lpg-speaker-text {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+.lpg-speaker-kicker {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--lpg-link);
+}
+.lpg-speaker h3 {
+  margin: 6px 0 0;
+  font-size: 26px;
+  line-height: 1.25;
+  font-weight: 800;
+  color: var(--lpg-ink);
+  overflow-wrap: anywhere;
+}
+.lpg-speaker-role {
+  margin-top: 2px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--lpg-body);
+  overflow-wrap: anywhere;
+}
+.lpg-speaker p {
+  margin: 12px 0 0;
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--lpg-body);
+  overflow-wrap: anywhere;
+}
+.lpg-speaker p strong {
+  color: var(--lpg-ink);
+}
+.lpg a.lpg-speaker-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
 /* industry challenges */
 .lpg-challenges {
   margin-top: 32px;
@@ -465,7 +543,14 @@
   border-radius: 16px;
   box-shadow: 0 10px 28px rgba(0, 20, 40, 0.07);
 }
-.lpg-chair-photo {
+/* A chair's round photo: a ring in the accent colour, a rim in the card's own colour, and a soft shadow. */
+.lpg-chair-photo,
+.lpg a.lpg-chair-photo {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex: 0 0 auto;
   width: 148px;
   height: 148px;
@@ -473,7 +558,19 @@
   border-radius: 50%;
   overflow: hidden;
   border: 4px solid var(--lpg-accent);
+  box-shadow:
+    0 0 0 6px var(--lpg-card),
+    0 14px 30px rgba(0, 20, 40, 0.24);
   background: #f1f5f8;
+  text-decoration: none;
+}
+/* A chair with no photo: their initials. */
+.lpg-chair-initials {
+  font-size: 46px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #00405e;
 }
 .lpg-chair-photo img {
   display: block;
@@ -528,6 +625,182 @@
   gap: 8px;
   min-height: 44px;
   margin-top: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+/* "About Nina": the way to the chair's own page. A button on a single chair's card, a plain link beside a co-chair. */
+.lpg a.lpg-about {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  box-sizing: border-box;
+  margin: 10px 26px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.lpg a.lpg-about-button {
+  padding: 0 20px;
+  border-radius: 10px;
+  background: var(--lpg-brand);
+  color: #fff;
+}
+/* On Midnight the brand colour is almost the card's own, so the button takes the link colour to stand out. */
+.lpg[data-template="midnight"] a.lpg-about-button {
+  background: var(--lpg-link);
+  color: #06131f;
+}
+
+/* two chairs side by side: a card each */
+.lpg-chairs-side {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+.lpg-chairs-side .lpg-chair {
+  gap: 24px 28px;
+  padding: 32px 34px;
+}
+.lpg-chairs-side .lpg-chair-photo {
+  width: 120px;
+  height: 120px;
+}
+.lpg-chairs-side .lpg-chair-initials {
+  font-size: 38px;
+}
+.lpg-chairs-side .lpg-chair-text {
+  flex: 1 1 240px;
+}
+.lpg-chairs-side .lpg-chair h2 {
+  font-size: 24px;
+}
+
+/* two chairs together: one card, their photos overlapping */
+.lpg-duo {
+  display: flex;
+  gap: 30px 44px;
+  align-items: center;
+  flex-wrap: wrap;
+  box-sizing: border-box;
+  padding: 38px 42px;
+  background: var(--lpg-card);
+  border: 1px solid var(--lpg-line);
+  border-radius: 16px;
+  box-shadow: 0 10px 28px rgba(0, 20, 40, 0.07);
+}
+.lpg-bubbles {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+.lpg-bubbles .lpg-chair-photo + .lpg-chair-photo {
+  z-index: 1;
+  margin-left: -42px;
+}
+.lpg-duo-text {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+.lpg-duo h2 {
+  margin: 6px 0 0;
+  font-size: 30px;
+  line-height: 1.25;
+  font-weight: 800;
+  color: var(--lpg-ink);
+  overflow-wrap: anywhere;
+}
+.lpg-duo-cols {
+  flex: 1 1 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px 40px;
+  padding-top: 24px;
+  border-top: 1px solid var(--lpg-line);
+}
+.lpg-duo-col {
+  min-width: 0;
+}
+.lpg-duo-col h3 {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.3;
+  font-weight: 800;
+  color: var(--lpg-ink);
+}
+.lpg-duo-col p {
+  margin: 6px 0 0;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--lpg-body);
+  overflow-wrap: anywhere;
+}
+
+/* articles from the chair's feed, above the closing section */
+.lpg-posts {
+  margin: 36px auto 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px 28px;
+}
+.lpg-post {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--lpg-card);
+  border: 1px solid var(--lpg-line);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 10px 28px rgba(0, 20, 40, 0.08);
+}
+.lpg-post-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+.lpg-post-noimg {
+  background: var(--lpg-chip);
+}
+.lpg-post-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 22px 20px;
+}
+.lpg-post-date {
+  font-size: 13px;
+  font-weight: 600;
+  font-style: italic;
+  color: var(--lpg-mute);
+}
+.lpg-post h3 {
+  margin: 10px 0 0;
+  font-size: 20px;
+  line-height: 1.32;
+  font-weight: 700;
+  color: var(--lpg-ink);
+  overflow-wrap: anywhere;
+}
+.lpg-post p {
+  margin: 10px 0 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--lpg-body);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.lpg a.lpg-post-more {
+  margin-top: auto;
+  padding-top: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  box-sizing: border-box;
   font-size: 15px;
   font-weight: 700;
   text-decoration: none;
@@ -681,6 +954,10 @@
   .lpg-g3 {
     grid-template-columns: minmax(0, 1fr) !important;
   }
+  .lpg-chairs-side,
+  .lpg-duo-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .lpg-h1 {
     font-size: 32px;
   }
@@ -697,8 +974,24 @@
     padding: 22px 18px 22px;
   }
   .lpg-program,
-  .lpg-chair {
+  .lpg-chair,
+  .lpg-chairs-side .lpg-chair,
+  .lpg-duo,
+  .lpg-speaker {
     padding: 26px 20px;
+  }
+  .lpg-duo {
+    justify-content: center;
+  }
+  .lpg-duo h2 {
+    font-size: 25px;
+  }
+  .lpg-bubbles .lpg-chair-photo {
+    width: 128px;
+    height: 128px;
+  }
+  .lpg-bubbles .lpg-chair-photo + .lpg-chair-photo {
+    margin-left: -36px;
   }
   .lpg-h2 {
     font-size: 28px;

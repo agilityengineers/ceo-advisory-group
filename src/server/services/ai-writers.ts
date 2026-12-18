@@ -242,6 +242,7 @@ class FakeAiWriter implements AiWriter {
   async write(request: AiWriteRequest): Promise<AiWriteResult> {
     const world = fakeWorld();
     world.calls.push(`ai.${this.provider}.write`);
+    world.aiAsked.push({ provider: this.provider, schemaName: request.schemaName, system: request.system, prompt: request.prompt });
     const next = world.aiQueue.shift();
     if (this.apiKey.includes("invalid")) return failure(this.provider, "key");
     if (next === "fail") return failure(this.provider, "failed");
