@@ -533,6 +533,53 @@ describe("when the meeting moves on", () => {
     expect(await w.old()).toEqual([]);
   });
 
+  it("ties wording only to the meeting the chair was looking at", async () => {
+    const w = await world();
+    await w.connect();
+    const firstId = await w.meeting("ce-soon", day(10));
+    const secondId = await w.meeting("ce-later", day(40));
+    const id = await w.generate();
+    const draft = await w.draftOf(id);
+    const refused = (work: Promise<unknown>) => work.then(() => null, (error: unknown) => (error instanceof LandingError ? error.message : `not a LandingError: ${String(error)}`));
+    const rewrite = edit(draft, { copy: { meetingNote: "Wording the chair wrote while reading about the first meeting, which has since taken place." } });
+
+    // The review screen is open, showing the first meeting, when that meeting takes place.
+    const seen = { meetingId: firstId, speaker: "" };
+    await w.meeting("ce-soon", day(-1), {}, firstId);
+    expect(await refused(w.save(id, { ...rewrite, seenMeeting: seen }))).toContain("has changed since you opened this screen, so nothing was saved");
+    expect(await refused(w.save(id, { ...edit(draft, { keepNote: true }), seenMeeting: seen }))).toContain("has changed since you opened this screen");
+    expect(await w.draftOf(id)).toEqual(draft);
+
+    // Something else saved from that screen is fine: the wording stays with the meeting it was written for, and stays off the page.
+    await w.save(id, { ...edit(draft, { copy: { headline: "A new headline for the page" } }), seenMeeting: seen });
+    expect((await w.draftOf(id)).noteFor).toEqual(seen);
+    await w.publish(id);
+    expect((await w.view()).meeting).toMatchObject({ date: day(40), note: "" });
+
+    // Reloaded, the screen shows the second meeting, and the wording is tied to it.
+    await w.save(id, { ...rewrite, seenMeeting: { meetingId: secondId, speaker: "" } });
+    expect((await w.draftOf(id)).noteFor).toEqual({ meetingId: secondId, speaker: "" });
+
+    // A speaker booked while the screen is open is a change too.
+    await w.attach(await w.speaker(), secondId);
+    const again = edit(await w.draftOf(id), { copy: { meetingNote: "Wording written before the chair knew who would be speaking at the second meeting of the two." } });
+    expect(await refused(w.save(id, { ...again, seenMeeting: { meetingId: secondId, speaker: "" } }))).toContain("has changed since you opened this screen");
+    await w.save(id, { ...again, seenMeeting: { meetingId: secondId, speaker: SAM } });
+    expect((await w.draftOf(id)).noteFor).toEqual({ meetingId: secondId, speaker: SAM });
+  });
+
+  it("knows every upcoming meeting the review screen can choose, however many there are", async () => {
+    const w = await world();
+    const ids: string[] = [];
+    for (let index = 0; index < 26; index += 1) ids.push(await w.meeting(`ce-${index}`, day(10 + index)));
+    const info = await loadPromotedChoices(w.site, await w.features(), "ce");
+    // "next", and each of the 26 by its id: the last is as well known as the first.
+    expect(Object.keys(info)).toHaveLength(27);
+    expect(info.next.stamp).toEqual({ meetingId: ids[0], speaker: "" });
+    expect(info[ids[25]].stamp).toEqual({ meetingId: ids[25], speaker: "" });
+    expect(info[ids[25]].label).toMatch(/^Chief Executive group meeting · /);
+  });
+
   it("refuses to draft wording with no meeting to write about, without a key, or for someone who may not", async () => {
     const w = await world();
     await w.connect();

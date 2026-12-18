@@ -413,11 +413,20 @@ async function lockedRow(tx: SiteTx, id: string): Promise<Row> {
   return row;
 }
 
+const MEETING_CHANGED =
+  "The meeting this page promotes, or its speaker, has changed since you opened this screen, so nothing was saved. Reload the page to see the meeting as it is now, then check the wording against it.";
+
 /**
  * Save: the review screen's edits go into the draft. Visitors see them
  * once the page is published. `promotes` is the meeting the edited page
  * promotes now (see `promotedFor`): meeting wording the chair rewrote or
  * chose to keep is tied to it.
+ *
+ * The wording is tied only to the meeting the chair was looking at. A
+ * screen left open while the meeting moved on, or its speaker changed,
+ * says which meeting it showed (`seenMeeting`); when that is no longer
+ * the one the page promotes, the save is refused rather than put wording
+ * read against one meeting beside another.
  */
 export async function saveLandingPage(input: { siteId: string; id: string; values: EditInput; actorUserId: string; promotes?: NoteFor | null }): Promise<void> {
   try {
@@ -425,7 +434,12 @@ export async function saveLandingPage(input: { siteId: string; id: string; value
       const existing = await lockedRow(tx, input.id);
       const before = readDoc(existing.draft);
       const edited = applyEdit(before, input.values);
-      const doc: LandingDoc = { ...edited, noteFor: noteForAfterEdit(before, edited, input.promotes ?? null, input.values.keepNote === true) };
+      const promotes = input.promotes ?? null;
+      const keep = input.values.keepNote === true;
+      const { seenMeeting } = input.values;
+      const ties = edited.copy.meetingNote !== "" && (edited.copy.meetingNote !== before.copy.meetingNote || keep) && promotes !== null;
+      if (ties && seenMeeting !== undefined && !noteIsCurrent(seenMeeting, promotes)) throw new LandingError(MEETING_CHANGED);
+      const doc: LandingDoc = { ...edited, noteFor: noteForAfterEdit(before, edited, promotes, keep) };
       const errors = draftProblems(doc);
       if (!errors.slug && (await takenNames(tx, input.id)).has(doc.slug)) errors.slug = SLUG_TAKEN;
       if (Object.keys(errors).length > 0) throw new LandingError(NOT_SAVED, errors);

@@ -557,6 +557,12 @@ export const editSchema = z.object({
   sections: z.object({ meeting: z.boolean(), challenges: z.boolean(), chair: z.boolean(), videos: z.boolean(), faq: z.boolean() }),
   /** "Keep this wording": the chair has read the meeting wording against the meeting the page promotes now. */
   keepNote: z.boolean().optional(),
+  /**
+   * The meeting, with its speaker and talk, that the screen was showing
+   * when this was sent, or null when it showed none. Wording is tied to a
+   * meeting only if this is still the meeting the page promotes.
+   */
+  seenMeeting: z.object({ meetingId: uuid, speaker: z.string().max(300) }).nullable().optional(),
   chairs: z.object({
     order: z.array(z.string().min(1).max(200)).max(MAX_CHAIRS),
     hidden: z.array(z.string().min(1).max(200)).max(MAX_CHAIRS),

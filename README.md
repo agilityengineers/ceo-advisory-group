@@ -475,7 +475,10 @@ needs a refresh". On the review screen the chair then chooses "Draft
 this wording again" (the AI writes it from the meeting as it is now,
 and nothing is saved until the chair saves), types it, or chooses
 "Keep this wording". Saving something else never puts old wording back
-on the page (`noteForAfterEdit`). With no wording, the section still
+on the page (`noteForAfterEdit`). Wording is tied only to the meeting
+the chair was looking at: a review screen left open while the meeting
+moved on, or its speaker changed, is told so when it saves, and nothing
+is saved until it is reloaded. With no wording, the section still
 shows the speaker; with neither, the section is left out.
 
 A page made before this section existed keeps the page it had: the
