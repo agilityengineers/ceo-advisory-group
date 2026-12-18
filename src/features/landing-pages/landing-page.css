@@ -647,6 +647,11 @@
   background: var(--lpg-brand);
   color: #fff;
 }
+/* On Midnight the brand colour is almost the card's own, so the button takes the link colour to stand out. */
+.lpg[data-template="midnight"] a.lpg-about-button {
+  background: var(--lpg-link);
+  color: #06131f;
+}
 
 /* two chairs side by side: a card each */
 .lpg-chairs-side {
