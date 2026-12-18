@@ -350,6 +350,25 @@ export async function seedEveryPageWorld(pool: Pool) {
        ($1, 'lead', $3, 'Vera Vistage', 'vera@example.com', '(503) 555-0192', 'Vera & Sons', 'President', 'Portland', 'OR', '51 to 200', 'Over $20M', null, 'front', 'Front page', now())`,
     [main, mainStages[0], mainStages[MAIN_SITE_STAGES.indexOf("Submitted to Vistage")]],
   );
+
+  /* ---------------------------------------------------------------- zulu again: a list of landing pages */
+  // Two more, so "Your landing pages" has something to find, show and arrange: a draft, and a page for another group type.
+  const another = (slug: string, industry: string, programId: string, area: string, audience: string) => ({
+    ...landing,
+    slug,
+    industry,
+    programId,
+    area,
+    copy: { ...landing.copy, audience, areaName: area, headline: `A peer group for ${audience} in ${area}` },
+  });
+  await pool.query(`insert into landing_pages (site_id, slug, status, draft) values ($1, 'healthcare-alpharetta', 'draft', $2)`, [
+    zulu,
+    JSON.stringify(another("healthcare-alpharetta", "Healthcare", "ce", "Alpharetta", "healthcare CEOs")),
+  ]);
+  await pool.query(
+    `insert into landing_pages (site_id, slug, status, draft, published, published_at, visits, interview_clicks) values ($1, 'home-services-gwinnett', 'published', $2, $2, now(), 88, 6)`,
+    [zulu, JSON.stringify(another("home-services-gwinnett", "Home services", "sb", "Gwinnett County", "home services owners"))],
+  );
 }
 
 /**

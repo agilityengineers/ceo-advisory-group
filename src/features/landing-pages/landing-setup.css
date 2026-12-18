@@ -93,11 +93,8 @@
   margin-top: 14px;
 }
 
-/* ---------- your landing pages ---------- */
+/* ---------- your landing pages (the list itself is in landing-list.css) ---------- */
 
-.lp-table {
-  min-width: 760px;
-}
 .lp-address {
   font-size: 13px;
   color: #3b4d5c;

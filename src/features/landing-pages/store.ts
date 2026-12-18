@@ -94,11 +94,19 @@ export type LandingListItem = {
   interviewClicks: number;
   seoTitle: string;
   seoDescription: string;
+  /** What the list is found and arranged by (list.ts). As the chair typed it: "Manufacturing". */
+  industry: string;
+  /** The area as the page names it: "North Atlanta". */
+  area: string;
+  /** The group type's short name: "Chief Executive". */
+  groupType: string;
+  /** Where the group type sits in the platform's order. */
+  groupOrder: number;
 };
 
-async function programNames(tx: SiteTx): Promise<Map<string, string>> {
-  const rows = await tx.select({ id: schema.programs.id, short: schema.programs.short }).from(schema.programs);
-  return new Map(rows.map((row) => [row.id, row.short]));
+async function programNames(tx: SiteTx): Promise<Map<string, { short: string; sort: number }>> {
+  const rows = await tx.select({ id: schema.programs.id, short: schema.programs.short, sort: schema.programs.sort }).from(schema.programs);
+  return new Map(rows.map((row) => [row.id, { short: row.short, sort: row.sort }]));
 }
 
 /** Newest first. */
@@ -110,17 +118,22 @@ export async function listLandingPages(siteId: string): Promise<LandingListItem[
     ]);
     return rows.map((row) => {
       const draft = readDoc(row.draft);
+      const program = programs.get(draft.programId);
       return {
         id: row.id,
         title: pageTitle(draft),
         slug: row.slug,
-        audience: [programs.get(draft.programId) ?? "", sizeText(draft)].filter(Boolean).join(" · "),
+        audience: [program?.short ?? "", sizeText(draft)].filter(Boolean).join(" · "),
         status: row.status,
         hasChanges: row.status === "published" && !sameDoc(draft, readDoc(row.published)),
         visits: row.visits,
         interviewClicks: row.interviewClicks,
         seoTitle: draft.copy.seoTitle,
         seoDescription: draft.copy.seoDescription,
+        industry: draft.industry,
+        area: draft.copy.areaName || draft.area,
+        groupType: program?.short ?? "",
+        groupOrder: program?.sort ?? 0,
       };
     });
   });

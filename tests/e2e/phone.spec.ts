@@ -599,9 +599,11 @@ test.describe("AI landing pages at 390 pixels wide", () => {
     await expect(page.getByRole("status").filter({ hasText: "Published. This is now what visitors see." })).toBeVisible();
     await expectNoSidewaysScroll(page);
 
-    // The list: its table scrolls inside the card.
+    // The list: each page is a card as wide as the screen allows, so nothing scrolls sideways (landing-list.spec.ts).
     await open(page, "/dashboard/oscar/landing-pages");
-    expect(await page.locator(".t-scroll").first().evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+    await expect(page.locator('#your-pages tr[data-page="logistics-buckhead"] .pill')).toHaveText("Published");
+    expect(await page.locator("#your-pages .ll-wrap").evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await expectWithinScreen(page, "#your-pages tr[data-page], #your-pages .btn");
     await expectNoSidewaysScroll(page);
   });
 
