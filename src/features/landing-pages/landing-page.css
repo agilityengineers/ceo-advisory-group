@@ -353,6 +353,84 @@
   color: var(--lpg-body);
 }
 
+/* the next meeting: its wording, and its speaker when there is one (not in the drawing) */
+.lpg-speaker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px 40px;
+  align-items: flex-start;
+  box-sizing: border-box;
+  max-width: 1000px;
+  margin: 32px auto 0;
+  padding: 34px 38px;
+  background: var(--lpg-card);
+  border: 1px solid var(--lpg-line);
+  border-radius: 16px;
+  box-shadow: 0 10px 28px rgba(0, 20, 40, 0.07);
+}
+.lpg-speaker-photo {
+  flex: 0 0 auto;
+  width: 132px;
+  height: 132px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 4px solid var(--lpg-accent);
+  background: #f1f5f8;
+}
+.lpg-speaker-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.lpg-speaker-text {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+.lpg-speaker-kicker {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--lpg-link);
+}
+.lpg-speaker h3 {
+  margin: 6px 0 0;
+  font-size: 26px;
+  line-height: 1.25;
+  font-weight: 800;
+  color: var(--lpg-ink);
+  overflow-wrap: anywhere;
+}
+.lpg-speaker-role {
+  margin-top: 2px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--lpg-body);
+  overflow-wrap: anywhere;
+}
+.lpg-speaker p {
+  margin: 12px 0 0;
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--lpg-body);
+  overflow-wrap: anywhere;
+}
+.lpg-speaker p strong {
+  color: var(--lpg-ink);
+}
+.lpg a.lpg-speaker-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
 /* industry challenges */
 .lpg-challenges {
   margin-top: 32px;
@@ -697,7 +775,8 @@
     padding: 22px 18px 22px;
   }
   .lpg-program,
-  .lpg-chair {
+  .lpg-chair,
+  .lpg-speaker {
     padding: 26px 20px;
   }
   .lpg-h2 {

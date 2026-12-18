@@ -5,10 +5,13 @@ import { z } from "zod";
 import { fieldErrors, uuid } from "@/features/leads/rules";
 import { assertSiteAccess, NotAllowedError, type SiteContext } from "@/server/auth/guards";
 import { connectAiKey, LandingKeyError, removeAiKey } from "./keys";
-import { editSchema, generateSchema, PROVIDER_INFO, PROVIDERS, searchTextSchema } from "./rules";
+import { editSchema, generateSchema, MEETING_MODES, PROVIDER_INFO, PROVIDERS, searchTextSchema } from "./rules";
 import {
+  draftMeetingNote,
   generateLandingPage,
   LandingError,
+  promotedFor,
+  proposeQuestions,
   publishLandingPage,
   removeLandingPage,
   saveLandingPage,
@@ -32,6 +35,10 @@ export type LandingState = {
   id?: string;
   /** Set once the page is published: the page name visitors use. */
   publishedSlug?: string;
+  /** "Ask me a few questions first": what the AI would like to know before it drafts. */
+  questions?: string[];
+  /** "Draft this wording again": the meeting wording the AI wrote, not yet saved. */
+  note?: string;
 };
 
 const SOMETHING_WRONG = "Something went wrong. Nothing was changed. Try again.";
@@ -79,6 +86,22 @@ export async function removeAiKeyAction(slug: string, which: string): Promise<La
   }
 }
 
+/**
+ * "Ask me a few questions first": the AI asks what only the chair knows
+ * about this audience and this meeting. Nothing is saved.
+ */
+export async function askLandingQuestionsAction(slug: string, values: unknown): Promise<LandingState> {
+  try {
+    const context = await editor(slug);
+    const parsed = generateSchema.safeParse(values);
+    if (!parsed.success) return { ok: false, message: "No questions yet. Check the fields marked below.", errors: fieldErrors(parsed.error) };
+    const questions = await proposeQuestions(context, parsed.data);
+    return { ok: true, questions, message: "Answer the ones that help, then choose Generate draft. You can leave any of them empty." };
+  } catch (error) {
+    return refused(error);
+  }
+}
+
 /** "Generate draft": the AI drafts the page with the chair's key, and it is saved as a draft. */
 export async function generateLandingAction(slug: string, values: unknown): Promise<LandingState> {
   try {
@@ -97,8 +120,27 @@ async function save(context: SiteContext, id: unknown, values: unknown): Promise
   const parsed = editSchema.safeParse(values);
   if (!parsed.success) return { refusal: { ok: false, message: "Nothing was saved yet. Check the fields marked below.", errors: fieldErrors(parsed.error) } };
   const savedId = uuid.parse(id);
-  await saveLandingPage({ siteId: context.site.id, id: savedId, values: parsed.data, actorUserId: context.viewer.userId });
+  // The meeting the page promotes with these choices: meeting wording the chair rewrote or kept is tied to it.
+  const promotes = await promotedFor(context.site, context.features, savedId, parsed.data.meeting);
+  await saveLandingPage({ siteId: context.site.id, id: savedId, values: parsed.data, actorUserId: context.viewer.userId, promotes });
   return { savedId };
+}
+
+const meetingChoice = z.object({ mode: z.enum(MEETING_MODES), meetingId: z.union([z.literal(""), uuid]) });
+
+/**
+ * "Draft this wording again": the AI writes the meeting wording alone,
+ * from the meeting and its speaker as they are now. It comes back to the
+ * review screen unsaved, for the chair to read and change first.
+ */
+export async function draftMeetingNoteAction(slug: string, id: string, meeting: unknown): Promise<LandingState> {
+  try {
+    const context = await editor(slug);
+    const note = await draftMeetingNote(context, uuid.parse(id), meetingChoice.parse(meeting));
+    return { ok: true, note, message: "New wording drafted. Read it, change what you like, then save or publish." };
+  } catch (error) {
+    return refused(error);
+  }
 }
 
 /** "Save draft", and what "Preview page" does first. */

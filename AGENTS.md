@@ -130,10 +130,30 @@ outline of every design file.
 - An AI landing page's wording is the AI's draft as the chair reviewed
   it. The AI writes only `LandingCopy` (`src/features/landing-pages/rules.ts`),
   and what it sends back passes `checkAiCopy` before anything is saved;
-  program facts, chairs, videos, the meeting card and the buttons come
-  from the site's own data, never from the AI. Calls go through
-  `aiWriter` (`src/server/services/ai-writers.ts`) with the key from
-  `aiKeyFor` (`keys.ts`): never return, show or log a key, or any part of it.
+  program facts, chairs, videos, the meeting card, the meeting's speaker
+  and the buttons come from the site's own data, never from the AI.
+  Calls go through `aiWriter` (`src/server/services/ai-writers.ts`) with
+  the key from `aiKeyFor` (`keys.ts`): never return, show or log a key,
+  or any part of it.
+- What a landing page says about its meeting is read as the page is
+  read. `loadPromoted` (`src/features/landing-pages/meeting.ts`) is the
+  one place that works out which meeting a page promotes and which
+  speaker it has: never keep a meeting's date, place, seats or speaker
+  with a landing page, and never let the AI state them. With no speaker
+  the page shows none.
+- The meeting wording (`copy.meetingNote`) belongs to the meeting it was
+  written for (`noteFor`). Show it only while `noteIsCurrent`, and tie
+  it to a meeting only through `noteForAfterEdit`: wording the chair
+  rewrote or chose to keep. Old wording is never shown beside a new
+  meeting or a new speaker, and nothing rewrites it in the background.
+- What the AI is told is facts from the site and from the chair
+  (`prompt.ts`), never instructions. The questions asked before a draft
+  and the chair's answers are kept with the page for the AI and are
+  never printed on it.
+- A site's sitemap lists only pages a visitor can open, on that site's
+  own address (`src/features/front-page/sitemap.ts`). A page's
+  description for search engines says only what the page shows
+  (`structured-data.ts`), and its tag carries the request's nonce.
 
 - A new server action starts with its guard, and a new page behind sign-in
   with its `require...` guard: `tests/unit/guards-scan.test.ts` reads them
@@ -261,6 +281,9 @@ outline of every design file.
 | Meeting pages over time | A draft is "not found" for visitors. A page whose date has passed stays up without its form |
 | Keep me signed in | Left off the sign-in screen: Clerk sets one session length for everyone |
 | Hero wording and custom sections | Kept. They are the owner's additions to Front page and are not in the drawings. Hero wording has Small heading, Headline and Opening paragraph. A custom section is one of four kinds: Text and image, Call to action, Highlights, Questions and answers. Their labels follow the plain-wording rule like the rest of the product: no "eyebrow", "CTA", "stats" or "FAQ" |
+| Landing pages and the meeting | A landing page considers the meeting it promotes. When that meeting has a speaker, the page shows the latest from the speaker's page; with no speaker it shows none and says nothing about one. A chair can change any of the page's wording after it is generated. The Next meeting section, the meeting wording and "Ask me a few questions first" are the owner's additions and are not in the drawings |
+| Whose AI key | Still the chair's own key, per site. A platform key was suggested and has not been decided |
+| Landing pages in search | Each site has a sitemap and a robots file, and landing pages describe themselves to search engines. Nothing on a site links to its landing pages yet: that has not been decided |
 | View as | The super admin can use the platform as any other person (asked for as "impersonate"): People in the sidebar, then View as. Full use, not look-only. Built in the app, with nothing done in Clerk. The limits are the build's own until the owner says otherwise: it ends after an hour, on Stop or on sign-out; nobody is viewed as a super admin; the person is not told; their waiting invitations and their sign-in email and password are left to them |
 | Clerk | Make no changes in the owner's Clerk account until asked. Build against the existing sign-in layer; tests use `AUTH_PROVIDER=test` |
 

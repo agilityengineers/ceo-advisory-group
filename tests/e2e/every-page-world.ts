@@ -247,7 +247,7 @@ export async function seedEveryPageWorld(pool: Pool) {
     [zulu, invitation.id, JSON.stringify(abeProfile)],
   );
 
-  // A landing page, published.
+  // A landing page, published, with meeting wording written for the meeting coming up and its speaker.
   const landing = {
     slug: "manufacturing-north-atlanta",
     industry: "Manufacturing",
@@ -258,8 +258,11 @@ export async function seedEveryPageWorld(pool: Pool) {
     angle: "Growth without losing the family culture",
     provider: "anthropic",
     meeting: { mode: "next", meetingId: "" },
-    sections: { challenges: true, chair: true, videos: true, faq: true },
+    sections: { meeting: true, challenges: true, chair: true, videos: true, faq: true },
+    noteFor: { meetingId: coming.id, speaker: "sky speaker | pricing with confidence" },
+    answers: [{ question: "What kinds of companies are already in the group?", answer: "Makers of industrial parts and packaging." }],
     copy: {
+      meetingNote: "Sky Speaker leads a session on pricing, and the group then works on the issues members bring. It is a working day with peers who run companies like yours.",
       audience: "manufacturing CEOs",
       areaName: "North Atlanta",
       headline: "A peer group for manufacturing CEOs in North Atlanta",

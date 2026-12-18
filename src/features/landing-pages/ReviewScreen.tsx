@@ -3,8 +3,20 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { publishLandingAction, removeLandingAction, saveLandingAction, unpublishLandingAction, type LandingState } from "./actions";
-import { EDIT_LIMITS, MEETING_MODE_LABEL, MEETING_MODES, PROVIDER_INFO, SECTIONS, type LandingDoc, type MeetingMode, type SectionId } from "./rules";
+import { draftMeetingNoteAction, publishLandingAction, removeLandingAction, saveLandingAction, unpublishLandingAction, type LandingState } from "./actions";
+import type { PromotedInfo } from "./meeting";
+import {
+  EDIT_LIMITS,
+  MEETING_MODE_LABEL,
+  MEETING_MODES,
+  noteForAfterEdit,
+  noteIsCurrent,
+  PROVIDER_INFO,
+  SECTIONS,
+  type LandingDoc,
+  type MeetingMode,
+  type SectionId,
+} from "./rules";
 import type { MeetingChoice } from "./store";
 import "./landing-setup.css";
 
@@ -40,11 +52,19 @@ type Props = {
   groupType: string;
   meetingChoices: MeetingChoice[];
   meetingsOn: boolean;
+  /**
+   * The meeting each choice under "Meeting to promote" leads to, as the
+   * meeting and speaker pages state it now: "next", and each upcoming
+   * meeting by its id. A choice with no entry promotes no meeting.
+   */
+  meetingInfo: Record<string, PromotedInfo>;
+  /** An AI key is connected, so wording can be drafted again. */
+  aiConnected: boolean;
 };
 
 /** What the review screen sends: the parts a chair may change here. */
-function editValues(doc: LandingDoc) {
-  return { slug: doc.slug, meeting: doc.meeting, sections: doc.sections, copy: doc.copy };
+function editValues(doc: LandingDoc, keepNote: boolean) {
+  return { slug: doc.slug, meeting: doc.meeting, sections: doc.sections, copy: doc.copy, keepNote };
 }
 
 /**
@@ -53,6 +73,12 @@ function editValues(doc: LandingDoc) {
  *
  * Every part the AI wrote is plain text the chair can change. Nothing
  * here reaches visitors until "Publish page".
+ *
+ * The meeting wording belongs to one meeting. The meeting's date, place,
+ * seats and speaker are never typed here: the page reads them from the
+ * meeting and speaker pages. When the meeting moves on, or its speaker
+ * changes, the wording drops off the page until the chair drafts it
+ * again or keeps it.
  */
 export function ReviewScreen(props: Props) {
   const router = useRouter();
@@ -63,8 +89,10 @@ export function ReviewScreen(props: Props) {
   const [unpublished, setUnpublished] = useState(props.hasChanges);
   const [state, setState] = useState<LandingState>({ ok: true });
   const [busy, start] = useTransition();
-  const [working, setWorking] = useState<"save" | "preview" | "publish" | "down" | "remove" | null>(null);
-  const dirty = JSON.stringify(doc) !== JSON.stringify(saved);
+  const [working, setWorking] = useState<"save" | "preview" | "publish" | "down" | "remove" | "note" | null>(null);
+  // "Keep this wording", or wording just drafted again: it is for the meeting the page promotes now.
+  const [keepNote, setKeepNote] = useState(false);
+  const dirty = keepNote || JSON.stringify(doc) !== JSON.stringify(saved);
   const errors = state.errors ?? {};
   const { copy } = doc;
   const E = EDIT_LIMITS;
@@ -80,16 +108,26 @@ export function ReviewScreen(props: Props) {
   const setCopy = <K extends keyof LandingDoc["copy"]>(name: K, value: LandingDoc["copy"][K]) =>
     setDoc((current) => ({ ...current, copy: { ...current.copy, [name]: value } }));
 
+  // The meeting the page promotes with the choice on screen, or null for none.
+  const promoting: PromotedInfo | null =
+    !props.meetingsOn || doc.meeting.mode === "none" ? null : ((doc.meeting.mode === "next" ? props.meetingInfo.next : props.meetingInfo[doc.meeting.meetingId]) ?? null);
+  const noteRewritten = doc.copy.meetingNote !== saved.copy.meetingNote;
+  const noteCurrent = promoting !== null && (keepNote || noteRewritten || noteIsCurrent(doc.noteFor, promoting.stamp));
+
   function run(kind: "save" | "preview" | "publish") {
     setWorking(kind);
     start(async () => {
       const sending = doc;
-      const values = editValues(sending);
+      const values = editValues(sending, keepNote);
       const result = kind === "publish" ? await publishLandingAction(props.slug, props.id, values) : await saveLandingAction(props.slug, props.id, values);
       setWorking(null);
       setState(result);
       if (!result.ok) return;
-      setSaved(sending);
+      // The server ties the wording to the meeting by the same rule.
+      const noteFor = noteForAfterEdit(saved, sending, promoting?.stamp ?? null, keepNote);
+      setSaved({ ...sending, noteFor });
+      setDoc((current) => ({ ...current, noteFor }));
+      setKeepNote(false);
       if (kind === "publish" && result.publishedSlug) {
         setStatus("published");
         setLiveSlug(result.publishedSlug);
@@ -107,6 +145,19 @@ export function ReviewScreen(props: Props) {
   function preview() {
     if (!dirty) router.push(`/preview/${props.slug}/landing-pages/${props.id}`);
     else run("preview");
+  }
+
+  function redraft() {
+    setWorking("note");
+    start(async () => {
+      const result = await draftMeetingNoteAction(props.slug, props.id, doc.meeting);
+      setWorking(null);
+      setState(result);
+      if (result.ok && result.note !== undefined) {
+        setCopy("meetingNote", result.note);
+        setKeepNote(true);
+      }
+    });
   }
 
   function takeDown() {
@@ -253,6 +304,67 @@ export function ReviewScreen(props: Props) {
                 {errorLine("copy.intro")}
               </div>
             </div>
+          </section>
+
+          {/* SECTION: the next meeting's wording */}
+          <section className="card" aria-labelledby="r-note-h" data-note={!promoting ? "none" : copy.meetingNote === "" ? "empty" : noteCurrent ? "current" : "old"}>
+            <h2 className="h2" id="r-note-h">
+              Next meeting wording
+            </h2>
+            <p className="help">
+              A few sentences on why this meeting is worth the reader&apos;s time. The meeting&apos;s date, place, seats and speaker are not typed here: the page reads them from your
+              meeting and speaker pages each time it is opened, so they are always up to date.
+            </p>
+            <dl className="lp-facts" data-testid="meeting-now">
+              <dt>Promoting</dt>
+              <dd>{promoting ? promoting.label : "No meeting. The page promotes the CEO interview only."}</dd>
+              {promoting ? (
+                <>
+                  <dt>Speaker</dt>
+                  <dd>{promoting.speaker || "None attached, so the page shows no speaker."}</dd>
+                </>
+              ) : null}
+            </dl>
+            <div className="lp-form">
+              <div>
+                <label className="lbl" htmlFor="r-note">
+                  What is on at this meeting
+                </label>
+                <textarea
+                  id="r-note"
+                  className="field lp-textarea"
+                  rows={4}
+                  maxLength={E.meetingNote}
+                  value={copy.meetingNote}
+                  onChange={(event) => setCopy("meetingNote", event.target.value)}
+                  aria-describedby={errors["copy.meetingNote"] ? "r-copy-meetingNote-error r-note-state" : "r-note-state"}
+                  aria-invalid={errors["copy.meetingNote"] ? true : undefined}
+                />
+                {errorLine("copy.meetingNote")}
+              </div>
+            </div>
+            <p className="help" id="r-note-state" data-testid="note-state">
+              {!doc.sections.meeting
+                ? "The Next meeting section is switched off, so visitors see neither this wording nor the speaker."
+                : !promoting
+                  ? "With no meeting to promote, visitors do not see this wording."
+                  : copy.meetingNote === ""
+                    ? "No wording yet. The section still shows the speaker when the meeting has one."
+                    : noteCurrent
+                      ? "This wording is for the meeting above."
+                      : "This wording was written for an earlier meeting, or for a different speaker, so visitors do not see it. Draft it again, or keep it if it still fits."}
+            </p>
+            <div className="lp-note-actions">
+              <button type="button" className="btn" disabled={busy || !promoting || !props.aiConnected} onClick={redraft}>
+                {working === "note" ? "Writing the wording" : "Draft this wording again"}
+              </button>
+              {promoting && copy.meetingNote !== "" && !noteCurrent ? (
+                <button type="button" className="btn" disabled={busy} onClick={() => setKeepNote(true)}>
+                  Keep this wording
+                </button>
+              ) : null}
+            </div>
+            {props.aiConnected ? null : <p className="help">Connect an AI key on Landing pages to draft the wording again. You can still type it yourself.</p>}
           </section>
 
           {/* SECTION: industry challenges */}
@@ -459,6 +571,19 @@ export function ReviewScreen(props: Props) {
               <dt>Drafted by</dt>
               <dd>{PROVIDER_INFO[doc.provider].option}</dd>
             </dl>
+            {doc.answers.length > 0 ? (
+              <>
+                <div className="lbl lp-answers-h">What you told the AI</div>
+                <dl className="lp-answers">
+                  {doc.answers.map((row) => (
+                    <div key={row.question}>
+                      <dt>{row.question}</dt>
+                      <dd>{row.answer}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </>
+            ) : null}
           </section>
 
           {/* SECTION: the meeting the page promotes */}
@@ -466,7 +591,7 @@ export function ReviewScreen(props: Props) {
             <h2 className="h2" id="r-meet-h">
               Next meeting card
             </h2>
-            <p className="help">Shown in the card at the top of the page. A meeting that has taken place drops off by itself.</p>
+            <p className="help">Shown in the card at the top of the page, and in the Next meeting section. A meeting that has taken place drops off by itself.</p>
             <div className="lp-form">
               <div>
                 <label className="lbl" htmlFor="r-meet">

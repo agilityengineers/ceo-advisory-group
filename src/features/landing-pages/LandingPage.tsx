@@ -51,11 +51,16 @@ function monthDay(date: string): string {
 /**
  * An industry landing page. Design file: LandingPage.dc.html.
  *
- * The headline, introduction, challenges, questions, towns and the area
- * sentence are the AI's draft as the chair reviewed it, printed as plain
- * text. Everything else comes from the site: the program facts, the
- * chairs, the member videos, the meeting card and the buttons, which all
- * lead to the CEO interview form.
+ * The headline, introduction, challenges, questions, towns, the area
+ * sentence and the meeting wording are the AI's draft as the chair
+ * reviewed it, printed as plain text. Everything else comes from the
+ * site: the program facts, the chairs, the member videos, the meeting
+ * card, the meeting's speaker and the buttons, which all lead to the CEO
+ * interview form.
+ *
+ * The next meeting section is the owner's addition and is not in the
+ * drawing: it shows only when the page promotes a meeting and there is
+ * wording or a speaker to show.
  */
 export function LandingPage(props: { view: LandingView }) {
   const { view } = props;
@@ -93,6 +98,9 @@ export function LandingPage(props: { view: LandingView }) {
   const showVideos = sections.videos && front.videos.testimonials.length > 0;
   const showFaq = sections.faq && copy.faqs.length > 0;
   const seats = meeting && meeting.seatsLeft !== null && meeting.seatsLeft > 0 ? seatsText(meeting.seatsLeft).toLowerCase() : "";
+  // The meeting's own section: its wording and its speaker, each only when there is one to show.
+  const speaker = meeting?.speaker ?? null;
+  const showMeeting = sections.meeting && meeting !== null && (meeting.note !== "" || speaker !== null);
 
   return (
     <div className="lpg" style={vars} data-template={front.template}>
@@ -212,6 +220,39 @@ export function LandingPage(props: { view: LandingView }) {
             </div>
           </div>
         </section>
+
+        {/* SECTION: the next meeting (optional): AI-written wording, and the speaker from the site's own speaker pages */}
+        {showMeeting && meeting ? (
+          <section className="lpg-sec lpg-light" data-section="meeting">
+            <div className="lpg-wrap">
+              <div className="lpg-bar" />
+              <h2 className="lpg-h2">{meeting.heading}</h2>
+              {meeting.note ? <p className="lpg-sub">{meeting.note}</p> : null}
+              {speaker ? (
+                <div className="lpg-speaker">
+                  {speaker.photoUrl ? (
+                    <div className="lpg-speaker-photo">
+                      <img src={speaker.photoUrl} alt={speaker.name} />
+                    </div>
+                  ) : null}
+                  <div className="lpg-speaker-text">
+                    <div className="lpg-speaker-kicker">Guest speaker at this meeting</div>
+                    <h3>{speaker.name}</h3>
+                    {speaker.role ? <div className="lpg-speaker-role">{speaker.role}</div> : null}
+                    {speaker.talkTitle || speaker.summary ? (
+                      <p>
+                        {speaker.talkTitle ? <strong>{speaker.talkTitle}.</strong> : null} {speaker.summary}
+                      </p>
+                    ) : null}
+                    <a className="lpg-speaker-link" href={speaker.href}>
+                      Meet the speaker <Arrow />
+                    </a>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
 
         {/* SECTION: industry challenges (AI-written, optional) */}
         {showChallenges ? (

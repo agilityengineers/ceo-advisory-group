@@ -87,6 +87,22 @@ test("a public page: scripts only by this answer's nonce, frames only from the v
   expect(header).not.toContain(`'nonce-${nonce}'`);
 });
 
+test("a landing page's description for search engines is data under the same rules: it carries the nonce and runs nothing", async ({ page }) => {
+  const refused = watchRefusals(page);
+  const response = await page.goto(at("zulu", "/for/manufacturing-north-atlanta"));
+  const rules = policy(response);
+  const nonce = (rules["script-src"].find((source) => source.startsWith("'nonce-")) ?? "").slice(7, -1);
+  const html = await response!.text();
+  await page.waitForLoadState("networkidle");
+  await expectScriptsAllowed(html, nonce, refused);
+  const described = html.match(/<script type="application\/ld\+json"[^>]*>([^<]*)<\/script>/);
+  expect(described?.[0]).toContain(`nonce="${nonce}"`);
+  // It is read as data: a record of the page, with no "<" left that could close its tag.
+  const data = JSON.parse(described![1]) as { "@context": string };
+  expect(data["@context"]).toBe("https://schema.org");
+  expect(described![1]).not.toContain("<");
+});
+
 test("a dashboard page: the same rules, and it works under them", async ({ page }) => {
   await signIn(page, "zed@e2e.test");
   const refused = watchRefusals(page);
