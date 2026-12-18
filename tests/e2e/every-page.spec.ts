@@ -235,7 +235,8 @@ const VISITS: Visit[] = [
   { route: "site:/events/[slug]", state: "switched off: not found", as: "visitor", url: at("yankee", "/events/zulu-summit"), status: 404 },
   { route: "site:/trusted-advisors", state: "one advisor", as: "visitor", url: at("zulu", "/trusted-advisors") },
   { route: "site:/trusted-advisors/[slug]", state: "an advisor's profile", as: "visitor", url: at("zulu", "/trusted-advisors/abe-abbott") },
-  { route: "site:/for/[slug]", state: "a published landing page", as: "visitor", url: at("zulu", "/for/manufacturing-north-atlanta") },
+  { route: "site:/for/[slug]", state: "a published landing page: the co-chairs together, a speaker, and articles at the bottom", as: "visitor", url: at("zulu", "/for/manufacturing-north-atlanta") },
+  { route: "site:/for/[slug]", state: "the co-chairs side by side, the co-chair first", as: "visitor", url: at("zulu", "/for/construction-north-atlanta") },
   { route: "site:/admin", state: "Login on a chair's site: sent on to sign in on the app's own address", as: "visitor", url: at("zulu", "/admin") },
   { route: "site:/[...path]", state: "an address that does not exist", as: "visitor", url: at("zulu", "/no-such-page"), status: 404 },
 

@@ -208,6 +208,7 @@ describe("what the store hands the list", () => {
     meetingMode: "next",
     meetingId: "",
     provider: "anthropic",
+    answers: [],
     ...changes,
   });
 

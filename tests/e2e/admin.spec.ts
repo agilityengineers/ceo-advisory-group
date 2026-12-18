@@ -31,6 +31,8 @@ test("shows the feature table as drawn, with one column per chair site", async (
     "papa.localhost",
     // view-as.spec.ts's own site.
     "victor.localhost",
+    // landing-pages.spec.ts's own site with two co-chairs.
+    "quebec.localhost",
     // every-page.spec.ts's own sites.
     "zulu.localhost",
     "yankee.localhost",

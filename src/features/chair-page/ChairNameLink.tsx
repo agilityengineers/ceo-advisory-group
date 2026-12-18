@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { ChairLink } from "./links";
 import "./chair-link.css";
 
@@ -22,6 +22,34 @@ export function ChairNameLink(props: { name: string; about: ChairLink | null | u
     <a className="chair-link" href={about.href} target="_blank" rel="noopener">
       {name}
       <span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  );
+}
+
+/**
+ * Something beside the name that leads to the same place: the chair's
+ * round photo, or an "About Ann" link. It follows `chairLink` exactly as
+ * the name does, and with nowhere to go it is left out.
+ *
+ * `quiet` is for a photo that sits next to the linked name: it can be
+ * pressed, but a keyboard or a screen reader meets the link once, on the
+ * name.
+ */
+export function ChairAboutLink(props: { about: ChairLink | null | undefined; className?: string; quiet?: boolean; children: ReactNode }) {
+  const { about } = props;
+  if (!about) return null;
+  const hush = props.quiet ? { tabIndex: -1, "aria-hidden": true as const } : {};
+  if (!about.external) {
+    return (
+      <a className={props.className} href={about.href} {...hush}>
+        {props.children}
+      </a>
+    );
+  }
+  return (
+    <a className={props.className} href={about.href} target="_blank" rel="noopener" {...hush}>
+      {props.children}
+      {props.quiet ? null : <span className="sr-only"> (opens in a new tab)</span>}
     </a>
   );
 }

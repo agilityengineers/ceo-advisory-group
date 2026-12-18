@@ -38,7 +38,7 @@ const command = z.discriminatedUnion("action", [
 export async function GET() {
   if (!available()) return new NextResponse("Not found", { status: 404 });
   const world = fakeWorld();
-  return NextResponse.json({ dns: world.dns, sent: world.sent, calls: world.calls });
+  return NextResponse.json({ dns: world.dns, sent: world.sent, calls: world.calls, aiAsked: world.aiAsked });
 }
 
 export async function POST(request: Request) {

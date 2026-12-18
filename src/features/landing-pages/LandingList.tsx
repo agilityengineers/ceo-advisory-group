@@ -14,6 +14,8 @@ type Props = {
   siteOrigin: string;
   /** Newest first. */
   pages: LandingListItem[];
+  /** The pages whose meeting wording was written for a meeting that has passed or changed. */
+  oldWording: string[];
 };
 
 /** What the last Copy link did, and for which page. */
@@ -203,6 +205,11 @@ export function LandingList(props: Props) {
                             </span>
                             <span className={live ? "pill pill-ok" : "pill pill-warn"}>{live ? "Published" : "Draft"}</span>
                             {page.hasChanges ? <div className="row-note">Changes not published</div> : null}
+                            {props.oldWording.includes(page.id) ? (
+                              <div className="row-note" data-note="wording">
+                                Meeting wording needs a refresh
+                              </div>
+                            ) : null}
                           </td>
                           <td role="cell" className="ll-c-visits">
                             <span className="ll-label" aria-hidden="true">

@@ -9,8 +9,10 @@ import { e2eDb, expectAccessible, expectNoSidewaysScroll, expectWithinScreen, op
  * published page's link.
  *
  * It all happens on "romeo", a site this file makes for itself and takes
- * away again: chair rae, AI landing pages switched on, and seven pages
- * (five published, two drafts) across three group types. Runs in order.
+ * away again: chair rae, AI landing pages switched on, one Chief Executive
+ * meeting coming up, and seven pages (five published, two drafts) across
+ * three group types. One page promotes that meeting with wording written
+ * for an earlier one. Runs in order.
  */
 test.describe.configure({ mode: "serial" });
 
@@ -32,10 +34,12 @@ type Seed = {
   age: number;
   /** Published, with a draft that says something else. */
   changed?: boolean;
+  /** Promotes the next meeting, with wording that was written for another one. */
+  oldWording?: boolean;
 };
 
 const PAGES: Seed[] = [
-  { slug: "manufacturing-north-atlanta", industry: "Manufacturing", programId: "ce", area: "North Atlanta", revenue: "$5M to $20M", employees: "Any size", audience: "manufacturing CEOs", status: "published", visits: 214, clicks: 9, age: 40 },
+  { slug: "manufacturing-north-atlanta", industry: "Manufacturing", programId: "ce", area: "North Atlanta", revenue: "$5M to $20M", employees: "Any size", audience: "manufacturing CEOs", status: "published", visits: 214, clicks: 9, age: 40, oldWording: true },
   { slug: "manufacturing-marietta", industry: "Manufacturing", programId: "ce", area: "Marietta", revenue: "$5M to $20M", employees: "Any size", audience: "manufacturing CEOs", status: "published", visits: 61, clicks: 2, age: 30, changed: true },
   { slug: "construction-north-atlanta", industry: "Construction", programId: "ce", area: "North Atlanta", revenue: "Over $20M", employees: "Any size", audience: "construction CEOs", status: "published", visits: 132, clicks: 4, age: 25 },
   { slug: "home-services-gwinnett", industry: "Home services", programId: "sb", area: "Gwinnett County", revenue: "$1M to $4M", employees: "Any size", audience: "home services owners", status: "published", visits: 88, clicks: 6, age: 20 },
@@ -54,9 +58,12 @@ function doc(page: Seed, headline: string) {
     employees: page.employees,
     angle: "",
     provider: "anthropic",
-    meeting: { mode: "none", meetingId: "" },
-    sections: { challenges: true, chair: true, videos: true, faq: true },
+    meeting: { mode: page.oldWording ? "next" : "none", meetingId: "" },
+    sections: { meeting: true, challenges: true, chair: true, videos: true, faq: true },
+    // Wording with no meeting to its name: whatever meeting the page promotes now, it was not written for it.
+    noteFor: null,
     copy: {
+      meetingNote: page.oldWording ? "Last month the group worked through pricing. It is a working day with peers who run companies like yours." : "",
       audience: page.audience,
       areaName: page.area,
       headline,
@@ -86,6 +93,29 @@ test.beforeAll(async () => {
   const user = (await db.query(`insert into users (email, first_name, last_name) values ($1, 'Rae', 'Chair') returning id`, [CHAIR])).rows[0].id as string;
   const member = (await db.query(`insert into site_members (site_id, user_id, role) values ($1, $2, 'chair') returning id`, [site, user])).rows[0].id as string;
   await db.query(`insert into chair_profiles (site_id, member_id, first_name, last_name, title) values ($1, $2, 'Rae', 'Chair', 'Vistage Chair')`, [site, member]);
+  // The meeting a page with "Next meeting of this group type" promotes.
+  const meeting = {
+    programId: "ce",
+    slug: "romeo-coming",
+    headline: "Join us as a guest at our next Chief Executive group meeting",
+    lead: "Spend a morning with a confidential group of chief executives.",
+    who: "",
+    format: "",
+    date: new Date(Date.now() + 21 * 86_400_000).toISOString().slice(0, 10),
+    startTime: "08:00",
+    endTime: "12:00",
+    attend: "in_person",
+    where: "Alpharetta Conference Center, 100 Main St",
+    guestSeats: 6,
+    sections: { location: true, about: true, agenda: true, speaker: true, program: true, chair: true },
+    agenda: [{ time: "08:00", text: "Welcome" }],
+    sendTo: [member],
+    ask: { phone: true, company: true, title: true, employees: true, revenue: true, message: true },
+  };
+  await db.query(`insert into meeting_pages (site_id, program_id, slug, status, draft, published, published_at) values ($1, 'ce', 'romeo-coming', 'published', $2, $2, now())`, [
+    site,
+    JSON.stringify(meeting),
+  ]);
   for (const page of PAGES) {
     const headline = `A peer group for ${page.audience} in ${page.area}`;
     const made = new Date(Date.now() - page.age * 86_400_000);
@@ -161,6 +191,9 @@ test("the list has the screen's full width above the form, with the pages under 
     `http://romeo.localhost:${E2E_PORT}/for/manufacturing-north-atlanta`,
   );
   await expect(row(page, "manufacturing-marietta")).toContainText("Changes not published");
+  // The page whose meeting wording was written for another meeting says so, and only that page.
+  await expect(list(page).locator('[data-note="wording"]')).toHaveCount(1);
+  await expect(live.locator('[data-note="wording"]')).toHaveText("Meeting wording needs a refresh");
   const draft = row(page, "healthcare-alpharetta");
   await expect(draft.locator(".pill")).toHaveText("Draft");
   await expect(draft.locator('[data-count="visits"]')).toHaveText("Not live");
@@ -322,6 +355,8 @@ test.describe("at 390 pixels wide", () => {
     // The header row is out of sight, so each card names its own values.
     const card = row(page, "manufacturing-north-atlanta");
     await expect(card.locator(".ll-label")).toHaveText(["Audience", "Status", "Visits", "Interview clicks"]);
+    await expect(card.locator('[data-note="wording"]')).toBeVisible();
+    await expectWithinScreen(page, '#your-pages [data-note="wording"], #your-pages .row-note');
     for (const label of await card.locator(".ll-label").all()) await expect(label).toBeVisible();
     expect(await list(page).locator("thead").evaluate((head) => head.getBoundingClientRect().width)).toBeLessThanOrEqual(1);
 

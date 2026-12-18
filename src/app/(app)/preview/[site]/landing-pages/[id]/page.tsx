@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
+import { refreshFeeds } from "@/features/front-page/articles";
 import { publicOrigin } from "@/features/front-page/metadata";
 import { previewLinks } from "@/features/front-page/view";
 import "@/features/front-page/preview.css";
@@ -26,6 +28,10 @@ export default async function LandingPreviewPage(props: { params: Promise<{ site
   if (!page) notFound();
   const view = await loadLandingView(site, features, page, previewLinks(site.slug, await publicOrigin(site)));
   if (!view) notFound();
+  if (view.staleFeeds.length > 0) {
+    // Ask the feeds again once the preview has been sent.
+    after(() => refreshFeeds(site.id, view.staleFeeds));
+  }
 
   return (
     <>
