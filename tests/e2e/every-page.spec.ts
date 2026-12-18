@@ -179,6 +179,11 @@ const VISITS: Visit[] = [
   { route: "app:/dashboard/[site]/events/[id]/sign-ups", state: "a seat and a request", as: "zed", url: async () => `/dashboard/zulu/events/${await idOf("events", "zulu", "zulu-summit")}/sign-ups` },
   { route: "app:/dashboard/[site]/trusted-advisors", state: "verified, with an advisor", as: "zed", url: "/dashboard/zulu/trusted-advisors" },
   { route: "app:/dashboard/[site]/trusted-advisors", state: "locked: Ask to be verified", as: "yara", url: "/dashboard/yankee/trusted-advisors" },
+  { route: "app:/dashboard/[site]/landing-pages", state: "the list of three pages, with nothing found", as: "zed", url: "/dashboard/zulu/landing-pages", then: async (page) => {
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("Find a page").fill("plumbing");
+    await expect(page.getByRole("button", { name: "Show every page" })).toBeVisible();
+  } },
   { route: "app:/dashboard/[site]/trusted-advisors/[id]", state: "an advisor open for editing", as: "zed", url: async () => `/dashboard/zulu/trusted-advisors/${await idOf("advisors", "zulu", "abe-abbott")}` },
   { route: "app:/dashboard/[site]/landing-pages", state: "no AI key: the form is greyed out", as: "zed", url: "/dashboard/zulu/landing-pages" },
   { route: "app:/dashboard/[site]/landing-pages/[id]", state: "a published page", as: "zed", url: async () => `/dashboard/zulu/landing-pages/${await idOf("landing_pages", "zulu", "manufacturing-north-atlanta")}` },

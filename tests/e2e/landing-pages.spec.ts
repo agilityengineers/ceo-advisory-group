@@ -739,7 +739,8 @@ const SETUP_PARTS: DesignPart[] = [
   { name: "page lead", design: "main > p", built: ".lp-lead", props: ["fontSize", "lineHeight", "color", "maxWidth", "marginTop"] },
   { name: "main column", design: "main > div > div:first-child", built: ".lp .col-main", props: ["width"] },
   { name: "side column", design: "main > div > div:last-child", built: ".lp .col-side", props: ["width"] },
-  { name: "card", design: "section.card", built: "section.card", props: ["backgroundColor", "borderTopLeftRadius", "borderTopColor", "paddingTop", "paddingLeft", "boxShadow", "width"] },
+  // The drawing's first card is the form. On the built screen the list has its own place above it (the owner's addition).
+  { name: "card", design: "section.card", built: "#generate", props: ["backgroundColor", "borderTopLeftRadius", "borderTopColor", "paddingTop", "paddingLeft", "boxShadow", "width"] },
   { name: "card heading", design: "#gen-h", built: "#gen-h", props: ["fontSize", "fontWeight", "color", "lineHeight"] },
   { name: "sparkle", design: '[aria-labelledby="gen-h"] > div:first-child > span', built: ".lp-spark", props: ["color"] },
   { name: "help text", design: '[aria-labelledby="gen-h"] .help', built: '[aria-labelledby="gen-h"] .help', props: ["fontSize", "color", "lineHeight", "marginTop"] },

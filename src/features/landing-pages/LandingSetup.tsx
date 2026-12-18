@@ -1,9 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { Plus } from "@/features/speakers/parts";
 import { askLandingQuestionsAction, connectAiKeyAction, generateLandingAction, removeAiKeyAction, saveSearchTextAction, type LandingState } from "./actions";
+import { LandingList } from "./LandingList";
 import {
   ANSWER_LIMITS,
   EMPLOYEE_SIZES,
@@ -230,6 +231,11 @@ function SearchText(props: { slug: string; page: LandingListItem | null }) {
  * "Ask me a few questions first" is the owner's addition and is not in
  * the drawing: it has its own line above the drawn button. The AI asks
  * what only the chair knows, and the answers go in with "Generate draft".
+ *
+ * "Your landing pages" is drawn under the form, in the main column. The
+ * owner asked for the list to have a place of its own, so it sits above
+ * the two columns at the screen's full width (LandingList.tsx), and "New
+ * landing page" leads down to the form once there is a page to list.
  */
 export function LandingSetup(props: Props) {
   const router = useRouter();
@@ -296,16 +302,25 @@ export function LandingSetup(props: Props) {
           <div className="page-kicker">{props.address}</div>
           <h1 className="page-title">Landing pages</h1>
         </div>
+        {/* The owner's addition: with the list first, the way down to the form. */}
+        {props.pages.length > 0 ? (
+          <a href="#generate" className="btn">
+            <Plus /> New landing page
+          </a>
+        ) : null}
       </header>
       <p className="page-lead lp-lead">
         Create a page for one industry in your local area, then send it to prospects you meet on LinkedIn or through an outreach campaign. Every
         page points to your next meeting and asks the visitor to book a CEO interview.
       </p>
 
+      {/* SECTION: your landing pages */}
+      <LandingList slug={props.slug} address={props.address} siteOrigin={props.siteOrigin} pages={props.pages} oldWording={props.oldWording} />
+
       <div className="cols lp-cols">
         <div className="col col-main">
           {/* SECTION: generate a landing page with AI */}
-          <section className="card" aria-labelledby="gen-h">
+          <section className="card" id="generate" aria-labelledby="gen-h">
             <div className="lp-gen-head">
               <span className="lp-spark">
                 <Sparkle />
@@ -503,94 +518,6 @@ export function LandingSetup(props: Props) {
                     : (state.message ?? "")}
               </div>
             </div>
-          </section>
-
-          {/* SECTION: your landing pages */}
-          <section className="card" aria-labelledby="lp-h">
-            <h2 className="h2" id="lp-h">
-              Your landing pages
-            </h2>
-            <p className="help">Review a draft, edit any of its wording, then publish it.</p>
-            {props.pages.length === 0 ? (
-              <div className="note">No landing pages yet. Describe who a page is for above, then choose Generate draft.</div>
-            ) : (
-              <div className="t-scroll">
-                <table className="t lp-table" aria-labelledby="lp-h">
-                  <thead>
-                    <tr>
-                      <th scope="col" style={{ width: "32%" }}>
-                        Page
-                      </th>
-                      <th scope="col" style={{ width: "22%" }}>
-                        Audience
-                      </th>
-                      <th scope="col" style={{ width: "12%" }}>
-                        Status
-                      </th>
-                      <th scope="col" style={{ width: "10%" }}>
-                        Visits
-                      </th>
-                      <th scope="col" style={{ width: "12%" }}>
-                        Interview clicks
-                      </th>
-                      <th scope="col" style={{ width: "12%", textAlign: "right" }}>
-                        Open
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {props.pages.map((page) => {
-                      const live = page.status === "published";
-                      const path = `${props.address}/for/${page.slug}`;
-                      return (
-                        <tr key={page.id} data-page={page.slug}>
-                          <th scope="row">
-                            <div>
-                              <div className="row-title">{page.title}</div>
-                              <div className="lp-address">
-                                {live ? (
-                                  <a href={`${props.siteOrigin}/for/${page.slug}`} target="_blank" rel="noopener">
-                                    {path}
-                                    <span className="sr-only"> (opens in a new tab)</span>
-                                  </a>
-                                ) : (
-                                  path
-                                )}
-                              </div>
-                            </div>
-                          </th>
-                          <td>
-                            <div className="cell-text">{page.audience}</div>
-                          </td>
-                          <td>
-                            <span className={live ? "pill pill-ok" : "pill pill-warn"}>{live ? "Published" : "Draft"}</span>
-                            {page.hasChanges ? <div className="row-note">Changes not published</div> : null}
-                            {props.oldWording.includes(page.id) ? <div className="row-note" data-note="wording">Meeting wording needs a refresh</div> : null}
-                          </td>
-                          <td>
-                            <div className="cell-text" data-count="visits">
-                              {live ? page.visits : "Not live"}
-                            </div>
-                          </td>
-                          <td>
-                            <div className="cell-text" data-count="clicks">
-                              {live ? page.interviewClicks : "Not live"}
-                            </div>
-                          </td>
-                          <td>
-                            <div className="lp-open">
-                              <Link className="btn btn-small lp-review" href={`/dashboard/${props.slug}/landing-pages/${page.id}`} aria-label={`Review ${page.title}`}>
-                                Review
-                              </Link>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
           </section>
         </div>
 

@@ -254,6 +254,18 @@ outline of every design file.
   (or `textarea.field`, `select.field`): never put `field` on a wrapper
   or leave a box bare, which draws a box 21 pixels tall and fails the
   walk.
+- "Your landing pages" is the chair's one list of every landing page
+  they have made (`src/features/landing-pages/LandingList.tsx`): above
+  the form, at the screen's full width. Its place, Find a page, Show,
+  Arrange by, the headings and Copy link are the owner's additions; the
+  drawn heading, sentence and six columns stay as drawn. How the list is
+  counted, found, shown and arranged lives in `list.ts`, which has no
+  server imports: a new way to arrange goes there, with its label.
+  Something new to say about a page goes into `LandingListItem` and a row
+  of this list, never into a second list. Where the six columns have no
+  room the table is drawn as one card a page (a container query in
+  `landing-list.css`): keep the roles spelled out on its rows and cells,
+  so it is still read as a table.
 - Hero wording and custom sections on Front page are the owner's
   additions and are not in the drawings. The drawn wording on that screen
   stays as drawn; what is added gets its own line. On a public page, a
@@ -288,6 +300,7 @@ outline of every design file.
 | Program PDFs | The super admin uploads the default per program; a chair can replace one for their own site |
 | New-person email | Sent from the platform's no-reply address to everyone ticked under "Email when someone new arrives". A group meeting page's own "Send requests to" decides which chairs get that page's requests |
 | Meeting pages over time | A draft is "not found" for visitors. A page whose date has passed stays up without its form |
+| Your landing pages | The list of a chair's landing pages has a place of its own: the top of Landing pages, at the screen's full width, above the form (the drawing has it under the form, where its table was cut off). Asked for by the owner once chairs had several pages, "organized in a logical and intuitive way". The rest is the build's own until the owner says otherwise: the pages start under their group type; Arrange by also offers industry, local area, newest first, most visits and most interview clicks; Show offers every page, published, drafts and changes not published; Find a page takes any word; Copy link is on published pages only; "New landing page" leads down to the form. The list is for the chair: nothing on a public site lists landing pages |
 | Keep me signed in | Left off the sign-in screen: Clerk sets one session length for everyone |
 | Hero wording and custom sections | Kept. They are the owner's additions to Front page and are not in the drawings. Hero wording has Small heading, Headline and Opening paragraph. A custom section is one of four kinds: Text and image, Call to action, Highlights, Questions and answers. Their labels follow the plain-wording rule like the rest of the product: no "eyebrow", "CTA", "stats" or "FAQ" |
 | Landing pages and the meeting | A landing page considers the meeting it promotes. When that meeting has a speaker, the page shows the latest from the speaker's page; with no speaker it shows none and says nothing about one. A chair can change any of the page's wording after it is generated. The Next meeting section, the meeting wording and "Ask me a few questions first" are the owner's additions and are not in the drawings |

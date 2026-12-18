@@ -407,6 +407,22 @@ A chair makes a page for one industry in their area on Dashboard, Landing
 pages (`src/features/landing-pages/`), and sends it to prospects. The
 page lives at `/for/<page name>` on the site's address.
 
+Every page a chair has made is listed under "Your landing pages", at the
+top of that screen and at its full width (`LandingList.tsx`). The table
+is the drawn one; its place and the rest are the owner's additions, made
+once chairs had several pages. A chair can find a page by any word, show
+only the published pages, the drafts or the pages with changes not yet
+published, and arrange the list under headings by group type (how it
+opens), industry or local area, or as one list with the newest or the
+busiest first. Copy link puts a published page's address on the
+clipboard, ready to paste into a message; a draft has none to copy. "New
+landing page" leads down to the form. The rules for all of it are in
+`list.ts`, which has no server code, so they are tested on their own.
+Where the six columns have no room, on a phone or beside the sidebar on a
+small laptop, each page is drawn as a card with its values named, and a
+screen reader still reads a table. The choices are not stored: the list
+opens under group types each time.
+
 Pages are drafted with the chair's own AI account: Claude (Anthropic) or
 ChatGPT (OpenAI). Each key is tested against its service before it is
 saved, stored encrypted for that site only (`landing_ai_keys`), and never
