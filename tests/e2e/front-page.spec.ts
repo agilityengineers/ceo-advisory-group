@@ -604,9 +604,15 @@ test("a video is added by link or embed code, placed, played and removed", async
   const heroVideo = preview.locator('[data-section="hero"] a.yt');
   await expect(heroVideo).toHaveAttribute("href", "https://www.youtube.com/watch?v=e2eHERO0001");
   await expect(heroVideo.locator("img")).toHaveAttribute("src", /^\/files\//);
-  // The Vimeo video joined the testimonials, with no picture and no markup from the pasted code.
-  await expect(preview.locator('[data-section="testimonials"] a.yt')).toHaveCount(4);
-  await expect(preview.locator('[data-section="testimonials"] a.yt').nth(3)).toHaveAttribute("href", "https://vimeo.com/99900002/abc123def4");
+  // The Vimeo video joined the testimonials. Four videos and one row of three: each visit shows three of them.
+  await expect(preview.locator('[data-section="testimonials"] a.yt')).toHaveCount(3);
+  // It takes its turn, with no picture and no markup from the pasted code.
+  const vimeoCard = preview.locator('[data-section="testimonials"] a.yt[href="https://vimeo.com/99900002/abc123def4"]');
+  await expect(async () => {
+    await preview.reload();
+    await expect(vimeoCard).toHaveCount(1, { timeout: 1000 });
+  }).toPass();
+  await expect(vimeoCard.locator("img")).toHaveCount(0);
   await expect(preview.locator("iframe")).toHaveCount(0);
   await heroVideo.click();
   await expect(preview.locator('[data-section="hero"] iframe')).toHaveAttribute(
@@ -630,6 +636,106 @@ test("a video is added by link or embed code, placed, played and removed", async
   // With a hero video, Midnight puts it beneath the words, in the middle.
   await expect(guest.locator(".mo")).toHaveAttribute("data-hero", "centered");
   await guest.context().close();
+});
+
+test("Member testimonials shows three videos or six, a different set each visit", async ({ page, browser }) => {
+  await signIn(page, "dana@e2e.test");
+  await open(page, SETTINGS);
+  const videos = page.locator("#videos");
+  const rows = videos.locator("tbody tr");
+  const count = (name: string) => page.getByRole("group", { name: "Videos in Member testimonials" }).getByRole("button", { name });
+  const short = page.getByTestId("testimonials-short");
+  /** The member videos on a page, as their links, with where each card sits. */
+  const cards = (view: Page) =>
+    view.locator('[data-section="testimonials"] a.yt').evaluateAll((links) =>
+      links.map((link) => ({ href: link.getAttribute("href") ?? "", top: Math.round(link.getBoundingClientRect().top + window.scrollY), left: Math.round(link.getBoundingClientRect().left) })),
+    );
+  const STORIES = ["e2eSTORY001", "e2eSTORY002", "e2eSTORY003", "e2eSTORY004"];
+  const all = ["CtKW6apsGS4", "_s6LU4f7iCo", "qnm40Eai5AA", ...STORIES].map((id) => `https://www.youtube.com/watch?v=${id}`);
+
+  // One row of three to start with. Delta has no landing pages, so no video can be kept for them.
+  await expect(count("3 videos (default)")).toHaveAttribute("aria-pressed", "true");
+  await expect(rows.first().locator("option")).toHaveText(["Hero", "Platform section", "Testimonials", "Group meeting"]);
+  await expect(videos).not.toContainText("Landing pages");
+
+  // Six asked for with three to show: the screen says why one row still shows.
+  await count("6 videos").click();
+  await expect(count("6 videos")).toHaveAttribute("aria-pressed", "true");
+  await expect(short).toHaveText("Two rows need at least six Testimonials videos. You have 3, so one row shows for now.");
+  await hasChanges(page);
+  const preview = await page.context().newPage();
+  await preview.goto(PREVIEW);
+  await expect(preview.locator('[data-section="testimonials"] a.yt')).toHaveCount(3);
+
+  // Four more member stories: seven Testimonials videos, so two full rows.
+  for (const [index, id] of STORIES.entries()) {
+    await page.getByLabel("Add a video").fill(`https://youtu.be/${id}`);
+    await videos.getByRole("button", { name: "Add video" }).click();
+    await expect(rows).toHaveCount(7 + index);
+  }
+  await expect(short).toHaveCount(0);
+  await saved(page);
+
+  // Two rows of three in each design, every video a different one, all from the Testimonials videos.
+  for (const template of ["Classic (original)", "Modern", "Midnight"]) {
+    await page.getByRole("radio", { name: template, exact: true }).check();
+    await saved(page);
+    await preview.reload();
+    const shown = await cards(preview);
+    expect(shown, template).toHaveLength(6);
+    expect(new Set(shown.map((card) => card.href)).size, template).toBe(6);
+    expect(shown.every((card) => all.includes(card.href)), template).toBe(true);
+    expect(new Set(shown.slice(0, 3).map((card) => card.top)).size, template).toBe(1);
+    expect(new Set(shown.slice(3).map((card) => card.top)).size, template).toBe(1);
+    expect(shown[3].top, template).toBeGreaterThan(shown[0].top);
+    expect(shown.slice(3).map((card) => card.left), template).toEqual(shown.slice(0, 3).map((card) => card.left));
+  }
+
+  // Each visit is dealt afresh: over a few visits the videos, or their order, change.
+  const visits = new Set<string>();
+  for (let turn = 0; turn < 6; turn += 1) {
+    await preview.reload();
+    visits.add((await cards(preview)).map((card) => card.href).join(" "));
+  }
+  expect(visits.size).toBeGreaterThan(1);
+  await preview.close();
+
+  // Visitors keep their three until it is published. On a phone the six sit one above the other.
+  const guest = await visitor(browser);
+  await guest.goto(at("delta"));
+  await expect(guest.locator('[data-section="testimonials"] a.yt')).toHaveCount(3);
+  await publish(page);
+  await guest.reload();
+  await expect(guest.locator('[data-section="testimonials"] a.yt')).toHaveCount(6);
+  await guest.context().close();
+  const phone = await (await browser.newContext(phoneAt(390))).newPage();
+  await phone.goto(at("delta"));
+  const stacked = await cards(phone);
+  expect(stacked).toHaveLength(6);
+  expect(new Set(stacked.map((card) => card.top)).size).toBe(6);
+  await expectNoSidewaysScroll(phone);
+  await phone.context().close();
+
+  // Back to one row: three of the seven, and not always the same three.
+  await count("3 videos (default)").click();
+  await publish(page);
+  const again = await visitor(browser);
+  const picked = new Set<string>();
+  for (let turn = 0; turn < 8; turn += 1) {
+    await again.goto(at("delta"));
+    const shown = await cards(again);
+    expect(shown).toHaveLength(3);
+    expect(new Set(shown.map((card) => card.top)).size).toBe(1);
+    for (const card of shown) picked.add(card.href);
+  }
+  expect(picked.size).toBeGreaterThan(3);
+  expect([...picked].every((href) => all.includes(href))).toBe(true);
+  await again.context().close();
+
+  // The four stories leave again, so the page is back to its own three for what follows.
+  for (const id of STORIES) await page.getByRole("button", { name: `Remove Sample YouTube video ${id}` }).click();
+  await expect(rows).toHaveCount(6);
+  await publish(page);
 });
 
 test("a feed is added and its articles appear, as plain text, in the layout chosen", async ({ page, browser }) => {

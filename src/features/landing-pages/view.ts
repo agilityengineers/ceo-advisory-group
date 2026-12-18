@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { loadArticles } from "@/features/front-page/articles";
 import type { FeedArticle } from "@/features/front-page/feed-parser";
+import type { Video } from "@/features/front-page/settings";
 import { loadFrontPageView, type FrontPageView, type PageLinks, type ViewChair } from "@/features/front-page/view";
 import type { MeetingSpeaker } from "@/features/meetings/speaker";
 import { schema, siteDb } from "@/server/db/client";
@@ -9,7 +10,7 @@ import type { SiteFeatures } from "@/server/features";
 import { programPdfHref } from "@/server/program-pdfs";
 import type { SiteRecord } from "@/server/tenancy/sites";
 import { loadPromoted, noteStamp } from "./meeting";
-import { ARTICLE_COUNT, arrangeChairs, landingFrom, noteIsCurrent, type ChairLook, type LandingDoc } from "./rules";
+import { ARTICLE_COUNT, arrangeChairs, landingFrom, landingVideos, noteIsCurrent, type ChairLook, type LandingDoc } from "./rules";
 import type { PublicLanding } from "./store";
 
 /**
@@ -55,6 +56,8 @@ export type LandingView = {
   slug: string;
   doc: LandingDoc;
   front: FrontPageView;
+  /** The member videos this visit shows: three or six, dealt from the page's own choice. */
+  videos: Video[];
   /**
    * The chairs the page features, in the order its chair chose, each with
    * where their name and photo lead. Read from their profiles as the page
@@ -131,6 +134,7 @@ export async function loadLandingView(
     slug: page.slug,
     doc: page.doc,
     front: view,
+    videos: landingVideos(settings.videos, page.doc.memberVideos),
     chairs: chairs.shown,
     hosts: chairs.all,
     look: page.doc.chairs.look,

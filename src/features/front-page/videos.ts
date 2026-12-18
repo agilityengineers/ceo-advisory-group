@@ -1,4 +1,4 @@
-import type { Video } from "./settings";
+import type { Video, VideoCount } from "./settings";
 
 /**
  * Reading a video link or an embed code.
@@ -110,3 +110,26 @@ export function displayLink(video: VideoRef): string {
 }
 
 export const PROVIDER_LABEL: Record<Video["provider"], string> = { youtube: "YouTube", vimeo: "Vimeo" };
+
+/**
+ * The member videos one visit shows, dealt from the videos a page may
+ * show. Rows are always full: three, or six when the chair asked for six
+ * and there are six to show. With more videos than that, each visit gets
+ * its own set, picked at random and in a random order. With no more than
+ * the number shown there is nothing to pick, so they keep the order of
+ * the Videos list.
+ */
+export function dealVideos<T>(pool: readonly T[], want: VideoCount, random: () => number = Math.random): T[] {
+  const size = want === 6 && pool.length >= 6 ? 6 : 3;
+  if (pool.length <= size) return [...pool];
+  const deck = [...pool];
+  // The first `size` places of a shuffle: each takes one of the videos not yet dealt.
+  for (let index = 0; index < size; index += 1) {
+    const left = deck.length - index;
+    const roll = Math.floor(random() * left);
+    // A source that strays outside 0 to 1 still lands on a video not yet dealt.
+    const pick = index + (roll >= 0 && roll < left ? roll : 0);
+    [deck[index], deck[pick]] = [deck[pick], deck[index]];
+  }
+  return deck.slice(0, size);
+}

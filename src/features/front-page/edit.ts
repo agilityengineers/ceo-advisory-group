@@ -20,6 +20,7 @@ import {
   PLACEMENTS,
   SECTION_IDS,
   TEMPLATES,
+  videoCountSchema,
   type AnySectionId,
   type CustomSection,
   type CustomSectionId,
@@ -41,6 +42,8 @@ export type Editor = {
   userId: string;
   /** Co-chairs is a feature the super admin switches per site. */
   coChairsOn: boolean;
+  /** AI landing pages is switched on for the site, so a video can be kept for them. */
+  landingPagesOn: boolean;
 };
 
 const uuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
@@ -60,6 +63,7 @@ export const changeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("chairs"), value: z.enum(["single", "co"]) }),
   z.object({ kind: z.literal("videoPlacement"), id: uuid, placement: z.enum(PLACEMENTS) }),
   z.object({ kind: z.literal("videoRemove"), id: uuid }),
+  z.object({ kind: z.literal("testimonialCount"), value: videoCountSchema }),
   z.object({ kind: z.literal("feedRemove"), id: uuid }),
   z.object({ kind: z.literal("columns"), value: z.union([z.literal(2), z.literal(3)]) }),
   z.object({ kind: z.literal("count"), value: z.union([z.literal(3), z.literal(6), z.literal(9)]) }),
@@ -139,7 +143,7 @@ function cleanCustomSection(section: CustomSection): CustomSection {
   }
 }
 
-export function applyChange(draft: FrontPageSettings, change: Change, editor: Pick<Editor, "coChairsOn">): FrontPageSettings {
+export function applyChange(draft: FrontPageSettings, change: Change, editor: Pick<Editor, "coChairsOn" | "landingPagesOn">): FrontPageSettings {
   switch (change.kind) {
     case "section":
       return { ...draft, sections: draft.sections.map((s) => (s.id === change.id ? { ...s, on: change.on } : s)) };
@@ -207,9 +211,14 @@ export function applyChange(draft: FrontPageSettings, change: Change, editor: Pi
       }
       return { ...draft, chairsMode: change.value };
     case "videoPlacement":
+      if (change.placement === "landing" && !editor.landingPagesOn) {
+        throw new FrontPageError("Landing pages are not switched on for your site.");
+      }
       return { ...draft, videos: draft.videos.map((v) => (v.id === change.id ? { ...v, placement: change.placement } : v)) };
     case "videoRemove":
       return { ...draft, videos: draft.videos.filter((v) => v.id !== change.id) };
+    case "testimonialCount":
+      return { ...draft, testimonials: { ...draft.testimonials, count: change.value } };
     case "feedRemove":
       return { ...draft, feeds: draft.feeds.filter((f) => f.id !== change.id) };
     case "columns":

@@ -134,7 +134,7 @@ const VISITS: Visit[] = [
     await expect(page.getByText("Enter the full link, such as https://example.com/you.")).toBeVisible();
   } },
   { route: "app:/dashboard/[site]/team", state: "a chair, a co-chair and an assistant", as: "zed", url: "/dashboard/zulu/team" },
-  { route: "app:/dashboard/[site]/front-page", state: "a Modern page with co-chairs", as: "zed", url: "/dashboard/zulu/front-page" },
+  { route: "app:/dashboard/[site]/front-page", state: "a Modern page with co-chairs, six member videos and videos kept for landing pages", as: "zed", url: "/dashboard/zulu/front-page" },
   ...[
     ["Text and image", "Why CEOs join a peer advisory group"],
     ["Call to action", "Ready to explore a private CEO peer group?"],
@@ -186,7 +186,7 @@ const VISITS: Visit[] = [
   } },
   { route: "app:/dashboard/[site]/trusted-advisors/[id]", state: "an advisor open for editing", as: "zed", url: async () => `/dashboard/zulu/trusted-advisors/${await idOf("advisors", "zulu", "abe-abbott")}` },
   { route: "app:/dashboard/[site]/landing-pages", state: "no AI key: the form is greyed out", as: "zed", url: "/dashboard/zulu/landing-pages" },
-  { route: "app:/dashboard/[site]/landing-pages/[id]", state: "a published page", as: "zed", url: async () => `/dashboard/zulu/landing-pages/${await idOf("landing_pages", "zulu", "manufacturing-north-atlanta")}` },
+  { route: "app:/dashboard/[site]/landing-pages/[id]", state: "a published page, with its own videos ticked", as: "zed", url: async () => `/dashboard/zulu/landing-pages/${await idOf("landing_pages", "zulu", "manufacturing-north-atlanta")}` },
   { route: "app:/dashboard/[site]/add-ons", state: "the add-ons on offer", as: "zed", url: "/dashboard/zulu/add-ons" },
   { route: "app:/dashboard/[site]/meetings", state: "an assistant", as: "zack", url: "/dashboard/zulu/meetings" },
   { route: "app:/outreach/join/[token]", state: "a link that works", as: "visitor", url: `/outreach/join/${EVERY_PAGE.joinToken}` },
@@ -207,10 +207,10 @@ const VISITS: Visit[] = [
   { route: "app:/preview/[site]/landing-pages/[id]", state: "a landing page", as: "zed", url: async () => `/preview/zulu/landing-pages/${await idOf("landing_pages", "zulu", "manufacturing-north-atlanta")}` },
 
   /* -------------------------------------------------------------- a chair's site */
-  { route: "site:/", state: "Modern, with co-chairs and one custom section of each kind", as: "visitor", url: at("zulu") },
-  { route: "site:/", state: "Classic", as: "visitor", url: at("yankee"), keep: CLASSIC_AS_DRAWN },
-  { route: "site:/", state: "Classic, with one custom section of each kind", as: "visitor", url: at("whiskey"), keep: CLASSIC_AS_DRAWN },
-  { route: "site:/", state: "Midnight, with one custom section of each kind", as: "visitor", url: at("xray") },
+  { route: "site:/", state: "Modern, with co-chairs, one custom section of each kind and two rows of member videos", as: "visitor", url: at("zulu") },
+  { route: "site:/", state: "Classic, with its one row of member videos", as: "visitor", url: at("yankee"), keep: CLASSIC_AS_DRAWN },
+  { route: "site:/", state: "Classic, with one custom section of each kind and two rows of member videos", as: "visitor", url: at("whiskey"), keep: CLASSIC_AS_DRAWN },
+  { route: "site:/", state: "Midnight, with one custom section of each kind and two rows of member videos", as: "visitor", url: at("xray") },
   { route: "site:/chair/[slug]", state: "a full chair page", as: "visitor", url: at("zulu", "/chair/zed-chair") },
   { route: "site:/chair/[slug]", state: "a chair page with little on it", as: "visitor", url: at("zulu", "/chair/zia") },
   { route: "site:/contact", state: "the site's own", as: "visitor", url: at("zulu", "/contact") },
@@ -235,7 +235,7 @@ const VISITS: Visit[] = [
   { route: "site:/events/[slug]", state: "switched off: not found", as: "visitor", url: at("yankee", "/events/zulu-summit"), status: 404 },
   { route: "site:/trusted-advisors", state: "one advisor", as: "visitor", url: at("zulu", "/trusted-advisors") },
   { route: "site:/trusted-advisors/[slug]", state: "an advisor's profile", as: "visitor", url: at("zulu", "/trusted-advisors/abe-abbott") },
-  { route: "site:/for/[slug]", state: "a published landing page: the co-chairs together, a speaker, and articles at the bottom", as: "visitor", url: at("zulu", "/for/manufacturing-north-atlanta") },
+  { route: "site:/for/[slug]", state: "a published landing page: the co-chairs together, a speaker, two rows of its own videos, and articles at the bottom", as: "visitor", url: at("zulu", "/for/manufacturing-north-atlanta") },
   { route: "site:/for/[slug]", state: "the co-chairs side by side, the co-chair first", as: "visitor", url: at("zulu", "/for/construction-north-atlanta") },
   { route: "site:/admin", state: "Login on a chair's site: sent on to sign in on the app's own address", as: "visitor", url: at("zulu", "/admin") },
   { route: "site:/[...path]", state: "an address that does not exist", as: "visitor", url: at("zulu", "/no-such-page"), status: 404 },

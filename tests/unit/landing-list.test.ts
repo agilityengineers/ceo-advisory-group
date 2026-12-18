@@ -265,7 +265,7 @@ describe("what the store hands the list", () => {
     await publishLandingPage({ siteId: site.id, id, actorUserId: chair.user.id });
     const page = (await loadLandingPage(site.id, id))!;
     const { draft } = page;
-    const values = editSchema.parse({ slug: draft.slug, meeting: draft.meeting, sections: draft.sections, copy: { ...draft.copy, areaName: "Roswell" }, chairs: draft.chairs, articles: draft.articles });
+    const values = editSchema.parse({ slug: draft.slug, meeting: draft.meeting, sections: draft.sections, memberVideos: draft.memberVideos, copy: { ...draft.copy, areaName: "Roswell" }, chairs: draft.chairs, articles: draft.articles });
     await saveLandingPage({ siteId: site.id, id, values, actorUserId: chair.user.id });
 
     const [item] = await listLandingPages(site.id);

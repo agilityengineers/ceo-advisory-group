@@ -110,7 +110,8 @@ pixels, a visible focus on everything the keyboard reaches, one main
 heading and a page title. A new page under `src/app` fails it until it is
 added to the list there. It walks four sites of its own, zulu, yankee,
 xray and whiskey (`tests/e2e/every-page-world.ts`), which between them
-show the front page's custom sections in all three templates. `keyboard.spec.ts` works every kind of
+show the front page's custom sections, and two rows of member videos, in
+all three templates. `keyboard.spec.ts` works every kind of
 dialog, the Move to control and the switches from the keyboard, and checks
 that motion stops for people who ask for less; `security.spec.ts` reads
 the headers on a public page, a dashboard page and a file.
@@ -233,6 +234,17 @@ answers. They sit in the Sections list with the drawn ones, so they are
 switched on and off and moved the same way, and like everything else
 there they stay in the draft until Publish. Their labels follow the
 plain-wording rule.
+
+**Member videos** are the owner's addition too. Member testimonials
+shows one row of three videos, or two rows of three when the chair asks
+for six on the Videos card. With more Testimonials videos than that, each
+visit is dealt its own set at random (`dealVideos` in `videos.ts`, called
+as the page is built, since pages are built on every visit). Rows are
+always full: six show only when there are six to show, and otherwise
+three. With no more videos than the number shown, they keep the order of
+the Videos list, so a site with three shows exactly what it always did.
+Where the site has landing pages, "Shown in" offers one more place,
+"Landing pages", for a video that stays off the front page.
 
 Videos load nothing from YouTube or Vimeo until a visitor presses play.
 Articles come from the site's RSS feeds, kept in the database and asked for
@@ -444,8 +456,8 @@ what comes back is checked by `checkAiCopy`: markup taken out, plain
 text only, no links, every length and count held. A draft that fails is
 asked for once more, then refused; nothing is saved. Everything else on
 the page comes from the site: the program facts, Explore link and PDF,
-the chairs (printed with `ChairNameLink`), the front page's member
-videos, the meeting card, the meeting's speaker and the buttons.
+the chairs (printed with `ChairNameLink`), the member videos, the
+meeting card, the meeting's speaker and the buttons.
 
 What the AI is told (`prompt.ts`) is the site's own data and what the
 chair typed, passed as facts and never as instructions: the industry,
@@ -529,6 +541,18 @@ front page is set to co-chairs and Co-chairs is switched on.
 
 A page made before these choices existed keeps a card for each chair.
 New drafts start with the two together.
+
+### Member videos
+
+Each page has its own member videos. On the review screen the chair
+ticks the videos the page may show, from the site's whole Videos list
+(Front page, Videos), and chooses three or six. Each visit is dealt that
+many at random from the ticked videos (`landingVideos` in `rules.ts`).
+With none ticked, the page uses the front page's Testimonials videos, as
+it did before there was a choice. The choice is part of the page, so it
+is a draft until Publish page; and a video added to the Videos list
+reaches visitors once Front page is published, which the review screen
+says beside each video it applies to.
 
 ### Articles at the bottom
 

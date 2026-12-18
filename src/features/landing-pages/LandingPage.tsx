@@ -148,7 +148,7 @@ export function LandingPage(props: { view: LandingView }) {
   const serving = servingLine(copy.towns);
   const showChallenges = sections.challenges && copy.challenges.length > 0;
   const showChair = sections.chair && chairs.length > 0;
-  const showVideos = sections.videos && front.videos.testimonials.length > 0;
+  const showVideos = sections.videos && view.videos.length > 0;
   const showFaq = sections.faq && copy.faqs.length > 0;
   const seats = meeting && meeting.seatsLeft !== null && meeting.seatsLeft > 0 ? seatsText(meeting.seatsLeft).toLowerCase() : "";
   // The meeting's own section: its wording and its speaker, each only when there is one to show.
@@ -424,14 +424,14 @@ export function LandingPage(props: { view: LandingView }) {
           </section>
         ) : null}
 
-        {/* SECTION: member videos, the front page's testimonials (optional) */}
+        {/* SECTION: member videos, three or six dealt from the page's own choice (optional) */}
         {showVideos ? (
           <section className="lpg-sec lpg-alt lpg-light" data-section="videos">
             <div className="lpg-wrap">
               <div className="lpg-bar" />
               <h2 className="lpg-h2">{MEMBERS_HEADING}</h2>
               <div className="lpg-g3 lpg-videos">
-                {front.videos.testimonials.map((video) => (
+                {view.videos.map((video) => (
                   <div className="lpg-video" key={video.id}>
                     <VideoCard video={video} />
                     <div className="lpg-video-text">

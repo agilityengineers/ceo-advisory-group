@@ -12,7 +12,7 @@ import {
 import { facilitators } from "@/features/front-page/templates/wording";
 import { buildView, previewLinks, PUBLIC_LINKS } from "@/features/front-page/view";
 
-const editor = { coChairsOn: false };
+const editor = { coChairsOn: false, landingPagesOn: false };
 
 describe("front-page custom sections and hero copy", () => {
   it("adds, toggles, reorders, updates and removes custom sections across all 4 kinds", () => {

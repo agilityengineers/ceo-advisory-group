@@ -6,8 +6,10 @@ import {
   readSettings,
   sameSettings,
   SECTION_IDS,
+  type Placement,
+  type Video,
 } from "@/features/front-page/settings";
-import { displayLink, parseVideoInput, playerUrl, watchUrl } from "@/features/front-page/videos";
+import { dealVideos, displayLink, parseVideoInput, playerUrl, watchUrl } from "@/features/front-page/videos";
 import { buildView, PUBLIC_LINKS } from "@/features/front-page/view";
 import type { PublicChair } from "@/features/front-page/chairs";
 import {
@@ -423,6 +425,55 @@ describe("fetching an address a chair typed", () => {
   });
 });
 
+describe("the member videos one visit shows", () => {
+  const pool = ["a", "b", "c", "d", "e", "f", "g", "h"];
+  /** "Random" numbers a test can read: the same list, over and over. */
+  const from = (...values: number[]) => {
+    let next = 0;
+    return () => values[next++ % values.length];
+  };
+
+  it("keeps the order of the Videos list when there is nothing to pick", () => {
+    expect(dealVideos([], 3)).toEqual([]);
+    expect(dealVideos(["a", "b"], 3)).toEqual(["a", "b"]);
+    expect(dealVideos(["a", "b", "c"], 3)).toEqual(["a", "b", "c"]);
+    expect(dealVideos(["a", "b"], 6)).toEqual(["a", "b"]);
+    expect(dealVideos(pool.slice(0, 6), 6)).toEqual(pool.slice(0, 6));
+  });
+
+  it("always shows full rows: three, or six once there are six to show", () => {
+    expect(dealVideos(pool, 3, from(0))).toHaveLength(3);
+    expect(dealVideos(pool, 6, from(0))).toHaveLength(6);
+    // Six asked for with four or five to show: one row of three.
+    expect(dealVideos(pool.slice(0, 5), 6, from(0))).toHaveLength(3);
+    expect(dealVideos(pool.slice(0, 4), 6, from(0))).toHaveLength(3);
+  });
+
+  it("picks where the random source points, and never the same video twice", () => {
+    expect(dealVideos(pool, 3, from(0))).toEqual(["a", "b", "c"]);
+    expect(dealVideos(pool, 3, from(0.999))).toEqual(["h", "a", "b"]);
+    expect(dealVideos(pool, 6, from(0.5, 0.25))).toEqual(["e", "c", "f", "a", "g", "b"]);
+    // A source that strays outside 0 to 1 still deals videos from the list.
+    for (const stray of [1, 7, -3, Number.NaN]) {
+      const dealt = dealVideos(pool, 6, () => stray);
+      expect(new Set(dealt).size).toBe(6);
+      expect(dealt.every((video) => pool.includes(video))).toBe(true);
+    }
+    // The list the chair keeps is left as it was.
+    expect(pool).toEqual(["a", "b", "c", "d", "e", "f", "g", "h"]);
+  });
+
+  it("gives every video its turn over many visits", () => {
+    const seen = new Set<string>();
+    for (let visit = 0; visit < 300; visit += 1) {
+      const dealt = dealVideos(pool, 3);
+      expect(new Set(dealt).size).toBe(3);
+      for (const video of dealt) seen.add(video);
+    }
+    expect([...seen].sort()).toEqual(pool);
+  });
+});
+
 describe("front page settings", () => {
   it("starts a new chair site with the general Vistage videos, no hero video, no feed and the default logo", () => {
     const settings = defaultSettings();
@@ -435,6 +486,8 @@ describe("front page settings", () => {
     expect(settings.sections.map((s) => s.id)).toEqual([...SECTION_IDS]);
     expect(settings.sections.every((s) => s.on)).toBe(true);
     expect(settings.articles).toEqual({ columns: 3, count: 6 });
+    // Member testimonials starts with one row of three.
+    expect(settings.testimonials).toEqual({ count: 3 });
   });
 
   it("starts the first site as drawn: the six videos by place, the newsletter feed, two columns, the footer", () => {
@@ -458,6 +511,11 @@ describe("front page settings", () => {
   it("reads an old or damaged document without failing, filling in what is missing", () => {
     expect(readSettings(null)).toMatchObject({ template: "classic", videos: [] });
     expect(readSettings({ template: "nonsense" }).template).toBe("classic");
+    // A document from before Member testimonials had a number shows three, as it always did.
+    expect(readSettings({ template: "modern" }).testimonials).toEqual({ count: 3 });
+    expect(readSettings({ testimonials: { count: 6 } }).testimonials).toEqual({ count: 6 });
+    // A number that is not three or six is no document of ours.
+    expect(readSettings({ template: "modern", testimonials: { count: 4 } })).toMatchObject({ template: "classic", testimonials: { count: 3 } });
     const partial = readSettings({ template: "midnight", sections: [{ id: "articles", on: false }, { id: "articles", on: true }] });
     expect(partial.template).toBe("midnight");
     // Each section once: the stored one first, the rest added in the drawn order.
@@ -530,6 +588,41 @@ describe("what a template is given to draw", () => {
     });
     // No banner picture, no testimonial videos, Vistage bar off.
     expect(reordered.sections).toEqual(["articles", "meeting", "platform", "closing"]);
+  });
+
+  it("deals three or six member videos from the Testimonials videos, and keeps a landing page's video off the front page", () => {
+    const more = (n: number, placement: Placement = "testimonials"): Video => ({
+      id: `00000000-0000-4000-8000-0000000001${String(n).padStart(2, "0")}`,
+      provider: "youtube",
+      videoId: `more${n}`.padEnd(11, "x"),
+      title: `Member story ${n}`,
+      channel: "",
+      thumbnail: "",
+      placement,
+    });
+    const start = defaultSettings();
+    // Eight Testimonials videos and one kept for landing pages.
+    const settings = { ...start, videos: [...start.videos, more(1), more(2), more(3), more(4), more(5), more(9, "landing")] };
+    const testimonials = settings.videos.filter((video) => video.placement === "testimonials").map((video) => video.videoId);
+    expect(testimonials).toHaveLength(8);
+    const draw = (count: 3 | 6, random: () => number, videos = settings.videos) =>
+      buildView({ ...base, settings: { ...settings, videos, testimonials: { count } }, chairs: [], articles: [], random }).videos;
+
+    expect(draw(3, () => 0).testimonials.map((video) => video.videoId)).toEqual(testimonials.slice(0, 3));
+    expect(draw(3, () => 0.999).testimonials.map((video) => video.videoId)).toEqual([testimonials[7], testimonials[0], testimonials[1]]);
+    const six = draw(6, () => 0.5).testimonials.map((video) => video.videoId);
+    expect(new Set(six).size).toBe(6);
+    expect(six.every((videoId) => testimonials.includes(videoId))).toBe(true);
+    // Six asked for, five to show: one full row.
+    expect(draw(6, () => 0, settings.videos.filter((video) => !["more4xxxxxx", "more5xxxxxx", "more3xxxxxx"].includes(video.videoId))).testimonials).toHaveLength(3);
+    // With no number given, each visit is dealt afresh, from the Testimonials videos only.
+    const visit = buildView({ ...base, settings, chairs: [], articles: [] }).videos;
+    expect(visit.testimonials).toHaveLength(3);
+    expect(visit.testimonials.every((video) => video.placement === "testimonials")).toBe(true);
+    // The other places keep their one video.
+    expect(visit.platform?.videoId).toBe("Meps5POt3Fk");
+    expect(visit.meeting?.videoId).toBe("wVnd0OF2FMM");
+    expect(visit.hero).toBeNull();
   });
 
   it("shows two chairs only when the site is set to co-chairs, has two, and the feature is on", () => {

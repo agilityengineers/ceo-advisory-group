@@ -1,6 +1,8 @@
 import "server-only";
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { findFeed } from "@/features/front-page/articles";
+import { PLACEMENT_LABEL } from "@/features/front-page/settings";
+import { loadFrontPage } from "@/features/front-page/store";
 import { loadFrontPageView, PUBLIC_LINKS } from "@/features/front-page/view";
 import { upcomingMeetings } from "@/features/meetings/store";
 import { formatDay } from "@/features/time/zones";
@@ -100,6 +102,39 @@ export async function meetingChoices(site: Pick<SiteRecord, "id" | "timeZone">):
   ]);
   const short = new Map(programs.map((program) => [program.id, program.short]));
   return upcoming.map((meeting) => ({ id: meeting.id, label: `${short.get(meeting.programId) ?? "Meeting"} · ${formatDay(meeting.date)}` }));
+}
+
+/* ------------------------------------------------------------------ videos a page can show */
+
+export type VideoChoice = {
+  id: string;
+  title: string;
+  /** A picture kept on this platform, or empty for "No preview". */
+  thumbnail: string;
+  /** "Testimonials", "Landing pages": where the Videos list shows it. */
+  shownIn: string;
+  /** One of the front page's Testimonials videos, which a page uses when none is chosen for it. */
+  testimonial: boolean;
+  /** False for a video added to the Videos list but not published yet: visitors cannot see it. */
+  live: boolean;
+};
+
+/**
+ * The site's Videos list as the chair has it now, for "Member videos" on
+ * the review screen. A page's visitors see a video only once the front
+ * page it was added on has been published.
+ */
+export async function videoChoices(siteId: string): Promise<VideoChoice[]> {
+  const frontPage = await loadFrontPage(siteId);
+  const live = new Set(frontPage.published.videos.map((video) => video.id));
+  return frontPage.draft.videos.map((video) => ({
+    id: video.id,
+    title: video.title || "Video",
+    thumbnail: video.thumbnail,
+    shownIn: PLACEMENT_LABEL[video.placement],
+    testimonial: video.placement === "testimonials",
+    live: live.has(video.id),
+  }));
 }
 
 /* ------------------------------------------------------------------ the Landing pages screen */

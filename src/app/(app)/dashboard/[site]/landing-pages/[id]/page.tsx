@@ -4,7 +4,7 @@ import { loadFrontPageView, PUBLIC_LINKS } from "@/features/front-page/view";
 import { loadAiConnections } from "@/features/landing-pages/keys";
 import { loadPromotedChoices } from "@/features/landing-pages/meeting";
 import { ReviewScreen } from "@/features/landing-pages/ReviewScreen";
-import { loadGroupTypes, loadLandingPage, meetingChoices } from "@/features/landing-pages/store";
+import { loadGroupTypes, loadLandingPage, meetingChoices, videoChoices } from "@/features/landing-pages/store";
 import { requireSiteAccess } from "@/server/auth/guards";
 import { primaryAddress } from "@/server/tenancy/sites";
 
@@ -21,7 +21,7 @@ export default async function ReviewLandingPage(props: { params: Promise<{ site:
   const page = await loadLandingPage(site.id, id);
   if (!page) notFound();
   const meetingsOn = features.isOn("meetings");
-  const [groupTypes, meetings, meetingInfo, connections, address, origin, front] = await Promise.all([
+  const [groupTypes, meetings, meetingInfo, connections, address, origin, front, videos] = await Promise.all([
     loadGroupTypes(site.id),
     meetingsOn ? meetingChoices(site) : [],
     loadPromotedChoices(site, features, page.draft.programId),
@@ -30,6 +30,7 @@ export default async function ReviewLandingPage(props: { params: Promise<{ site:
     publicOrigin(site),
     // The chairs as the site shows them (one, or two co-chairs), and the feeds its front page reads.
     loadFrontPageView(site, "published", PUBLIC_LINKS, { articles: false }),
+    videoChoices(site.id),
   ]);
   return (
     <ReviewScreen
@@ -51,6 +52,8 @@ export default async function ReviewLandingPage(props: { params: Promise<{ site:
       aiConnected={connections.anthropic || connections.openai}
       chairs={front.view.chairs.map((chair) => ({ memberId: chair.memberId, name: chair.name, title: chair.title, photoUrl: chair.photoUrl }))}
       frontFeeds={front.settings.feeds.length}
+      videos={videos}
+      frontPageHref={context.can("front_page.edit") ? `/dashboard/${site.slug}/front-page#videos` : null}
     />
   );
 }

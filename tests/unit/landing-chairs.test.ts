@@ -62,6 +62,7 @@ function edit(doc: LandingDoc, changes: { chairs?: Partial<LandingDoc["chairs"]>
     slug: doc.slug,
     meeting: doc.meeting,
     sections: { ...doc.sections, ...changes.sections },
+    memberVideos: doc.memberVideos,
     copy: doc.copy,
     chairs: { ...doc.chairs, ...changes.chairs },
     articles: { ...doc.articles, ...changes.articles },
@@ -110,7 +111,7 @@ async function world(options: { coChair?: boolean } = {}) {
   const publish = () => publishLandingPage({ siteId: site.id, id, actorUserId: ann.user.id });
   const view = async () => (await loadLandingView((await findSiteBySlug("alpha"))!, await features(), (await loadPublicLanding(site.id, "manufacturing-north-atlanta"))!, PUBLIC_LINKS))!;
   const names = (chairs: { name: string }[]) => chairs.map((chair) => chair.name);
-  const editor = { siteId: site.id, userId: ann.user.id, coChairsOn: true };
+  const editor = { siteId: site.id, userId: ann.user.id, coChairsOn: true, landingPagesOn: true };
   return { site, ann, ben, addCoChair, id, draftOf, save, publish, view, names, editor };
 }
 

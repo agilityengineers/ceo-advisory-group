@@ -85,6 +85,7 @@ function edit(doc: LandingDoc, changes: { copy?: Partial<LandingDoc["copy"]>; se
     slug: doc.slug,
     meeting: changes.meeting ?? doc.meeting,
     sections: { ...doc.sections, ...changes.sections },
+    memberVideos: doc.memberVideos,
     copy: { ...doc.copy, ...changes.copy },
     keepNote: changes.keepNote,
     chairs: doc.chairs,

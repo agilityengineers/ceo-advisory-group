@@ -273,6 +273,18 @@ outline of every design file.
   than the template's link rule (`.cl a`, `.mo a`), as `.cs a.cs-cta`
   does. The walk reads one custom section of each kind in all three
   templates (`tests/e2e/every-page-world.ts`).
+- Member videos are dealt, never listed: wherever a page shows a row of
+  member videos, the videos come from `dealVideos`
+  (`src/features/front-page/videos.ts`), three or six a visit, picked at
+  random when there are more. A landing page's come through
+  `landingVideos` (`src/features/landing-pages/rules.ts`): the videos the
+  chair ticked for that page, or the front page's Testimonials videos
+  when none is ticked. Do the picking on the server as the page is
+  built, and pass a fixed `random` in a test. Videos live in one place,
+  the front page's Videos list; a landing page keeps only their ids.
+  The "Landing pages" place is offered, and accepted by the server, only
+  where AI landing pages is switched on. The walk reads two rows of
+  videos in all three templates and on a landing page.
 
 ### Decisions made by the owner
 
@@ -308,6 +320,7 @@ outline of every design file.
 | Articles on a landing page | An articles section at the bottom, off by default. The chair switches it on per page and chooses the front page's feed or another RSS feed address |
 | Whose AI key | Still the chair's own key, per site. A platform key was suggested and has not been decided |
 | Landing pages in search | Each site has a sitemap and a robots file, and landing pages describe themselves to search engines. Nothing on a site links to its landing pages yet: that has not been decided |
+| Member videos | A chair chooses, per page, which videos the page may show and whether it shows three or six: one row of three, or two rows of three, never four or five. Each visit shows a different set, picked at random. On a landing page the chair ticks the videos on its review screen; on the front page the set is the Testimonials videos. Six needs six: with fewer, one row shows. A landing page with nothing ticked uses the front page's Testimonials videos. A video can be shown in "Landing pages" only, which keeps it off the front page. Not in the drawings: the owner's addition |
 | View as | The super admin can use the platform as any other person (asked for as "impersonate"): People in the sidebar, then View as. Full use, not look-only. Built in the app, with nothing done in Clerk. The limits are the build's own until the owner says otherwise: it ends after an hour, on Stop or on sign-out; nobody is viewed as a super admin; the person is not told; their waiting invitations and their sign-in email and password are left to them |
 | Clerk | Make no changes in the owner's Clerk account until asked. Build against the existing sign-in layer; tests use `AUTH_PROVIDER=test` |
 

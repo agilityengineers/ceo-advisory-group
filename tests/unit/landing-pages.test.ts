@@ -11,6 +11,7 @@ import {
   editSchema,
   forWho,
   landingFrom,
+  landingVideos,
   looksLikeBot,
   plainText,
   publishProblems,
@@ -38,13 +39,16 @@ import {
   saveLandingPage,
   saveSearchText,
   unpublishLandingPage,
+  videoChoices,
 } from "@/features/landing-pages/store";
 import { loadLandingView } from "@/features/landing-pages/view";
 import { loadBoard } from "@/features/leads/store";
 import { meetingSchema, startingDoc, type Program } from "@/features/meetings/rules";
 import { publishMeeting, saveMeeting } from "@/features/meetings/store";
 import { PROGRAMS } from "@/features/programs/programs.data";
-import { PUBLIC_LINKS } from "@/features/front-page/view";
+import { defaultSettings, type Video } from "@/features/front-page/settings";
+import { changeDraft, publishFrontPage } from "@/features/front-page/store";
+import { loadFrontPageView, PUBLIC_LINKS } from "@/features/front-page/view";
 import { todayIn } from "@/features/time/zones";
 import { makeSiteContext, type SiteContext } from "@/server/auth/guards";
 import { ensureReferenceData } from "@/server/bootstrap";
@@ -107,11 +111,21 @@ async function world(slug = "alpha", options: { featureOn?: boolean } = {}) {
 }
 
 /** What the review screen sends for a page, with only what a test cares about changed. */
-function edit(doc: LandingDoc, changes: { slug?: string; copy?: Partial<LandingDoc["copy"]>; sections?: Partial<LandingDoc["sections"]>; meeting?: LandingDoc["meeting"] } = {}): EditInput {
+function edit(
+  doc: LandingDoc,
+  changes: {
+    slug?: string;
+    copy?: Partial<LandingDoc["copy"]>;
+    sections?: Partial<LandingDoc["sections"]>;
+    meeting?: LandingDoc["meeting"];
+    memberVideos?: Partial<LandingDoc["memberVideos"]>;
+  } = {},
+): EditInput {
   return editSchema.parse({
     slug: changes.slug ?? doc.slug,
     meeting: changes.meeting ?? doc.meeting,
     sections: { ...doc.sections, ...changes.sections },
+    memberVideos: { ...doc.memberVideos, ...changes.memberVideos },
     copy: { ...doc.copy, ...changes.copy },
     chairs: doc.chairs,
     articles: doc.articles,
@@ -248,6 +262,49 @@ describe("a landing page's rules, on their own", () => {
     // A row left empty is dropped; a row half filled in must be finished.
     expect(half.copy.challenges).toEqual([{ title: "Only a title", text: "" }]);
     expect(publishProblems(half)).toEqual({ "copy.challenges.0.text": "Describe this challenge, or remove it." });
+  });
+});
+
+describe("a landing page's member videos, on their own", () => {
+  const list = defaultSettings().videos;
+  const testimonials = list.filter((video) => video.placement === "testimonials");
+  const [platform, , , , meeting] = list;
+
+  it("reads a page's own choice, and a page from before there was one", () => {
+    expect(readDoc({}).memberVideos).toEqual({ count: 3, ids: [] });
+    // Each video once, and only what could be a video's id.
+    expect(readDoc({ memberVideos: { count: 6, ids: [meeting.id, meeting.id, "nonsense", 7, null] } }).memberVideos).toEqual({ count: 6, ids: [meeting.id] });
+    expect(readDoc({ memberVideos: { count: 4, ids: "all" } }).memberVideos).toEqual({ count: 3, ids: [] });
+
+    const doc = readDoc({ slug: "makers" });
+    const sent = { slug: doc.slug, meeting: doc.meeting, sections: doc.sections, copy: doc.copy, chairs: doc.chairs, articles: doc.articles };
+    expect(editSchema.safeParse({ ...sent, memberVideos: { count: 6, ids: [meeting.id] } }).success).toBe(true);
+    expect(editSchema.safeParse({ ...sent, memberVideos: { count: 5, ids: [] } }).success).toBe(false);
+    expect(editSchema.safeParse({ ...sent, memberVideos: { count: 3, ids: ["https://evil.example/video"] } }).success).toBe(false);
+    expect(applyEdit(doc, editSchema.parse({ ...sent, memberVideos: { count: 6, ids: [meeting.id] } })).memberVideos).toEqual({ count: 6, ids: [meeting.id] });
+  });
+
+  it("uses the front page's Testimonials videos until the chair chooses videos for the page", () => {
+    expect(landingVideos(list, { count: 3, ids: [] })).toEqual(testimonials);
+    // A chosen video that has since left the Videos list counts for nothing.
+    expect(landingVideos(list, { count: 3, ids: ["00000000-0000-4000-8000-0000000000ff"] })).toEqual(testimonials);
+    expect(landingVideos([], { count: 6, ids: [meeting.id] })).toEqual([]);
+  });
+
+  it("deals three or six from the chosen videos, wherever the front page shows them", () => {
+    // Fewer chosen than a row holds: those, in the order of the Videos list.
+    expect(landingVideos(list, { count: 3, ids: [meeting.id, platform.id] })).toEqual([platform, meeting]);
+    const more: Video[] = [1, 2, 3, 4].map((n) => ({ ...meeting, id: `00000000-0000-4000-8000-00000000010${n}`, videoId: `landing${n}xxx`, title: `Story ${n}`, placement: "landing" }));
+    const all = [...list, ...more];
+    const chosen = [...more.map((video) => video.id), platform.id, meeting.id];
+
+    expect(landingVideos(all, { count: 3, ids: chosen }, () => 0)).toEqual([platform, meeting, more[0]]);
+    const six = landingVideos(all, { count: 6, ids: chosen }, () => 0.7);
+    expect(new Set(six.map((video) => video.id))).toEqual(new Set(chosen));
+    // Six asked for, five chosen: one full row, and never a video that was not chosen.
+    const five = landingVideos(all, { count: 6, ids: chosen.slice(0, 5) }, () => 0.4);
+    expect(five).toHaveLength(3);
+    expect(five.every((video) => chosen.slice(0, 5).includes(video.id))).toBe(true);
   });
 });
 
@@ -461,6 +518,79 @@ describe("reviewing and publishing", () => {
       "landing.unpublished",
       "landing.removed",
     ]);
+  });
+
+  it("shows the videos chosen for the page, three or six a visit, once both the page and the Videos list are published", async () => {
+    const { site, connect, generate, chair } = await world();
+    await connect("anthropic");
+    const id = await generate();
+    const actor = { siteId: site.id, id, actorUserId: chair.user.id };
+    const features = await getSiteFeatures(site.id);
+    const visit = async () => (await loadLandingView(site, features, (await loadPublicLanding(site.id, "manufacturing-north-atlanta"))!, PUBLIC_LINKS))!.videos;
+    const preview = async () => (await loadLandingView(site, features, (await loadLandingPreview(site.id, id))!, PUBLIC_LINKS))!.videos;
+    const testimonials = defaultSettings()
+      .videos.filter((video) => video.placement === "testimonials")
+      .map((video) => video.id);
+
+    // A new page chooses nothing: it shows the front page's three testimonials.
+    await publishLandingPage(actor);
+    expect((await loadPublicLanding(site.id, "manufacturing-north-atlanta"))!.doc.memberVideos).toEqual({ count: 3, ids: [] });
+    expect((await visit()).map((video) => video.id)).toEqual(testimonials);
+
+    // Seven videos join the Videos list for landing pages only. The front page is not published yet.
+    const kept: Video[] = [1, 2, 3, 4, 5, 6, 7].map((n) => ({
+      id: `00000000-0000-4000-8000-00000000020${n}`,
+      provider: "youtube",
+      videoId: `landing${n}xxx`,
+      title: `Manufacturing story ${n}`,
+      channel: "Alpha CEO Group",
+      thumbnail: "",
+      placement: "landing",
+    }));
+    await changeDraft(site.id, (draft) => ({ ...draft, videos: [...draft.videos, ...kept] }));
+    const choices = await videoChoices(site.id);
+    expect(choices).toHaveLength(12);
+    expect(choices.slice(0, 5).every((choice) => choice.live)).toBe(true);
+    expect(choices.filter((choice) => choice.testimonial).map((choice) => choice.id)).toEqual(testimonials);
+    expect(choices.at(-1)).toEqual({ id: kept[6].id, title: "Manufacturing story 7", thumbnail: "", shownIn: "Landing pages", testimonial: false, live: false });
+
+    // The chair ticks them and asks for six. Saved, the page visitors see has not changed.
+    const draft = (await loadLandingPage(site.id, id))!.draft;
+    await saveLandingPage({ ...actor, values: edit(draft, { memberVideos: { count: 6, ids: kept.map((video) => video.id) } }) });
+    expect((await loadLandingPage(site.id, id))!.hasChanges).toBe(true);
+    expect((await visit()).map((video) => video.id)).toEqual(testimonials);
+
+    // Published, but the videos themselves are still a draft on Front page: visitors keep the testimonials.
+    await publishLandingPage(actor);
+    expect((await visit()).map((video) => video.id)).toEqual(testimonials);
+    expect((await preview()).map((video) => video.id)).toEqual(testimonials);
+
+    // Front page published: each visit shows six of the seven, and never anything else.
+    await publishFrontPage(site.id, chair.user.id);
+    expect((await videoChoices(site.id)).every((choice) => choice.live)).toBe(true);
+    const seen = new Set<string>();
+    for (let turn = 0; turn < 40; turn += 1) {
+      const dealt = (await visit()).map((video) => video.id);
+      expect(new Set(dealt).size).toBe(6);
+      for (const video of dealt) seen.add(video);
+    }
+    expect([...seen].sort()).toEqual(kept.map((video) => video.id));
+    // They stay off the front page itself, which keeps its own three.
+    const front = (await loadFrontPageView(site, "published", PUBLIC_LINKS)).view.videos;
+    expect(front.testimonials.map((video) => video.id)).toEqual(testimonials);
+
+    // One row instead of two is a draft until the page is published again.
+    const saved = (await loadLandingPage(site.id, id))!.draft;
+    await saveLandingPage({ ...actor, values: edit(saved, { memberVideos: { count: 3 } }) });
+    expect(await visit()).toHaveLength(6);
+    expect(await preview()).toHaveLength(3);
+
+    // A video taken off the Videos list leaves the page with it: five chosen videos fill one row.
+    await changeDraft(site.id, (current) => ({ ...current, videos: current.videos.filter((video) => !kept.slice(0, 2).some((gone) => gone.id === video.id)) }));
+    await publishFrontPage(site.id, chair.user.id);
+    const after = await visit();
+    expect(after).toHaveLength(3);
+    expect(after.every((video) => kept.slice(2).some((left) => left.id === video.id))).toBe(true);
   });
 
   it("refuses a page name another landing page uses, and a page not ready to publish", async () => {
