@@ -6,12 +6,13 @@ import {
   ASSISTANT_GRANTABLE,
   capabilitiesFor,
   cleanGrants,
+  isChairRole,
   ROLE_LABEL,
   type Capability,
 } from "@/server/auth/permissions";
 import { schema, siteDb } from "@/server/db/client";
 import type { SiteRole } from "@/server/db/schema";
-import { createInvitation, revokeSignUpTicket } from "@/server/invitations";
+import { createInvitation, ONBOARDING_META, revokeSignUpTicket } from "@/server/invitations";
 import { logInvite } from "@/server/invite-links";
 import { sendSiteEmail } from "@/server/services/email";
 import { canChangeAccess, canInvite, canRemove, roleChoices, TEAM_ROLES, type TeamActor, type TeamTarget } from "./rules";
@@ -220,9 +221,10 @@ export async function changeRole(
         .set({ role: next.data, capabilities: null })
         .where(eq(schema.siteMembers.id, target.id));
     } else {
+      // The screens chosen for an assistant go with the old role. A co-chair starts with Get started, as one invited as a co-chair would.
       await tx
         .update(schema.invitations)
-        .set({ role: next.data, meta: {} })
+        .set({ role: next.data, meta: isChairRole(next.data) ? { [ONBOARDING_META]: true } : {} })
         .where(eq(schema.invitations.id, target.id));
     }
     await recordAudit(

@@ -27,6 +27,7 @@ describe("feature switches", () => {
       speaker_prework: false,
       ai_landing_pages: false,
       trusted_advisors: false,
+      onboarding: true,
       // The main site's own switch: off, and it means nothing on a chair's site.
       send_to_chair: false,
       "integration:sendgrid": false,
@@ -48,6 +49,8 @@ describe("feature switches", () => {
       "Speaker pre-work",
       "AI landing pages",
       "Trusted Advisors page",
+      // Not drawn: the owner's addition, on the last line of its own.
+      "Get started",
     ]);
   });
 

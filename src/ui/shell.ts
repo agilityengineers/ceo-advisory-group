@@ -4,10 +4,18 @@ import { ROLE_LABEL } from "@/server/auth/permissions";
 import { normalizeDashboardPreferences, type DashboardPreferences } from "./dashboard-prefs";
 import { buildNav, type NavGroup } from "./nav";
 
-/** The sidebar links, preferences, and role label for someone working on one site. */
-export function shellForSite(context: SiteContext): { nav: NavGroup[]; roleLabel: string; prefs: DashboardPreferences } {
+/**
+ * The sidebar links, preferences, and role label for someone working on
+ * one site. `gettingStarted` is true while their own guided set-up is
+ * still open (`onboardingStanding`), which puts Get started in the menu.
+ */
+export function shellForSite(
+  context: SiteContext,
+  gettingStarted = false,
+): { nav: NavGroup[]; roleLabel: string; prefs: DashboardPreferences } {
   const prefs = normalizeDashboardPreferences(context.site.dashboardPrefs);
   const nav = buildNav({
+    gettingStarted,
     siteSlug: context.site.slug,
     can: context.can,
     // The platform's own site has no chair, so no Trusted Advisor group to ask about.

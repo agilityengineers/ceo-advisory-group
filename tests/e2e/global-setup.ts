@@ -57,17 +57,39 @@ import { seedLandingWorld } from "./landing-world";
  *             tests pass a person on to, once Send to a chair is on
  *   victor    chair vera and assistant vic, who have both signed in
  *             before; the site the View as tests change
+ *   kappa     chair kira, invited to the guided set-up with nothing filled
+ *             in; the site the Get started tests take from a first sign-in
+ *             to a published front page, chair page and meeting page
+ *   lambda    chair lumi, with a profile, invited to the guided set-up; she
+ *             invites her co-chair, levi, from Team & access during the tests
+ *   sierra    chair sara and co-chair seth, both invited to the guided
+ *             set-up with nothing filled in; Finish later, and the keyboard
+ *   tango     chair tara and co-chair theo, both invited to the guided
+ *             set-up with nothing filled in; skipping steps and finishing
+ *             without publishing, and View as
+ *   uniform   chair uma, with a profile, invited to the guided set-up;
+ *             co-chair ursa, invited before the guided set-up existed; and
+ *             assistant ugo, given Profile & integrations: who Get started
+ *             is not for, and its switch
+ *   omega     chair opal, invited to the guided set-up; the site the phone
+ *             test of Get started changes
  *   owner     the super admin, with no site of their own
  *
  * lou@e2e.test belongs to no site: a chair invited to co-host who has no
  * site on the platform.
+ *
+ * romeo is landing-list.spec.ts's own: it makes the site and takes it away
+ * again, so nothing here may use that name.
  *
  * zulu, yankee, xray and whiskey are every-page.spec.ts's own (see every-page-world.ts).
  * So is "main", the platform's own site: there can only be one, so
  * main-site.spec.ts uses it too, and adds only a person of its own.
  *
  * People are recorded as invitations; each becomes a member the first
- * time they sign in, exactly as in real use.
+ * time they sign in, exactly as in real use. An invitation written here by
+ * hand carries no mark for the guided set-up, as one made before Get
+ * started existed carries none: only the chairs of kappa to omega are
+ * given it (inviteToSetUp), the way the app marks every chair it invites.
  */
 export default async function globalSetup() {
   const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
@@ -81,7 +103,7 @@ export default async function globalSetup() {
         groups, chair_pages, public_form_hits, lead_events, leads, lead_board_settings, lead_stages,
         meeting_pages, speaker_attachments, speakers, speaker_access_tries, speaker_list_settings,
         event_signups, event_hosts, events, advisors, advisor_pages, landing_pages, landing_ai_keys,
-        add_on_asks, add_ons, outreach_messages, outreach_tokens, outreach_chairs, outreach_settings, platform_form_hits, impersonations, sites
+        add_on_asks, add_ons, outreach_messages, outreach_tokens, outreach_chairs, outreach_settings, platform_form_hits, impersonations, chair_onboarding, sites
       restart identity cascade
     `);
     // The meeting types, exactly as the platform seeds them.
@@ -510,6 +532,57 @@ export default async function globalSetup() {
       const user = (await pool.query(`insert into users (email, first_name, last_name) values ($1, $2, $3) returning id`, [email, first, last])).rows[0].id as string;
       await pool.query(`insert into site_members (site_id, user_id, role) values ($1, $2, $3)`, [victor, user, role]);
     }
+
+    // Get started. These chairs are invited as the app invites a chair today: their
+    // invitation asks for the guided set-up, which begins the first time they sign in.
+    const inviteToSetUp = (siteId: string, email: string, role: string, name: string, profile?: object) =>
+      pool.query(`insert into invitations (site_id, email, role, name, meta) values ($1, $2, $3, $4, $5)`, [
+        siteId,
+        email,
+        role,
+        name,
+        JSON.stringify({ onboarding: true, ...(profile ? { profile } : {}) }),
+      ]);
+
+    const kappa = await site("kappa", "Kappa CEO Group");
+    await inviteToSetUp(kappa, "kira@e2e.test", "chair", "Kira Newchair");
+
+    const lambda = await site("lambda", "Lambda CEO Group");
+    await inviteToSetUp(lambda, "lumi@e2e.test", "chair", "Lumi Chair", {
+      firstName: "Lumi",
+      lastName: "Chair",
+      title: "Vistage Chair",
+      phone: "(404) 555-0141",
+      shortBio: "Lumi chairs a group of chief executives.",
+    });
+
+    const sierra = await site("sierra", "Sierra CEO Group");
+    await inviteToSetUp(sierra, "sara@e2e.test", "chair", "Sara Chair");
+    await inviteToSetUp(sierra, "seth@e2e.test", "co_chair", "Seth Cochair");
+
+    const tango = await site("tango", "Tango CEO Group");
+    await inviteToSetUp(tango, "tara@e2e.test", "chair", "Tara Chair");
+    await inviteToSetUp(tango, "theo@e2e.test", "co_chair", "Theo Cochair");
+
+    const uniform = await site("uniform", "Uniform CEO Group");
+    await inviteToSetUp(uniform, "uma@e2e.test", "chair", "Uma Chair", {
+      firstName: "Uma",
+      lastName: "Chair",
+      title: "Vistage Chair",
+      phone: "(404) 555-0142",
+      shortBio: "Uma chairs a group of business owners.",
+    });
+    // Invited before the guided set-up existed: no mark, so none begins.
+    await invite(uniform, "ursa@e2e.test", "co_chair", "Ursa Cochair");
+    await pool.query(`insert into invitations (site_id, email, role, name, meta) values ($1, $2, 'assistant', $3, $4)`, [
+      uniform,
+      "ugo@e2e.test",
+      "Ugo Assistant",
+      JSON.stringify({ capabilities: ["site.settings", "meetings.edit", "leads.work"] }),
+    ]);
+
+    const omega = await site("omega", "Omega CEO Group");
+    await inviteToSetUp(omega, "opal@e2e.test", "chair", "Opal Chair");
 
     // quebec: two co-chairs and a published landing page (landing-world.ts).
     await seedLandingWorld(pool);

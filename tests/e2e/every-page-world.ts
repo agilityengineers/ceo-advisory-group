@@ -36,9 +36,15 @@ import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/r
  *            features that start off, and the Classic front page with its
  *            one row of member videos
  *   xray     chair xena, on the Midnight front page, with one custom
- *            section of each kind and two rows of member videos
+ *            section of each kind and two rows of member videos. Her guided
+ *            set-up is open, three steps in: three groups, a meeting page
+ *            it drafted, one drafted on Group meeting pages, and a front
+ *            page change waiting to be published. Co-chair xia has
+ *            finished hers, and has a chair page. Co-chair xan has only
+ *            just begun his: no profile and no group yet
  *   whiskey  chair wes, on the Classic front page, with one custom section
- *            of each kind and two rows of member videos
+ *            of each kind and two rows of member videos. His guided set-up
+ *            is open, and Get started is switched off for the site
  *   main     the platform's own site, as a first publish makes it: the
  *            Classic front page with no chair, only its front page and its
  *            board switched on, Send to a chair off, and two people who
@@ -382,7 +388,18 @@ export async function seedEveryPageWorld(pool: Pool) {
     xray,
     JSON.stringify({ ...withTwoRowsOfVideos(defaultSettings()), template: "midnight", customSections: customSections() }),
   ]);
-  await member(xray, "xena@e2e.test", "Xena", "Chair", "chair");
+  const xena = await member(xray, "xena@e2e.test", "Xena", "Chair", "chair");
+  await seedSetUp(pool, xray, xena.memberId);
+  // A co-chair who has finished: the screen then says so, and lists what is live.
+  const xia = await member(xray, "xia@e2e.test", "Xia", "Cochair", "co_chair");
+  await pool.query(`insert into chair_pages (site_id, member_id, mode, slug) values ($1, $2, 'own', 'xia-cochair')`, [xray, xia.memberId]);
+  await pool.query(
+    `insert into chair_onboarding (site_id, member_id, status, completed_steps, completed_at) values ($1, $2, 'completed', '{about,groups,logistics,website,review}', now())`,
+    [xray, xia.memberId],
+  );
+  // A co-chair who has only just begun: nothing on his profile yet, and no group.
+  const xan = await member(xray, "xan@e2e.test", "Xan", "Cochair", "co_chair", false);
+  await pool.query(`insert into chair_onboarding (site_id, member_id) values ($1, $2)`, [xray, xan.memberId]);
   const xrayInvite = (email: string, token: string, status: "pending" | "accepted", expiresInDays: number) =>
     pool.query(`insert into invitations (site_id, email, role, status, token_hash, expires_at) values ($1, $2, 'advisor', $3, $4, $5)`, [
       xray,
@@ -401,7 +418,10 @@ export async function seedEveryPageWorld(pool: Pool) {
     whiskey,
     JSON.stringify({ ...withTwoRowsOfVideos(defaultSettings()), customSections: customSections() }),
   ]);
-  await member(whiskey, "wes@e2e.test", "Wes", "Chair", "chair");
+  const wes = await member(whiskey, "wes@e2e.test", "Wes", "Chair", "chair");
+  // A set-up left open on a site whose switch is then turned off: the screen is "not found".
+  await pool.query(`insert into chair_onboarding (site_id, member_id) values ($1, $2)`, [whiskey, wes.memberId]);
+  await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, 'onboarding', false)`, [whiskey]);
 
   /* ---------------------------------------------------------------- main: the platform's own site */
   const main = (await one<{ id: string }>(`insert into sites (slug, name, kind) values ('main', 'CEO Advisory Group', 'main') returning id`)).id;
@@ -441,6 +461,75 @@ export async function seedEveryPageWorld(pool: Pool) {
     `insert into landing_pages (site_id, slug, status, draft, published, published_at, visits, interview_clicks) values ($1, 'home-services-gwinnett', 'published', $2, $2, now(), 88, 6)`,
     [zulu, JSON.stringify(another("home-services-gwinnett", "Home services", "sb", "Gwinnett County", "home services owners"))],
   );
+}
+
+/**
+ * A guided set-up left open three steps in, as Get started itself would
+ * have stored it: the chair's groups, how they usually meet, the meeting
+ * page drafted for the first group's next date, a page of another group's
+ * type drafted on Group meeting pages, and a front page change that
+ * visitors cannot see yet. Every state of each step is on screen at once.
+ */
+async function seedSetUp(pool: Pool, siteId: string, memberId: string) {
+  const one = async <T = string>(sql: string, values: unknown[] = []) => (await pool.query(sql, values)).rows[0] as T;
+  const group = (name: string, programId: string | null, customType: string | null, sort: number) =>
+    one<{ id: string }>(
+      `insert into groups (site_id, member_id, name, program_id, custom_type, description, links_to, sort) values ($1, $2, $3, $4, $5, $6, 'meeting', $7) returning id`,
+      [siteId, memberId, name, programId, customType, "Leaders of growing companies. Second Tuesday of each month.", sort],
+    );
+  // None of them is a Chief Executive group, the type a chair with no group is first offered:
+  // a co-chair who has just begun is then asked for a first meeting of his own.
+  const smallBusiness = await group("Xray Small Business", "sb", null, 0);
+  await group("Xray Key Executives", "ke", null, 1);
+  await group("Xray Peer Circle", null, "Peer circle", 2);
+
+  const page = (programId: string, slug: string, headline: string, date: string) =>
+    one<{ id: string }>(`insert into meeting_pages (site_id, program_id, slug, status, draft) values ($1, $2, $3, 'draft', $4) returning id`, [
+      siteId,
+      programId,
+      slug,
+      JSON.stringify({
+        programId,
+        slug,
+        headline,
+        lead: "Spend a morning with a confidential group of leaders.",
+        who: "",
+        format: "",
+        date,
+        startTime: "08:00",
+        endTime: "12:00",
+        attend: "in_person",
+        where: "The Commerce Club, 34 Broad St NW, Atlanta, GA",
+        guestSeats: null,
+        sections: { location: false, about: true, agenda: true, speaker: true, program: true, chair: true },
+        agenda: [{ time: "", text: "Welcome" }],
+        sendTo: [memberId],
+        ask: { phone: true, company: true, title: true, employees: true, revenue: true, message: true },
+      }),
+    ]);
+  const next = day(28);
+  const made = await page("sb", `small-business-${next}`, "Join us as a guest at our next Small Business group meeting", next);
+  // Made on Group meeting pages: the set-up leaves it to that screen.
+  await page("ke", "xray-key-executives", "Join us as a guest at our next Key Executive group meeting", day(42));
+
+  await pool.query(`insert into chair_onboarding (site_id, member_id, completed_steps, answers) values ($1, $2, '{about,groups,logistics}', $3)`, [
+    siteId,
+    memberId,
+    JSON.stringify({
+      usual: {
+        cadence: "monthly",
+        ordinal: "second",
+        weekday: "tuesday",
+        note: "",
+        startTime: "08:00",
+        endTime: "12:00",
+        venueName: "The Commerce Club",
+        venueAddress: "34 Broad St NW, Atlanta, GA",
+      },
+      meetings: { [smallBusiness.id]: { pageId: made.id, date: next } },
+    }),
+  ]);
+  await pool.query(`update site_front_pages set draft = jsonb_set(draft, '{footer,businessLine}', '"an Xray Advisory, LLC Brand"') where site_id = $1`, [siteId]);
 }
 
 /**

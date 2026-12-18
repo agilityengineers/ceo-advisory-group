@@ -693,3 +693,87 @@ test.describe("Add-ons and Chair outreach at 390 pixels wide", () => {
     await chair.context().close();
   });
 });
+
+/**
+ * Get started, a new chair's guided set-up, at 390 pixels wide. It works
+ * on a site of its own, omega (chair opal), made in global-setup.ts, so it
+ * passes whether or not the wide-screen tests of get-started.spec.ts ran
+ * first. every-page.spec.ts scans every step at this width; this takes a
+ * chair through the first two.
+ */
+test.describe("Get started at 390 pixels wide", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("a new chair goes through About you and Your groups with nothing cut off", async ({ page }) => {
+    await signIn(page, "opal@e2e.test");
+    await expect(page).toHaveURL(/\/dashboard\/omega\/get-started$/);
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("heading", { level: 1, name: "Get started" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "About you" })).toBeVisible();
+    await expect(page.locator(".gs-count")).toHaveText("Step 1 of 5");
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".page-head .btn, .gs-form .field, .gs-photo-row .btn, .gs-actions .btn, .gs-actions a, .gs-steps li, .gs-bar");
+
+    // The menu is folded away, with Get started first in it.
+    const nav = page.getByRole("navigation", { name: "Dashboard" });
+    await expect(nav).toBeHidden();
+    await page.getByRole("button", { name: "Menu" }).click();
+    await expect(nav.locator("a:not(.nav-part)").first()).toHaveText("Get started");
+    await page.getByRole("button", { name: "Close menu" }).click();
+    await expect(nav).toBeHidden();
+
+    // One field per line, the step before the list of steps, and buttons big enough to tap.
+    const first = await page.getByLabel("First name").boundingBox();
+    const last = await page.getByLabel("Last name").boundingBox();
+    expect(last!.y).toBeGreaterThan(first!.y + first!.height - 1);
+    const step = await page.getByRole("heading", { level: 2, name: "About you" }).boundingBox();
+    const list = await page.getByRole("heading", { level: 2, name: "Your steps" }).boundingBox();
+    expect(list!.y).toBeGreaterThan(step!.y);
+    for (const control of await page.locator(".page-head .btn, .gs-photo-row .btn, .gs-actions .btn, .gs-actions a, .gs-step-link").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+
+    // A refused save fits too. The button is a long way below the first field on a phone,
+    // so the field that needs an answer is brought back into view with its message.
+    await page.getByRole("button", { name: "Save and continue" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Nothing was saved yet. Check the fields marked below." })).toBeVisible();
+    await expect(page.getByLabel("First name")).toBeFocused();
+    await expect(page.getByText("Enter your first name.")).toBeInViewport();
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".gs-form .notice, .gs-form .form-error");
+
+    await page.getByLabel("First name").fill("Opal");
+    await page.getByLabel("Last name").fill("Chair");
+    await page.getByLabel("LinkedIn link").fill("https://www.linkedin.com/in/opal-chair-with-a-long-address-that-must-not-widen-the-page-example");
+    await page.getByRole("button", { name: "Save and continue" }).click();
+    await page.waitForURL(/\/dashboard\/omega\/get-started\?step=groups$/);
+    await page.waitForLoadState("networkidle");
+
+    await expect(page.getByRole("heading", { level: 2, name: "Your groups" })).toBeVisible();
+    await expect(page.locator(".gs-count")).toHaveText("Step 2 of 5");
+    await expect(page.getByText("1 of 5 done", { exact: true })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    const card = page.locator("section.gs-item");
+    await card.nth(0).getByLabel("Group name").fill("Omega Chief Executives of Greater Metropolitan Atlanta and North Georgia");
+    await card.nth(0).getByLabel("Who this group is for and when it meets").fill("Chief executives of companies with $5M or more in revenue. Second Tuesday of each month.");
+    await page.getByRole("button", { name: "Add another group" }).click();
+    await card.nth(1).getByLabel("Group name").fill("Omega Peer Circle");
+    await card.nth(1).getByLabel("Type", { exact: true }).selectOption({ label: "Another type" });
+    await card.nth(1).getByLabel("Type name").fill("Peer circle");
+    await expect(card).toHaveCount(2);
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, "section.gs-item, section.gs-item .field, section.gs-item .btn, .gs-add .btn, .gs-actions .btn, .gs-actions a");
+    // Name and type sit one above the other.
+    const name = await card.nth(0).getByLabel("Group name").boundingBox();
+    const kind = await card.nth(0).getByLabel("Type", { exact: true }).boundingBox();
+    expect(kind!.y).toBeGreaterThan(name!.y + name!.height - 1);
+    await expectAccessible(page);
+
+    await page.getByRole("button", { name: "Save and continue" }).click();
+    await page.waitForURL(/\/dashboard\/omega\/get-started\?step=logistics$/);
+    await expect(page.getByRole("heading", { level: 2, name: "When and where you meet" })).toBeVisible();
+    await expect(page.getByText("2 of 5 done", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Next meeting date for Omega Peer Circle")).toBeVisible();
+    await expectNoSidewaysScroll(page);
+  });
+});
