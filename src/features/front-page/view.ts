@@ -18,6 +18,7 @@ import {
   type Video,
 } from "./settings";
 import { loadFrontPage } from "./store";
+import { dealVideos } from "./videos";
 
 /**
  * Everything a template needs to draw one site's front page, worked out
@@ -64,6 +65,10 @@ export type FrontPageView = {
   /** Optional overrides for the hero's label, headline and intro text. */
   heroCopy: HeroCopy;
   logo: { show: boolean; src: string; whiteBackground: boolean; isDefault: boolean };
+  /**
+   * The videos by place. `testimonials` holds the three or six this visit
+   * shows: with more Testimonials videos than that, each visit gets its own.
+   */
   videos: { hero: Video | null; platform: Video | null; testimonials: Video[]; meeting: Video | null };
   articles: FeedArticle[];
   articleColumns: 2 | 3;
@@ -142,6 +147,8 @@ export function buildView(input: {
   /** The platform's own site: no chair is shown, whoever belongs to it. */
   main?: boolean;
   now?: Date;
+  /** Picks which member videos this visit shows. Left out means a fresh pick each time. */
+  random?: () => number;
 }): FrontPageView {
   const { settings, articles } = input;
   const main = input.main === true;
@@ -153,7 +160,7 @@ export function buildView(input: {
     about: chairLink(chair, { chairPageOn: input.chairPageOn !== false, origin: input.links.siteOrigin }),
   }));
   const at = (placement: Video["placement"]) => settings.videos.filter((video) => video.placement === placement);
-  const testimonials = at("testimonials");
+  const testimonials = dealVideos(at("testimonials"), settings.testimonials.count, input.random);
 
   const customSections: Record<string, CustomSection> = {};
   for (const section of settings.customSections) {

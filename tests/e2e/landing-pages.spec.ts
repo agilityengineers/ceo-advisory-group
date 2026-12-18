@@ -1,6 +1,19 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { E2E_PORT } from "../../playwright.config";
-import { acceptDialogs, answered, expectAccessible, expectNotFound, expectToMatchDesign, fakeServices, open, sidebarLinks, signIn, type DesignPart } from "./helpers";
+import {
+  acceptDialogs,
+  answered,
+  expectAccessible,
+  expectNoSidewaysScroll,
+  expectNotFound,
+  expectToMatchDesign,
+  fakeServices,
+  open,
+  phoneAt,
+  sidebarLinks,
+  signIn,
+  type DesignPart,
+} from "./helpers";
 
 /**
  * AI landing pages, end to end: the Landing pages screen with its AI
@@ -322,6 +335,121 @@ test("with no meeting to promote and the optional sections off, the page shows i
     await expect(again.locator("#interview")).toHaveAttribute("data-meeting", "scheduled", { timeout: 1000 });
   }).toPass();
   await again.context().close();
+});
+
+test("the chair chooses the page's own videos, and each visit shows three or six of them", async ({ page, browser }) => {
+  const STORIES = ["e2eLAND0001", "e2eLAND0002", "e2eLAND0003", "e2eLAND0004"];
+  const watch = (id: string) => `https://www.youtube.com/watch?v=${id}`;
+  const testimonials = ["CtKW6apsGS4", "_s6LU4f7iCo", "qnm40Eai5AA"].map(watch);
+  // The four stories, with the platform video and the meeting video from the front page.
+  const chosen = [...STORIES, "Meps5POt3Fk", "wVnd0OF2FMM"].map(watch);
+  /** The member videos on a page, as their links, with where each card sits. */
+  const cards = (view: Page) =>
+    view.locator(".lpg-video a.yt").evaluateAll((links) =>
+      links.map((link) => ({ href: link.getAttribute("href") ?? "", top: Math.round(link.getBoundingClientRect().top + window.scrollY) })),
+    );
+  const publishPage = async () => {
+    await page.getByRole("button", { name: "Publish page" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Published. This is now what visitors see." })).toBeVisible();
+    await expect(page.locator(".lp")).toHaveAttribute("data-dirty", "false");
+  };
+
+  // Four videos join the Videos list for landing pages only. November has landing pages, so the choice is offered.
+  await signIn(page, "nina@e2e.test");
+  await open(page, "/dashboard/november/front-page");
+  const list = page.locator("#videos");
+  for (const [index, id] of STORIES.entries()) {
+    await page.getByLabel("Add a video").fill(`https://youtu.be/${id}`);
+    await list.getByRole("button", { name: "Add video" }).click();
+    await expect(list.locator("tbody tr")).toHaveCount(6 + index);
+    const where = page.getByRole("combobox", { name: `Where Sample YouTube video ${id} is shown` });
+    await where.selectOption({ label: "Landing pages" });
+    await expect(where).toHaveValue("landing");
+  }
+  await expect(list).toContainText('A video shown in "Landing pages" stays off your front page.');
+  await expect(page.locator(".fp-state")).toHaveAttribute("data-saving", "false");
+
+  // The review screen lists the whole Videos list, and says which videos visitors cannot see yet.
+  await open(page, reviewPath);
+  const card = page.locator('section[aria-labelledby="r-vid-h"]');
+  const pick = (title: string) => card.locator(".lp-pick").filter({ hasText: title });
+  await expect(card.locator(".lp-pick")).toHaveCount(9);
+  await expect(card.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  await expect(page.getByLabel("Videos to show")).toHaveValue("3");
+  await expect(card.locator(".lp-pick").first()).toContainText("Shown in: Platform section");
+  await expect(card.locator(".lp-pick").first()).not.toContainText("Visitors see it once");
+  await expect(pick("e2eLAND0001")).toContainText("Shown in: Landing pages. Visitors see it once you publish your front page");
+  await expect(card.getByRole("link", { name: "Front page" })).toHaveAttribute("href", "/dashboard/november/front-page#videos");
+
+  // Front page published: the four stay off the front page itself.
+  await open(page, "/dashboard/november/front-page");
+  await page.getByRole("button", { name: "Publish changes" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Published. This is now what visitors see." })).toBeVisible();
+  const guest = await visitor(browser);
+  await guest.goto(at("november"));
+  expect(await guest.locator('[data-section="testimonials"] a.yt').evaluateAll((links) => links.map((link) => link.getAttribute("href")))).toEqual(testimonials);
+  for (const id of STORIES) await expect(guest.locator(`a[href="${watch(id)}"]`)).toHaveCount(0);
+
+  // The chair ticks the four and asks for two rows: four are not enough for six.
+  await open(page, reviewPath);
+  await expect(pick("e2eLAND0001")).not.toContainText("Visitors see it once");
+  for (const id of STORIES) await pick(id).getByRole("checkbox").check();
+  await page.getByLabel("Videos to show").selectOption({ label: "6, in two rows" });
+  await expect(page.getByTestId("videos-short")).toHaveText("Two rows need at least six videos. This page has 4 to choose from, so one row shows for now.");
+  // Any video in the list can be chosen, wherever the front page shows it.
+  await pick("How the Vistage Platform Works").getByRole("checkbox").check();
+  await pick("Inside Vistage Peer Advisory Group Experience").getByRole("checkbox").check();
+  await expect(page.getByTestId("videos-short")).toHaveCount(0);
+  await expectAccessible(page);
+
+  // Saved is not published: visitors still get the front page's three testimonials.
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Draft saved." })).toBeVisible();
+  await guest.goto(at("november", PAGE));
+  expect((await cards(guest)).map((video) => video.href)).toEqual(testimonials);
+
+  // Published: the six chosen videos, in two rows of three.
+  await publishPage();
+  await guest.reload();
+  const six = await cards(guest);
+  expect(six).toHaveLength(6);
+  expect(new Set(six.map((video) => video.href))).toEqual(new Set(chosen));
+  expect(new Set(six.slice(0, 3).map((video) => video.top)).size).toBe(1);
+  expect(new Set(six.slice(3).map((video) => video.top)).size).toBe(1);
+  expect(six[3].top).toBeGreaterThan(six[0].top);
+  await expect(guest.locator(".lpg-video-title")).toHaveCount(6);
+  await expectAccessible(guest);
+  // On a phone they sit one above the other.
+  const phone = await (await browser.newContext({ ...phoneAt(390), userAgent: PERSON })).newPage();
+  await phone.goto(at("november", PAGE));
+  const stacked = await cards(phone);
+  expect(stacked).toHaveLength(6);
+  expect(new Set(stacked.map((video) => video.top)).size).toBe(6);
+  await expectNoSidewaysScroll(phone);
+  await phone.context().close();
+
+  // One row: three of the six a visit, and not always the same three.
+  await page.getByLabel("Videos to show").selectOption({ label: "3, in one row" });
+  await publishPage();
+  const seen = new Set<string>();
+  for (let turn = 0; turn < 8; turn += 1) {
+    await guest.goto(at("november", PAGE));
+    const three = await cards(guest);
+    expect(three).toHaveLength(3);
+    expect(new Set(three.map((video) => video.top)).size).toBe(1);
+    for (const video of three) seen.add(video.href);
+  }
+  expect(seen.size).toBeGreaterThan(3);
+  expect([...seen].every((href) => chosen.includes(href))).toBe(true);
+
+  // With nothing ticked the page is back on the front page's testimonials, for what follows.
+  const ticked = card.getByRole("checkbox", { checked: true });
+  while ((await ticked.count()) > 0) await ticked.first().uncheck();
+  await expect(card.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  await publishPage();
+  await guest.goto(at("november", PAGE));
+  expect((await cards(guest)).map((video) => video.href)).toEqual(testimonials);
+  await guest.context().close();
 });
 
 test("another site cannot reach any of it, and with the feature off nothing answers", async ({ page, browser }) => {

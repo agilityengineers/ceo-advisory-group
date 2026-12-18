@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { FEED_FRESH_MS, FEED_RETRY_MS, loadArticles, refreshFeed } from "@/features/front-page/articles";
 import { loadPublicChairs, telHref } from "@/features/front-page/chairs";
-import { addFeed, addVideo, applyChange, changeFrontPage, FrontPageError, publish, uploadPicture } from "@/features/front-page/edit";
+import { addFeed, addVideo, applyChange, changeFrontPage, changeSchema, FrontPageError, publish, uploadPicture } from "@/features/front-page/edit";
 import { defaultSettings, FIRST_SITE_CHAIR, firstSiteSettings } from "@/features/front-page/settings";
 import { loadFrontPage } from "@/features/front-page/store";
 import { loadFrontPageView, PUBLIC_LINKS } from "@/features/front-page/view";
@@ -42,7 +42,7 @@ function scriptedFeed(answers: FeedAnswer[]): FeedSource & { asked: number } {
 
 async function editorFor(siteId: string, coChairsOn = true) {
   const { user } = await makeMember(siteId, "chair");
-  return { siteId, userId: user.id, coChairsOn };
+  return { siteId, userId: user.id, coChairsOn, landingPagesOn: true };
 }
 
 describe("draft and published", () => {
@@ -123,7 +123,7 @@ describe("draft and published", () => {
 
   it("applies each kind of change, and refuses the ones that break a rule", async () => {
     const start = defaultSettings();
-    const on = { coChairsOn: true };
+    const on = { coChairsOn: true, landingPagesOn: true };
 
     const order = ["closing", "articles", "meeting", "banner", "testimonials", "platform", "cochairs", "vistage"] as const;
     const reordered = applyChange({ ...start, sections: start.sections.map((s) => ({ ...s, on: s.id !== "banner" })) }, { kind: "order", ids: [...order] }, on);
@@ -134,12 +134,22 @@ describe("draft and published", () => {
       FrontPageError,
     );
 
-    expect(() => applyChange(start, { kind: "chairs", value: "co" }, { coChairsOn: false })).toThrow(/not switched on/);
+    expect(() => applyChange(start, { kind: "chairs", value: "co" }, { coChairsOn: false, landingPagesOn: true })).toThrow(/not switched on/);
     expect(applyChange(start, { kind: "chairs", value: "co" }, on).chairsMode).toBe("co");
 
     const firstVideo = start.videos[0];
     expect(applyChange(start, { kind: "videoPlacement", id: firstVideo.id, placement: "hero" }, on).videos[0].placement).toBe("hero");
     expect(applyChange(start, { kind: "videoRemove", id: firstVideo.id }, on).videos).toHaveLength(start.videos.length - 1);
+
+    // Member testimonials shows three videos until the chair asks for six.
+    expect(start.testimonials.count).toBe(3);
+    expect(applyChange(start, { kind: "testimonialCount", value: 6 }, on).testimonials.count).toBe(6);
+    expect(changeSchema.safeParse({ kind: "testimonialCount", value: 4 }).success).toBe(false);
+    // A video can be kept for landing pages only where the site has landing pages.
+    expect(applyChange(start, { kind: "videoPlacement", id: firstVideo.id, placement: "landing" }, on).videos[0].placement).toBe("landing");
+    expect(() => applyChange(start, { kind: "videoPlacement", id: firstVideo.id, placement: "landing" }, { coChairsOn: true, landingPagesOn: false })).toThrow(
+      /Landing pages are not switched on/,
+    );
 
     expect(applyChange(start, { kind: "bannerLink", value: "example.com/offer" }, on).banner.link).toBe("https://example.com/offer");
     expect(applyChange(start, { kind: "bannerLink", value: "" }, on).banner.link).toBe("");
@@ -481,8 +491,8 @@ describe("the first site", () => {
     const site = await ensureFirstSite({ slug: "clarence-williams", name: "CEO Advisory Group" });
     const owner = await makeUser("owner@platform.test", { superAdmin: true });
     await claimInvitations({ userId: owner.id, email: "owner@platform.test" });
-    await changeFrontPage({ siteId: site.id, userId: owner.id, coChairsOn: true }, { kind: "template", value: "midnight" });
-    await publish({ siteId: site.id, userId: owner.id, coChairsOn: true });
+    await changeFrontPage({ siteId: site.id, userId: owner.id, coChairsOn: true, landingPagesOn: true }, { kind: "template", value: "midnight" });
+    await publish({ siteId: site.id, userId: owner.id, coChairsOn: true, landingPagesOn: true });
     await platformDb().update(schema.chairProfiles).set({ phone: "(555) 000-1111" });
 
     // The next publish of the app runs the same step again.

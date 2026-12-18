@@ -50,6 +50,7 @@ async function editorFor(slug: string): Promise<Editor & { slug: string }> {
     slug: context.site.slug,
     userId: context.viewer.userId,
     coChairsOn: context.features.isOn("co_chairs"),
+    landingPagesOn: context.features.isOn("ai_landing_pages"),
   };
 }
 

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { publicOrigin } from "@/features/front-page/metadata";
 import { ReviewScreen } from "@/features/landing-pages/ReviewScreen";
-import { loadGroupTypes, loadLandingPage, meetingChoices } from "@/features/landing-pages/store";
+import { loadGroupTypes, loadLandingPage, meetingChoices, videoChoices } from "@/features/landing-pages/store";
 import { requireSiteAccess } from "@/server/auth/guards";
 import { primaryAddress } from "@/server/tenancy/sites";
 
@@ -18,11 +18,12 @@ export default async function ReviewLandingPage(props: { params: Promise<{ site:
   const page = await loadLandingPage(site.id, id);
   if (!page) notFound();
   const meetingsOn = features.isOn("meetings");
-  const [groupTypes, meetings, address, origin] = await Promise.all([
+  const [groupTypes, meetings, address, origin, videos] = await Promise.all([
     loadGroupTypes(site.id),
     meetingsOn ? meetingChoices(site) : [],
     primaryAddress(site),
     publicOrigin(site),
+    videoChoices(site.id),
   ]);
   return (
     <ReviewScreen
@@ -40,6 +41,8 @@ export default async function ReviewLandingPage(props: { params: Promise<{ site:
       groupType={groupTypes.find((type) => type.id === page.draft.programId)?.short ?? ""}
       meetingChoices={meetings}
       meetingsOn={meetingsOn}
+      videos={videos}
+      frontPageHref={context.can("front_page.edit") ? `/dashboard/${site.slug}/front-page#videos` : null}
     />
   );
 }

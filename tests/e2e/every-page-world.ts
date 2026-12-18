@@ -4,7 +4,15 @@ import path from "node:path";
 import type { Pool } from "pg";
 import { E2E_ENV } from "../../playwright.config";
 import { FEATURES, MAIN_SITE_FEATURES } from "../../src/features/access/registry";
-import { CUSTOM_SECTION_KINDS, defaultSettings, mainSiteSettings, newCustomSection, type CustomSectionId } from "../../src/features/front-page/settings";
+import {
+  CUSTOM_SECTION_KINDS,
+  defaultSettings,
+  mainSiteSettings,
+  newCustomSection,
+  type CustomSectionId,
+  type FrontPageSettings,
+  type Video,
+} from "../../src/features/front-page/settings";
 import { startingDoc as eventStartingDoc } from "../../src/features/events/rules";
 import { MAIN_SITE_STAGES } from "../../src/features/leads/rules";
 import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/rules";
@@ -19,15 +27,17 @@ import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/r
  *            coming up, one past, one draft), a speaker with an access code,
  *            an event with sign-ups and a co-host (cora, who has no site),
  *            a Trusted Advisors page with one advisor (abe), a published
- *            landing page, and one custom section of each kind on its
- *            Modern front page
+ *            landing page showing two rows of its own videos, and one
+ *            custom section of each kind and two rows of member videos on
+ *            its Modern front page
  *   yankee   chair yara; the features a new site starts with, and nothing
  *            made yet: the empty states, the screens and pages of the
- *            features that start off, and the Classic front page
+ *            features that start off, and the Classic front page with its
+ *            one row of member videos
  *   xray     chair xena, on the Midnight front page, with one custom
- *            section of each kind
+ *            section of each kind and two rows of member videos
  *   whiskey  chair wes, on the Classic front page, with one custom section
- *            of each kind
+ *            of each kind and two rows of member videos
  *   main     the platform's own site, as a first publish makes it: the
  *            Classic front page with no chair, only its front page and its
  *            board switched on, Send to a chair off, and two people who
@@ -61,6 +71,32 @@ function customSections() {
     const section = newCustomSection(kind, `custom:00000000-0000-4000-8000-0000000000c${index + 1}` as CustomSectionId);
     return section.kind === "text-image" ? { ...section, buttonLabel: "Book a CEO Interview", buttonLink: "/interview" } : section;
   });
+}
+
+/** One more video for a Videos list. Every other one has a picture; the rest show "No preview". */
+function story(n: number, placement: Video["placement"]): Video {
+  return {
+    id: `00000000-0000-4000-8000-0000000000e${n}`,
+    provider: "youtube",
+    videoId: `everyPage0${n}`,
+    title: `Member story ${n}: what a peer group changed for one chief executive`,
+    channel: "Zulu CEO Group",
+    thumbnail: n % 2 === 0 ? "/front-page/video-CtKW6apsGS4.jpg" : "",
+    placement,
+  };
+}
+
+/** Four more Testimonials videos, and three kept for landing pages only. */
+const MORE_TESTIMONIALS = [1, 2, 3, 4].map((n) => story(n, "testimonials"));
+const LANDING_ONLY = [5, 6, 7].map((n) => story(n, "landing"));
+
+/**
+ * A front page with two rows of member videos: seven Testimonials videos,
+ * so each visit is dealt six of them, and three more videos that only a
+ * landing page shows. The walk reads the two rows in all three templates.
+ */
+function withTwoRowsOfVideos<T extends FrontPageSettings>(settings: T): T {
+  return { ...settings, videos: [...settings.videos, ...MORE_TESTIMONIALS, ...LANDING_ONLY], testimonials: { count: 6 } };
 }
 
 // A real one-pixel PNG.
@@ -104,7 +140,7 @@ export async function seedEveryPageWorld(pool: Pool) {
   for (const feature of ["events", "event_partners", "speaker_prework", "ai_landing_pages", "trusted_advisors"]) {
     await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, $2, true)`, [zulu, feature]);
   }
-  const settings = { ...defaultSettings(), template: "modern", chairsMode: "co", customSections: customSections() };
+  const settings = { ...withTwoRowsOfVideos(defaultSettings()), template: "modern", chairsMode: "co", customSections: customSections() };
   await pool.query(`insert into site_front_pages (site_id, draft, published, published_at) values ($1, $2, $2, now())`, [zulu, JSON.stringify(settings)]);
   const zed = await member(zulu, "zed@e2e.test", "Zed", "Chair", "chair");
   const zia = await member(zulu, "zia@e2e.test", "Zia", "Cochair", "co_chair");
@@ -259,6 +295,8 @@ export async function seedEveryPageWorld(pool: Pool) {
     provider: "anthropic",
     meeting: { mode: "next", meetingId: "" },
     sections: { challenges: true, chair: true, videos: true, faq: true },
+    // Its own videos, two rows of them: seven chosen, so each visit is dealt six.
+    memberVideos: { count: 6, ids: [...LANDING_ONLY, ...MORE_TESTIMONIALS].map((video) => video.id) },
     copy: {
       audience: "manufacturing CEOs",
       areaName: "North Atlanta",
@@ -309,7 +347,7 @@ export async function seedEveryPageWorld(pool: Pool) {
   const xray = await site("xray", "Xray CEO Group");
   await pool.query(`insert into site_front_pages (site_id, draft, published, published_at) values ($1, $2, $2, now())`, [
     xray,
-    JSON.stringify({ ...defaultSettings(), template: "midnight", customSections: customSections() }),
+    JSON.stringify({ ...withTwoRowsOfVideos(defaultSettings()), template: "midnight", customSections: customSections() }),
   ]);
   await member(xray, "xena@e2e.test", "Xena", "Chair", "chair");
   const xrayInvite = (email: string, token: string, status: "pending" | "accepted", expiresInDays: number) =>
@@ -328,7 +366,7 @@ export async function seedEveryPageWorld(pool: Pool) {
   const whiskey = await site("whiskey", "Whiskey CEO Group");
   await pool.query(`insert into site_front_pages (site_id, draft, published, published_at) values ($1, $2, $2, now())`, [
     whiskey,
-    JSON.stringify({ ...defaultSettings(), customSections: customSections() }),
+    JSON.stringify({ ...withTwoRowsOfVideos(defaultSettings()), customSections: customSections() }),
   ]);
   await member(whiskey, "wes@e2e.test", "Wes", "Chair", "chair");
 

@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { freePageName, pageNameProblem, suggestPageName } from "@/features/chair-page/rules";
+import { MAX_VIDEOS, videoCountSchema, type Video, type VideoCount } from "@/features/front-page/settings";
+import { dealVideos } from "@/features/front-page/videos";
 import { block, line, uuid } from "@/features/leads/rules";
 
 /**
@@ -58,7 +60,7 @@ export type SectionId = (typeof SECTION_IDS)[number];
 export const SECTIONS: { id: SectionId; name: string; desc: string }[] = [
   { id: "challenges", name: "Industry challenges", desc: "The issues this audience is working through" },
   { id: "chair", name: "Chair profile", desc: "Your photo, short bio and LinkedIn link" },
-  { id: "videos", name: "Member videos", desc: "The testimonial videos from your front page" },
+  { id: "videos", name: "Member videos", desc: "The videos you choose below, or your front page's testimonials" },
   { id: "faq", name: "Questions and answers", desc: "The questions this audience asks" },
 ];
 
@@ -256,8 +258,17 @@ export type LandingDoc = {
   provider: Provider;
   meeting: { mode: MeetingMode; meetingId: string };
   sections: Record<SectionId, boolean>;
+  /** Member videos: how many one visit shows, and the videos the chair chose for this page. */
+  memberVideos: MemberVideos;
   copy: LandingCopy;
 };
+
+/**
+ * A page's own choice of member videos. `ids` are videos in the site's
+ * Videos list; with none chosen the page uses the front page's
+ * Testimonials videos.
+ */
+export type MemberVideos = { count: VideoCount; ids: string[] };
 
 const text = (value: unknown, max: number): string => (typeof value === "string" ? value.slice(0, max) : "");
 const flag = (value: unknown, fallback: boolean): boolean => (typeof value === "boolean" ? value : fallback);
@@ -274,6 +285,7 @@ export function readDoc(raw: unknown): LandingDoc {
   const meeting = (doc.meeting && typeof doc.meeting === "object" ? doc.meeting : {}) as Record<string, unknown>;
   const sections = (doc.sections && typeof doc.sections === "object" ? doc.sections : {}) as Record<string, unknown>;
   const copy = (doc.copy && typeof doc.copy === "object" ? doc.copy : {}) as Record<string, unknown>;
+  const memberVideos = (doc.memberVideos && typeof doc.memberVideos === "object" ? doc.memberVideos : {}) as Record<string, unknown>;
   const E = EDIT_LIMITS;
   const meetingId = text(meeting.meetingId, 36);
   return {
@@ -291,6 +303,10 @@ export function readDoc(raw: unknown): LandingDoc {
       chair: flag(sections.chair, true),
       videos: flag(sections.videos, true),
       faq: flag(sections.faq, true),
+    },
+    memberVideos: {
+      count: memberVideos.count === 6 ? 6 : 3,
+      ids: [...new Set(list(memberVideos.ids, MAX_VIDEOS).filter((id): id is string => uuid.safeParse(id).success))],
     },
     copy: {
       audience: text(copy.audience, E.audience),
@@ -352,6 +368,7 @@ export const editSchema = z.object({
     .transform((value) => value.trim().toLowerCase()),
   meeting: z.object({ mode: z.enum(MEETING_MODES), meetingId: z.union([z.literal(""), uuid]) }),
   sections: z.object({ challenges: z.boolean(), chair: z.boolean(), videos: z.boolean(), faq: z.boolean() }),
+  memberVideos: z.object({ count: videoCountSchema, ids: z.array(uuid).max(MAX_VIDEOS) }),
   copy: z.object({
     audience: line(E.audience),
     areaName: line(E.areaName),
@@ -380,6 +397,7 @@ export function applyEdit(doc: LandingDoc, values: EditInput): LandingDoc {
     slug: values.slug,
     meeting: values.meeting.mode === "specific" ? values.meeting : { mode: values.meeting.mode, meetingId: "" },
     sections: values.sections,
+    memberVideos: values.memberVideos,
     copy: {
       ...copy,
       challenges: copy.challenges.filter((row) => row.title || row.text),
@@ -417,6 +435,20 @@ export function publishProblems(doc: LandingDoc): Record<string, string> {
   if (!copy.seoDescription) errors["copy.seoDescription"] = "Enter a description for search and shared links.";
   if (doc.meeting.mode === "specific" && !doc.meeting.meetingId) errors["meeting.meetingId"] = "Choose the meeting to promote.";
   return errors;
+}
+
+/* ------------------------------------------------------------------ member videos */
+
+/**
+ * The member videos one visit to a landing page shows. They are dealt
+ * from the videos the chair chose for the page, as far as they are in the
+ * site's Videos list today; with none of them there, from the front
+ * page's Testimonials videos.
+ */
+export function landingVideos(all: readonly Video[], choice: MemberVideos, random?: () => number): Video[] {
+  const chosen = all.filter((video) => choice.ids.includes(video.id));
+  const pool = chosen.length > 0 ? chosen : all.filter((video) => video.placement === "testimonials");
+  return dealVideos(pool, choice.count, random);
 }
 
 /* ------------------------------------------------------------------ addresses and wording */

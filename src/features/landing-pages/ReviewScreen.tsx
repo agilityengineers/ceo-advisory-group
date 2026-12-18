@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { publishLandingAction, removeLandingAction, saveLandingAction, unpublishLandingAction, type LandingState } from "./actions";
 import { EDIT_LIMITS, MEETING_MODE_LABEL, MEETING_MODES, PROVIDER_INFO, SECTIONS, type LandingDoc, type MeetingMode, type SectionId } from "./rules";
-import type { MeetingChoice } from "./store";
+import type { MeetingChoice, VideoChoice } from "./store";
 import "./landing-setup.css";
 
 const Eye = () => (
@@ -40,11 +40,15 @@ type Props = {
   groupType: string;
   meetingChoices: MeetingChoice[];
   meetingsOn: boolean;
+  /** The site's Videos list, for "Member videos". */
+  videos: VideoChoice[];
+  /** Front page settings, when the viewer may open them. */
+  frontPageHref: string | null;
 };
 
 /** What the review screen sends: the parts a chair may change here. */
 function editValues(doc: LandingDoc) {
-  return { slug: doc.slug, meeting: doc.meeting, sections: doc.sections, copy: doc.copy };
+  return { slug: doc.slug, meeting: doc.meeting, sections: doc.sections, memberVideos: doc.memberVideos, copy: doc.copy };
 }
 
 /**
@@ -150,6 +154,19 @@ export function ReviewScreen(props: Props) {
   const townsError = Object.keys(errors).find((key) => key.startsWith("copy.towns")) ?? "copy.towns";
   const liveUrl = `${props.siteOrigin}/for/${liveSlug}`;
   const meetingLabel = doc.meeting.mode === "specific" ? (props.meetingChoices.find((m) => m.id === doc.meeting.meetingId)?.label ?? "") : "";
+
+  // Member videos: the ticked videos still in the Videos list, or the front page's testimonials when none is ticked.
+  const ticked = props.videos.filter((video) => doc.memberVideos.ids.includes(video.id));
+  const videoPool = ticked.length > 0 ? ticked.length : props.videos.filter((video) => video.testimonial).length;
+  const tick = (id: string, on: boolean) =>
+    setDoc((current) => ({
+      ...current,
+      memberVideos: {
+        ...current.memberVideos,
+        // Kept in the order of the Videos list; a video no longer in the list drops out here.
+        ids: props.videos.filter((video) => (video.id === id ? on : current.memberVideos.ids.includes(video.id))).map((video) => video.id),
+      },
+    }));
 
   return (
     <div className="lp" data-dirty={dirty ? "true" : "false"} data-status={status}>
@@ -545,6 +562,72 @@ export function ReviewScreen(props: Props) {
                 );
               })}
             </div>
+          </section>
+
+          {/* SECTION: member videos, the page's own choice */}
+          <section className="card" aria-labelledby="r-vid-h">
+            <h2 className="h2" id="r-vid-h">
+              Member videos
+            </h2>
+            <p className="help">
+              Tick the videos this page may show. Each visit shows a set picked at random from them. With none ticked, the page uses the Testimonials
+              videos from your front page.
+            </p>
+            {doc.sections.videos ? null : <p className="help">Member videos is hidden under Sections, so visitors see none of these.</p>}
+            <div className="lp-form">
+              <div>
+                <label className="lbl" htmlFor="r-vid-count">
+                  Videos to show
+                </label>
+                <select
+                  id="r-vid-count"
+                  className="field"
+                  value={doc.memberVideos.count}
+                  onChange={(event) => setDoc({ ...doc, memberVideos: { ...doc.memberVideos, count: event.target.value === "6" ? 6 : 3 } })}
+                >
+                  <option value={3}>3, in one row</option>
+                  <option value={6}>6, in two rows</option>
+                </select>
+                {doc.memberVideos.count === 6 && videoPool < 6 ? (
+                  <p className="help" data-testid="videos-short">
+                    Two rows need at least six videos. This page has {videoPool} to choose from, so one row shows for now.
+                  </p>
+                ) : null}
+              </div>
+            </div>
+            {props.videos.length === 0 ? (
+              <div className="note">Your Videos list is empty, so this page shows no videos.</div>
+            ) : (
+              <fieldset className="lp-fieldset">
+                <legend className="lbl">Videos for this page</legend>
+                <div className="lp-picks">
+                  {props.videos.map((video) => (
+                    <label className="lp-pick" key={video.id}>
+                      <input type="checkbox" checked={doc.memberVideos.ids.includes(video.id)} onChange={(event) => tick(video.id, event.target.checked)} />
+                      {video.thumbnail ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={video.thumbnail} alt="" />
+                      ) : (
+                        <span className="lp-pick-none" aria-hidden="true">
+                          No preview
+                        </span>
+                      )}
+                      <span className="lp-pick-text">
+                        <span className="lp-pick-title">{video.title}</span>
+                        <span className="lp-pick-note">
+                          Shown in: {video.shownIn}
+                          {video.live ? "" : ". Visitors see it once you publish your front page"}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            <p className="help">
+              Add or remove videos under {props.frontPageHref ? <Link href={props.frontPageHref}>Front page</Link> : "Front page"}, Videos. A video shown in
+              &quot;Landing pages&quot; there stays off your front page.
+            </p>
           </section>
 
           {/* SECTION: visits and interview clicks */}

@@ -74,7 +74,12 @@ export const SECTION_INFO: Record<SectionId | "hero", { name: string; note: stri
   closing: { name: "Closing call to action", note: "Phone number and booking button above the footer" },
 };
 
-export const PLACEMENTS = ["hero", "platform", "testimonials", "meeting"] as const;
+/**
+ * Where a video is shown. The first four are places on the front page, as
+ * drawn. "landing" is the owner's addition: a video kept off the front
+ * page, for the landing pages that choose it.
+ */
+export const PLACEMENTS = ["hero", "platform", "testimonials", "meeting", "landing"] as const;
 export type Placement = (typeof PLACEMENTS)[number];
 
 /** As listed in the "Shown in" choice on the Videos card. */
@@ -83,7 +88,17 @@ export const PLACEMENT_LABEL: Record<Placement, string> = {
   platform: "Platform section",
   testimonials: "Testimonials",
   meeting: "Group meeting",
+  landing: "Landing pages",
 };
+
+/**
+ * How many member videos a page shows: one row of three, or two rows of
+ * three. The front page's Member testimonials and each landing page have
+ * their own number.
+ */
+export const VIDEO_COUNTS = [3, 6] as const;
+export type VideoCount = (typeof VIDEO_COUNTS)[number];
+export const videoCountSchema = z.union([z.literal(3), z.literal(6)]);
 
 export const DEFAULT_LOGO = "/brand/cag-logo.png";
 export const DEFAULT_BANNER = "/front-page/promo-banner.jpg";
@@ -263,6 +278,8 @@ export const settingsSchema = z.object({
     })
     .prefault({}),
   videos: z.array(videoSchema).max(MAX_VIDEOS).default([]),
+  /** Member testimonials: how many of the Testimonials videos one visit shows. */
+  testimonials: z.object({ count: videoCountSchema.default(3) }).prefault({}),
   feeds: z.array(feedSchema).max(MAX_FEEDS).default([]),
   articles: z
     .object({

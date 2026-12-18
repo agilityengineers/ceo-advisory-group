@@ -25,6 +25,7 @@ export default async function FrontPageSettingsPage(props: { params: Promise<{ s
       hasChanges={frontPage.hasChanges}
       feeds={feeds}
       coChairsOn={context.features.isOn("co_chairs")}
+      landingPagesOn={context.features.isOn("ai_landing_pages")}
       chairCount={chairs.length}
       profileHref={context.can("site.settings") ? `/dashboard/${site.slug}/profile` : null}
       year={new Date().getFullYear()}

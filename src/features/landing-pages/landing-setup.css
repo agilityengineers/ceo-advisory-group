@@ -330,6 +330,80 @@
   color: #3b4d5c;
   text-align: right;
 }
+/* member videos: the page's own choice */
+.lp-fieldset {
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.lp-fieldset legend {
+  padding: 0;
+}
+.lp-picks {
+  margin-top: 6px;
+  border: 1px solid #dde6ec;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.lp-pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-bottom: 1px solid #e6edf2;
+  background: #fff;
+  cursor: pointer;
+}
+.lp-pick:last-child {
+  border-bottom: 0;
+}
+.lp-pick input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+.lp-pick img,
+.lp-pick-none {
+  display: block;
+  width: 80px;
+  height: 45px;
+  border-radius: 6px;
+  flex: 0 0 auto;
+}
+.lp-pick img {
+  object-fit: cover;
+}
+.lp-pick-none {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #dfe7ec;
+  color: #3b4d5c;
+  font-size: 11px;
+  font-weight: 600;
+}
+.lp-pick-text {
+  flex: 1;
+  min-width: 0;
+}
+.lp-pick-title,
+.lp-pick-note {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.lp-pick-title {
+  font-size: 14px;
+  line-height: 1.35;
+  font-weight: 700;
+  color: #12283a;
+}
+.lp-pick-note {
+  font-size: 13px;
+  line-height: 1.4;
+  color: #5a6a77;
+}
 .lp-counts {
   margin-top: 12px;
   display: flex;

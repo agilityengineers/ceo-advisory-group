@@ -1,12 +1,13 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
+import type { Video } from "@/features/front-page/settings";
 import { loadFrontPageView, type FrontPageView, type PageLinks } from "@/features/front-page/view";
 import { loadPublicMeeting, upcomingMeetings } from "@/features/meetings/store";
 import { schema, siteDb } from "@/server/db/client";
 import type { SiteFeatures } from "@/server/features";
 import { programPdfHref } from "@/server/program-pdfs";
 import type { SiteRecord } from "@/server/tenancy/sites";
-import { landingFrom, type LandingDoc } from "./rules";
+import { landingFrom, landingVideos, type LandingDoc } from "./rules";
 import type { PublicLanding } from "./store";
 
 /**
@@ -37,6 +38,8 @@ export type LandingView = {
   slug: string;
   doc: LandingDoc;
   front: FrontPageView;
+  /** The member videos this visit shows: three or six, dealt from the page's own choice. */
+  videos: Video[];
   program: LandingProgram;
   /** Where "Download the program overview (PDF)" leads, or null when the program has no file. */
   pdfHref: string | null;
@@ -91,7 +94,7 @@ export async function loadLandingView(
 ): Promise<LandingView | null> {
   const program = await loadProgram(site.id, page.doc.programId);
   if (!program) return null;
-  const [{ view }, pdfHref, meeting] = await Promise.all([
+  const [{ view, settings }, pdfHref, meeting] = await Promise.all([
     loadFrontPageView(site, "published", links, { articles: false }),
     programPdfHref(site.id, program.id),
     promotedMeeting(site, features, page.doc),
@@ -101,6 +104,7 @@ export async function loadLandingView(
     slug: page.slug,
     doc: page.doc,
     front: view,
+    videos: landingVideos(settings.videos, page.doc.memberVideos),
     program,
     pdfHref,
     meeting,
