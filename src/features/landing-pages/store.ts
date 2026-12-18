@@ -8,7 +8,7 @@ import type { SiteContext } from "@/server/auth/guards";
 import { schema, siteDb, type SiteTx } from "@/server/db/client";
 import { aiWriter, type AiWriteRequest } from "@/server/services/ai-writers";
 import type { SiteRecord } from "@/server/tenancy/sites";
-import { aiKeyFor } from "./keys";
+import { aiKeyFor, loadAiConnections } from "./keys";
 import { loadPromoted, meetingFacts, noteStamp, type Promoted } from "./meeting";
 import {
   buildNotePrompt,
@@ -465,8 +465,8 @@ export async function draftMeetingNote(context: GenerateActor, id: string, meeti
   if (!promoted) throw new LandingError("This page promotes no meeting right now, so there is nothing to write about. Publish a group meeting page, or choose a meeting to promote.");
 
   // The service that drafted the page, or the other one when its key has been removed.
-  const connected = await Promise.all(PROVIDERS.map(async (provider) => ((await aiKeyFor(site.id, provider)) ? provider : null)));
-  const provider = connected.includes(doc.provider) ? doc.provider : connected.find((option): option is Provider => option !== null);
+  const connections = await loadAiConnections(site.id);
+  const provider = connections[doc.provider] ? doc.provider : PROVIDERS.find((option) => connections[option]);
   if (!provider) throw new LandingError("Connect your own OpenAI or Anthropic key under AI connection first.");
   const key = await keyFor(site.id, provider);
   const program = await programFor(site.id, doc.programId);

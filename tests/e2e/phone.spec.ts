@@ -583,7 +583,13 @@ test.describe("AI landing pages at 390 pixels wide", () => {
     await expect(page.locator('[data-provider="anthropic"] .lp-pill')).toHaveText("Connected");
     await page.getByLabel("Industry").fill("Logistics");
     await page.getByLabel("Local area").fill("Buckhead");
-    for (const control of await page.locator(".lp .field, .lp-gen-actions .btn").all()) {
+    // The questions the AI asks first open under the form, one under another.
+    await page.getByRole("button", { name: "Ask me a few questions first" }).click();
+    await expect(page.getByRole("group", { name: "A few questions before the draft" }).locator("label")).toHaveCount(4);
+    await page.getByLabel("What kinds of companies are already in the group?").fill("Carriers and warehouse operators.");
+    await expectNoSidewaysScroll(page);
+    await expectWithinScreen(page, ".lp-ask .btn, .lp-ask-note, .lp-questions, .lp-questions .field, .lp-questions label");
+    for (const control of await page.locator(".lp .field, .lp-gen-actions .btn, .lp-ask .btn").all()) {
       expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
     await page.getByRole("button", { name: "Generate draft" }).click();
@@ -591,8 +597,9 @@ test.describe("AI landing pages at 390 pixels wide", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Review landing page" })).toBeVisible();
     await page.waitForLoadState("networkidle");
     await expectNoSidewaysScroll(page);
-    await expectWithinScreen(page, ".lp-head-actions .btn, .lp .card, .lp .field, .lp-section, .lp-row");
-    for (const control of await page.locator(".lp-head-actions .btn, .lp-sections .sw, .lp-row .iconbtn").all()) {
+    await expectWithinScreen(page, ".lp-head-actions .btn, .lp .card, .lp .field, .lp-section, .lp-row, .lp-note-actions .btn, .lp-facts dd, .lp-answers dd");
+    await expect(page.locator(".lp-answers dd")).toHaveText(["Carriers and warehouse operators."]);
+    for (const control of await page.locator(".lp-head-actions .btn, .lp-sections .sw, .lp-row .iconbtn, .lp-note-actions .btn").all()) {
       expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
     await page.getByRole("button", { name: "Publish page" }).click();

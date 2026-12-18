@@ -272,7 +272,8 @@ describe("the meeting wording's rules, on their own", () => {
       ],
     });
     expect(parsed.answers).toEqual([{ question: "What kinds of companies are in the group?", answer: "Makers of industrial parts." }]);
-    const { answers: _left, ...without } = generateInput();
+    const without: Record<string, unknown> = { ...generateInput() };
+    delete without.answers;
     expect(generateSchema.parse(without).answers).toEqual([]);
     expect(generateSchema.safeParse({ ...generateInput(), answers: Array.from({ length: 6 }, (_, i) => ({ question: `Question ${i}?`, answer: "Yes." })) }).success).toBe(false);
   });
