@@ -62,9 +62,9 @@ type Props = {
   aiConnected: boolean;
 };
 
-/** What the review screen sends: the parts a chair may change here. */
-function editValues(doc: LandingDoc, keepNote: boolean) {
-  return { slug: doc.slug, meeting: doc.meeting, sections: doc.sections, copy: doc.copy, keepNote };
+/** What the review screen sends: the parts a chair may change here, and the meeting it was showing. */
+function editValues(doc: LandingDoc, keepNote: boolean, seenMeeting: PromotedInfo["stamp"] | null) {
+  return { slug: doc.slug, meeting: doc.meeting, sections: doc.sections, copy: doc.copy, keepNote, seenMeeting };
 }
 
 /**
@@ -118,7 +118,7 @@ export function ReviewScreen(props: Props) {
     setWorking(kind);
     start(async () => {
       const sending = doc;
-      const values = editValues(sending, keepNote);
+      const values = editValues(sending, keepNote, promoting?.stamp ?? null);
       const result = kind === "publish" ? await publishLandingAction(props.slug, props.id, values) : await saveLandingAction(props.slug, props.id, values);
       setWorking(null);
       setState(result);

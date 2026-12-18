@@ -105,7 +105,8 @@ export async function loadPromotedChoices(site: Site, features: Features, progra
   const out: Record<string, PromotedInfo> = {};
   const next = await loadPromoted(site, features, { programId, meeting: { mode: "next", meetingId: "" } }, upcoming);
   if (next) out.next = infoOf(next);
-  for (const meeting of upcoming.slice(0, 24)) {
+  // Every meeting the "Which meeting" list offers, however many: a choice with no entry would read as "no meeting".
+  for (const meeting of upcoming) {
     const promoted = next && next.meeting.id === meeting.id ? next : await loadPromoted(site, features, { programId, meeting: { mode: "specific", meetingId: meeting.id } }, upcoming);
     if (promoted) out[meeting.id] = infoOf(promoted);
   }
