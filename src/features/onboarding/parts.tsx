@@ -133,8 +133,14 @@ export function StepMessage(props: { state: StepState }) {
     if (marked) marked.focus();
     else box.current?.scrollIntoView({ block: "nearest" });
   }, [state]);
+  // A refusal is a new element each time, so the same words said twice are announced twice.
   return (
-    <div ref={box} role={state.message && !state.ok ? "alert" : "status"} className={state.message ? (state.ok ? "notice" : "notice notice-error") : "sr-only"}>
+    <div
+      key={state.at ?? 0}
+      ref={box}
+      role={state.message && !state.ok ? "alert" : "status"}
+      className={state.message ? (state.ok ? "notice" : "notice notice-error") : "sr-only"}
+    >
       {state.message ?? ""}
     </div>
   );

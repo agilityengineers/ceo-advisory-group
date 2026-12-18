@@ -168,7 +168,8 @@ const VISITS: Visit[] = [
   { route: "app:/dashboard/[site]/get-started", state: "Your website: where a chair three steps in is sent after signing in", as: "xena", url: "/dashboard", then: onStep("Your website") },
   { route: "app:/dashboard/[site]/get-started", state: "Review and publish, with a front page change and a meeting page to publish", as: "xena", url: `${GET_STARTED}?step=review`, then: async (page) => {
     await onStep("Review and publish")(page);
-    await expect(page.getByText("Your front page changes go live at xray.localhost, in the Midnight design.")).toBeVisible();
+    // Only the footer differs from what visitors see: the design stays Midnight.
+    await expect(page.getByText("Every page at xray.localhost gets the footer you gave.")).toBeVisible();
     await expect(page.getByText(/^Your Small Business meeting page for .+ goes live, with the form guests use to ask for a seat\.$/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Publish and finish" })).toBeVisible();
   } },
@@ -186,7 +187,7 @@ const VISITS: Visit[] = [
     await onStep("Review and publish")(page);
     await expect(page.getByText("Still needed: your first name and your last name.")).toBeVisible();
     await page.getByRole("button", { name: "Finish without publishing" }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "Not finished yet. Go back to About you and add your first name and your last name." })).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: "Not finished yet. Open About you, check your first name and your last name, and save that step." })).toBeVisible();
   } },
   { route: "app:/dashboard/[site]/get-started", state: "finished: You are set up", as: "xia", url: GET_STARTED, then: async (page) => {
     await expect(page.getByRole("heading", { level: 2, name: "You are set up" })).toBeVisible();

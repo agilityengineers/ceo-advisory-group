@@ -39,7 +39,7 @@ export const STEP_INFO: Record<StepKey, { title: string; lead: string }> = {
   },
   website: {
     title: "Your website",
-    lead: "Choose how your site looks and where people read about you. Nothing here reaches visitors until you publish on the last step.",
+    lead: "Choose how your site looks and where people read about you. The design and footer reach visitors only when you publish on the last step. Your chair page is live as soon as you save this step.",
   },
   review: {
     title: "Review and publish",
@@ -82,6 +82,16 @@ export function previousStep(steps: readonly StepKey[], current: StepKey): StepK
 /** Where a chair picks up: the first step not ticked off, else the last. */
 export function resumeStep(steps: readonly StepKey[], completed: readonly string[]): StepKey {
   return steps.find((step) => !completed.includes(step)) ?? steps[steps.length - 1];
+}
+
+/**
+ * The step on screen: none once set-up is finished, whatever was asked
+ * for; else the step asked for, when the chair has it; else where they
+ * left off.
+ */
+export function stepToShow(input: { status: string; steps: readonly StepKey[]; completed: readonly string[]; asked: unknown }): StepKey | null {
+  if (input.status === "completed") return null;
+  return isStepKey(input.asked) && input.steps.includes(input.asked) ? input.asked : resumeStep(input.steps, input.completed);
 }
 
 /** "2 of 5 steps done". The last step is done when set-up is finished. */

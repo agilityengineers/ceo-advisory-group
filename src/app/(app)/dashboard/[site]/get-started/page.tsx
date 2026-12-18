@@ -1,17 +1,22 @@
 import { notFound } from "next/navigation";
 import { GetStarted } from "@/features/onboarding/GetStarted";
-import { isStepKey, resumeStep, STEP_INFO } from "@/features/onboarding/rules";
-import { loadOnboarding, loadPublishPlan } from "@/features/onboarding/store";
+import { STEP_INFO, stepToShow } from "@/features/onboarding/rules";
+import { loadOnboarding, loadOnboardingState, loadPublishPlan, onboardingAccess } from "@/features/onboarding/store";
 import { requireSiteAccess } from "@/server/auth/guards";
 
 /**
- * Each step has a title of its own, so a screen reader says where a save
- * led. It names the step asked for and reads nothing: who may see the
- * screen is decided by the page below.
+ * Each step has a page title of its own, so a screen reader says where a
+ * save led. It names the step that is shown, which is worked out the way
+ * the page below works it out, behind the same check: nobody learns a
+ * step's name from a site that is not theirs.
  */
-export async function generateMetadata(props: { searchParams: Promise<{ step?: string }> }) {
-  const asked = (await props.searchParams).step;
-  return { title: isStepKey(asked) ? `Get started: ${STEP_INFO[asked].title}` : "Get started" };
+export async function generateMetadata(props: { params: Promise<{ site: string }>; searchParams: Promise<{ step?: string }> }) {
+  const { site: slug } = await props.params;
+  const context = await requireSiteAccess(slug, "site.settings");
+  const access = onboardingAccess(context);
+  const state = access ? await loadOnboardingState(context.site.id, access.memberId) : null;
+  const step = access && state ? stepToShow({ status: state.status, steps: access.steps, completed: state.completedSteps, asked: (await props.searchParams).step }) : null;
+  return { title: step ? `Get started: ${STEP_INFO[step].title}` : "Get started" };
 }
 
 /**
@@ -29,9 +34,8 @@ export default async function GetStartedPage(props: {
   const view = await loadOnboarding(context);
   if (!view) notFound();
 
-  const asked = (await props.searchParams).step;
   // Once set-up is finished the screen says so, whatever step was asked for.
-  const step = view.status === "completed" ? null : isStepKey(asked) && view.steps.includes(asked) ? asked : resumeStep(view.steps, view.completedSteps);
+  const step = stepToShow({ status: view.status, steps: view.steps, completed: view.completedSteps, asked: (await props.searchParams).step });
   const plan = step === "review" ? await loadPublishPlan(context, view) : null;
 
   return (
@@ -47,6 +51,7 @@ export default async function GetStartedPage(props: {
         team: context.can("site.team"),
         landingPages: context.can("landing_pages.edit"),
         leads: context.can("leads.work"),
+        coChairs: context.features.isOn("co_chairs"),
       }}
     />
   );

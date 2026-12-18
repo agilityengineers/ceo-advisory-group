@@ -87,6 +87,7 @@ export function AboutStep(props: { slug: string; profile: ProfileView; back: str
           type="email"
           value={values.publicEmail}
           onChange={set("publicEmail")}
+          autoComplete="email"
           error={errors.publicEmail}
         />
         <TextField id="gs-city" name="cityState" label="City and state" value={values.cityState} onChange={set("cityState")} error={errors.cityState} />

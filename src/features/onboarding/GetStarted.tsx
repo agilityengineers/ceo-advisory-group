@@ -10,7 +10,7 @@ import { GroupsStep } from "./GroupsStep";
 import { LogisticsStep } from "./LogisticsStep";
 import { ReviewStep, type StepSummary } from "./ReviewStep";
 import { listOf, nextStep, previousStep, progress, scheduleSentence, STEP_INFO, stepNeeds, venueLine, type StepKey } from "./rules";
-import type { OnboardingView, PublishPlan } from "./store";
+import { listedIn, type OnboardingView, type PublishPlan } from "./store";
 import { WebsiteStep } from "./WebsiteStep";
 import "./get-started.css";
 
@@ -28,6 +28,8 @@ export type NextScreens = {
   team: boolean;
   landingPages: boolean;
   leads: boolean;
+  /** Co-chairs is switched on for the site, so a co-chair can be invited. */
+  coChairs: boolean;
 };
 
 const stepHref = (slug: string, step: StepKey) => `/dashboard/${slug}/get-started?step=${step}`;
@@ -84,11 +86,28 @@ function summariesFor(slug: string, view: OnboardingView): StepSummary[] {
 
 function publishLinesFor(view: OnboardingView, plan: PublishPlan): string[] {
   const lines: string[] = [];
+  const { changed } = view.website;
+  const design = `Your front page at ${view.address} changes to the ${TEMPLATE_LABEL[view.website.template]} design`;
   lines.push(
-    plan.frontPage
-      ? `Your front page changes go live at ${view.address}, in the ${TEMPLATE_LABEL[view.website.template]} design.`
-      : `Your front page is already live at ${view.address}. Nothing there changes.`,
+    plan.frontPage === "yours"
+      ? changed.design
+        ? `${design}${changed.footer ? ", and every page gets the footer you gave" : ""}.`
+        : `Every page at ${view.address} gets the footer you gave.`
+      : plan.frontPage === "others"
+        ? // Somebody's unfinished work may be among them: it is not this screen's to publish.
+          "Your front page is left as it is. Other changes made on Front page are waiting there too, so publish them on Front page when all of them are ready."
+        : `Your front page is already live at ${view.address}. Nothing there changes.`,
   );
+  const chairPage = view.website.chairPage;
+  if (chairPage?.saved) {
+    lines.push(
+      chairPage.mode === "own"
+        ? "Your chair page is already live: it went live when you saved Your website."
+        : "Your name already leads to your Vistage page: that took effect when you saved Your website.",
+    );
+  }
+  // With Group meeting pages switched off there is nothing to say about meeting pages.
+  if (!view.steps.includes("logistics")) return lines;
   for (const meeting of plan.meetings) {
     lines.push(
       meeting.problem
@@ -139,9 +158,25 @@ function StepList(props: { slug: string; view: OnboardingView; current: StepKey 
 
 function Done(props: { slug: string; view: OnboardingView; next: NextScreens; draftMeetings: number }) {
   const base = `/dashboard/${props.slug}`;
+  const waiting = props.view.website.waiting !== "none";
   const links: { href: string; label: string; note: string; show: boolean }[] = [
-    { href: `${base}/front-page`, label: "Front page", note: "Add your logo, your videos and your articles, and reword the top of the page.", show: props.next.frontPage },
-    { href: `${base}/chair-page`, label: "Chair page", note: "Tell your story and add a member's words about working with you.", show: props.next.chairPage },
+    {
+      href: `${base}/front-page`,
+      label: "Front page",
+      note: waiting
+        ? "Your front page has changes waiting that visitors cannot see yet. Preview them and publish when you are ready."
+        : "Add your logo, your videos and your articles, and reword the top of the page.",
+      show: props.next.frontPage,
+    },
+    {
+      href: `${base}/chair-page`,
+      label: "Chair page",
+      note:
+        props.view.website.chairPage?.mode === "vistage"
+          ? "Change the link to your Vistage page, or build a page on your own site."
+          : "Tell your story and add a member's words about working with you.",
+      show: props.next.chairPage,
+    },
     {
       href: `${base}/meetings`,
       label: "Group meeting pages",
@@ -153,7 +188,7 @@ function Done(props: { slug: string; view: OnboardingView; next: NextScreens; dr
     },
     { href: `${base}/leads`, label: "Guests & leads", note: "Everyone who asks for a seat or a CEO interview lands on this board.", show: props.next.leads },
     { href: `${base}/landing-pages`, label: "Landing pages", note: "Make a page for one industry in your area and send it to prospects.", show: props.next.landingPages },
-    { href: `${base}/team`, label: "Team & access", note: "Invite your assistant or a co-chair.", show: props.next.team },
+    { href: `${base}/team`, label: "Team & access", note: props.next.coChairs ? "Invite your assistant or a co-chair." : "Invite your assistant.", show: props.next.team },
     { href: `${base}/profile`, label: "Profile & integrations", note: "Connect your own domain and choose how your email is sent.", show: true },
   ];
   const { view } = props;
@@ -163,7 +198,10 @@ function Done(props: { slug: string; view: OnboardingView; next: NextScreens; dr
     { href: view.origin, label: "Your front page" },
     ...(chairPage?.saved && chairPage.mode === "own" ? [{ href: `${view.origin}/chair/${chairPage.slug}`, label: "Your chair page" }] : []),
     ...view.meetingRows.flatMap((row) =>
-      row.page?.status === "published" ? [{ href: `${view.origin}${meetingPath(row.page.slug)}`, label: `Your meeting page for ${formatDay(row.date)}` }] : [],
+      // The date visitors see, which is the published copy's.
+      row.page?.status === "published" && row.page.liveDate
+        ? [{ href: `${view.origin}${meetingPath(row.page.slug)}`, label: `Your meeting page for ${formatDay(row.page.liveDate)}` }]
+        : [],
     ),
   ];
   return (
@@ -171,7 +209,9 @@ function Done(props: { slug: string; view: OnboardingView; next: NextScreens; dr
       <h2 className="h2" id="gs-done-h">
         You are set up
       </h2>
-      <p className="prose">Your site is live at {view.address}. Everything you entered here can be changed from the menu.</p>
+      <p className="prose gs-wrap">
+        Your site is live at {view.address}. Your profile, your groups, your meeting pages and your front page can each be changed on their own screen, from the menu.
+      </p>
       <h3 className="gs-h3" style={{ marginTop: 22 }}>
         Live now
       </h3>
@@ -270,7 +310,7 @@ export function GetStarted(props: {
                   slug={slug}
                   summaries={summariesFor(slug, view)}
                   publishLines={publishLinesFor(view, props.plan)}
-                  nothingToPublish={!props.plan.frontPage && props.plan.meetings.every((meeting) => meeting.problem)}
+                  listed={listedIn(props.plan)}
                   back={backHref}
                 />
               ) : null}
@@ -288,8 +328,7 @@ export function GetStarted(props: {
                 Good to know
               </h2>
               <p className="prose">
-                What you enter here is saved to the same places as the rest of your dashboard: your profile, your groups, your meeting pages and your front page. Nothing is kept
-                twice, so a change made on any screen shows here too.
+                What you enter here is saved to the same places as the rest of your dashboard. Nothing is kept twice, so a change made on any screen shows here too.
               </p>
               <p className="prose">Each chair and co-chair has a set-up of their own. Your time zone and your front page are shared by the site.</p>
             </section>

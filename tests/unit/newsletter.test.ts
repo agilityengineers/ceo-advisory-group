@@ -399,8 +399,9 @@ describe("Your groups", () => {
     });
 
     it("is the same every time, and different for different groups", () => {
+      // A known id gives a known name: the first twenty-four characters, hyphens gone.
+      expect(newsletterGroupId("9A8B7C6D-5E4F-4A3B-8C2D-1E0F9A8B7C6D")).toBe("9a8b7c6d5e4f4a3b8c2d1e0f");
       const ids = Array.from({ length: 200 }, () => randomUUID());
-      expect(ids.map(newsletterGroupId)).toEqual(ids.map(newsletterGroupId));
       expect(new Set(ids.map(newsletterGroupId)).size).toBe(ids.length);
     });
 
@@ -533,16 +534,48 @@ describe("Meeting logistics", () => {
       expect(sent.venue_address).toHaveLength(299);
     });
 
-    it("names the first group whose type is the meeting's type", () => {
+    it("gives a meeting to every group of its type, so that no group's newsletter goes without", () => {
       const second = { id: "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", name: "CE 5120", programId: "ce", customType: "" };
       const setup = withMeetings([meeting("2027-03-09"), meeting("2027-03-18", { programId: "ke" }), meeting("2027-04-22", { programId: "custom" })], {
         groups: [KE, CE, second, FAMILY],
       });
+      // Here a meeting page belongs to a type, so both Chief Executive groups have the first one. There a meeting
+      // names one group, and a group's newsletter lists only its own: so it is sent once for each.
       expect(meetingsOf(toNewsletterAnswers(setup))).toEqual([
         { date: "2027-03-09", group: CE_ID },
+        { date: "2027-03-09", group: newsletterGroupId(second.id) },
         { date: "2027-03-18", group: KE_ID },
         // A group with a typed type meets on "Custom event" pages.
         { date: "2027-04-22", group: FAMILY_ID },
+      ]);
+    });
+
+    it("names only the group a meeting was set up for, when that is known and the group was sent", () => {
+      const second = { id: "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", name: "CE 5120", programId: "ce", customType: "" };
+      const groups = [CE, second];
+      const forSecond = withMeetings([meeting("2027-03-09", { groupId: second.id }), meeting("2027-03-18")], { groups });
+      expect(meetingsOf(toNewsletterAnswers(forSecond))).toEqual([
+        { date: "2027-03-09", group: newsletterGroupId(second.id) },
+        { date: "2027-03-18", group: CE_ID },
+        { date: "2027-03-18", group: newsletterGroupId(second.id) },
+      ]);
+      // A group that is not among the ones sent cannot be named: the meeting falls back to its type.
+      const stranger = withMeetings([meeting("2027-03-09", { groupId: "0f0e0d0c-0b0a-4908-8706-050403020100" })], { groups });
+      expect(meetingsOf(toNewsletterAnswers(stranger))).toEqual([
+        { date: "2027-03-09", group: CE_ID },
+        { date: "2027-03-09", group: newsletterGroupId(second.id) },
+      ]);
+    });
+
+    it("still sends no more meetings than the questionnaire takes, once each group has its own", () => {
+      const second = { id: "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", name: "CE 5120", programId: "ce", customType: "" };
+      const many = Array.from({ length: 30 }, (_, index) => meeting(`2027-${String(1 + Math.floor(index / 28)).padStart(2, "0")}-${String(1 + (index % 28)).padStart(2, "0")}`));
+      const sent = meetingsOf(toNewsletterAnswers(withMeetings(many, { groups: [CE, second] })));
+      expect(sent).toHaveLength(48);
+      // Soonest first, and a date is never split: both groups have each of the first twenty-four.
+      expect(sent.slice(0, 2)).toEqual([
+        { date: "2027-01-01", group: CE_ID },
+        { date: "2027-01-01", group: newsletterGroupId(second.id) },
       ]);
     });
 

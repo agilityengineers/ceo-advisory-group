@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { MAX_GROUPS, type LinkTarget } from "@/features/chair-page/rules";
 import type { GroupView, ProgramOption } from "@/features/chair-page/store";
 import { saveGroupsAction } from "./actions";
@@ -47,7 +47,8 @@ export function GroupsStep(props: { slug: string; groups: GroupView[]; groupType
   const change = (key: string, patch: Partial<Row>) => setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
 
   // An empty card is not a group: a chair who adds one by mistake is not asked to fill it in.
-  const filled = rows.filter((row) => row.name.trim() || row.description.trim() || row.customType.trim());
+  // A group already saved is always sent, so one whose name was cleared is asked for its name, not quietly removed.
+  const filled = rows.filter((row) => row.id || row.name.trim() || row.description.trim() || row.customType.trim());
   const data = JSON.stringify({
     groups: filled.map((row) => ({
       ...(row.id ? { id: row.id } : {}),
@@ -58,17 +59,37 @@ export function GroupsStep(props: { slug: string; groups: GroupView[]; groupType
       linksTo: row.linksTo,
     })),
   });
-  /** A message for one group is named by its place among the groups sent. */
+  // A message for one group is named by its place among the groups sent, so the cards as they were sent are
+  // remembered: a card removed or filled in afterwards must not move a message on to its neighbour.
+  const [sentKeys, setSentKeys] = useState<string[]>([]);
   const errorFor = (row: Row, field?: string) => {
-    const index = filled.indexOf(row);
+    const index = sentKeys.indexOf(row.key);
     if (index < 0) return undefined;
     return field ? errors[`groups.${index}.${field}`] : errors[`groups.${index}`];
   };
 
+  // Adding or removing a card moves the keyboard's place with it, and says what happened.
+  const [moved, setMoved] = useState<{ to: string; said: string } | null>(null);
+  useEffect(() => {
+    if (moved) document.getElementById(moved.to)?.focus();
+  }, [moved]);
+  const add = () => {
+    const row = blank();
+    setRows((current) => [...current, row]);
+    setMoved({ to: `gs-g-${row.key}-name`, said: "A group was added. Give it a name." });
+  };
+  const remove = (row: Row, label: string) => {
+    setRows((current) => current.filter((other) => other.key !== row.key));
+    setMoved({ to: "gs-g-add", said: `${label} was removed from the list. It is kept until you save this step.` });
+  };
+
   return (
-    <form action={formAction} className="gs-form" noValidate>
+    <form action={formAction} className="gs-form" noValidate onSubmit={() => setSentKeys(filled.map((row) => row.key))}>
       <StepMessage state={state} />
       <input type="hidden" name="data" value={data} />
+      <p role="status" className="sr-only">
+        {moved?.said ?? ""}
+      </p>
 
       {rows.map((row, index) => {
         const label = row.name.trim() || `Group ${index + 1}`;
@@ -79,7 +100,7 @@ export function GroupsStep(props: { slug: string; groups: GroupView[]; groupType
                 {label}
               </h3>
               {rows.length > 1 ? (
-                <button type="button" className="btn btn-small" aria-label={`Remove ${label}`} onClick={() => setRows((current) => current.filter((other) => other.key !== row.key))}>
+                <button type="button" className="btn btn-small" aria-label={`Remove ${label}`} onClick={() => remove(row, label)}>
                   Remove
                 </button>
               ) : null}
@@ -144,7 +165,7 @@ export function GroupsStep(props: { slug: string; groups: GroupView[]; groupType
 
       {errors.groups ? <p className="form-error">{errors.groups}</p> : null}
       <div className="gs-add">
-        <button type="button" className="btn" disabled={rows.length >= MAX_GROUPS} onClick={() => setRows((current) => [...current, blank()])}>
+        <button type="button" id="gs-g-add" className="btn" disabled={rows.length >= MAX_GROUPS} onClick={add}>
           Add another group
         </button>
       </div>

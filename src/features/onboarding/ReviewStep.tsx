@@ -26,15 +26,18 @@ export function ReviewStep(props: {
   summaries: StepSummary[];
   /** What "Publish and finish" does, one line each. */
   publishLines: string[];
-  /** True when nothing would change for visitors. */
-  nothingToPublish: boolean;
+  /** What those lines say goes live. It is sent back with the button, so only what was shown here is published. */
+  listed: { frontPage: boolean; meetings: string[] };
   back: string | null;
 }) {
   const [state, formAction, pending] = useActionState(finishAction.bind(null, props.slug), IDLE);
+  const nothingToPublish = !props.listed.frontPage && props.listed.meetings.length === 0;
 
   return (
     <form action={formAction} className="gs-form" noValidate>
       <StepMessage state={state} />
+      <input type="hidden" name="frontPage" value={props.listed.frontPage ? "yes" : ""} />
+      <input type="hidden" name="meetings" value={props.listed.meetings.join(",")} />
 
       {props.summaries.map((summary) => (
         <section key={summary.step} className="gs-summary" aria-labelledby={`gs-sum-${summary.step}`}>
@@ -47,7 +50,7 @@ export function ReviewStep(props: {
               Edit
             </Link>
           </div>
-          {summary.needs ? <p className="form-error">Still needed: {summary.needs}.</p> : null}
+          {summary.needs ? <p className="form-error">Still needed: {summary.needs}. Open this step, check it and save it.</p> : null}
           {summary.facts.length > 0 ? (
             <dl className="gs-facts">
               {summary.facts.map((fact) => (
@@ -65,7 +68,7 @@ export function ReviewStep(props: {
 
       <section className="gs-part" aria-labelledby="gs-publish-h">
         <h3 className="gs-h3" id="gs-publish-h">
-          What publishing does
+          {nothingToPublish ? "What visitors see" : "What publishing does"}
         </h3>
         <ul className="gs-list">
           {props.publishLines.map((line) => (
@@ -73,15 +76,18 @@ export function ReviewStep(props: {
           ))}
         </ul>
         <p className="help">
-          Finish without publishing keeps everything as a draft. You can publish each page later from its own screen.
+          {nothingToPublish
+            ? "Finishing changes nothing for visitors."
+            : "Finish without publishing leaves your front page and your meeting pages as they are. You can publish each one later from its own screen."}
         </p>
       </section>
 
       <StepActions back={props.back} skip={null} pending={pending}>
-        <StepButton pending={pending} primary name="intent" value="publish">
-          {pending ? "Finishing" : props.nothingToPublish ? "Finish" : "Publish and finish"}
+        {/* The plain Finish publishes nothing, whatever has begun to wait since this screen was read. */}
+        <StepButton pending={pending} primary name="intent" value={nothingToPublish ? "finish" : "publish"}>
+          {pending ? "Finishing" : nothingToPublish ? "Finish" : "Publish and finish"}
         </StepButton>
-        {props.nothingToPublish ? null : (
+        {nothingToPublish ? null : (
           <StepButton pending={pending} name="intent" value="finish">
             Finish without publishing
           </StepButton>

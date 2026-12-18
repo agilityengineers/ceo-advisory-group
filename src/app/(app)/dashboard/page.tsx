@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { membershipToSetUp, onboardingStanding } from "@/features/onboarding/store";
 import { landingPath } from "@/features/settings/landing";
 import { requireSiteAccess, requireViewer } from "@/server/auth/guards";
 import { claimInvitations } from "@/server/auth/viewer";
@@ -8,10 +9,11 @@ export const metadata = { title: "Dashboard" };
 
 /**
  * Sends each person to the right place after sign-in:
- * a chair or co-chair to Front page once their profile has a name, and to
- * Profile & integrations before that; an assistant to the first screen
- * they may use; the super admin to All chair sites when they have no site
- * of their own.
+ * a chair or co-chair to Get started while their first set-up is open,
+ * then to Front page once their profile has a name, and to Profile &
+ * integrations before that; an assistant to the first screen they may
+ * use; the super admin to All chair sites when they have no site of their
+ * own.
  */
 export default async function DashboardEntry() {
   const viewer = await requireViewer();
@@ -26,6 +28,13 @@ export default async function DashboardEntry() {
   if (coHosting.invitations.length > 0) redirect("/co-host");
 
   const staff = viewer.memberships.filter((m) => m.role !== "advisor");
+  // Someone with more than one site goes first to the one whose set-up is waiting for them,
+  // while that site would really send them there (its switch may be off).
+  const waiting = await membershipToSetUp(staff);
+  if (waiting && waiting !== staff[0]) {
+    const context = await requireSiteAccess(waiting.siteSlug);
+    if ((await onboardingStanding(context)).sendThere) redirect(`/dashboard/${context.site.slug}/get-started`);
+  }
   if (staff[0]) {
     const context = await requireSiteAccess(staff[0].siteSlug);
     const target = await landingPath(context);

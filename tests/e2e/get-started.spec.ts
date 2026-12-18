@@ -390,15 +390,15 @@ test.describe("a new chair, from first sign-in to a published site", () => {
     const where = page.getByRole("radiogroup", { name: "Where your chair page lives" });
     await expect(where.getByRole("radio", { name: /^A page on my own site/ })).toBeChecked();
     await expect(where.getByRole("radio", { name: /^The page Vistage provides/ })).not.toBeChecked();
-    await expect(page.getByLabel("Link to your page on vistage.com")).toHaveValue("");
+    await expect(page.getByLabel("Link to the page Vistage provides for you")).toHaveValue("");
     await expectAccessible(page);
 
     // The page Vistage provides needs its link. Refused, with the design chosen still chosen: the design is kept in the draft, the choice is not.
     await where.getByRole("radio", { name: /^The page Vistage provides/ }).click();
     await saveRefused(page, "Your design and footer were saved. Check the field marked below.");
     await expect(page.getByText("Enter the link to your page on vistage.com, or choose a page on your own site.")).toBeVisible();
-    await expect(page.getByLabel("Link to your page on vistage.com")).toHaveAttribute("aria-invalid", "true");
-    await expect(page.getByLabel("Link to your page on vistage.com")).toBeFocused();
+    await expect(page.getByLabel("Link to the page Vistage provides for you")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByLabel("Link to the page Vistage provides for you")).toBeFocused();
     await expect(designs.getByRole("radio", { name: "Modern" })).toBeChecked();
     await expect(designs.getByRole("radio", { name: "Classic (original)" })).not.toBeChecked();
     await expect(where.getByRole("radio", { name: /^The page Vistage provides/ })).toBeChecked();
@@ -432,7 +432,8 @@ test.describe("a new chair, from first sign-in to a published site", () => {
 
     await expect(page.getByRole("heading", { level: 3, name: "What publishing does" })).toBeVisible();
     await expect(page.locator(".gs-list li")).toHaveText([
-      "Your front page changes go live at quebec.localhost, in the Modern design.",
+      "Your front page at quebec.localhost changes to the Modern design, and every page gets the footer you gave.",
+      "Your chair page is already live: it went live when you saved Your website.",
       `Your Chief Executive meeting page for ${printed(MEETING_DATE)} goes live, with the form guests use to ask for a seat.`,
     ]);
     await expect(page.getByRole("button", { name: "Finish without publishing" })).toBeVisible();
@@ -639,7 +640,7 @@ test.describe("a chair who skips", () => {
     await expectAccessible(page);
 
     await answered(page, () => page.getByRole("button", { name: "Finish", exact: true }).click());
-    await expect(refusal(page, "Not finished yet. Go back to About you and add your first name and your last name.")).toBeInViewport();
+    await expect(refusal(page, "Not finished yet. Open About you, check your first name and your last name, and save that step.")).toBeInViewport();
     await expect(stepHeading(page, "Review and publish")).toBeVisible();
     expect(await setUpOf("tara@e2e.test")).toEqual({ status: "in_progress", steps: [] });
   });
@@ -676,7 +677,8 @@ test.describe("a chair who skips", () => {
     await expectStep(page, "Review and publish", 3);
     await expect(summary(page, "Your groups").locator(".pill")).toHaveText("Not done yet");
     await expect(page.locator(".gs-list li")).toHaveText([
-      "Your front page changes go live at tango.localhost, in the Midnight design.",
+      "Your front page at tango.localhost changes to the Midnight design.",
+      "Your chair page is already live: it went live when you saved Your website.",
       `Your Small Business meeting page for ${printed(MEETING_DATE)} goes live, with the form guests use to ask for a seat.`,
     ]);
     await expect(page.getByRole("button", { name: "Publish and finish" })).toBeVisible();
@@ -1035,7 +1037,7 @@ test.describe("from the keyboard alone", () => {
     await expect(where.getByRole("radio", { name: /^The page Vistage provides/ })).toBeFocused();
     await expect(where.getByRole("radio", { name: /^The page Vistage provides/ })).toBeChecked();
     await page.keyboard.press("Tab");
-    await expect(page.getByLabel("Link to your page on vistage.com")).toBeFocused();
+    await expect(page.getByLabel("Link to the page Vistage provides for you")).toBeFocused();
 
     // Vistage's page needs its link: refused from the button, and focus stays in the step.
     await tabTo(page, save(page));
@@ -1044,7 +1046,7 @@ test.describe("from the keyboard alone", () => {
     await expect(page.getByText("Enter the link to your page on vistage.com, or choose a page on your own site.")).toBeVisible();
     await expect(save(page)).toBeEnabled();
     expect(await focusIsInStep(page), "focus after a refused save").toBe(true);
-    await expect(page.getByLabel("Link to your page on vistage.com")).toBeFocused();
+    await expect(page.getByLabel("Link to the page Vistage provides for you")).toBeFocused();
     // What was chosen is still chosen.
     await expect(designs.getByRole("radio", { name: "Modern" })).toBeChecked();
     await expect(where.getByRole("radio", { name: /^The page Vistage provides/ })).toBeChecked();

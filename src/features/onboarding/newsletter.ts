@@ -32,6 +32,12 @@ import { CADENCES, ORDINALS, venueLine, WEEKDAYS, type UsualMeeting } from "./ru
  *   it would clear what only the newsletter asks: a group's member count,
  *   its industries, the chair's display name.
  *
+ * - A group keeps one id for life. One made here is named from this
+ *   platform's own id (`newsletterGroupId`). One that began in Insta
+ *   Newsletter has an id of its own there: whatever brings such a group
+ *   here must keep that id beside the group and send it back unchanged,
+ *   or the newsletter will take the group for a new one.
+ *
  * `tests/unit/newsletter.test.ts` holds a copy of the questionnaire facts
  * this file depends on. When the Chair questionnaire changes, that copy,
  * this file and NEWSLETTER_SEED_VERSION are brought up to date together.
@@ -145,6 +151,12 @@ export type ChairSetup = {
     published: boolean;
     /** The page on the chair's site, such as "/meetings/chief-executive-2027-03-09". */
     path: string;
+    /**
+     * The group this meeting was set up for, by this platform's id, when
+     * that is known (Get started keeps it for the pages it drafted). Left
+     * out, the meeting is every group's of its type, as it is here.
+     */
+    groupId?: string;
     speakerName?: string;
     speakerTopic?: string;
   }[];
@@ -374,16 +386,22 @@ export function toNewsletterAnswers(setup: ChairSetup): Record<string, unknown> 
   // Every meeting still to come, soonest first, as Insta Newsletter keeps the list. It takes 48.
   const meetings = setup.meetings.filter((meeting) => isDate(meeting.date)).sort((a, b) => a.date.localeCompare(b.date));
   const usualPlace = venueLine(usual);
-  const upcoming = meetings.slice(0, MEETINGS_MAX).map((meeting) => {
-    const item: Record<string, unknown> = { date: meeting.date };
-    put(item, "name", said(meeting.speakerName));
-    put(item, "topic", said(meeting.speakerTopic));
-    Object.assign(item, ownTimes(meeting, usualTimes), ownPlace(meeting.where, usualPlace));
-    // Only a group that was sent can be named: a meeting naming a group Insta Newsletter does not hold is left out of
-    // every group's newsletter. No group means every group's newsletter lists the meeting.
-    put(item, "group", groups.find((group) => group.id && group.meetingType === meeting.programId)?.id ?? null);
-    return item;
-  });
+  const upcoming = meetings
+    .flatMap((meeting) => {
+      const item: Record<string, unknown> = { date: meeting.date };
+      put(item, "name", said(meeting.speakerName));
+      put(item, "topic", said(meeting.speakerTopic));
+      Object.assign(item, ownTimes(meeting, usualTimes), ownPlace(meeting.where, usualPlace));
+      // Whose meeting it is. Here a meeting page belongs to a type, so every group of that type has it; there a
+      // meeting names one group, or none for all of them. So: the group it was set up for, when that is known and
+      // was sent; else one entry for each sent group of its type, so that none of their newsletters goes without;
+      // else no group at all. Only a group that was sent can be named: a meeting naming a group Insta Newsletter
+      // does not hold is left out of every newsletter.
+      const own = meeting.groupId ? newsletterGroupId(meeting.groupId) : "";
+      const named = groups.some((group) => group.id === own) ? [own] : groups.flatMap((group) => (group.id && group.meetingType === meeting.programId ? [group.id] : []));
+      return named.length > 0 ? named.map((group) => ({ ...item, group })) : [item];
+    })
+    .slice(0, MEETINGS_MAX);
   if (upcoming.length > 0) answers.upcoming_speakers = upcoming;
 
   // Audience and growth. A guest asks for a seat on the soonest meeting page visitors can open.

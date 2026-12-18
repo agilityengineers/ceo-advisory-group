@@ -286,6 +286,11 @@
 .gs-list li + li {
   margin-top: 4px;
 }
+/* A site's address can be one long word: it folds rather than pushing the card wider than a phone. */
+.gs-list,
+.gs-wrap {
+  overflow-wrap: anywhere;
+}
 .gs-next {
   margin: 12px 0 0;
   padding: 0;

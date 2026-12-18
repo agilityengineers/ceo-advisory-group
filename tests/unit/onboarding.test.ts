@@ -36,6 +36,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const { loadChairGroups, loadChairPageSetup, loadPublicChairPage, saveChairGroups } = await import("@/features/chair-page/store");
+const { changeFrontPage } = await import("@/features/front-page/edit");
 const { loadFrontPage } = await import("@/features/front-page/store");
 const { meetingSchema, publishProblems, startingDoc } = await import("@/features/meetings/rules");
 const { listMeetings, loadMeeting, publishMeeting, removeMeeting, saveMeeting } = await import("@/features/meetings/store");
@@ -72,10 +73,12 @@ const {
 } = await import("@/features/onboarding/rules");
 const {
   finishOnboarding,
+  listedIn,
   loadOnboarding,
   loadOnboardingState,
   loadPublishPlan,
   markStep,
+  membershipToSetUp,
   onboardingAccess,
   OnboardingError,
   onboardingStanding,
@@ -88,7 +91,7 @@ const { PROGRAMS } = await import("@/features/programs/programs.data");
 const { landingPath } = await import("@/features/settings/landing");
 const { profileSchema, saveProfile } = await import("@/features/settings/profile");
 const { loadProfile, profileHasName } = await import("@/features/settings/queries");
-const { invitePerson } = await import("@/features/team/team");
+const { changeRole, invitePerson } = await import("@/features/team/team");
 const { formatDay, todayIn } = await import("@/features/time/zones");
 const { makeSiteContext, NotAllowedError } = await import("@/server/auth/guards");
 const { claimInvitations } = await import("@/server/auth/viewer");
@@ -119,8 +122,9 @@ const program = (id: string): Program => {
 };
 const CE = program("ce");
 
-/** A date some days from today, as the site's own calendar sees it. */
-const day = (offset: number, zone = "America/New_York") => todayIn(zone, new Date(Date.now() + offset * 24 * 60 * 60 * 1000));
+/** A date some days from today, as the site's own calendar sees it. "Today" is read once, so every date in a test agrees with the others. */
+const STARTED = Date.now();
+const day = (offset: number, zone = "America/New_York") => todayIn(zone, new Date(STARTED + offset * 24 * 60 * 60 * 1000));
 
 const blankProfile = { firstName: "", lastName: "", title: "", company: "", phone: "", publicEmail: "", cityState: "", linkedinUrl: "", bookingUrl: "", shortBio: "" };
 
@@ -218,6 +222,11 @@ async function refusal(work: Promise<unknown>): Promise<{ message: string; error
   expect(error).toBeInstanceOf(OnboardingError);
   const refused = error as InstanceType<typeof OnboardingError>;
   return { message: refused.message, errors: refused.errors };
+}
+
+/** What the last step would list as going live, as the chair's own screen sends it back with Publish and finish. */
+async function shown(context: SiteContext) {
+  return listedIn(await loadPublishPlan(context, (await loadOnboarding(context))!));
 }
 
 /** A chair site whose chair has begun Get started. */
@@ -524,6 +533,38 @@ describe("the mark on a chair's invitation", () => {
     expect((await setUps()).map((row) => row.memberId).sort()).toEqual([member.id, coChair.id].sort());
   });
 
+  it("follows a waiting invitation whose role is changed on Team & access", async () => {
+    const made = await createChairSite({ siteName: "Alpha CEO Group", slug: "alpha", chairName: "Cal Chair", chairEmail: "cal@vistage.test", createdByUserId: null });
+    const cal = await makeUser("cal@vistage.test");
+    await claimInvitations({ userId: cal.id, email: cal.email });
+    const [member] = await platformDb().select().from(schema.siteMembers).where(eq(schema.siteMembers.userId, cal.id));
+    // The super admin may change any waiting invitation either way.
+    const team: TeamContext = {
+      site: { id: made.site.id, name: made.site.name },
+      actor: { userId: cal.id, name: "Cal Chair", isSuperAdmin: true, isChair: true, memberId: member.id },
+      coChairsOn: true,
+    };
+    await invitePerson(team, { email: "zoe@example.com", role: "assistant" });
+    await invitePerson(team, { email: "cora@vistage.test", role: "co_chair" });
+    const waiting = async (email: string) => (await platformDb().select().from(schema.invitations).where(and(eq(schema.invitations.email, email), eq(schema.invitations.status, "pending"))))[0];
+
+    // An assistant's invitation made a co-chair's now asks for the guided set-up, as one sent to a co-chair does.
+    await changeRole(team, "invitation", (await waiting("zoe@example.com")).id, "co_chair");
+    expect(await waiting("zoe@example.com")).toMatchObject({ role: "co_chair", meta: { onboarding: true } });
+    // A co-chair's made an assistant's no longer does; changed back, it does again.
+    await changeRole(team, "invitation", (await waiting("cora@vistage.test")).id, "assistant");
+    expect(await waiting("cora@vistage.test")).toMatchObject({ role: "assistant", meta: {} });
+    await changeRole(team, "invitation", (await waiting("cora@vistage.test")).id, "co_chair");
+    expect(await waiting("cora@vistage.test")).toMatchObject({ role: "co_chair", meta: { onboarding: true } });
+
+    for (const email of ["zoe@example.com", "cora@vistage.test"]) {
+      const user = await makeUser(email);
+      await claimInvitations({ userId: user.id, email: user.email });
+    }
+    // Cal's own, and one for each co-chair.
+    expect(await setUps()).toHaveLength(3);
+  });
+
   it("starts a set-up when the invitation is accepted, and only ever one", async () => {
     const made = await createChairSite({ siteName: "Alpha CEO Group", slug: "alpha", chairName: "Cal Chair", chairEmail: "cal@vistage.test", createdByUserId: null });
     expect(await setUps()).toEqual([]);
@@ -601,9 +642,13 @@ describe("the mark on a chair's invitation", () => {
       ["said-no@alpha.test", "chair", "pending", { onboarding: false }],
       ["marked@alpha.test", "co_chair", "expired", { onboarding: true, profile: { firstName: "Cora" } }],
     ];
+    // Each was sent by somebody: the super admin, or a chair inviting their co-chair.
+    const sender = await makeUser("owner@platform.test", { superAdmin: true });
     await platformDb()
       .insert(schema.invitations)
-      .values(before.map(([email, role, status, meta]) => ({ siteId: site.id, email, role, status, meta })));
+      .values(before.map(([email, role, status, meta]) => ({ siteId: site.id, email, role, status, meta, invitedByUserId: sender.id })));
+    // One nobody sent: the invitation the platform itself makes for the owner on the first chair site.
+    await platformDb().insert(schema.invitations).values({ siteId: site.id, email: "second-owner@platform.test", role: "chair" });
 
     const migration = readFileSync("drizzle/0028_step15_onboarding_rls.sql", "utf8");
     const backfill = migration.split("--> statement-breakpoint").find((statement) => /update\s+invitations/i.test(statement));
@@ -625,6 +670,8 @@ describe("the mark on a chair's invitation", () => {
       // Whatever an invitation already said is left as it was.
       "said-no@alpha.test": { onboarding: false },
       "marked@alpha.test": { onboarding: true, profile: { firstName: "Cora" } },
+      // The first chair site is set up by hand, so its own invitations start without the guided set-up.
+      "second-owner@platform.test": {},
     };
     await platformDb().execute(sql.raw(backfill!));
     expect(await after()).toEqual(expected);
@@ -861,6 +908,70 @@ describe("who Get started is for", () => {
     expect(shell.nav[0]).toEqual({ label: "Start here", links: [link] });
     expect(shellForSite(context).nav[0].label).toBe("Website & pages");
     expect(await landingPath(context)).toBe(GET_STARTED);
+  });
+});
+
+describe("a person with more than one site", () => {
+  it("is sent first to the site whose set-up is waiting for them, whichever they joined first", async () => {
+    const alpha = await makeSite("alpha");
+    const bravo = await makeSite("bravo");
+    const charlie = await makeSite("charlie");
+    // One person: a chair of alpha from long ago, an assistant on bravo, and newly a co-chair of charlie.
+    const first = await makeMember(alpha.id, "chair", "pat@vistage.test");
+    const member = async (site: Site, role: SiteRole) => {
+      const [row] = await platformDb().insert(schema.siteMembers).values({ siteId: site.id, userId: first.user.id, role }).returning();
+      return { user: first.user, member: row };
+    };
+    const helping = await member(bravo, "assistant");
+    const joining = await member(charlie, "co_chair");
+    const memberships = [
+      { memberId: first.member.id, siteId: alpha.id, siteSlug: "alpha", role: "chair" as SiteRole },
+      { memberId: helping.member.id, siteId: bravo.id, siteSlug: "bravo", role: "assistant" as SiteRole },
+      { memberId: joining.member.id, siteId: charlie.id, siteSlug: "charlie", role: "co_chair" as SiteRole },
+    ];
+
+    // Nothing waiting anywhere: the first site, as before.
+    expect(await membershipToSetUp(memberships)).toBeNull();
+    // An assistant has no set-up, even with a row to their name.
+    await startSetUp(bravo, helping);
+    expect(await membershipToSetUp(memberships)).toBeNull();
+
+    await startSetUp(charlie, joining);
+    expect(await membershipToSetUp(memberships)).toMatchObject({ siteSlug: "charlie" });
+    // Put aside or finished, it no longer leads; nor does a site that is suspended.
+    await setAside({ siteId: charlie.id, memberId: joining.member.id, actorUserId: first.user.id });
+    expect(await membershipToSetUp(memberships)).toBeNull();
+    await platformDb().update(schema.chairOnboarding).set({ status: "in_progress" }).where(eq(schema.chairOnboarding.memberId, joining.member.id));
+    await platformDb().update(schema.sites).set({ status: "suspended" }).where(eq(schema.sites.id, charlie.id));
+    expect(await membershipToSetUp(memberships)).toBeNull();
+  });
+});
+
+describe("the README's way to start a set-up again", () => {
+  it("gives a chair who has none a set-up, and starts a finished one again from its first step", async () => {
+    const readme = readFileSync("README.md", "utf8");
+    const statement = /```sql\n(insert into chair_onboarding[\s\S]*?)```/.exec(readme)?.[1];
+    expect(statement).toBeDefined();
+    const run = () => platformDb().execute(sql.raw(statement!.replace("chair@example.com", "ann@alpha.test").replace("their-site", "alpha")));
+
+    const site = await makeSite("alpha");
+    const chair = await makeMember(site.id, "chair", "ann@alpha.test");
+    const helper = await makeMember(site.id, "assistant", "amy@alpha.test");
+    const elsewhere = await makeMember((await makeSite("bravo")).id, "chair", "bob@bravo.test");
+
+    // A chair who was here before the screen existed has none: this gives them one, and nobody else.
+    await run();
+    expect(await setUps()).toMatchObject([{ memberId: chair.member.id, status: "in_progress", completedSteps: [] }]);
+
+    // Finished, with every step ticked: run again, it begins again from the first step and sends them there.
+    await platformDb()
+      .update(schema.chairOnboarding)
+      .set({ status: "completed", completedSteps: [...STEP_KEYS], completedAt: new Date() })
+      .where(eq(schema.chairOnboarding.memberId, chair.member.id));
+    await run();
+    expect(await setUps()).toMatchObject([{ memberId: chair.member.id, status: "in_progress", completedSteps: [], completedAt: null }]);
+    expect(await landingPath(await contextOf(site, viewerOf(site, chair)))).toBe("/dashboard/alpha/get-started");
+    expect([helper.member.id, elsewhere.member.id]).not.toContain((await setUps())[0].memberId);
   });
 });
 
@@ -1135,14 +1246,52 @@ describe("When and where you meet", () => {
 
     expect(await saveLogistics({ meetings: [dated(ceos.id, moved), dated(leaders.id, later)] })).toEqual({ made: 0 });
     expect(await loadMeeting(site.id, renamed.id)).toMatchObject({ status: "draft", liveSlug: "spring-guest-day", draft: { date: moved, slug: "spring-guest-day" } });
-    // The published page keeps its address. Its new date is a draft change, for the chair to publish.
+    // A page visitors can already see is not moved from here at all: not its address, and not its date behind their backs.
+    // It is moved on Group meeting pages, where the change is published.
     expect(await loadMeeting(site.id, live.id)).toMatchObject({
       status: "published",
       liveSlug: `key-executive-${second}`,
-      hasChanges: true,
-      draft: { date: later, slug: `key-executive-${second}` },
+      hasChanges: false,
+      draft: { date: second, slug: `key-executive-${second}` },
     });
     expect(await listMeetings(site.id)).toHaveLength(2);
+  });
+
+  it("leaves alone a page name that only begins like the one it would have suggested", async () => {
+    const { site, chair, saveGroups, saveLogistics } = await world();
+    const [ceos] = await saveGroups([group("Atlanta CEO Peer Group")]);
+    await saveLogistics({ meetings: [dated(ceos.id, day(21))] });
+    const [page] = await listMeetings(site.id);
+    const own = `chief-executive-${day(21)}-guest-day`;
+    const draft = (await loadMeeting(site.id, page.id))!.draft;
+    await saveMeeting({ siteId: site.id, id: page.id, values: meetingSchema.parse({ ...draft, slug: own }), actorUserId: chair.user.id });
+
+    await saveLogistics({ meetings: [dated(ceos.id, day(28))] });
+    expect(await loadMeeting(site.id, page.id)).toMatchObject({ draft: { date: day(28), slug: own } });
+  });
+
+  it("carries a corrected time or place to the drafts that still hold the old one, and to no other page", async () => {
+    const { site, chair, saveGroups, saveLogistics } = await world();
+    const [ceos, leaders, small] = await saveGroups([group("Atlanta CEO Peer Group"), group("Key Leaders", { programId: "ke" }), group("Small Business Circle", { programId: "sb" })]);
+    await saveLogistics({ meetings: [dated(ceos.id, day(21)), dated(leaders.id, day(28)), dated(small.id, day(35))] });
+    const [untouched, edited, live] = await listMeetings(site.id);
+    // On Group meeting pages the chair gives the second page a start of its own, and publishes the third.
+    const draft = (await loadMeeting(site.id, edited.id))!.draft;
+    await saveMeeting({ siteId: site.id, id: edited.id, values: meetingSchema.parse({ ...draft, startTime: "10:00" }), actorUserId: chair.user.id });
+    await publishMeeting({ siteId: site.id, id: live.id, actorUserId: chair.user.id });
+
+    // Back on the step, the chair corrects the usual start and the venue.
+    const dates = [dated(ceos.id, day(21)), dated(leaders.id, day(28))];
+    expect(await saveLogistics({ startTime: "09:00", venueName: "The Capital City Club", meetings: dates })).toEqual({ made: 0 });
+    expect((await loadMeeting(site.id, untouched.id))!.draft).toMatchObject({ startTime: "09:00", endTime: "16:00", where: "The Capital City Club, 34 Broad St NW, Atlanta" });
+    // A page given times of its own keeps them, and its place with them.
+    expect((await loadMeeting(site.id, edited.id))!.draft).toMatchObject({ startTime: "10:00", where: "The Commerce Club, 34 Broad St NW, Atlanta" });
+    // What visitors already see is never changed from here.
+    expect(await loadMeeting(site.id, live.id)).toMatchObject({ hasChanges: false, draft: { startTime: "08:00", where: "The Commerce Club, 34 Broad St NW, Atlanta" } });
+
+    // The same again changes nothing: there is no old value left to match.
+    expect(await saveLogistics({ startTime: "09:00", venueName: "The Capital City Club", meetings: dates })).toEqual({ made: 0 });
+    expect((await loadMeeting(site.id, untouched.id))!.draft.startTime).toBe("09:00");
   });
 
   it("gives two groups of one type on one date a single page", async () => {
@@ -1192,14 +1341,19 @@ describe("When and where you meet", () => {
     const [page] = await listMeetings(site.id);
     expect(page).toMatchObject({ type: "Small Business", date, slug: `small-business-${date}`, status: "draft" });
     expect((await state()).answers.meetings).toEqual({ first: { pageId: page.id, date } });
+    // Once the page exists its type is settled, and the line says which it is.
     expect((await view()).meetingRows).toEqual([
-      { ref: "first", group: "", type: "", programId: "sb", date, page: { id: page.id, status: "draft", slug: `small-business-${date}` }, elsewhere: null },
+      { ref: "first", group: "", type: "Small Business", programId: "sb", date, page: { id: page.id, status: "draft", slug: `small-business-${date}`, liveDate: "" }, elsewhere: null },
     ]);
+    // Choosing another type on the line now changes nothing: the page keeps the type it was made with.
+    expect(await saveLogistics({ meetings: [dated("first", day(22), "ke")] })).toEqual({ made: 0 });
+    expect((await listMeetings(site.id)).map((listed) => [listed.type, listed.date])).toEqual([["Small Business", day(22)]]);
+    expect(await saveLogistics({ meetings: [dated("first", date, "sb")] })).toEqual({ made: 0 });
 
     // Once they have a group, meetings are asked for by group: the single line is no longer read.
     const [ceos] = await saveGroups([group("Atlanta CEO Peer Group")]);
     expect(await saveLogistics({ meetings: [dated("first", day(49), "ke")] })).toEqual({ made: 0 });
-    expect((await listMeetings(site.id)).map((listed) => [listed.id, listed.date])).toEqual([[page.id, date]]);
+    expect((await listMeetings(site.id)).map((listed) => [listed.id, listed.date, listed.slug])).toEqual([[page.id, date, `small-business-${date}`]]);
     expect((await view()).meetingRows.map((row) => row.ref)).toEqual([ceos.id]);
   });
 
@@ -1207,7 +1361,8 @@ describe("When and where you meet", () => {
     const { site, saveLogistics, state } = await world();
     expect(await refusal(saveLogistics({ timeZone: "America/Denver", meetings: [dated("first", day(21), "zz")] }))).toEqual({
       message: "Your usual meeting was saved. Check the dates marked below.",
-      errors: { "meetings.0.programId": "Choose a meeting type." },
+      // Named by the line itself, so the message stays with it however the list has changed since.
+      errors: { "meetings.first.programId": "Choose a meeting type." },
     });
     expect(await listMeetings(site.id)).toEqual([]);
     expect((await state()).answers).toEqual({ usual: USUAL, meetings: {} });
@@ -1242,7 +1397,7 @@ describe("When and where you meet", () => {
 
     expect(await refusal(saveLogistics({ meetings: [dated(ceos.id, day(-10)), dated(leaders.id, day(21))] }))).toEqual({
       message: "Your usual meeting was saved. Check the dates marked below.",
-      errors: { "meetings.0.date": "Choose a date from today on." },
+      errors: { [`meetings.${ceos.id}.date`]: "Choose a date from today on." },
     });
     // The line that could be used was: one page, for the date still to come.
     expect((await listMeetings(site.id)).map((page) => [page.type, page.date])).toEqual([["Key Executive", day(21)]]);
@@ -1253,19 +1408,27 @@ describe("When and where you meet", () => {
     expect(await saveLogistics({ meetings: [dated(ceos.id, day(0)), dated(leaders.id, day(21))] })).toEqual({ made: 1 });
   });
 
-  it("leaves a followed page's date alone once its day has passed, and will not move it to another day gone by", async () => {
-    const { site, chair, saveGroups, saveLogistics } = await world();
+  it("never moves a page whose day has passed: the line is free again, and the next date makes a new page", async () => {
+    const { site, chair, saveGroups, saveLogistics, state, view } = await world();
     const [ceos] = await saveGroups([group("Atlanta CEO Peer Group")]);
     await saveLogistics({ meetings: [dated(ceos.id, day(21))] });
     const [page] = await listMeetings(site.id);
-    // Time passes: the meeting is now ten days ago, as its own screen would show it.
+    // Time passes: the meeting was ten days ago, and guests asked for seats on its page.
     const draft = (await loadMeeting(site.id, page.id))!.draft;
     await saveMeeting({ siteId: site.id, id: page.id, values: meetingSchema.parse({ ...draft, date: day(-10) }), actorUserId: chair.user.id });
 
-    // Saving the step again with that same date is no change, so nothing is refused.
-    expect(await saveLogistics({ meetings: [dated(ceos.id, day(-10))] })).toEqual({ made: 0 });
-    expect(await refusal(saveLogistics({ meetings: [dated(ceos.id, day(-3))] }))).toMatchObject({ errors: { "meetings.0.date": "Choose a date from today on." } });
-    expect((await loadMeeting(site.id, page.id))!.draft.date).toBe(day(-10));
+    // The line no longer follows it: it asks for the next date, and is not offered a page that is over.
+    expect((await view()).meetingRows).toMatchObject([{ ref: ceos.id, date: "", page: null, elsewhere: null }]);
+    expect((await view()).madeDrafts).toEqual([]);
+    // A day gone by is refused as it would be for any line.
+    expect(await refusal(saveLogistics({ meetings: [dated(ceos.id, day(-3))] }))).toMatchObject({ errors: { [`meetings.${ceos.id}.date`]: "Choose a date from today on." } });
+
+    // The next date makes a page of its own. Last month's page, and whoever asked about it, stay as they were.
+    expect(await saveLogistics({ meetings: [dated(ceos.id, day(18))] })).toEqual({ made: 1 });
+    const pages = await listMeetings(site.id);
+    expect(pages.map((listed) => listed.date)).toEqual([day(-10), day(18)]);
+    expect(pages[0].id).toBe(page.id);
+    expect((await state()).answers.meetings[ceos.id]).toEqual({ pageId: pages[1].id, date: day(18) });
   });
 
   it("forgets a page that was removed on Group meeting pages, and makes a new one when asked again", async () => {
@@ -1322,7 +1485,7 @@ describe("When and where you meet", () => {
 
     // It is theirs to publish: finishing Get started leaves it a draft.
     expect((await loadPublishPlan(await context(), await view())).meetings).toEqual([]);
-    expect(await finishOnboarding({ context: await context(), publish: true })).toEqual({ publishedFrontPage: false, publishedMeetings: 0, leftAsDrafts: [] });
+    expect(await finishOnboarding({ context: await context(), publish: await shown(await context()) })).toEqual({ publishedFrontPage: false, publishedMeetings: 0, leftAsDrafts: [] });
     expect((await loadMeeting(site.id, theirs))!.status).toBe("draft");
     expect(await record("meeting.published")).toEqual([]);
   });
@@ -1388,25 +1551,37 @@ describe("Your website", () => {
     expect((await loadFrontPage(site.id)).draft.template).toBe("modern");
   });
 
-  it("does not clear a Vistage link already given when the box is left empty", async () => {
-    const { site, chair, saveWebsite } = await world();
+  it("keeps the Vistage link as the box has it: it starts from the one already given, and emptied it is taken away", async () => {
+    const { site, chair, saveWebsite, view } = await world();
     await platformDb()
       .insert(schema.chairProfiles)
       .values({ siteId: site.id, memberId: chair.member.id, firstName: "Ann", lastName: "Lee", vistageUrl: "https://www.vistage.com/chairs/ann-lee" });
     const stored = async () => (await platformDb().select().from(schema.chairProfiles).where(eq(schema.chairProfiles.memberId, chair.member.id)))[0].vistageUrl;
+    const shows = async () => (await loadChairPageSetup(site.id, chair.member.id))!.showVistageLink;
 
-    await saveWebsite({ chairPageMode: "own", vistageUrl: "" });
+    // The box starts from the link already given, so sending it back changes nothing.
+    expect((await view()).website.chairPage).toMatchObject({ vistageUrl: "https://www.vistage.com/chairs/ann-lee" });
+    await saveWebsite({ chairPageMode: "own", vistageUrl: "https://www.vistage.com/chairs/ann-lee" });
     expect(await stored()).toBe("https://www.vistage.com/chairs/ann-lee");
-    expect(await loadChairPageSetup(site.id, chair.member.id)).toMatchObject({ mode: "own", vistageUrl: "https://www.vistage.com/chairs/ann-lee" });
 
-    // The link is already known, so "The page Vistage provides" needs nothing typed.
-    await saveWebsite({ chairPageMode: "vistage", vistageUrl: "" });
-    expect(await stored()).toBe("https://www.vistage.com/chairs/ann-lee");
-    expect((await loadChairPageSetup(site.id, chair.member.id))!.mode).toBe("vistage");
+    // On Chair page the chair switches "Also link to my Vistage page" off. Saving this step again leaves it off.
+    await platformDb().update(schema.chairPages).set({ showVistageLink: false }).where(eq(schema.chairPages.memberId, chair.member.id));
+    await saveWebsite({ chairPageMode: "own", vistageUrl: "https://www.vistage.com/chairs/ann-lee" });
+    expect(await shows()).toBe(false);
 
     // A link typed here replaces it.
     await saveWebsite({ chairPageMode: "vistage", vistageUrl: "https://www.vistage.com/chairs/ann" });
     expect(await stored()).toBe("https://www.vistage.com/chairs/ann");
+
+    // Emptied, the link is taken away, and a page on their own site no longer points at it.
+    await saveWebsite({ chairPageMode: "own", vistageUrl: "" });
+    expect(await stored()).toBeNull();
+    expect(await shows()).toBe(false);
+    // "The page Vistage provides" cannot be chosen with the box empty, even though a link was once known.
+    expect(await refusal(saveWebsite({ chairPageMode: "vistage", vistageUrl: "" }))).toMatchObject({ errors: { vistageUrl: expect.any(String) } });
+    // Given again, for the first time since it was taken away, it shows.
+    await saveWebsite({ chairPageMode: "own", vistageUrl: "vistage.com/chairs/ann-lee" });
+    expect(await shows()).toBe(true);
   });
 
   it("needs the chair's name before it can make a page of their own", async () => {
@@ -1469,7 +1644,7 @@ describe("what the Get started screen is given", () => {
       groups: [],
       timeZone: "America/New_York",
       usual: NO_USUAL_MEETING,
-      website: { template: "classic", businessLine: "", address: "", hasChanges: false, chairPage: { mode: "own", vistageUrl: "", saved: false } },
+      website: { template: "classic", businessLine: "", address: "", waiting: "none", changed: { design: false, footer: false }, chairPage: { mode: "own", vistageUrl: "", saved: false } },
     });
     // A group's type is one of the Vistage programs; a meeting can also be a custom event.
     expect(shown.groupTypes).toEqual(PROGRAMS.filter((type) => type.hasProgram).map((type) => ({ id: type.id, short: type.short })));
@@ -1562,7 +1737,7 @@ describe("what the Get started screen is given", () => {
     });
 
     expect((await view()).meetingRows).toEqual([
-      { ref: ceos.id, group: "Atlanta CEO Peer Group", type: "Chief Executive", programId: "ce", date: moved, page: { id: made.id, status: "draft", slug: `chief-executive-${first}` }, elsewhere: null },
+      { ref: ceos.id, group: "Atlanta CEO Peer Group", type: "Chief Executive", programId: "ce", date: moved, page: { id: made.id, status: "draft", slug: `chief-executive-${first}`, liveDate: "" }, elsewhere: null },
       { ref: leaders.id, group: "Key Leaders", type: "Key Executive", programId: "ke", date: "", page: null, elsewhere: { id: other, date: theirs, status: "draft" } },
       { ref: small.id, group: "Small Business Circle", type: "Small Business", programId: "sb", date: "", page: null, elsewhere: null },
     ]);
@@ -1570,7 +1745,8 @@ describe("what the Get started screen is given", () => {
     // Published elsewhere, each says so.
     await publishMeeting({ siteId: site.id, id: made.id, actorUserId: chair.user.id });
     await publishMeeting({ siteId: site.id, id: other, actorUserId: chair.user.id });
-    expect((await view()).meetingRows).toMatchObject([{ page: { id: made.id, status: "published" } }, { elsewhere: { id: other, status: "published" } }, {}]);
+    // The line's own page now carries the date visitors see, which is what the screen prints for it.
+    expect((await view()).meetingRows).toMatchObject([{ page: { id: made.id, status: "published", liveDate: moved } }, { elsewhere: { id: other, status: "published" } }, {}]);
 
     // Removed elsewhere, the line asks for a date again.
     await removeMeeting({ siteId: site.id, id: made.id, actorUserId: chair.user.id });
@@ -1611,24 +1787,75 @@ describe("Review and publish", () => {
     await unready(site, chair, pages[1]);
 
     expect(await loadPublishPlan(await context(), await view())).toEqual({
-      frontPage: true,
+      frontPage: "yours",
       meetings: [
         { id: pages[0], type: "Chief Executive", date: dates[0], day: formatDay(dates[0]), slug: `/meetings/chief-executive-${dates[0]}`, problem: null },
         { id: pages[1], type: "Key Executive", date: dates[1], day: formatDay(dates[1]), slug: `/meetings/key-executive-${dates[1]}`, problem: LOCATION },
       ],
     });
 
+    // What the screen sends back with Publish and finish: the front page, and only the page that is ready.
+    expect(await shown(await context())).toEqual({ frontPage: true, meetings: [pages[0]] });
+
     // A page the chair already published is no longer waiting.
     await publishMeeting({ siteId: site.id, id: pages[0], actorUserId: chair.user.id });
     expect((await loadPublishPlan(await context(), await view())).meetings.map((meeting) => meeting.id)).toEqual([pages[1]]);
   });
 
+  it("leaves the front page for its own screen when other changes are waiting there, such as another chair's unfinished work", async () => {
+    const { site, chair, context, view } = await ready();
+    const coChair = await makeMember(site.id, "co_chair", "co@alpha.test");
+    await startSetUp(site, coChair);
+    await named(site, coChair, "Cora", "Co");
+    const coViewer = viewerOf(site, coChair);
+    // The chair is half way through new wording at the top of the page.
+    await changeFrontPage({ siteId: site.id, userId: chair.user.id, coChairsOn: true }, { kind: "heroCopy", label: "", heading: "A headline not finished ye", intro: "" });
+
+    for (const who of [await context(), await contextOf(site, coViewer)]) {
+      const plan = await loadPublishPlan(who, (await loadOnboarding(who))!);
+      expect(plan.frontPage).toBe("others");
+      expect(listedIn(plan).frontPage).toBe(false);
+    }
+    expect((await view()).website.waiting).toBe("others");
+    // The design chosen here is among what waits, and the review can still say which part it is.
+    expect((await view()).website.changed.design).toBe(true);
+
+    // The co-chair finishes with Publish and finish. Even a screen that claimed the front page would not get it published.
+    const coContext = await contextOf(site, coViewer);
+    expect(await finishOnboarding({ context: coContext, publish: { frontPage: true, meetings: [] } })).toEqual({ publishedFrontPage: false, publishedMeetings: 0, leftAsDrafts: [] });
+    expect(await loadFrontPage(site.id)).toMatchObject({ hasChanges: true, published: { template: "classic" }, draft: { template: "modern" } });
+    expect(await record("front_page.published")).toEqual([]);
+    // Nor are the chair's drafted meeting pages the co-chair's to publish: they are not on the co-chair's list.
+    expect((await listMeetings(site.id)).map((page) => page.status)).toEqual(["draft", "draft"]);
+    expect((await setUpOf(coChair)).status).toBe("completed");
+  });
+
+  it("publishes only what the screen listed: nothing that began to wait after it was read", async () => {
+    const { site, chair, context, pages } = await ready();
+    // The screen was read while only the first meeting page was ready.
+    await unready(site, chair, pages[1]);
+    const listed = await shown(await context());
+    expect(listed).toEqual({ frontPage: true, meetings: [pages[0]] });
+    // Before the button is pressed the second page is made ready on its own screen, in another window.
+    const draft = (await loadMeeting(site.id, pages[1]))!.draft;
+    await saveMeeting({ siteId: site.id, id: pages[1], values: meetingSchema.parse({ ...draft, where: "The Commerce Club" }), actorUserId: chair.user.id });
+
+    expect(await finishOnboarding({ context: await context(), publish: listed })).toEqual({ publishedFrontPage: true, publishedMeetings: 1, leftAsDrafts: [] });
+    expect((await loadMeeting(site.id, pages[0]))!.status).toBe("published");
+    expect((await loadMeeting(site.id, pages[1]))!.status).toBe("draft");
+  });
+
   it("publishes the front page and the meeting pages that are ready, and leaves the rest as drafts with the reason", async () => {
-    const { site, chair, viewer, context, dates, pages } = await ready();
+    const { site, chair, context, dates, pages } = await ready();
     await unready(site, chair, pages[1]);
     expect((await loadFrontPage(site.id)).published.template).toBe("classic");
 
-    expect(await finishOnboarding({ context: await context(), publish: true })).toEqual({ publishedFrontPage: true, publishedMeetings: 1, leftAsDrafts: [LOCATION] });
+    // The screen listed both pages as ready; by the time the button is pressed, the second no longer is.
+    expect(await finishOnboarding({ context: await context(), publish: { frontPage: true, meetings: [pages[0], pages[1]] } })).toEqual({
+      publishedFrontPage: true,
+      publishedMeetings: 1,
+      leftAsDrafts: [LOCATION],
+    });
 
     expect(await loadFrontPage(site.id)).toMatchObject({ hasChanges: false, published: { template: "modern", footer: { businessLine: "Alpha CEO Group LLC" } } });
     expect(await loadMeeting(site.id, pages[0])).toMatchObject({ status: "published", liveSlug: `chief-executive-${dates[0]}`, hasChanges: false });
@@ -1654,13 +1881,12 @@ describe("Review and publish", () => {
     expect(await onboardingStanding(after)).toEqual({ open: false, sendThere: false });
     expect(await landingPath(after)).toBe("/dashboard/alpha/front-page");
     expect(labels(shellForSite(after, false).nav)).not.toContain("Get started");
-    expect(viewer.memberships).toHaveLength(1);
   });
 
   it("publishes nothing when the chair finishes without publishing", async () => {
     const { site, chair, context, pages } = await ready();
 
-    expect(await finishOnboarding({ context: await context(), publish: false })).toEqual({ publishedFrontPage: false, publishedMeetings: 0, leftAsDrafts: [] });
+    expect(await finishOnboarding({ context: await context(), publish: null })).toEqual({ publishedFrontPage: false, publishedMeetings: 0, leftAsDrafts: [] });
 
     expect(await loadFrontPage(site.id)).toMatchObject({ hasChanges: true, published: { template: "classic" }, draft: { template: "modern" } });
     expect((await listMeetings(site.id)).map((page) => [page.id, page.status])).toEqual([
@@ -1679,8 +1905,8 @@ describe("Review and publish", () => {
     await markStep({ siteId: site.id, memberId: chair.member.id, step: "about", done: true });
     await setAside({ siteId: site.id, memberId: chair.member.id, actorUserId: chair.user.id });
 
-    expect(await loadPublishPlan(await context(), (await loadOnboarding(await context()))!)).toEqual({ frontPage: false, meetings: [] });
-    expect(await finishOnboarding({ context: await context(), publish: true })).toEqual({ publishedFrontPage: false, publishedMeetings: 0, leftAsDrafts: [] });
+    expect(await loadPublishPlan(await context(), (await loadOnboarding(await context()))!)).toEqual({ frontPage: "none", meetings: [] });
+    expect(await finishOnboarding({ context: await context(), publish: await shown(await context()) })).toEqual({ publishedFrontPage: false, publishedMeetings: 0, leftAsDrafts: [] });
     expect(await setUpOf(chair)).toMatchObject({ status: "completed", completedSteps: ["about", "review"] });
     expect(await record("front_page.published")).toEqual([]);
   });
@@ -1695,7 +1921,7 @@ describe("Review and publish", () => {
 
     // Get started made this page, so it is still on the list of what publishing does.
     expect((await loadPublishPlan(await context(), await view())).meetings.map((meeting) => meeting.id)).toEqual([page.id]);
-    expect(await finishOnboarding({ context: await context(), publish: true })).toMatchObject({ publishedMeetings: 1, leftAsDrafts: [] });
+    expect(await finishOnboarding({ context: await context(), publish: await shown(await context()) })).toMatchObject({ publishedMeetings: 1, leftAsDrafts: [] });
     expect((await loadMeeting(site.id, page.id))!.status).toBe("published");
   });
 
@@ -1710,17 +1936,17 @@ describe("Review and publish", () => {
     expect((await view()).meetingRows).toMatchObject([{ page: null, elsewhere: null }]);
     expect((await view()).madeDrafts).toEqual([page.id]);
     expect((await loadPublishPlan(await context(), await view())).meetings).toMatchObject([{ id: page.id, type: "Small Business", problem: null }]);
-    expect(await finishOnboarding({ context: await context(), publish: true })).toMatchObject({ publishedMeetings: 1 });
+    expect(await finishOnboarding({ context: await context(), publish: await shown(await context()) })).toMatchObject({ publishedMeetings: 1 });
     expect((await loadMeeting(site.id, page.id))!.status).toBe("published");
   });
 
   it("does nothing the second time: no second line in the record, and nothing drafted since is published", async () => {
     const { site, chair, context, pages } = await ready();
-    expect(await finishOnboarding({ context: await context(), publish: false })).toEqual({ publishedFrontPage: false, publishedMeetings: 0, leftAsDrafts: [] });
+    expect(await finishOnboarding({ context: await context(), publish: null })).toEqual({ publishedFrontPage: false, publishedMeetings: 0, leftAsDrafts: [] });
     const finishedAt = (await setUpOf(chair)).completedAt;
 
     // An old window still showing the last step presses Publish and finish.
-    expect(await finishOnboarding({ context: await context(), publish: true })).toEqual({ publishedFrontPage: false, publishedMeetings: 0, leftAsDrafts: [] });
+    expect(await finishOnboarding({ context: await context(), publish: await shown(await context()) })).toEqual({ publishedFrontPage: false, publishedMeetings: 0, leftAsDrafts: [] });
     expect(await loadFrontPage(site.id)).toMatchObject({ hasChanges: true, published: { template: "classic" } });
     expect((await loadMeeting(site.id, pages[0]))!.status).toBe("draft");
     expect(await record("onboarding.completed")).toHaveLength(1);
@@ -1736,7 +1962,7 @@ describe("Review and publish", () => {
     const others: Viewer[] = [viewerOf(site, coChair), viewerOf(site, helper), { userId: owner.id, email: owner.email, name: "Owner", isSuperAdmin: true, memberships: [] }];
 
     for (const viewer of others) {
-      expect(await refusal(finishOnboarding({ context: await contextOf(site, viewer), publish: true })), viewer.email).toEqual({ message: NOT_FOUND, errors: {} });
+      expect(await refusal(finishOnboarding({ context: await contextOf(site, viewer), publish: { frontPage: true, meetings: [] } })), viewer.email).toEqual({ message: NOT_FOUND, errors: {} });
     }
     expect((await setUpOf(chair)).status).toBe("in_progress");
     expect((await setUpOf(helper)).status).toBe("in_progress");
@@ -1762,15 +1988,39 @@ describe("the Get started address", () => {
     }
   }
 
-  it("gives each step a page title of its own, and reads nothing to do it", async () => {
+  it("gives the page the title of the step that is shown, behind the same check as the page", async () => {
     const { generateMetadata } = await import("@/app/(app)/dashboard/[site]/get-started/page");
-    const title = async (step?: string) => (await generateMetadata({ searchParams: Promise.resolve(step ? { step } : {}) })).title;
-    // Nobody is signed in: the title is only the name of the step asked for.
-    expect(await title()).toBe("Get started");
-    expect(await title("about")).toBe("Get started: About you");
-    expect(await title("logistics")).toBe("Get started: When and where you meet");
-    expect(await title("review")).toBe("Get started: Review and publish");
-    expect(await title("no-such-step")).toBe("Get started");
+    const title = async (slug: string, step?: string) => {
+      try {
+        return (await generateMetadata({ params: Promise.resolve({ site: slug }), searchParams: Promise.resolve(step ? { step } : {}) })).title;
+      } catch (error) {
+        if (error instanceof browser.Redirected) return `sent to ${error.to}`;
+        if (error instanceof Error && error.message === "not found") return "not found";
+        throw error;
+      }
+    };
+    const { site, chair, viewer, context } = await world();
+    const bravo = await world("bravo");
+
+    // Nobody signed in learns nothing, and neither does a chair of another site.
+    expect(await title("alpha", "groups")).toBe("sent to /sign-in");
+    browser.viewer = bravo.viewer;
+    expect(await title("alpha", "groups")).toBe("not found");
+
+    browser.viewer = viewer;
+    // With no step asked for, the title is that of the step they are shown: the first one not done.
+    expect(await title("alpha")).toBe("Get started: About you");
+    await markStep({ siteId: site.id, memberId: chair.member.id, step: "about", done: true });
+    expect(await title("alpha")).toBe("Get started: Your groups");
+    expect(await title("alpha", "logistics")).toBe("Get started: When and where you meet");
+    expect(await title("alpha", "no-such-step")).toBe("Get started: Your groups");
+    // A step the chair does not have is not shown, so it is not named.
+    await switchOn(site.id, "meetings", false);
+    expect(await title("alpha", "logistics")).toBe("Get started: Your groups");
+    // Once finished, the screen says so whatever step is asked for, and so does the title.
+    await named(site, chair, "Ann", "Lee");
+    await finishOnboarding({ context: await context(), publish: null });
+    expect(await title("alpha", "review")).toBe("Get started");
   });
 
   it("is not found for anyone the set-up is not for", async () => {
@@ -1842,6 +2092,11 @@ describe("Get started actions", () => {
   };
   /** A step that sends its answers as one piece. */
   const data = (value: unknown) => form({ data: JSON.stringify(value) });
+  /** "Publish and finish", as the last step sends it: the button's word, and what the screen listed as going live. */
+  const publishing = async (site: Site, viewer: Viewer) => {
+    const listed = await shown(await contextOf(site, viewer));
+    return form({ intent: "publish", frontPage: listed.frontPage ? "yes" : "", meetings: listed.meetings.join(",") });
+  };
   const about = (changes: Record<string, string> = {}) =>
     form({
       firstName: "Ann",
@@ -1861,7 +2116,10 @@ describe("Get started actions", () => {
   /** Sends a step's form. Answers with where the chair was sent on to, or with what the screen was told. */
   async function press(sending: Promise<StepState>): Promise<StepState | { to: string }> {
     try {
-      return await sending;
+      // A refusal says when it was made, so that the same words twice are heard twice. The time is not part of what it says.
+      const { at, ...answer } = await sending;
+      if (!answer.ok) expect(at, "a refusal carries the time it was made").toEqual(expect.any(Number));
+      return answer;
     } catch (error) {
       if (error instanceof browser.Redirected) return { to: error.to };
       throw error;
@@ -2105,7 +2363,8 @@ describe("Get started actions", () => {
     expect(await press(saveLogisticsAction("alpha", IDLE, data(logisticsSent({ meetings: [dated("first", day(21), "zz")] }))))).toEqual({
       ok: false,
       message: "Your usual meeting was saved. Check the dates marked below.",
-      errors: { "meetings.0.programId": "Choose a meeting type." },
+      // Named by the line itself, so the message stays with it however the list has changed since.
+      errors: { "meetings.first.programId": "Choose a meeting type." },
     });
     expect(await listMeetings(site.id)).toEqual([]);
     expect((await setUpOf(chair)).completedSteps).toEqual([]);
@@ -2180,13 +2439,16 @@ describe("Get started actions", () => {
     await saveWebsite({ template: "modern" }, false);
 
     for (const intent of ["publish", "finish"]) {
-      expect(await press(finishAction("alpha", IDLE, form({ intent })))).toEqual({
+      expect(await press(finishAction("alpha", IDLE, form({ intent })))).toMatchObject({
         ok: false,
-        message: "Not finished yet. Go back to About you and add your first name and your last name.",
+        message: "Not finished yet. Open About you, check your first name and your last name, and save that step.",
       });
     }
     await named(site, chair, "Ann", "");
-    expect(await press(finishAction("alpha", IDLE, form({ intent: "publish" })))).toEqual({ ok: false, message: "Not finished yet. Go back to About you and add your last name." });
+    expect(await press(finishAction("alpha", IDLE, form({ intent: "publish" })))).toMatchObject({
+      ok: false,
+      message: "Not finished yet. Open About you, check your last name, and save that step.",
+    });
     // The name on their account is not the name on their profile.
     await platformDb().update(schema.users).set({ firstName: "Ann", lastName: "Lee" }).where(eq(schema.users.id, chair.user.id));
     expect(await press(finishAction("alpha", IDLE, form({ intent: "publish" })))).toMatchObject({ ok: false });
@@ -2196,7 +2458,7 @@ describe("Get started actions", () => {
     expect(await record("onboarding.completed")).toEqual([]);
 
     await named(site, chair, "Ann", "Lee");
-    expect(await press(finishAction("alpha", IDLE, form({ intent: "publish" })))).toEqual({ to: step(null) });
+    expect(await press(finishAction("alpha", IDLE, await publishing(site, viewer)))).toEqual({ to: step(null) });
     expect((await setUpOf(chair)).status).toBe("completed");
   });
 
@@ -2220,7 +2482,7 @@ describe("Get started actions", () => {
     expect(await setUpOf(alpha.chair)).toMatchObject({ status: "completed", completedSteps: ["review"] });
 
     browser.viewer = bravo.viewer;
-    expect(await press(finishAction("bravo", IDLE, form({ intent: "publish" })))).toEqual({ to: step(null, "bravo") });
+    expect(await press(finishAction("bravo", IDLE, await publishing(bravo.site, bravo.viewer)))).toEqual({ to: step(null, "bravo") });
     expect(await loadFrontPage(bravo.site.id)).toMatchObject({ hasChanges: false, published: { template: "modern" } });
     expect((await listMeetings(bravo.site.id)).map((page) => page.status)).toEqual(["published"]);
     expect(await setUpOf(bravo.chair)).toMatchObject({ status: "completed", completedSteps: ["review"] });
@@ -2295,7 +2557,7 @@ describe("Get started actions", () => {
     expect((await listMeetings(site.id)).map((page) => page.status)).toEqual(["draft"]);
     expect(await landingPath(await context())).toBe(GET_STARTED);
 
-    expect(await press(finishAction("alpha", IDLE, form({ intent: "publish" })))).toEqual({ to: step(null) });
+    expect(await press(finishAction("alpha", IDLE, await publishing(site, viewer)))).toEqual({ to: step(null) });
     expect(await setUpOf(chair)).toMatchObject({ status: "completed", completedSteps: ALL_STEPS });
     expect(await loadFrontPage(site.id)).toMatchObject({ hasChanges: false, published: { template: "modern" } });
     expect((await listMeetings(site.id)).map((page) => [page.type, page.date, page.status])).toEqual([["Chief Executive", date, "published"]]);

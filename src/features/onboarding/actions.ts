@@ -15,6 +15,7 @@ import {
   listOf,
   logisticsProblems,
   logisticsSchema,
+  MAX_MADE_MEETINGS,
   nextStep,
   websiteSchema,
   type StepKey,
@@ -43,12 +44,15 @@ export type StepState = {
   ok: boolean;
   message?: string;
   errors?: Record<string, string>;
+  /** When a save was refused. New each time, so the same words said twice are heard twice. */
+  at?: number;
 };
 
 const SOMETHING_WRONG = "Something went wrong. Nothing was changed. Try again.";
 const NOT_SAVED = "Nothing was saved yet. Check the fields marked below.";
 
 const slugSchema = z.string().min(1).max(63);
+const uuid = z.uuid();
 
 type Starter = { context: SiteContext; memberId: string; steps: StepKey[] };
 
@@ -61,11 +65,16 @@ async function starter(slug: string, step?: StepKey): Promise<Starter> {
   return { context, ...access };
 }
 
+/** A save that was not made, or not all made, with what to mark. */
+function no(message: string, errors?: Record<string, string>): StepState {
+  return { ok: false, message, errors, at: Date.now() };
+}
+
 function refused(error: unknown): StepState {
-  if (error instanceof OnboardingError) return { ok: false, message: error.message, errors: error.errors };
-  if (error instanceof NotAllowedError || error instanceof ProfileError) return { ok: false, message: error.message };
+  if (error instanceof OnboardingError) return no(error.message, error.errors);
+  if (error instanceof NotAllowedError || error instanceof ProfileError) return no(error.message);
   logError("A Get started action failed", error);
-  return { ok: false, message: SOMETHING_WRONG };
+  return no(SOMETHING_WRONG);
 }
 
 const stepPath = (slug: string, step: StepKey | null) => `/dashboard/${slug}/get-started${step ? `?step=${step}` : ""}`;
@@ -108,11 +117,11 @@ export async function saveAboutAction(slug: string, _previous: StepState, formDa
       bookingUrl: text(formData, "bookingUrl"),
       shortBio: text(formData, "shortBio"),
     });
-    if (!parsed.success) return { ok: false, message: NOT_SAVED, errors: fieldErrors(parsed.error) };
+    if (!parsed.success) return no(NOT_SAVED, fieldErrors(parsed.error));
     const errors: Record<string, string> = {};
     if (!parsed.data.firstName) errors.firstName = "Enter your first name.";
     if (!parsed.data.lastName) errors.lastName = "Enter your last name.";
-    if (Object.keys(errors).length > 0) return { ok: false, message: NOT_SAVED, errors };
+    if (Object.keys(errors).length > 0) return no(NOT_SAVED, errors);
 
     const photo = formData.get("photo");
     try {
@@ -124,7 +133,7 @@ export async function saveAboutAction(slug: string, _previous: StepState, formDa
         actorUserId: who.context.viewer.userId,
       });
     } catch (error) {
-      if (error instanceof UploadError) return { ok: false, message: "Nothing was saved yet. Check the photo.", errors: { photo: error.message } };
+      if (error instanceof UploadError) return no("Nothing was saved yet. Check the photo.", { photo: error.message });
       throw error;
     }
     await markStep({ siteId: who.context.site.id, memberId: who.memberId, step: "about", done: true });
@@ -141,9 +150,9 @@ export async function saveGroupsAction(slug: string, _previous: StepState, formD
     who = await starter(slug, "groups");
     if (!who.context.can("chair_page.edit")) throw new NotAllowedError();
     const parsed = groupsSchema.safeParse(sent(formData));
-    if (!parsed.success) return { ok: false, message: NOT_SAVED, errors: fieldErrors(parsed.error) };
+    if (!parsed.success) return no(NOT_SAVED, fieldErrors(parsed.error));
     if (parsed.data.groups.length === 0) {
-      return { ok: false, message: "Add at least one group, or choose Skip this step.", errors: { groups: "Add at least one group." } };
+      return no("Add at least one group, or choose Skip this step.", { groups: "Add at least one group." });
     }
     await saveGroupsStep({
       siteId: who.context.site.id,
@@ -165,9 +174,9 @@ export async function saveLogisticsAction(slug: string, _previous: StepState, fo
     who = await starter(slug, "logistics");
     if (!who.context.can("meetings.edit")) throw new NotAllowedError();
     const parsed = logisticsSchema.safeParse(sent(formData));
-    if (!parsed.success) return { ok: false, message: NOT_SAVED, errors: fieldErrors(parsed.error) };
+    if (!parsed.success) return no(NOT_SAVED, fieldErrors(parsed.error));
     const errors = logisticsProblems(parsed.data);
-    if (Object.keys(errors).length > 0) return { ok: false, message: NOT_SAVED, errors };
+    if (Object.keys(errors).length > 0) return no(NOT_SAVED, errors);
     await saveLogisticsStep({
       site: who.context.site,
       memberId: who.memberId,
@@ -191,7 +200,7 @@ export async function saveWebsiteAction(slug: string, _previous: StepState, form
     const { context } = who;
     if (!context.can("front_page.edit")) throw new NotAllowedError();
     const parsed = websiteSchema.safeParse(sent(formData));
-    if (!parsed.success) return { ok: false, message: NOT_SAVED, errors: fieldErrors(parsed.error) };
+    if (!parsed.success) return no(NOT_SAVED, fieldErrors(parsed.error));
     await saveWebsiteStep({
       editor: { siteId: context.site.id, userId: context.viewer.userId, coChairsOn: context.features.isOn("co_chairs") },
       memberId: who.memberId,
@@ -208,7 +217,8 @@ export async function saveWebsiteAction(slug: string, _previous: StepState, form
 /**
  * "Publish and finish" and "Finish without publishing". Only the chair's
  * name is needed to finish; a step left for later stays editable on its
- * own screen.
+ * own screen. What is published is what the chair's screen listed and
+ * sent back with the button: never something that began waiting since.
  */
 export async function finishAction(slug: string, _previous: StepState, formData: FormData): Promise<StepState> {
   let who: Starter;
@@ -216,12 +226,17 @@ export async function finishAction(slug: string, _previous: StepState, formData:
     who = await starter(slug, "review");
     // Only the button that says so publishes: anything else finishes and leaves the drafts as they are.
     const publish = text(formData, "intent") === "publish";
+    const listed = {
+      frontPage: text(formData, "frontPage") === "yes",
+      meetings: text(formData, "meetings").split(",").filter((id) => uuid.safeParse(id).success).slice(0, MAX_MADE_MEETINGS),
+    };
     const profile = await loadProfile(who.context.site.id, who.memberId);
     const needs = finishNeeds({ firstName: profile.firstName, lastName: profile.lastName, groupCount: 0 });
     if (needs.length > 0) {
-      return { ok: false, message: `Not finished yet. Go back to About you and add ${listOf(needs)}.` };
+      // A name offered from their account is on the screen but not theirs until the step is saved.
+      return no(`Not finished yet. Open About you, check ${listOf(needs)}, and save that step.`);
     }
-    await finishOnboarding({ context: who.context, publish });
+    await finishOnboarding({ context: who.context, publish: publish ? listed : null });
   } catch (error) {
     return refused(error);
   }

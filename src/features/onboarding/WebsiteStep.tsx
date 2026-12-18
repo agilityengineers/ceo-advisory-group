@@ -50,7 +50,7 @@ export function WebsiteStep(props: { slug: string; website: WebsiteView; preview
         ))}
       </fieldset>
       <p className="help">
-        All three show the same things about you in a different look. After you save this step,{" "}
+        The three designs show your site in a different look. After you save this step,{" "}
         <a href={props.previewHref} target="_blank" rel="noreferrer">
           preview your front page
         </a>{" "}
@@ -82,7 +82,7 @@ export function WebsiteStep(props: { slug: string; website: WebsiteView; preview
           <h3 className="gs-h3" id="gs-chair-h">
             Where your chair page lives
           </h3>
-          <p className="help">Wherever your site names you, your name leads here. This choice is live as soon as you save this step.</p>
+          <p className="help">Wherever your site names you, your name leads here. Unlike the design above, this is live as soon as you save this step.</p>
           <Choices
             labelledBy="gs-chair-h"
             name="chairPageMode"
@@ -94,7 +94,7 @@ export function WebsiteStep(props: { slug: string; website: WebsiteView; preview
           <div className="fields" style={{ marginTop: 14 }}>
             <TextField
               id="gs-vistage"
-              label="Link to your page on vistage.com"
+              label="Link to the page Vistage provides for you"
               type="url"
               value={vistageUrl}
               onChange={setVistageUrl}

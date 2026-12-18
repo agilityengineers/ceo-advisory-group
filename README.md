@@ -569,8 +569,8 @@ integrations.
 
 | Step | What it asks | Where the answer is kept |
 | --- | --- | --- |
-| About you | Name, photo, title, phone, email, city, LinkedIn link, booking link, short bio. Only the name is needed | The chair's profile (`saveProfile`): the same fields as Profile & integrations |
-| Your groups | Each group's name, its type, and who it is for | `groups` (`saveChairGroups`): the list the Chair page screen edits |
+| About you | Name, photo, title, company or practice name, phone, email, city, LinkedIn link, booking link, short bio. Only the name is needed | The chair's profile (`saveProfile`): the same fields as Profile & integrations |
+| Your groups | Each group's name, its type, and who it is for | `groups` (`saveChairGroups`, the groups half of the Chair page screen's own Save): the list that screen edits |
 | When and where you meet | The time zone, how the group usually meets, and a date for each group's next meeting | `sites.time_zone`; a draft meeting page for each date (`saveMeeting`), with the usual times and place; the usual meeting itself with the chair's progress |
 | Your website | The front page's design, the footer line and address, and where the chair's own page lives | The front page's draft (`changeFrontPage`); the chair page (`saveChairPage`), which like its own screen is live on Save |
 | Review and publish | Nothing new: what was entered, and what publishing would change for visitors | `publish` for the front page, `publishMeeting` for each page |
@@ -585,11 +585,31 @@ usually meets, and which meeting page each date made.
 
 Each step saves on its own. Skip this step moves on and ticks nothing.
 Finish later puts the whole set-up aside: nothing sends the chair there
-again, and the link stays first in the menu until they finish. The last
-step lists what Publish and finish will make live (the front page's
-changes, and each drafted meeting page that is ready) and offers Finish
-without publishing beside it; a meeting page that is not ready stays a
-draft and says why. Only the chair's name is needed to finish.
+again, and the link stays first in the menu until they finish. Only the
+chair's name is needed to finish.
+
+What reaches visitors, and when:
+
+- Live on Save, as on their own screens: the profile, the groups, the
+  chair page and the site's time zone.
+- Waiting for Publish: the front page's design and footer, and every
+  meeting page. The last step lists what Publish and finish will make
+  live and offers Finish without publishing beside it. The list is sent
+  back with the button, and only what was listed and is still there to
+  publish is published (`loadPublishPlan`, `finishOnboarding`): nothing
+  that began to wait after the screen was read.
+- The front page is published from here only while the design and footer
+  chosen here are all that is waiting. When other changes made on Front
+  page are waiting too, perhaps another chair's unfinished work, it is
+  left for that screen's own Publish, and the last step says so.
+- A meeting page that is not ready stays a draft and says why.
+
+A next-meeting date makes one draft meeting page, which the line then
+follows: a changed date moves that page, and a corrected usual time or
+place reaches it while it still holds the old one. A date that has
+passed is refused. A page visitors can already see is moved on Group
+meeting pages, never from here, and once a meeting's day is over its
+line is free for the next date, which makes a page of its own.
 
 How it starts and who it is for:
 
@@ -600,9 +620,11 @@ How it starts and who it is for:
   co-chair invited on Team & access alike.
 - A chair who was here before the screen existed has no row: nothing
   sends them there and the address is "not found". The first chair site,
-  whose invitation the platform makes by hand, starts without it too. The
-  migration marks invitations that were still waiting, so a chair invited
-  earlier who signs in later does get it.
+  whose invitations the platform makes by hand, starts without it too. The
+  migration marks the invitations somebody sent that were still waiting,
+  so a chair invited earlier who signs in later does get it.
+- Someone with more than one site is sent first to the one whose set-up
+  is waiting for them (`membershipToSetUp`).
 - It is each chair's own. A co-chair has a set-up of their own, with
   their own profile and groups; the time zone and the front page are the
   site's, so they find those as the chair left them. An assistant has no
@@ -615,14 +637,17 @@ How it starts and who it is for:
   Off, there is no link, the address is "not found", nobody is sent
   there and the server refuses every save.
 
-To give a guided set-up to a chair who has none, or to start one again:
+To give a guided set-up to a chair who has none, or to start one again
+from its first step (what they entered before is kept, since it lives on
+their own screens):
 
 ```sql
 insert into chair_onboarding (site_id, member_id)
 select m.site_id, m.id from site_members m
 join users u on u.id = m.user_id join sites s on s.id = m.site_id
 where u.email = 'chair@example.com' and s.slug = 'their-site' and m.role in ('chair', 'co_chair')
-on conflict (member_id) do update set status = 'in_progress', completed_at = null;
+on conflict (member_id) do update
+set status = 'in_progress', completed_steps = '{}', completed_at = null, updated_at = now();
 ```
 
 ## Working with Insta Newsletter
@@ -635,12 +660,14 @@ built.
 **1. The same questions, in the same words (built).** A Vistage Chair's
 set-up in Insta Newsletter opens with About you, Your group(s) and
 Meeting logistics. Get started opens with the same three, in the same
-order, and stores the shared choices with the same values: how often the
-group meets (`monthly`, `six_weeks`, `other`), which week (`first` to
-`last`), which day (`monday` to `friday`), and the group types (Chief
-Executive, Key Executive, Small Business, Trusted Advisor, Emerging
-Leader, Advancing Leader). So a chair meets one set-up, twice at most,
-and never two different ones.
+order, and stores three of the shared choices with the very same values:
+how often the group meets (`monthly`, `six_weeks`, `other`), which week
+(`first` to `last`) and which day (`monday` to `friday`). The group types
+are translated: the six both products have (Chief Executive, Key
+Executive, Small Business, Trusted Advisor, Emerging Leader, Advancing
+Leader) map one to one; Vistage Inside, and a type a chair typed, become
+Other there and do not come back as what they were. So a chair meets one
+set-up, twice at most, and never two different ones.
 
 `src/features/onboarding/newsletter.ts` is the dictionary between the
 two. `toNewsletterAnswers` takes what this platform knows about a chair
@@ -654,7 +681,7 @@ started asks. It is a pure module: it reads and sends nothing.
 | The site's own address | `website_url` |
 | Each group: name and type; the chair's city and state | `groups[]`: `name`, `type`, `city`, `state`, each with a lasting `id` |
 | The time zone, and the usual meeting from When and where you meet | `timezone`, `cadence`, `recurrence_ordinal`, `recurrence_weekday`, `recurrence_note`, `start_time`, `end_time`, `venue_name`, `venue_address` |
-| Meeting pages still to come, with their speakers | `upcoming_speakers[]`: `date`, `name`, `topic`, a time or place of its own, `group` |
+| Meeting pages still to come, with their speakers | `upcoming_speakers[]`: `date`, `name`, `topic`, a time or place of its own, `group`. Here a meeting page belongs to a type, so a meeting is sent once for each group of its type |
 | The next published meeting page, where a guest asks for a seat | `guest_link` |
 | Phone, email, LinkedIn link, booking link | `footer_phone`, `footer_email`, `footer_linkedin`, `footer_booking_link` |
 
@@ -665,10 +692,11 @@ questionnaire would refuse. When the questionnaire changes there, refresh
 the copy here.
 
 **2. Passing the answers across (next; needs a small addition to Insta
-Newsletter).** Insta Newsletter's API (`/v1`, one key per account) adds
-audiences and subscribers today; it has no way to read or write set-up
-answers. The addition is two calls, each a thin wrapper over what its own
-set-up screen already does:
+Newsletter).** Insta Newsletter's API (`/v1`, with keys an account cuts
+for itself, each with its own permissions) adds audiences and
+subscribers and queues follow-up emails today; it has no way to read or
+write set-up answers. The addition is two calls, each a thin wrapper over
+what its own set-up screen already does:
 
 - `GET /v1/setup`, with a new `setup:read` permission on the key: the
   account's answers and whether set-up is finished.
@@ -683,6 +711,20 @@ is saved, stored encrypted like every other key), behind an interface
 with a stand-in like every outside service. Finishing Get started sends
 the chair's answers to their newsletter; About you offers "Fill in from
 my newsletter" to a chair who set that up first.
+
+Three things the dictionary already says, which whatever carries the
+answers must keep to:
+
+- The answers are laid over the stored ones key by key, and each group
+  over its own by id. Insta Newsletter saves a step by replacing all of
+  it, so saved as whole steps they would clear what only the newsletter
+  asks, such as a group's member count.
+- A group keeps one id for life. A group that began in Insta Newsletter
+  has an id of its own there, which must be kept beside the group here
+  and sent back unchanged.
+- The venue is a decision. Here a meeting's place stays off its page
+  until the chair switches Location on; a newsletter prints it for every
+  reader. The chair should be asked before a venue is sent.
 
 **3. One invitation for both (later).** Insta Newsletter invitations can
 already carry answers, which become the account's own when the chair
