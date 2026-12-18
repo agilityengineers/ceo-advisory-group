@@ -264,7 +264,8 @@ describe("what the store hands the list", () => {
     const id = await generate({ area: "north atlanta and the towns around it" });
     await publishLandingPage({ siteId: site.id, id, actorUserId: chair.user.id });
     const page = (await loadLandingPage(site.id, id))!;
-    const values = editSchema.parse({ slug: page.draft.slug, meeting: page.draft.meeting, sections: page.draft.sections, copy: { ...page.draft.copy, areaName: "Roswell" } });
+    const { draft } = page;
+    const values = editSchema.parse({ slug: draft.slug, meeting: draft.meeting, sections: draft.sections, copy: { ...draft.copy, areaName: "Roswell" }, chairs: draft.chairs, articles: draft.articles });
     await saveLandingPage({ siteId: site.id, id, values, actorUserId: chair.user.id });
 
     const [item] = await listLandingPages(site.id);
