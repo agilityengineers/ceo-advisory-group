@@ -32,12 +32,14 @@ test("shows the feature table as drawn, with one column per chair site", async (
     // view-as.spec.ts's own site.
     "victor.localhost",
     // get-started.spec.ts's own sites, and the one its phone test uses.
-    "quebec.localhost",
-    "romeo.localhost",
+    "kappa.localhost",
+    "lambda.localhost",
     "sierra.localhost",
     "tango.localhost",
     "uniform.localhost",
     "omega.localhost",
+    // landing-pages.spec.ts's own site with two co-chairs.
+    "quebec.localhost",
     // every-page.spec.ts's own sites.
     "zulu.localhost",
     "yankee.localhost",

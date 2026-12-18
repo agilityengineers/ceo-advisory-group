@@ -7,6 +7,7 @@ import { defaultSettings, FIRST_SITE_CHAIR, firstSiteSettings } from "../../src/
 import { PROGRAMS } from "../../src/features/programs/programs.data";
 import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/rules";
 import { seedEveryPageWorld } from "./every-page-world";
+import { seedLandingWorld } from "./landing-world";
 
 /**
  * Starts every run from the same small world:
@@ -47,15 +48,20 @@ import { seedEveryPageWorld } from "./every-page-world";
  *             meeting coming up; the site the Landing pages tests change
  *   oscar     chair oli; AI landing pages switched on, no key yet; the site
  *             the phone tests of Landing pages change
+ *   quebec    chair quinn (a photo, a chair page on the site) and co-chair
+ *             quade (no photo, his page on vistage.com), shown together on
+ *             a Modern front page that reads one feed; AI landing pages
+ *             switched on and one landing page published; the site the
+ *             landing page tests change when they need two chairs
  *   papa      chair pam, on a Modern front page; the chair the main site
  *             tests pass a person on to, once Send to a chair is on
  *   victor    chair vera and assistant vic, who have both signed in
  *             before; the site the View as tests change
- *   quebec    chair quinn, invited to the guided set-up with nothing filled
+ *   kappa     chair kira, invited to the guided set-up with nothing filled
  *             in; the site the Get started tests take from a first sign-in
  *             to a published front page, chair page and meeting page
- *   romeo     chair rosa, with a profile, invited to the guided set-up; she
- *             invites her co-chair, rex, from Team & access during the tests
+ *   lambda    chair lumi, with a profile, invited to the guided set-up; she
+ *             invites her co-chair, levi, from Team & access during the tests
  *   sierra    chair sara and co-chair seth, both invited to the guided
  *             set-up with nothing filled in; Finish later, and the keyboard
  *   tango     chair tara and co-chair theo, both invited to the guided
@@ -72,6 +78,9 @@ import { seedEveryPageWorld } from "./every-page-world";
  * lou@e2e.test belongs to no site: a chair invited to co-host who has no
  * site on the platform.
  *
+ * romeo is landing-list.spec.ts's own: it makes the site and takes it away
+ * again, so nothing here may use that name.
+ *
  * zulu, yankee, xray and whiskey are every-page.spec.ts's own (see every-page-world.ts).
  * So is "main", the platform's own site: there can only be one, so
  * main-site.spec.ts uses it too, and adds only a person of its own.
@@ -79,7 +88,7 @@ import { seedEveryPageWorld } from "./every-page-world";
  * People are recorded as invitations; each becomes a member the first
  * time they sign in, exactly as in real use. An invitation written here by
  * hand carries no mark for the guided set-up, as one made before Get
- * started existed carries none: only the chairs of quebec to omega are
+ * started existed carries none: only the chairs of kappa to omega are
  * given it (inviteToSetUp), the way the app marks every chair it invites.
  */
 export default async function globalSetup() {
@@ -535,16 +544,16 @@ export default async function globalSetup() {
         JSON.stringify({ onboarding: true, ...(profile ? { profile } : {}) }),
       ]);
 
-    const quebec = await site("quebec", "Quebec CEO Group");
-    await inviteToSetUp(quebec, "quinn@e2e.test", "chair", "Quinn Newchair");
+    const kappa = await site("kappa", "Kappa CEO Group");
+    await inviteToSetUp(kappa, "kira@e2e.test", "chair", "Kira Newchair");
 
-    const romeo = await site("romeo", "Romeo CEO Group");
-    await inviteToSetUp(romeo, "rosa@e2e.test", "chair", "Rosa Chair", {
-      firstName: "Rosa",
+    const lambda = await site("lambda", "Lambda CEO Group");
+    await inviteToSetUp(lambda, "lumi@e2e.test", "chair", "Lumi Chair", {
+      firstName: "Lumi",
       lastName: "Chair",
       title: "Vistage Chair",
       phone: "(404) 555-0141",
-      shortBio: "Rosa chairs a group of chief executives.",
+      shortBio: "Lumi chairs a group of chief executives.",
     });
 
     const sierra = await site("sierra", "Sierra CEO Group");
@@ -574,6 +583,9 @@ export default async function globalSetup() {
 
     const omega = await site("omega", "Omega CEO Group");
     await inviteToSetUp(omega, "opal@e2e.test", "chair", "Opal Chair");
+
+    // quebec: two co-chairs and a published landing page (landing-world.ts).
+    await seedLandingWorld(pool);
 
     // zulu, yankee, xray, whiskey, the main site and the outreach links that every-page.spec.ts walks.
     await seedEveryPageWorld(pool);

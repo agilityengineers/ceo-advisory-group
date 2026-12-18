@@ -676,7 +676,12 @@ export async function finishOnboarding(input: { context: SiteContext; publish: L
   if (input.publish) {
     const plan = await loadPublishPlan(context, view);
     if (input.publish.frontPage && plan.frontPage === "yours") {
-      await publishFrontPage({ siteId: site.id, userId: viewer.userId, coChairsOn: context.features.isOn("co_chairs") });
+      await publishFrontPage({
+        siteId: site.id,
+        userId: viewer.userId,
+        coChairsOn: context.features.isOn("co_chairs"),
+        landingPagesOn: context.features.isOn("ai_landing_pages"),
+      });
       result.publishedFrontPage = true;
     }
     for (const meeting of plan.meetings) {

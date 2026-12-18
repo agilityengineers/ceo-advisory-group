@@ -12,8 +12,8 @@ import { answered, e2eDb, expectAccessible, expectNotFound, open, ready, sidebar
  * It works on sites of its own, made in global-setup.ts and touched by no
  * other test:
  *
- *   quebec    chair quinn, with nothing filled in: the whole journey
- *   romeo     chair rosa, and rex, the co-chair she invites
+ *   kappa     chair kira, with nothing filled in: the whole journey
+ *   lambda    chair lumi, and levi, the co-chair she invites
  *   sierra    chair sara: Finish later; co-chair seth: the keyboard
  *   tango     chair tara: skipping, and finishing without publishing;
  *             co-chair theo: View as
@@ -138,22 +138,22 @@ test.describe("a new chair, from first sign-in to a published site", () => {
   const MEETING_DATE = dateIn(28);
   const MEETING_PAGE = `chief-executive-${MEETING_DATE}`;
   const about = {
-    "First name": "Quinn",
+    "First name": "Kira",
     "Last name": "Newchair",
     Title: "Vistage Chair",
     "Company or practice name": "Newchair Advisory",
     Phone: "(404) 555-0150",
-    "Email people can reach you at": "quinn@newchair.example",
+    "Email people can reach you at": "kira@newchair.example",
     "City and state": "Atlanta, GA",
-    "LinkedIn link": "https://www.linkedin.com/in/quinn-newchair-example",
-    "Booking link": "https://calendly.com/quinn-newchair/15-minute-call",
-    "Short bio": "Quinn brings chief executives together to work through their hardest decisions.",
+    "LinkedIn link": "https://www.linkedin.com/in/kira-newchair-example",
+    "Booking link": "https://calendly.com/kira-newchair/15-minute-call",
+    "Short bio": "Kira brings chief executives together to work through their hardest decisions.",
   };
 
   test("lands on Get started, which leads the menu and lists the steps", async ({ page }) => {
-    await signInToSetUp(page, "quinn@e2e.test", "quebec");
+    await signInToSetUp(page, "kira@e2e.test", "kappa");
     await expect(page).toHaveTitle(/^Get started/);
-    await expect(page.locator(".page-kicker")).toHaveText("quebec.localhost");
+    await expect(page.locator(".page-kicker")).toHaveText("kappa.localhost");
     expect(await sidebarLinks(page)).toEqual(["Get started", ...CHAIR_LINKS]);
     await expect(page.getByRole("navigation", { name: "Dashboard" }).getByRole("link", { name: "Get started" })).toHaveAttribute("aria-current", "page");
 
@@ -164,14 +164,14 @@ test.describe("a new chair, from first sign-in to a published site", () => {
 
     // The first step has nothing before it; the way out for now is in the header.
     await expect(page.getByRole("link", { name: "Back", exact: true })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Skip this step" })).toHaveAttribute("href", started("quebec", "groups"));
+    await expect(page.getByRole("link", { name: "Skip this step" })).toHaveAttribute("href", started("kappa", "groups"));
     await expect(page.getByRole("button", { name: "Finish later" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Upload a photo" })).toBeVisible();
     await expectAccessible(page);
   });
 
   test("About you: an empty save is refused and keeps nothing; filled in, it leads on to Your groups", async ({ page }) => {
-    await signInToSetUp(page, "quinn@e2e.test", "quebec");
+    await signInToSetUp(page, "kira@e2e.test", "kappa");
 
     await saveRefused(page, NOT_SAVED);
     await expect(page.getByText("Enter your first name.")).toBeVisible();
@@ -182,39 +182,39 @@ test.describe("a new chair, from first sign-in to a published site", () => {
     await expect(page.getByLabel("First name")).toHaveAttribute("aria-invalid", "true");
     await expect(page.getByLabel("Last name")).toHaveAttribute("aria-invalid", "true");
     await expect(stepHeading(page, "About you")).toBeVisible();
-    expect(await setUpOf("quinn@e2e.test")).toEqual({ status: "in_progress", steps: [] });
+    expect(await setUpOf("kira@e2e.test")).toEqual({ status: "in_progress", steps: [] });
     const kept = await e2eDb().query(
-      `select 1 from chair_profiles p join site_members m on m.id = p.member_id join users u on u.id = m.user_id where u.email = 'quinn@e2e.test'`,
+      `select 1 from chair_profiles p join site_members m on m.id = p.member_id join users u on u.id = m.user_id where u.email = 'kira@e2e.test'`,
     );
     expect(kept.rows).toEqual([]);
 
     // A mistake is pointed out, nothing typed is lost, and the photo is asked for again.
     for (const [label, value] of Object.entries(about)) await page.getByLabel(label, { exact: true }).fill(value);
     await page.getByLabel("Booking link").fill("not a link");
-    await page.locator('input[name="photo"]').setInputFiles({ name: "quinn.png", mimeType: "image/png", buffer: PHOTO });
+    await page.locator('input[name="photo"]').setInputFiles({ name: "kira.png", mimeType: "image/png", buffer: PHOTO });
     await expect(page.getByText("Save this step to keep the photo.")).toBeVisible();
     await saveRefused(page, NOT_SAVED);
     await expect(page.getByText("Enter the full link, such as https://example.com/you.")).toBeVisible();
     await expect(page.getByLabel("Booking link")).toHaveAttribute("aria-invalid", "true");
     await expect(page.getByLabel("Booking link")).toBeFocused();
-    await expect(page.getByLabel("First name")).toHaveValue("Quinn");
+    await expect(page.getByLabel("First name")).toHaveValue("Kira");
     await expect(page.getByLabel("Short bio")).toHaveValue(about["Short bio"]);
     await expect(page.getByText("Choose your photo again. It was not kept.")).toBeVisible();
-    expect(await setUpOf("quinn@e2e.test")).toEqual({ status: "in_progress", steps: [] });
+    expect(await setUpOf("kira@e2e.test")).toEqual({ status: "in_progress", steps: [] });
 
     await page.getByLabel("Booking link").fill(about["Booking link"]);
-    await page.locator('input[name="photo"]').setInputFiles({ name: "quinn.png", mimeType: "image/png", buffer: PHOTO });
+    await page.locator('input[name="photo"]').setInputFiles({ name: "kira.png", mimeType: "image/png", buffer: PHOTO });
     await expect(page.getByText("Save this step to keep the photo.")).toBeVisible();
-    await saveAndContinue(page, "quebec", "groups");
+    await saveAndContinue(page, "kappa", "groups");
 
     await expectStep(page, "Your groups", 1);
     await expect(stepList(page).locator(".gs-step-state")).toHaveText(["Done", "This step", "To do", "To do", "To do"]);
-    expect(await setUpOf("quinn@e2e.test")).toEqual({ status: "in_progress", steps: ["about"] });
+    expect(await setUpOf("kira@e2e.test")).toEqual({ status: "in_progress", steps: ["about"] });
 
     // Back shows what was saved, photo included.
     await page.getByRole("link", { name: "Back", exact: true }).click();
-    await page.waitForURL(on("quebec", "about"));
-    await expect(page.getByLabel("First name")).toHaveValue("Quinn");
+    await page.waitForURL(on("kappa", "about"));
+    await expect(page.getByLabel("First name")).toHaveValue("Kira");
     const photo = page.getByRole("img", { name: "Your photo" });
     const served = await page.request.get((await photo.getAttribute("src"))!);
     expect(served.status()).toBe(200);
@@ -223,7 +223,7 @@ test.describe("a new chair, from first sign-in to a published site", () => {
 
   test("Your groups: one of a Vistage type and one of the chair's own", async ({ page }) => {
     // Signing in again picks up at the first step not done.
-    await signInToSetUp(page, "quinn@e2e.test", "quebec");
+    await signInToSetUp(page, "kira@e2e.test", "kappa");
     await expectStep(page, "Your groups", 1);
 
     // A chair setting up for a first group starts with one empty card, which is not yet a group.
@@ -232,7 +232,7 @@ test.describe("a new chair, from first sign-in to a published site", () => {
     // No field is at fault here, so the message itself is brought into view.
     await expect(refusal(page, "Add at least one group, or choose Skip this step.")).toBeInViewport();
     await expectAccessible(page);
-    expect(await groupsOf("quinn@e2e.test")).toEqual([]);
+    expect(await groupsOf("kira@e2e.test")).toEqual([]);
 
     const first = groupCard(page, 0);
     await expect(first.getByLabel("Type", { exact: true }).locator("option")).toHaveText([
@@ -245,7 +245,7 @@ test.describe("a new chair, from first sign-in to a published site", () => {
       "Vistage Inside",
       "Another type",
     ]);
-    await first.getByLabel("Group name").fill("Quebec Chief Executives");
+    await first.getByLabel("Group name").fill("Kappa Chief Executives");
     await first.getByLabel("Type", { exact: true }).selectOption({ label: "Chief Executive" });
     await first.getByLabel("Who this group is for and when it meets").fill("Chief executives of companies with $5M or more in revenue.");
     await expect(first.getByLabel("Type name")).toHaveCount(0);
@@ -254,7 +254,7 @@ test.describe("a new chair, from first sign-in to a published site", () => {
 
     await page.getByRole("button", { name: "Add another group" }).click();
     const second = groupCard(page, 1);
-    await second.getByLabel("Group name").fill("Quebec Peer Circle");
+    await second.getByLabel("Group name").fill("Kappa Peer Circle");
     await second.getByLabel("Type", { exact: true }).selectOption({ label: "Another type" });
     await expect(second.getByLabel("Type name")).toBeVisible();
 
@@ -267,25 +267,25 @@ test.describe("a new chair, from first sign-in to a published site", () => {
     // A type of the chair's own needs its name.
     await saveRefused(page, "Nothing was saved yet. Check the groups marked below.");
     // The message sits under the box that is empty, and that box is the one marked.
-    await expect(second.getByText("Choose a type for Quebec Peer Circle.")).toBeVisible();
+    await expect(second.getByText("Choose a type for Kappa Peer Circle.")).toBeVisible();
     await expect(second.getByLabel("Type name")).toHaveAttribute("aria-invalid", "true");
     await expect(second.getByLabel("Type name")).toBeFocused();
     await expect(second.getByLabel("Type", { exact: true })).not.toHaveAttribute("aria-invalid", "true");
     // What was typed and chosen is still on screen.
     await expect(second.getByLabel("Type", { exact: true })).toHaveValue("custom");
     await expect(first.getByLabel("Type", { exact: true })).toHaveValue("ce");
-    await expect(first.getByLabel("Group name")).toHaveValue("Quebec Chief Executives");
+    await expect(first.getByLabel("Group name")).toHaveValue("Kappa Chief Executives");
     await expectAccessible(page);
-    expect(await groupsOf("quinn@e2e.test")).toEqual([]);
+    expect(await groupsOf("kira@e2e.test")).toEqual([]);
 
     await second.getByLabel("Type name").fill("Peer circle");
-    await saveAndContinue(page, "quebec", "logistics");
+    await saveAndContinue(page, "kappa", "logistics");
     await expectStep(page, "When and where you meet", 2);
-    expect(await groupsOf("quinn@e2e.test")).toEqual(["Quebec Chief Executives", "Quebec Peer Circle"]);
+    expect(await groupsOf("kira@e2e.test")).toEqual(["Kappa Chief Executives", "Kappa Peer Circle"]);
   });
 
   test("When and where you meet: the time zone, the usual meeting, and a next meeting date that drafts a page", async ({ page, browser }) => {
-    await signInToSetUp(page, "quinn@e2e.test", "quebec");
+    await signInToSetUp(page, "kira@e2e.test", "kappa");
     await expectStep(page, "When and where you meet", 2);
 
     await expect(page.getByLabel("Your time zone")).toHaveValue("America/New_York");
@@ -304,9 +304,9 @@ test.describe("a new chair, from first sign-in to a published site", () => {
     await page.getByLabel("Venue address").fill("34 Broad St NW, Atlanta, GA");
 
     // Each group is asked for its own next meeting.
-    await expect(page.getByLabel("Next meeting date for Quebec Chief Executives")).toHaveValue("");
-    await expect(page.getByLabel("Next meeting date for Quebec Peer Circle")).toHaveValue("");
-    await page.getByLabel("Next meeting date for Quebec Chief Executives").fill(MEETING_DATE);
+    await expect(page.getByLabel("Next meeting date for Kappa Chief Executives")).toHaveValue("");
+    await expect(page.getByLabel("Next meeting date for Kappa Peer Circle")).toHaveValue("");
+    await page.getByLabel("Next meeting date for Kappa Chief Executives").fill(MEETING_DATE);
 
     // An end before the start is refused, and nothing at all is kept: not the time zone, not a page.
     await page.getByLabel("Usual start time").fill("08:00");
@@ -323,36 +323,36 @@ test.describe("a new chair, from first sign-in to a published site", () => {
     await expect(page.getByLabel("Which day")).toHaveValue("tuesday");
     await expect(page.getByLabel("Usual start time")).toHaveValue("08:00");
     await expect(page.getByLabel("Usual venue")).toHaveValue("The Commerce Club");
-    await expect(page.getByLabel("Next meeting date for Quebec Chief Executives")).toHaveValue(MEETING_DATE);
-    expect((await e2eDb().query(`select time_zone from sites where slug = 'quebec'`)).rows).toEqual([{ time_zone: "America/New_York" }]);
-    expect(await meetingPagesOf("quebec")).toEqual([]);
+    await expect(page.getByLabel("Next meeting date for Kappa Chief Executives")).toHaveValue(MEETING_DATE);
+    expect((await e2eDb().query(`select time_zone from sites where slug = 'kappa'`)).rows).toEqual([{ time_zone: "America/New_York" }]);
+    expect(await meetingPagesOf("kappa")).toEqual([]);
     await expectAccessible(page);
 
     // A next meeting is still to come: a date gone by is refused on its own line, and no page is made for it.
     await page.getByLabel("Usual end time").fill("16:00");
-    await page.getByLabel("Next meeting date for Quebec Chief Executives").fill(dateIn(-10));
+    await page.getByLabel("Next meeting date for Kappa Chief Executives").fill(dateIn(-10));
     await saveRefused(page, "Your usual meeting was saved. Check the dates marked below.");
     await expect(page.getByText("Choose a date from today on.")).toBeVisible();
-    await expect(page.getByLabel("Next meeting date for Quebec Chief Executives")).toHaveAttribute("aria-invalid", "true");
-    await expect(page.getByLabel("Next meeting date for Quebec Chief Executives")).toBeFocused();
-    expect(await meetingPagesOf("quebec")).toEqual([]);
+    await expect(page.getByLabel("Next meeting date for Kappa Chief Executives")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByLabel("Next meeting date for Kappa Chief Executives")).toBeFocused();
+    expect(await meetingPagesOf("kappa")).toEqual([]);
     // As the message says, the rest of the step was kept.
-    expect((await e2eDb().query(`select time_zone from sites where slug = 'quebec'`)).rows).toEqual([{ time_zone: "America/Chicago" }]);
+    expect((await e2eDb().query(`select time_zone from sites where slug = 'kappa'`)).rows).toEqual([{ time_zone: "America/Chicago" }]);
     await expectAccessible(page);
 
-    await page.getByLabel("Next meeting date for Quebec Chief Executives").fill(MEETING_DATE);
-    await saveAndContinue(page, "quebec", "website");
+    await page.getByLabel("Next meeting date for Kappa Chief Executives").fill(MEETING_DATE);
+    await saveAndContinue(page, "kappa", "website");
     await expectStep(page, "Your website", 3);
-    expect((await e2eDb().query(`select time_zone from sites where slug = 'quebec'`)).rows).toEqual([{ time_zone: "America/Chicago" }]);
+    expect((await e2eDb().query(`select time_zone from sites where slug = 'kappa'`)).rows).toEqual([{ time_zone: "America/Chicago" }]);
     // One page, for the one date given, and nobody can see it yet.
-    expect(await meetingPagesOf("quebec")).toEqual([{ slug: MEETING_PAGE, status: "draft" }]);
+    expect(await meetingPagesOf("kappa")).toEqual([{ slug: MEETING_PAGE, status: "draft" }]);
     const guest = await visitor(browser);
-    expect((await guest.goto(at("quebec", `/meetings/${MEETING_PAGE}`)))?.status()).toBe(404);
+    expect((await guest.goto(at("kappa", `/meetings/${MEETING_PAGE}`)))?.status()).toBe(404);
     await guest.context().close();
 
     // Back shows what was kept, and saving it again makes no second page.
     await page.getByRole("link", { name: "Back", exact: true }).click();
-    await page.waitForURL(on("quebec", "logistics"));
+    await page.waitForURL(on("kappa", "logistics"));
     await ready(page);
     await expect(page.getByLabel("Your time zone")).toHaveValue("America/Chicago");
     await expect(page.getByLabel("How often you meet")).toHaveValue("monthly");
@@ -360,25 +360,25 @@ test.describe("a new chair, from first sign-in to a published site", () => {
     await expect(page.getByLabel("Usual start time")).toHaveValue("08:00");
     await expect(page.getByLabel("Usual end time")).toHaveValue("16:00");
     await expect(page.getByLabel("Usual venue")).toHaveValue("The Commerce Club");
-    await expect(page.getByLabel("Next meeting date for Quebec Chief Executives")).toHaveValue(MEETING_DATE);
+    await expect(page.getByLabel("Next meeting date for Kappa Chief Executives")).toHaveValue(MEETING_DATE);
     await expect(page.getByText("A meeting page is drafted for this date.")).toBeVisible();
-    await saveAndContinue(page, "quebec", "website");
-    expect(await meetingPagesOf("quebec")).toEqual([{ slug: MEETING_PAGE, status: "draft" }]);
+    await saveAndContinue(page, "kappa", "website");
+    expect(await meetingPagesOf("kappa")).toEqual([{ slug: MEETING_PAGE, status: "draft" }]);
 
     // A changed date moves that same page, and its page name with it while nobody has seen it.
     const OTHER_DATE = dateIn(29);
     for (const date of [OTHER_DATE, MEETING_DATE]) {
       await page.getByRole("link", { name: "Back", exact: true }).click();
-      await page.waitForURL(on("quebec", "logistics"));
+      await page.waitForURL(on("kappa", "logistics"));
       await ready(page);
-      await page.getByLabel("Next meeting date for Quebec Chief Executives").fill(date);
-      await saveAndContinue(page, "quebec", "website");
-      expect(await meetingPagesOf("quebec")).toEqual([{ slug: `chief-executive-${date}`, status: "draft" }]);
+      await page.getByLabel("Next meeting date for Kappa Chief Executives").fill(date);
+      await saveAndContinue(page, "kappa", "website");
+      expect(await meetingPagesOf("kappa")).toEqual([{ slug: `chief-executive-${date}`, status: "draft" }]);
     }
   });
 
   test("Your website and the review: what was entered, what publishing does, then Publish and finish", async ({ page, browser }) => {
-    await signInToSetUp(page, "quinn@e2e.test", "quebec");
+    await signInToSetUp(page, "kira@e2e.test", "kappa");
     await expectStep(page, "Your website", 3);
 
     const designs = page.getByRole("group", { name: "Front page design" });
@@ -404,13 +404,13 @@ test.describe("a new chair, from first sign-in to a published site", () => {
     await expect(where.getByRole("radio", { name: /^The page Vistage provides/ })).toBeChecked();
     await expect(page.getByLabel("Business name line")).toHaveValue("a Newchair Advisory, LLC Brand");
     expect(
-      (await e2eDb().query(`select f.draft->>'template' as draft, f.published->>'template' as published from site_front_pages f join sites s on s.id = f.site_id where s.slug = 'quebec'`)).rows,
+      (await e2eDb().query(`select f.draft->>'template' as draft, f.published->>'template' as published from site_front_pages f join sites s on s.id = f.site_id where s.slug = 'kappa'`)).rows,
     ).toEqual([{ draft: "modern", published: "classic" }]);
-    expect((await e2eDb().query(`select count(*)::int as pages from chair_pages p join sites s on s.id = p.site_id where s.slug = 'quebec'`)).rows).toEqual([{ pages: 0 }]);
+    expect((await e2eDb().query(`select count(*)::int as pages from chair_pages p join sites s on s.id = p.site_id where s.slug = 'kappa'`)).rows).toEqual([{ pages: 0 }]);
     await expectAccessible(page);
 
     await where.getByRole("radio", { name: /^A page on my own site/ }).click();
-    await saveAndContinue(page, "quebec", "review");
+    await saveAndContinue(page, "kappa", "review");
 
     await expectStep(page, "Review and publish", 4);
     // The last step cannot be skipped.
@@ -418,21 +418,21 @@ test.describe("a new chair, from first sign-in to a published site", () => {
     for (const step of ["About you", "Your groups", "When and where you meet", "Your website"]) {
       await expect(summary(page, step).locator(".pill")).toHaveText("Done");
     }
-    for (const value of ["Quinn Newchair", ...Object.values(about).slice(2), "Added"]) await expect(summary(page, "About you")).toContainText(value);
-    await expect(summary(page, "About you").getByRole("link", { name: "Edit About you" })).toHaveAttribute("href", started("quebec", "about"));
-    await expect(summary(page, "Your groups").locator("dd")).toHaveText(["Quebec Chief Executives, Chief Executive", "Quebec Peer Circle, Peer circle"]);
+    for (const value of ["Kira Newchair", ...Object.values(about).slice(2), "Added"]) await expect(summary(page, "About you")).toContainText(value);
+    await expect(summary(page, "About you").getByRole("link", { name: "Edit About you" })).toHaveAttribute("href", started("kappa", "about"));
+    await expect(summary(page, "Your groups").locator("dd")).toHaveText(["Kappa Chief Executives, Chief Executive", "Kappa Peer Circle, Peer circle"]);
     await expect(summary(page, "When and where you meet").locator("dd")).toHaveText([
       "Central Time",
       "Second Tuesday of each month, 8:00 AM to 4:00 PM",
       "The Commerce Club, 34 Broad St NW, Atlanta, GA",
       printed(MEETING_DATE),
     ]);
-    await expect(summary(page, "When and where you meet").locator("dt").last()).toHaveText("Next meeting, Quebec Chief Executives");
+    await expect(summary(page, "When and where you meet").locator("dt").last()).toHaveText("Next meeting, Kappa Chief Executives");
     await expect(summary(page, "Your website").locator("dd")).toHaveText(["Modern", "a Newchair Advisory, LLC Brand", "34 Broad St NW, Atlanta, GA 30303", "A page on my own site"]);
 
     await expect(page.getByRole("heading", { level: 3, name: "What publishing does" })).toBeVisible();
     await expect(page.locator(".gs-list li")).toHaveText([
-      "Your front page at quebec.localhost changes to the Modern design, and every page gets the footer you gave.",
+      "Your front page at kappa.localhost changes to the Modern design, and every page gets the footer you gave.",
       "Your chair page is already live: it went live when you saved Your website.",
       `Your Chief Executive meeting page for ${printed(MEETING_DATE)} goes live, with the form guests use to ask for a seat.`,
     ]);
@@ -441,21 +441,21 @@ test.describe("a new chair, from first sign-in to a published site", () => {
 
     // Until Publish, visitors see the front page the site started with and no meeting page.
     const guest = await visitor(browser);
-    await guest.goto(at("quebec"));
+    await guest.goto(at("kappa"));
     await expect(guest.locator(".mo")).toHaveCount(0);
-    expect((await guest.goto(at("quebec", `/meetings/${MEETING_PAGE}`)))?.status()).toBe(404);
+    expect((await guest.goto(at("kappa", `/meetings/${MEETING_PAGE}`)))?.status()).toBe(404);
 
     await page.getByRole("button", { name: "Publish and finish" }).click();
-    await page.waitForURL(on("quebec"));
+    await page.waitForURL(on("kappa"));
     await expect(page.getByRole("heading", { level: 2, name: "You are set up" })).toBeVisible();
-    await expect(page.getByText("Your site is live at quebec.localhost.", { exact: false })).toBeVisible();
+    await expect(page.getByText("Your site is live at kappa.localhost.", { exact: false })).toBeVisible();
     await expect(page.getByRole("heading", { level: 3 })).toHaveText(["Live now", "What to do next"]);
     const live = page.locator(".gs-next").first().getByRole("link");
     await expect(live).toHaveText(["Your front page", "Your chair page", `Your meeting page for ${printed(MEETING_DATE)}`]);
     expect(await live.evaluateAll((links) => links.map((link) => link.getAttribute("href")))).toEqual([
-      `http://quebec.localhost:${E2E_PORT}`,
-      at("quebec", "/chair/quinn-newchair"),
-      at("quebec", `/meetings/${MEETING_PAGE}`),
+      `http://kappa.localhost:${E2E_PORT}`,
+      at("kappa", "/chair/kira-newchair"),
+      at("kappa", `/meetings/${MEETING_PAGE}`),
     ]);
     await expect(page.locator(".gs-next").last().getByRole("link")).toHaveText(["Front page", "Chair page", "Group meeting pages", "Guests & leads", "Team & access", "Profile & integrations"]);
     // Finished: nothing is left to put aside, and no step is on screen.
@@ -463,36 +463,36 @@ test.describe("a new chair, from first sign-in to a published site", () => {
     await expect(stepList(page)).toHaveCount(0);
     await expectAccessible(page);
 
-    expect(await setUpOf("quinn@e2e.test")).toEqual({ status: "completed", steps: ["about", "groups", "logistics", "website", "review"] });
+    expect(await setUpOf("kira@e2e.test")).toEqual({ status: "completed", steps: ["about", "groups", "logistics", "website", "review"] });
     const { rows } = await e2eDb().query(
       `select log.metadata, actor.email as actor
          from audit_log log join sites site on site.id = log.site_id join users actor on actor.id = log.actor_user_id
-        where site.slug = 'quebec' and log.action = 'onboarding.completed'`,
+        where site.slug = 'kappa' and log.action = 'onboarding.completed'`,
     );
-    expect(rows).toEqual([{ actor: "quinn@e2e.test", metadata: { published: true, frontPage: true, meetings: 1 } }]);
+    expect(rows).toEqual([{ actor: "kira@e2e.test", metadata: { published: true, frontPage: true, meetings: 1 } }]);
     await guest.context().close();
   });
 
   test("a visitor finds the front page, the chair page and the meeting page at the site's own address", async ({ page, browser }) => {
     const guest = await visitor(browser);
-    await guest.goto(at("quebec"));
+    await guest.goto(at("kappa"));
     await expect(guest.locator(".mo")).toHaveAttribute("data-template", "modern");
     // The chair leads the page: name, title, photo and bio, with the name linked to the chair page.
     await expect(guest.locator(".mo-who-label")).toHaveText("Group Facilitator");
-    await expect(guest.locator(".mo-who-name")).toHaveText("Quinn Newchair, Vistage Chair");
-    await expect(guest.locator(".mo-who-name a")).toHaveAttribute("href", "/chair/quinn-newchair");
-    await expect(guest.locator(".mo-bubble img")).toHaveAttribute("src", /^\/files\/[0-9a-f-]{36}\/quinn\.png$/);
+    await expect(guest.locator(".mo-who-name")).toHaveText("Kira Newchair, Vistage Chair");
+    await expect(guest.locator(".mo-who-name a")).toHaveAttribute("href", "/chair/kira-newchair");
+    await expect(guest.locator(".mo-bubble img")).toHaveAttribute("src", /^\/files\/[0-9a-f-]{36}\/kira\.png$/);
     await expect(guest.locator(".mo-sec-hero")).toContainText(about["Short bio"]);
     await expect(guest.locator(".mo-head-phone")).toHaveText("(404) 555-0150");
     await expect(guest.locator(".mo-foot")).toContainText("a Newchair Advisory, LLC Brand");
     await expect(guest.locator(".mo-foot")).toContainText("34 Broad St NW, Atlanta, GA 30303");
 
-    expect((await guest.goto(at("quebec", "/chair/quinn-newchair")))?.status()).toBe(200);
-    await expect(guest.getByRole("heading", { level: 1 })).toHaveText("Quinn Newchair");
-    await expect(guest.locator(".chp-group h3")).toHaveText(["Quebec Chief Executives", "Quebec Peer Circle"]);
+    expect((await guest.goto(at("kappa", "/chair/kira-newchair")))?.status()).toBe(200);
+    await expect(guest.getByRole("heading", { level: 1 })).toHaveText("Kira Newchair");
+    await expect(guest.locator(".chp-group h3")).toHaveText(["Kappa Chief Executives", "Kappa Peer Circle"]);
     await expect(guest.locator(".chp-group-type")).toHaveText(["Chief Executive", "Peer circle"]);
 
-    expect((await guest.goto(at("quebec", `/meetings/${MEETING_PAGE}`)))?.status()).toBe(200);
+    expect((await guest.goto(at("kappa", `/meetings/${MEETING_PAGE}`)))?.status()).toBe(200);
     await expect(guest.locator(".mtg-pill")).toHaveText("Chief Executive · Guest invitation");
     await expect(guest.locator('[data-fact="date"] .mtg-fact-value')).toHaveText(printed(MEETING_DATE));
     // The usual times, in the time zone the chair chose.
@@ -504,18 +504,18 @@ test.describe("a new chair, from first sign-in to a published site", () => {
     await guest.context().close();
 
     // On the dashboard the page stands as published, and Get started has left the menu.
-    await signIn(page, "quinn@e2e.test");
-    await expect(page).toHaveURL(/\/dashboard\/quebec\/front-page$/);
+    await signIn(page, "kira@e2e.test");
+    await expect(page).toHaveURL(/\/dashboard\/kappa\/front-page$/);
     expect(await sidebarLinks(page)).toEqual(CHAIR_LINKS);
-    await open(page, "/dashboard/quebec/meetings");
+    await open(page, "/dashboard/kappa/meetings");
     const row = page.locator(".ml-table tbody tr");
     await expect(row).toHaveCount(1);
     await expect(row.locator("td").nth(0)).toHaveText("Chief Executive");
     await expect(row.locator(".pill")).toHaveText("Published");
-    await expect(row.getByRole("link", { name: new RegExp(`quebec\\.localhost/meetings/${MEETING_PAGE}`) })).toBeVisible();
+    await expect(row.getByRole("link", { name: new RegExp(`kappa\\.localhost/meetings/${MEETING_PAGE}`) })).toBeVisible();
 
     // Its address still answers, and says so whatever step is asked for.
-    for (const path of [started("quebec"), started("quebec", "about"), started("quebec", "review")]) {
+    for (const path of [started("kappa"), started("kappa", "about"), started("kappa", "review")]) {
       await open(page, path);
       await expect(page.getByRole("heading", { level: 2, name: "You are set up" })).toBeVisible();
       await expect(page.getByRole("button", { name: /Save and continue|Publish and finish|Finish/ })).toHaveCount(0);
@@ -523,31 +523,31 @@ test.describe("a new chair, from first sign-in to a published site", () => {
   });
 
   test("nothing is kept twice: the profile, the groups and the meeting page hold what the steps saved", async ({ page }) => {
-    await signIn(page, "quinn@e2e.test");
-    await open(page, "/dashboard/quebec/profile");
+    await signIn(page, "kira@e2e.test");
+    await open(page, "/dashboard/kappa/profile");
     for (const [label, value] of Object.entries(about)) await expect(page.getByLabel(label, { exact: true })).toHaveValue(value);
-    await expect(page.getByRole("img", { name: "Your photo" })).toHaveAttribute("src", /^\/files\/[0-9a-f-]{36}\/quinn\.png$/);
+    await expect(page.getByRole("img", { name: "Your photo" })).toHaveAttribute("src", /^\/files\/[0-9a-f-]{36}\/kira\.png$/);
 
-    await open(page, "/dashboard/quebec/chair-page");
+    await open(page, "/dashboard/kappa/chair-page");
     const groups = await page
       .locator(".cp-groups tbody tr")
       .evaluateAll((rows) => rows.map((row) => [...row.querySelectorAll("th, td")].slice(0, 3).map((cell) => cell.textContent?.trim())));
     expect(groups).toEqual([
-      ["Quebec Chief Executives", "Chief Executive", "Next meeting page"],
-      ["Quebec Peer Circle", "Peer circle", "Next meeting page"],
+      ["Kappa Chief Executives", "Chief Executive", "Next meeting page"],
+      ["Kappa Peer Circle", "Peer circle", "Next meeting page"],
     ]);
     await expect(page.getByRole("radio", { name: /^A page on my own site/ })).toBeChecked();
 
-    await open(page, "/dashboard/quebec/meetings");
+    await open(page, "/dashboard/kappa/meetings");
     await page.getByRole("link", { name: /^Edit / }).click();
-    await page.waitForURL(/\/dashboard\/quebec\/meetings\/[0-9a-f-]{36}$/);
+    await page.waitForURL(/\/dashboard\/kappa\/meetings\/[0-9a-f-]{36}$/);
     await expect(page.getByLabel("Date")).toHaveValue(MEETING_DATE);
     await expect(page.getByLabel("Start time")).toHaveValue("08:00");
     await expect(page.getByLabel("End time")).toHaveValue("16:00");
     await expect(page.getByLabel("Venue address or Zoom link")).toHaveValue("The Commerce Club, 34 Broad St NW, Atlanta, GA");
     await expect(page.getByRole("switch", { name: "Show Location", exact: true })).toHaveAttribute("aria-checked", "false");
 
-    await open(page, "/dashboard/quebec/front-page");
+    await open(page, "/dashboard/kappa/front-page");
     await expect(page.getByRole("radio", { name: "Modern" })).toBeChecked();
   });
 });
@@ -722,80 +722,80 @@ test.describe("a co-chair invited from Team & access", () => {
   const MEETING_DATE = dateIn(42);
 
   test("the chair sets up the site, then invites her co-chair", async ({ page }) => {
-    await signInToSetUp(page, "rosa@e2e.test", "romeo");
+    await signInToSetUp(page, "lumi@e2e.test", "lambda");
     // The name that came with her invitation is already on the step.
     await expectStep(page, "About you", 0);
-    await expect(page.getByLabel("First name")).toHaveValue("Rosa");
+    await expect(page.getByLabel("First name")).toHaveValue("Lumi");
     await expect(page.getByLabel("Last name")).toHaveValue("Chair");
     await expect(page.getByLabel("Phone")).toHaveValue("(404) 555-0141");
-    await saveAndContinue(page, "romeo", "groups");
+    await saveAndContinue(page, "lambda", "groups");
 
-    await groupCard(page, 0).getByLabel("Group name").fill("Romeo Chief Executives");
-    await saveAndContinue(page, "romeo", "logistics");
+    await groupCard(page, 0).getByLabel("Group name").fill("Lambda Chief Executives");
+    await saveAndContinue(page, "lambda", "logistics");
     await page.getByLabel("Your time zone").selectOption({ label: "Mountain Time" });
-    await page.getByLabel("Next meeting date for Romeo Chief Executives").fill(MEETING_DATE);
-    await saveAndContinue(page, "romeo", "website");
+    await page.getByLabel("Next meeting date for Lambda Chief Executives").fill(MEETING_DATE);
+    await saveAndContinue(page, "lambda", "website");
     await page.getByRole("group", { name: "Front page design" }).getByRole("radio", { name: "Midnight" }).check();
-    await saveAndContinue(page, "romeo", "review");
+    await saveAndContinue(page, "lambda", "review");
     await expectStep(page, "Review and publish", 4);
 
-    await open(page, "/dashboard/romeo/team");
-    await page.getByLabel("Email address").fill("rex@e2e.test");
+    await open(page, "/dashboard/lambda/team");
+    await page.getByLabel("Email address").fill("levi@e2e.test");
     await page.getByLabel("Role", { exact: true }).selectOption({ label: "Co-chair" });
     await page.getByRole("button", { name: "Send invite" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "An invitation is on its way to rex@e2e.test" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "An invitation is on its way to levi@e2e.test" })).toBeVisible();
     // The invitation itself asks for the guided set-up, as every chair's and co-chair's does.
-    const { rows } = await e2eDb().query(`select meta from invitations where email = 'rex@e2e.test'`);
+    const { rows } = await e2eDb().query(`select meta from invitations where email = 'levi@e2e.test'`);
     expect(rows).toEqual([{ meta: { onboarding: true } }]);
   });
 
   test("the co-chair lands on a set-up of his own, with the site as the chair left it", async ({ page }) => {
-    await signInToSetUp(page, "rex@e2e.test", "romeo");
+    await signInToSetUp(page, "levi@e2e.test", "lambda");
     await expect(page.getByText("Signed in as")).toContainText("Co-chair");
     expect(await sidebarLinks(page)).toEqual(["Get started", ...CHAIR_LINKS]);
     // His own steps start from nothing, whatever the chair has done.
     await expectStep(page, "About you", 0);
     await expect(page.getByLabel("First name")).toHaveValue("");
-    expect(await setUpOf("rex@e2e.test")).toEqual({ status: "in_progress", steps: [] });
-    expect(await setUpOf("rosa@e2e.test")).toEqual({ status: "in_progress", steps: ["about", "groups", "logistics", "website"] });
+    expect(await setUpOf("levi@e2e.test")).toEqual({ status: "in_progress", steps: [] });
+    expect(await setUpOf("lumi@e2e.test")).toEqual({ status: "in_progress", steps: ["about", "groups", "logistics", "website"] });
 
-    await open(page, started("romeo", "groups"));
+    await open(page, started("lambda", "groups"));
     await expect(page.locator("section.gs-item")).toHaveCount(1);
     await expect(groupCard(page, 0).getByLabel("Group name")).toHaveValue("");
-    await expect(page.getByRole("main")).not.toContainText("Romeo Chief Executives");
+    await expect(page.getByRole("main")).not.toContainText("Lambda Chief Executives");
 
     // What the site shares is as the chair left it: the time zone and the template.
-    await open(page, started("romeo", "logistics"));
+    await open(page, started("lambda", "logistics"));
     await expect(page.getByLabel("Your time zone")).toHaveValue("America/Denver");
     // He has no group yet, so he is asked for one next meeting, of a type he chooses: the chair's own page does not stand in his way.
     await expect(page.getByLabel("Meeting type")).toHaveValue("ce");
     await expect(page.getByLabel("Next meeting date", { exact: true })).toHaveValue("");
     await expect(page.getByText("is already drafted")).toHaveCount(0);
     await expectAccessible(page);
-    await open(page, started("romeo", "website"));
+    await open(page, started("lambda", "website"));
     await expect(page.getByRole("group", { name: "Front page design" }).getByRole("radio", { name: "Midnight" })).toBeChecked();
   });
 
   test("his groups are his own, and the chair's set-up is where she left it", async ({ page }) => {
-    await signInToSetUp(page, "rex@e2e.test", "romeo");
-    await page.getByLabel("First name").fill("Rex");
+    await signInToSetUp(page, "levi@e2e.test", "lambda");
+    await page.getByLabel("First name").fill("Levi");
     await page.getByLabel("Last name").fill("Cochair");
-    await saveAndContinue(page, "romeo", "groups");
-    await groupCard(page, 0).getByLabel("Group name").fill("Romeo Key Executives");
+    await saveAndContinue(page, "lambda", "groups");
+    await groupCard(page, 0).getByLabel("Group name").fill("Lambda Key Executives");
     await groupCard(page, 0).getByLabel("Type", { exact: true }).selectOption({ label: "Key Executive" });
-    await saveAndContinue(page, "romeo", "logistics");
+    await saveAndContinue(page, "lambda", "logistics");
     // His group is asked for its own next meeting; the chair's is not his to date.
-    await expect(page.getByLabel("Next meeting date for Romeo Key Executives")).toHaveValue("");
-    await expect(page.getByLabel("Next meeting date for Romeo Chief Executives")).toHaveCount(0);
+    await expect(page.getByLabel("Next meeting date for Lambda Key Executives")).toHaveValue("");
+    await expect(page.getByLabel("Next meeting date for Lambda Chief Executives")).toHaveCount(0);
 
-    expect(await groupsOf("rex@e2e.test")).toEqual(["Romeo Key Executives"]);
-    expect(await groupsOf("rosa@e2e.test")).toEqual(["Romeo Chief Executives"]);
-    expect(await setUpOf("rex@e2e.test")).toEqual({ status: "in_progress", steps: ["about", "groups"] });
+    expect(await groupsOf("levi@e2e.test")).toEqual(["Lambda Key Executives"]);
+    expect(await groupsOf("lumi@e2e.test")).toEqual(["Lambda Chief Executives"]);
+    expect(await setUpOf("levi@e2e.test")).toEqual({ status: "in_progress", steps: ["about", "groups"] });
 
-    await signInToSetUp(page, "rosa@e2e.test", "romeo");
+    await signInToSetUp(page, "lumi@e2e.test", "lambda");
     await expectStep(page, "Review and publish", 4);
-    await expect(summary(page, "Your groups").locator("dd")).toHaveText(["Romeo Chief Executives, Chief Executive"]);
-    await expect(summary(page, "About you")).toContainText("Rosa Chair");
+    await expect(summary(page, "Your groups").locator("dd")).toHaveText(["Lambda Chief Executives, Chief Executive"]);
+    await expect(summary(page, "About you")).toContainText("Lumi Chair");
   });
 });
 

@@ -202,7 +202,12 @@ export async function saveWebsiteAction(slug: string, _previous: StepState, form
     const parsed = websiteSchema.safeParse(sent(formData));
     if (!parsed.success) return no(NOT_SAVED, fieldErrors(parsed.error));
     await saveWebsiteStep({
-      editor: { siteId: context.site.id, userId: context.viewer.userId, coChairsOn: context.features.isOn("co_chairs") },
+      editor: {
+        siteId: context.site.id,
+        userId: context.viewer.userId,
+        coChairsOn: context.features.isOn("co_chairs"),
+        landingPagesOn: context.features.isOn("ai_landing_pages"),
+      },
       memberId: who.memberId,
       values: parsed.data,
       chairPage: context.can("chair_page.edit"),

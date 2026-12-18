@@ -4,7 +4,15 @@ import path from "node:path";
 import type { Pool } from "pg";
 import { E2E_ENV } from "../../playwright.config";
 import { FEATURES, MAIN_SITE_FEATURES } from "../../src/features/access/registry";
-import { CUSTOM_SECTION_KINDS, defaultSettings, mainSiteSettings, newCustomSection, type CustomSectionId } from "../../src/features/front-page/settings";
+import {
+  CUSTOM_SECTION_KINDS,
+  defaultSettings,
+  mainSiteSettings,
+  newCustomSection,
+  type CustomSectionId,
+  type FrontPageSettings,
+  type Video,
+} from "../../src/features/front-page/settings";
 import { startingDoc as eventStartingDoc } from "../../src/features/events/rules";
 import { MAIN_SITE_STAGES } from "../../src/features/leads/rules";
 import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/rules";
@@ -18,22 +26,25 @@ import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/r
  *            something on every screen: a chair page, meeting pages (one
  *            coming up, one past, one draft), a speaker with an access code,
  *            an event with sign-ups and a co-host (cora, who has no site),
- *            a Trusted Advisors page with one advisor (abe), a published
- *            landing page, and one custom section of each kind on its
- *            Modern front page
+ *            a Trusted Advisors page with one advisor (abe), two published
+ *            landing pages (the co-chairs together, with two rows of its
+ *            own videos and articles below, and the co-chairs side by
+ *            side), and one custom section of each kind and two rows of
+ *            member videos on its Modern front page
  *   yankee   chair yara; the features a new site starts with, and nothing
  *            made yet: the empty states, the screens and pages of the
- *            features that start off, and the Classic front page
+ *            features that start off, and the Classic front page with its
+ *            one row of member videos
  *   xray     chair xena, on the Midnight front page, with one custom
- *            section of each kind. Her guided set-up is open, three steps
- *            in: three groups, a meeting page it drafted, one drafted on
- *            Group meeting pages, and a front page change waiting to be
- *            published. Co-chair xia has finished hers, and has a chair
- *            page. Co-chair xan has only just begun his: no profile and
- *            no group yet
+ *            section of each kind and two rows of member videos. Her guided
+ *            set-up is open, three steps in: three groups, a meeting page
+ *            it drafted, one drafted on Group meeting pages, and a front
+ *            page change waiting to be published. Co-chair xia has
+ *            finished hers, and has a chair page. Co-chair xan has only
+ *            just begun his: no profile and no group yet
  *   whiskey  chair wes, on the Classic front page, with one custom section
- *            of each kind. His guided set-up is open, and Get started is
- *            switched off for the site
+ *            of each kind and two rows of member videos. His guided set-up
+ *            is open, and Get started is switched off for the site
  *   main     the platform's own site, as a first publish makes it: the
  *            Classic front page with no chair, only its front page and its
  *            board switched on, Send to a chair off, and two people who
@@ -52,6 +63,8 @@ export const EVERY_PAGE = {
   inviteOpen: "every-page-invite-open-00000000000000000001",
   inviteExpired: "every-page-invite-expired-000000000000000001",
   inviteUsed: "every-page-invite-used-00000000000000000001",
+  /** The feed zulu's landing page reads for itself. Its posts are kept with the site, so nothing is fetched. */
+  landingFeed: "https://articles.example.com/feed.xml",
   /** A picture anyone may see, and a speaker's file that only its own route may send. */
   publicFile: "00000000-0000-4000-8000-00000000f001",
   privateFile: "00000000-0000-4000-8000-00000000f002",
@@ -67,6 +80,32 @@ function customSections() {
     const section = newCustomSection(kind, `custom:00000000-0000-4000-8000-0000000000c${index + 1}` as CustomSectionId);
     return section.kind === "text-image" ? { ...section, buttonLabel: "Book a CEO Interview", buttonLink: "/interview" } : section;
   });
+}
+
+/** One more video for a Videos list. Every other one has a picture; the rest show "No preview". */
+function story(n: number, placement: Video["placement"]): Video {
+  return {
+    id: `00000000-0000-4000-8000-0000000000e${n}`,
+    provider: "youtube",
+    videoId: `everyPage0${n}`,
+    title: `Member story ${n}: what a peer group changed for one chief executive`,
+    channel: "Zulu CEO Group",
+    thumbnail: n % 2 === 0 ? "/front-page/video-CtKW6apsGS4.jpg" : "",
+    placement,
+  };
+}
+
+/** Four more Testimonials videos, and three kept for landing pages only. */
+const MORE_TESTIMONIALS = [1, 2, 3, 4].map((n) => story(n, "testimonials"));
+const LANDING_ONLY = [5, 6, 7].map((n) => story(n, "landing"));
+
+/**
+ * A front page with two rows of member videos: seven Testimonials videos,
+ * so each visit is dealt six of them, and three more videos that only a
+ * landing page shows. The walk reads the two rows in all three templates.
+ */
+function withTwoRowsOfVideos<T extends FrontPageSettings>(settings: T): T {
+  return { ...settings, videos: [...settings.videos, ...MORE_TESTIMONIALS, ...LANDING_ONLY], testimonials: { count: 6 } };
 }
 
 // A real one-pixel PNG.
@@ -110,7 +149,7 @@ export async function seedEveryPageWorld(pool: Pool) {
   for (const feature of ["events", "event_partners", "speaker_prework", "ai_landing_pages", "trusted_advisors"]) {
     await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, $2, true)`, [zulu, feature]);
   }
-  const settings = { ...defaultSettings(), template: "modern", chairsMode: "co", customSections: customSections() };
+  const settings = { ...withTwoRowsOfVideos(defaultSettings()), template: "modern", chairsMode: "co", customSections: customSections() };
   await pool.query(`insert into site_front_pages (site_id, draft, published, published_at) values ($1, $2, $2, now())`, [zulu, JSON.stringify(settings)]);
   const zed = await member(zulu, "zed@e2e.test", "Zed", "Chair", "chair");
   const zia = await member(zulu, "zia@e2e.test", "Zia", "Cochair", "co_chair");
@@ -253,7 +292,8 @@ export async function seedEveryPageWorld(pool: Pool) {
     [zulu, invitation.id, JSON.stringify(abeProfile)],
   );
 
-  // A landing page, published.
+  // A landing page, published, with meeting wording written for the meeting coming up and its speaker,
+  // the two co-chairs together, and articles from a feed of its own.
   const landing = {
     slug: "manufacturing-north-atlanta",
     industry: "Manufacturing",
@@ -264,8 +304,15 @@ export async function seedEveryPageWorld(pool: Pool) {
     angle: "Growth without losing the family culture",
     provider: "anthropic",
     meeting: { mode: "next", meetingId: "" },
-    sections: { challenges: true, chair: true, videos: true, faq: true },
+    sections: { meeting: true, challenges: true, chair: true, videos: true, faq: true },
+    // Its own videos, two rows of them: seven chosen, so each visit is dealt six.
+    memberVideos: { count: 6, ids: [...LANDING_ONLY, ...MORE_TESTIMONIALS].map((video) => video.id) },
+    noteFor: { meetingId: coming.id, speaker: "sky speaker | pricing with confidence" },
+    chairs: { order: [], hidden: [], look: "together" },
+    articles: { on: true, source: "own", url: EVERY_PAGE.landingFeed },
+    answers: [{ question: "What kinds of companies are already in the group?", answer: "Makers of industrial parts and packaging." }],
     copy: {
+      meetingNote: "Sky Speaker leads a session on pricing, and the group then works on the issues members bring. It is a working day with peers who run companies like yours.",
       audience: "manufacturing CEOs",
       areaName: "North Atlanta",
       headline: "A peer group for manufacturing CEOs in North Atlanta",
@@ -289,6 +336,30 @@ export async function seedEveryPageWorld(pool: Pool) {
   await pool.query(
     `insert into landing_pages (site_id, slug, status, draft, published, published_at) values ($1, 'manufacturing-north-atlanta', 'published', $2, $2, now())`,
     [zulu, JSON.stringify(landing)],
+  );
+  // What the page's feed last said, kept as the app keeps it and good for the whole run, so the walk asks no feed.
+  const posts = [
+    { title: "Three numbers every CEO should watch", link: "https://articles.example.com/three-numbers", excerpt: "Most dashboards show too much. These three tell you whether the business is getting stronger.", image: null, date: day(-9) },
+    { title: "What a peer group hears that your team will not say", link: "https://articles.example.com/peer-group", excerpt: "The people who report to you have a stake in your decisions. A room of peers does not.", image: null, date: day(-24) },
+    { title: "Pricing with confidence when costs keep moving", link: "https://articles.example.com/pricing", excerpt: "Raising prices is a decision most owners put off for too long.", image: null, date: day(-38) },
+  ];
+  await pool.query(`insert into site_feed_cache (site_id, url, title, items, status, fetched_at) values ($1, $2, 'Zulu Articles', $3, 'ok', now() + interval '1 day')`, [
+    zulu,
+    EVERY_PAGE.landingFeed,
+    JSON.stringify(posts),
+  ]);
+  // A second landing page: the co-chairs side by side, the co-chair first, and no articles.
+  const side = {
+    ...landing,
+    slug: "construction-north-atlanta",
+    industry: "Construction",
+    chairs: { order: [zia.memberId, zed.memberId], hidden: [], look: "side" },
+    articles: { on: false, source: "front", url: "" },
+    copy: { ...landing.copy, audience: "construction CEOs", headline: "A peer group for construction CEOs in North Atlanta", seoTitle: "Construction CEO peer group in North Atlanta" },
+  };
+  await pool.query(
+    `insert into landing_pages (site_id, slug, status, draft, published, published_at) values ($1, 'construction-north-atlanta', 'published', $2, $2, now())`,
+    [zulu, JSON.stringify(side)],
   );
 
   // Two stored files, kept where the app's local storage keeps them.
@@ -315,7 +386,7 @@ export async function seedEveryPageWorld(pool: Pool) {
   const xray = await site("xray", "Xray CEO Group");
   await pool.query(`insert into site_front_pages (site_id, draft, published, published_at) values ($1, $2, $2, now())`, [
     xray,
-    JSON.stringify({ ...defaultSettings(), template: "midnight", customSections: customSections() }),
+    JSON.stringify({ ...withTwoRowsOfVideos(defaultSettings()), template: "midnight", customSections: customSections() }),
   ]);
   const xena = await member(xray, "xena@e2e.test", "Xena", "Chair", "chair");
   await seedSetUp(pool, xray, xena.memberId);
@@ -345,7 +416,7 @@ export async function seedEveryPageWorld(pool: Pool) {
   const whiskey = await site("whiskey", "Whiskey CEO Group");
   await pool.query(`insert into site_front_pages (site_id, draft, published, published_at) values ($1, $2, $2, now())`, [
     whiskey,
-    JSON.stringify({ ...defaultSettings(), customSections: customSections() }),
+    JSON.stringify({ ...withTwoRowsOfVideos(defaultSettings()), customSections: customSections() }),
   ]);
   const wes = await member(whiskey, "wes@e2e.test", "Wes", "Chair", "chair");
   // A set-up left open on a site whose switch is then turned off: the screen is "not found".
@@ -369,6 +440,26 @@ export async function seedEveryPageWorld(pool: Pool) {
        ($1, 'lead', $2, 'Wanda Waiting', 'wanda@example.com', '(404) 555-0191', 'Waiting Works', 'CEO', 'Atlanta', 'GA', '11 to 50', '$5M to $20M', 'I would like to hear how a group works.', 'front', 'Front page', now()),
        ($1, 'lead', $3, 'Vera Vistage', 'vera@example.com', '(503) 555-0192', 'Vera & Sons', 'President', 'Portland', 'OR', '51 to 200', 'Over $20M', null, 'front', 'Front page', now())`,
     [main, mainStages[0], mainStages[MAIN_SITE_STAGES.indexOf("Submitted to Vistage")]],
+  );
+
+  /* ---------------------------------------------------------------- zulu again: a list of landing pages */
+  // Two more, so "Your landing pages" has something to find, show and arrange: a draft, and a page for another group type.
+  const another = (slug: string, industry: string, programId: string, area: string, audience: string) => ({
+    ...landing,
+    slug,
+    industry,
+    programId,
+    area,
+    copy: { ...landing.copy, audience, areaName: area, headline: `A peer group for ${audience} in ${area}` },
+  });
+  // The draft's meeting wording was written before the meeting had its speaker, so its row says "Meeting wording needs a refresh".
+  await pool.query(`insert into landing_pages (site_id, slug, status, draft) values ($1, 'healthcare-alpharetta', 'draft', $2)`, [
+    zulu,
+    JSON.stringify({ ...another("healthcare-alpharetta", "Healthcare", "ce", "Alpharetta", "healthcare CEOs"), noteFor: { meetingId: coming.id, speaker: "" } }),
+  ]);
+  await pool.query(
+    `insert into landing_pages (site_id, slug, status, draft, published, published_at, visits, interview_clicks) values ($1, 'home-services-gwinnett', 'published', $2, $2, now(), 88, 6)`,
+    [zulu, JSON.stringify(another("home-services-gwinnett", "Home services", "sb", "Gwinnett County", "home services owners"))],
   );
 }
 

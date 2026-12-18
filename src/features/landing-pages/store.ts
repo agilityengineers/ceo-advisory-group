@@ -1,5 +1,8 @@
 import "server-only";
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
+import { findFeed } from "@/features/front-page/articles";
+import { PLACEMENT_LABEL } from "@/features/front-page/settings";
+import { loadFrontPage } from "@/features/front-page/store";
 import { loadFrontPageView, PUBLIC_LINKS } from "@/features/front-page/view";
 import { upcomingMeetings } from "@/features/meetings/store";
 import { formatDay } from "@/features/time/zones";
@@ -8,25 +11,48 @@ import type { SiteContext } from "@/server/auth/guards";
 import { schema, siteDb, type SiteTx } from "@/server/db/client";
 import { aiWriter, type AiWriteRequest } from "@/server/services/ai-writers";
 import type { SiteRecord } from "@/server/tenancy/sites";
-import { aiKeyFor } from "./keys";
-import { buildPrompt, standInCopy, SYSTEM_PROMPT, type PromptFacts } from "./prompt";
+import { aiKeyFor, loadAiConnections } from "./keys";
+import { loadPromoted, meetingFacts, noteStamp, type Promoted } from "./meeting";
+import {
+  buildNotePrompt,
+  buildPrompt,
+  buildQuestionsPrompt,
+  NOTE_SYSTEM_PROMPT,
+  QUESTIONS_SYSTEM_PROMPT,
+  standInCopy,
+  standInNote,
+  standInQuestions,
+  SYSTEM_PROMPT,
+  type PromptFacts,
+} from "./prompt";
 import {
   aiCopyShape,
+  aiNoteShape,
+  aiQuestionsShape,
   applyEdit,
   checkAiCopy,
+  checkAiNote,
+  checkAiQuestions,
   draftProblems,
+  EDIT_LIMITS,
   firstName,
+  noteForAfterEdit,
+  noteIsCurrent,
   pageTitle,
   PROVIDER_INFO,
+  PROVIDERS,
   publishProblems,
   readDoc,
   sameDoc,
   sizeText,
   suggestSlug,
+  type Answer,
   type EditInput,
   type GenerateInput,
   type LandingCopy,
   type LandingDoc,
+  type NoteFor,
+  type Provider,
 } from "./rules";
 
 /**
@@ -78,6 +104,39 @@ export async function meetingChoices(site: Pick<SiteRecord, "id" | "timeZone">):
   return upcoming.map((meeting) => ({ id: meeting.id, label: `${short.get(meeting.programId) ?? "Meeting"} · ${formatDay(meeting.date)}` }));
 }
 
+/* ------------------------------------------------------------------ videos a page can show */
+
+export type VideoChoice = {
+  id: string;
+  title: string;
+  /** A picture kept on this platform, or empty for "No preview". */
+  thumbnail: string;
+  /** "Testimonials", "Landing pages": where the Videos list shows it. */
+  shownIn: string;
+  /** One of the front page's Testimonials videos, which a page uses when none is chosen for it. */
+  testimonial: boolean;
+  /** False for a video added to the Videos list but not published yet: visitors cannot see it. */
+  live: boolean;
+};
+
+/**
+ * The site's Videos list as the chair has it now, for "Member videos" on
+ * the review screen. A page's visitors see a video only once the front
+ * page it was added on has been published.
+ */
+export async function videoChoices(siteId: string): Promise<VideoChoice[]> {
+  const frontPage = await loadFrontPage(siteId);
+  const live = new Set(frontPage.published.videos.map((video) => video.id));
+  return frontPage.draft.videos.map((video) => ({
+    id: video.id,
+    title: video.title || "Video",
+    thumbnail: video.thumbnail,
+    shownIn: PLACEMENT_LABEL[video.placement],
+    testimonial: video.placement === "testimonials",
+    live: live.has(video.id),
+  }));
+}
+
 /* ------------------------------------------------------------------ the Landing pages screen */
 
 export type LandingListItem = {
@@ -94,11 +153,19 @@ export type LandingListItem = {
   interviewClicks: number;
   seoTitle: string;
   seoDescription: string;
+  /** What the list is found and arranged by (list.ts). As the chair typed it: "Manufacturing". */
+  industry: string;
+  /** The area as the page names it: "North Atlanta". */
+  area: string;
+  /** The group type's short name: "Chief Executive". */
+  groupType: string;
+  /** Where the group type sits in the platform's order. */
+  groupOrder: number;
 };
 
-async function programNames(tx: SiteTx): Promise<Map<string, string>> {
-  const rows = await tx.select({ id: schema.programs.id, short: schema.programs.short }).from(schema.programs);
-  return new Map(rows.map((row) => [row.id, row.short]));
+async function programNames(tx: SiteTx): Promise<Map<string, { short: string; sort: number }>> {
+  const rows = await tx.select({ id: schema.programs.id, short: schema.programs.short, sort: schema.programs.sort }).from(schema.programs);
+  return new Map(rows.map((row) => [row.id, { short: row.short, sort: row.sort }]));
 }
 
 /** Newest first. */
@@ -110,17 +177,22 @@ export async function listLandingPages(siteId: string): Promise<LandingListItem[
     ]);
     return rows.map((row) => {
       const draft = readDoc(row.draft);
+      const program = programs.get(draft.programId);
       return {
         id: row.id,
         title: pageTitle(draft),
         slug: row.slug,
-        audience: [programs.get(draft.programId) ?? "", sizeText(draft)].filter(Boolean).join(" · "),
+        audience: [program?.short ?? "", sizeText(draft)].filter(Boolean).join(" · "),
         status: row.status,
         hasChanges: row.status === "published" && !sameDoc(draft, readDoc(row.published)),
         visits: row.visits,
         interviewClicks: row.interviewClicks,
         seoTitle: draft.copy.seoTitle,
         seoDescription: draft.copy.seoDescription,
+        industry: draft.industry,
+        area: draft.copy.areaName || draft.area,
+        groupType: program?.short ?? "",
+        groupOrder: program?.sort ?? 0,
       };
     });
   });
@@ -146,7 +218,123 @@ async function takenNames(tx: SiteTx, exceptId: string | null): Promise<Set<stri
 }
 
 /** Who is generating: the screen's own check has already been made; this makes it again. */
-export type GenerateActor = Pick<SiteContext, "site" | "viewer" | "can">;
+export type GenerateActor = Pick<SiteContext, "site" | "viewer" | "can" | "features">;
+
+const NOTHING_YET = "Nothing was generated yet. Check the fields marked below.";
+
+/** The key for the AI service a chair chose, or a plain refusal when none is connected. */
+async function keyFor(siteId: string, provider: Provider): Promise<string> {
+  const key = await aiKeyFor(siteId, provider);
+  if (key) return key;
+  throw new LandingError(`Connect your ${PROVIDER_INFO[provider].keyLabel} under AI connection first, or choose the other AI model.`, {
+    provider: "This AI model is not connected.",
+  });
+}
+
+async function programFor(siteId: string, programId: string): Promise<ProgramRow> {
+  const program: ProgramRow | undefined = (
+    await siteDb(siteId, (tx) =>
+      tx
+        .select()
+        .from(schema.programs)
+        .where(and(eq(schema.programs.id, programId), eq(schema.programs.hasProgram, true)))
+        .limit(1),
+    )
+  )[0];
+  if (!program) throw new LandingError(NOTHING_YET, { programId: "Choose a group type." });
+  return program;
+}
+
+/** Towns the chair has already put in front of visitors on this site's other landing pages. */
+async function publishedTowns(siteId: string, exceptId: string | null): Promise<string[]> {
+  const rows = await siteDb(siteId, (tx) =>
+    tx
+      .select({ id: schema.landingPages.id, published: schema.landingPages.published })
+      .from(schema.landingPages)
+      .where(eq(schema.landingPages.status, "published"))
+      .orderBy(desc(schema.landingPages.publishedAt)),
+  );
+  const seen = new Set<string>();
+  const towns: string[] = [];
+  for (const row of rows) {
+    if (row.id === exceptId) continue;
+    for (const town of readDoc(row.published).copy.towns) {
+      const key = town.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      towns.push(town);
+    }
+  }
+  return towns.slice(0, EDIT_LIMITS.towns);
+}
+
+/** What a page is about, as the chair set it. */
+type About = Pick<LandingDoc, "industry" | "area" | "revenue" | "employees" | "angle" | "answers">;
+
+/**
+ * Everything the AI is told about a page. All of it is the site's own
+ * data or what the chair typed: the program, the chairs as visitors see
+ * them (one, or two co-chairs), where they are based, the towns already
+ * published, and the meeting with its speaker as the meeting and speaker
+ * pages state them now.
+ */
+async function promptFacts(site: SiteRecord, about: About, program: ProgramRow, promoted: Promoted | null, exceptId: string | null): Promise<PromptFacts> {
+  const [{ view }, knownTowns] = await Promise.all([loadFrontPageView(site, "published", PUBLIC_LINKS, { articles: false }), publishedTowns(site.id, exceptId)]);
+  const cities = [...new Set(view.chairs.map((chair) => (chair.city ?? "").trim()).filter(Boolean))];
+  return {
+    industry: about.industry,
+    area: about.area,
+    revenue: about.revenue,
+    employees: about.employees,
+    angle: about.angle,
+    program: { name: program.name, who: program.who, format: program.format },
+    chairFirstNames: view.chairs.map((chair) => firstName(chair.name)).filter(Boolean).join(" or "),
+    siteName: site.name,
+    chairCity: cities.join(" and "),
+    knownTowns,
+    answers: about.answers,
+    meeting: meetingFacts(promoted),
+  };
+}
+
+/** One request, checked, and asked for once more when what came back did not fit. */
+async function ask<T>(provider: Provider, key: string, request: AiWriteRequest, check: (output: unknown) => T | null): Promise<T> {
+  const writer = aiWriter(provider, key);
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const answer = await writer.write(request);
+    if (!answer.ok) {
+      // Only an answer that came back in the wrong shape is worth asking for again.
+      if (answer.failure === "invalid") continue;
+      throw new LandingError(answer.message);
+    }
+    const checked = check(answer.output);
+    if (checked !== null) return checked;
+  }
+  throw new LandingError(INVALID);
+}
+
+/**
+ * "Ask me a few questions first": the AI reads what the chair typed and
+ * the meeting the page would promote, and asks what only the chair knows.
+ * Nothing is saved. The answers come back with "Generate draft".
+ */
+export async function proposeQuestions(context: GenerateActor, input: GenerateInput): Promise<string[]> {
+  const { site } = context;
+  if (!context.can("landing_pages.edit")) throw new LandingError("Landing pages are not switched on for your site.");
+  const key = await keyFor(site.id, input.provider);
+  const program = await programFor(site.id, input.programId);
+  const promoted = await loadPromoted(site, context.features, { programId: program.id, meeting: { mode: input.meetingMode, meetingId: input.meetingId } });
+  const facts = await promptFacts(site, { ...input, answers: [] }, program, promoted, null);
+  return ask(
+    input.provider,
+    key,
+    { system: QUESTIONS_SYSTEM_PROMPT, prompt: buildQuestionsPrompt(facts), schemaName: "landing_page_questions", shape: aiQuestionsShape, standIn: () => standInQuestions(facts) },
+    (output) => {
+      const checked = checkAiQuestions(output);
+      return checked.ok ? checked.questions : null;
+    },
+  );
+}
 
 /**
  * Asks the AI for a draft, with the chair's key, and checks what comes
@@ -157,59 +345,29 @@ export type GenerateActor = Pick<SiteContext, "site" | "viewer" | "can">;
 export async function generateLandingPage(context: GenerateActor, input: GenerateInput): Promise<string> {
   const { site } = context;
   if (!context.can("landing_pages.edit")) throw new LandingError("Landing pages are not switched on for your site.");
-  const key = await aiKeyFor(site.id, input.provider);
-  if (!key) {
-    throw new LandingError(`Connect your ${PROVIDER_INFO[input.provider].keyLabel} under AI connection first, or choose the other AI model.`, {
-      provider: "This AI model is not connected.",
-    });
-  }
-  const program: ProgramRow | undefined = (
-    await siteDb(site.id, (tx) =>
-      tx
-        .select()
-        .from(schema.programs)
-        .where(and(eq(schema.programs.id, input.programId), eq(schema.programs.hasProgram, true)))
-        .limit(1),
-    )
-  )[0];
-  if (!program) throw new LandingError("Nothing was generated yet. Check the fields marked below.", { programId: "Choose a group type." });
+  const key = await keyFor(site.id, input.provider);
+  const program = await programFor(site.id, input.programId);
   if (input.meetingMode === "specific" && !input.meetingId) {
-    throw new LandingError("Nothing was generated yet. Check the fields marked below.", { meetingId: "Choose the meeting to promote." });
+    throw new LandingError(NOTHING_YET, { meetingId: "Choose the meeting to promote." });
   }
 
-  // The chairs as visitors see them on the site: one, or two co-chairs.
-  const { view } = await loadFrontPageView(site, "published", PUBLIC_LINKS, { articles: false });
-  const facts: PromptFacts = {
-    industry: input.industry,
-    area: input.area,
-    revenue: input.revenue,
-    employees: input.employees,
-    angle: input.angle,
-    program: { name: program.name, who: program.who, format: program.format },
-    chairFirstNames: view.chairs.map((chair) => firstName(chair.name)).filter(Boolean).join(" or "),
-    siteName: site.name,
-  };
-  const request: AiWriteRequest = {
-    system: SYSTEM_PROMPT,
-    prompt: buildPrompt(facts),
-    schemaName: "landing_page",
-    shape: aiCopyShape,
-    standIn: () => standInCopy(facts),
-  };
-
-  const writer = aiWriter(input.provider, key);
-  let copy: LandingCopy | null = null;
-  for (let attempt = 0; attempt < 2 && !copy; attempt += 1) {
-    const answer = await writer.write(request);
-    if (!answer.ok) {
-      // Only a draft that came back in the wrong shape is worth asking for again.
-      if (answer.failure === "invalid") continue;
-      throw new LandingError(answer.message);
-    }
-    const checked = checkAiCopy(answer.output);
-    if (checked.ok) copy = checked.copy;
-  }
-  if (!copy) throw new LandingError(INVALID);
+  // The meeting and its speaker as the site's own pages state them now.
+  const meeting = { mode: input.meetingMode, meetingId: input.meetingMode === "specific" ? input.meetingId : "" };
+  const promoted = await loadPromoted(site, context.features, { programId: program.id, meeting });
+  // Only what the chair answered is a fact: a question left empty is dropped, whoever calls.
+  const answers: Answer[] = (input.answers ?? []).filter((row) => row.question.trim() !== "" && row.answer.trim() !== "");
+  const facts = await promptFacts(site, { ...input, answers }, program, promoted, null);
+  const written: LandingCopy = await ask(
+    input.provider,
+    key,
+    { system: SYSTEM_PROMPT, prompt: buildPrompt(facts), schemaName: "landing_page", shape: aiCopyShape, standIn: () => standInCopy(facts) },
+    (output) => {
+      const checked = checkAiCopy(output);
+      return checked.ok ? checked.copy : null;
+    },
+  );
+  // Meeting wording belongs to a meeting: with none to promote, whatever came back is dropped.
+  const copy: LandingCopy = { ...written, meetingNote: promoted ? written.meetingNote : "" };
 
   const draft: LandingDoc = readDoc({
     industry: input.industry,
@@ -219,9 +377,14 @@ export async function generateLandingPage(context: GenerateActor, input: Generat
     employees: input.employees,
     angle: input.angle,
     provider: input.provider,
-    meeting: { mode: input.meetingMode, meetingId: input.meetingMode === "specific" ? input.meetingId : "" },
-    sections: { challenges: true, chair: true, videos: true, faq: true },
+    meeting,
+    sections: { meeting: true, challenges: true, chair: true, videos: true, faq: true },
     copy,
+    noteFor: copy.meetingNote ? noteStamp(promoted) : null,
+    answers,
+    // Two chairs start together, their photos overlapping; the articles start switched off.
+    chairs: { order: [], hidden: [], look: "together" },
+    articles: { on: false, source: "front", url: "" },
   });
 
   return siteDb(site.id, async (tx) => {
@@ -237,7 +400,7 @@ export async function generateLandingPage(context: GenerateActor, input: Generat
         action: "landing.generated",
         targetType: "landing_page",
         targetId: made.id,
-        metadata: { slug: doc.slug, provider: input.provider, industry: input.industry },
+        metadata: { slug: doc.slug, provider: input.provider, industry: input.industry, answers: answers.length },
       },
       tx,
     );
@@ -298,12 +461,33 @@ async function lockedRow(tx: SiteTx, id: string): Promise<Row> {
   return row;
 }
 
-/** Save: the review screen's edits go into the draft. Visitors see them once the page is published. */
-export async function saveLandingPage(input: { siteId: string; id: string; values: EditInput; actorUserId: string }): Promise<void> {
+const MEETING_CHANGED =
+  "The meeting this page promotes, or its speaker, has changed since you opened this screen, so nothing was saved. Reload the page to see the meeting as it is now, then check the wording against it.";
+
+/**
+ * Save: the review screen's edits go into the draft. Visitors see them
+ * once the page is published. `promotes` is the meeting the edited page
+ * promotes now (see `promotedFor`): meeting wording the chair rewrote or
+ * chose to keep is tied to it.
+ *
+ * The wording is tied only to the meeting the chair was looking at. A
+ * screen left open while the meeting moved on, or its speaker changed,
+ * says which meeting it showed (`seenMeeting`); when that is no longer
+ * the one the page promotes, the save is refused rather than put wording
+ * read against one meeting beside another.
+ */
+export async function saveLandingPage(input: { siteId: string; id: string; values: EditInput; actorUserId: string; promotes?: NoteFor | null }): Promise<void> {
   try {
     await siteDb(input.siteId, async (tx) => {
       const existing = await lockedRow(tx, input.id);
-      const doc = applyEdit(readDoc(existing.draft), input.values);
+      const before = readDoc(existing.draft);
+      const edited = applyEdit(before, input.values);
+      const promotes = input.promotes ?? null;
+      const keep = input.values.keepNote === true;
+      const { seenMeeting } = input.values;
+      const ties = edited.copy.meetingNote !== "" && (edited.copy.meetingNote !== before.copy.meetingNote || keep) && promotes !== null;
+      if (ties && seenMeeting !== undefined && !noteIsCurrent(seenMeeting, promotes)) throw new LandingError(MEETING_CHANGED);
+      const doc: LandingDoc = { ...edited, noteFor: noteForAfterEdit(before, edited, promotes, keep) };
       const errors = draftProblems(doc);
       if (!errors.slug && (await takenNames(tx, input.id)).has(doc.slug)) errors.slug = SLUG_TAKEN;
       if (Object.keys(errors).length > 0) throw new LandingError(NOT_SAVED, errors);
@@ -318,6 +502,85 @@ export async function saveLandingPage(input: { siteId: string; id: string; value
     if (isUniqueViolation(error)) throw new LandingError(NOT_SAVED, { slug: SLUG_TAKEN });
     throw error;
   }
+}
+
+/**
+ * A page's own feed address, checked before it is kept: the feed must
+ * answer and read as a feed, exactly as on the Front page screen. An
+ * address already kept with the page is not asked again. Gives back the
+ * articles choice with the address as it will be stored (a blog's own
+ * address becomes the feed it names).
+ */
+export async function checkOwnFeed(siteId: string, id: string, articles: EditInput["articles"]): Promise<EditInput["articles"]> {
+  if (articles.source !== "own" || !articles.url) return articles;
+  const page = await loadLandingPage(siteId, id);
+  if (page && page.draft.articles.source === "own" && page.draft.articles.url === articles.url) return articles;
+  const found = await findFeed(siteId, articles.url);
+  if (!found.ok) throw new LandingError(NOT_SAVED, { "articles.url": found.message });
+  return { ...articles, url: found.url };
+}
+
+/**
+ * The meeting a page would promote with the review screen's choice, as
+ * the record its meeting wording is checked against. Null for a page that
+ * no longer exists, or one that would promote no meeting.
+ */
+export async function promotedFor(site: SiteRecord, features: GenerateActor["features"], id: string, meeting: LandingDoc["meeting"]): Promise<NoteFor | null> {
+  const page = await loadLandingPage(site.id, id);
+  if (!page) return null;
+  return noteStamp(await loadPromoted(site, features, { programId: page.draft.programId, meeting }));
+}
+
+/**
+ * "Draft this wording again": asks the AI for the meeting wording alone,
+ * from the meeting and speaker as their own pages state them now. Nothing
+ * is saved: the wording goes back to the review screen for the chair to
+ * read, change and save.
+ */
+export async function draftMeetingNote(context: GenerateActor, id: string, meeting: LandingDoc["meeting"]): Promise<string> {
+  const { site } = context;
+  if (!context.can("landing_pages.edit")) throw new LandingError("Landing pages are not switched on for your site.");
+  const page = await loadLandingPage(site.id, id);
+  if (!page) throw new LandingError("That landing page no longer exists.");
+  const doc = page.draft;
+  const promoted = await loadPromoted(site, context.features, { programId: doc.programId, meeting });
+  if (!promoted) throw new LandingError("This page promotes no meeting right now, so there is nothing to write about. Publish a group meeting page, or choose a meeting to promote.");
+
+  // The service that drafted the page, or the other one when its key has been removed.
+  const connections = await loadAiConnections(site.id);
+  const provider = connections[doc.provider] ? doc.provider : PROVIDERS.find((option) => connections[option]);
+  if (!provider) throw new LandingError("Connect your own OpenAI or Anthropic key under AI connection first.");
+  const key = await keyFor(site.id, provider);
+  const program = await programFor(site.id, doc.programId);
+  const facts = await promptFacts(site, doc, program, promoted, id);
+  return ask(
+    provider,
+    key,
+    { system: NOTE_SYSTEM_PROMPT, prompt: buildNotePrompt(facts, doc.copy.audience), schemaName: "landing_page_meeting", shape: aiNoteShape, standIn: () => ({ meetingNote: standInNote(facts) }) },
+    (output) => {
+      const checked = checkAiNote(output);
+      return checked.ok ? checked.note : null;
+    },
+  );
+}
+
+/**
+ * The pages whose meeting wording visitors no longer see: it was written
+ * for a meeting that has taken place, been replaced, or changed its
+ * speaker. Worked out when the Landing pages screen is read.
+ */
+export async function pagesWithOldMeetingWording(site: SiteRecord, features: GenerateActor["features"]): Promise<string[]> {
+  const rows = await siteDb(site.id, (tx) => tx.select({ id: schema.landingPages.id, draft: schema.landingPages.draft }).from(schema.landingPages));
+  const pages = rows.map((row) => ({ id: row.id, doc: readDoc(row.draft) })).filter((page) => page.doc.sections.meeting && page.doc.copy.meetingNote !== "");
+  if (pages.length === 0 || !features.isOn("meetings")) return [];
+  const upcoming = await upcomingMeetings(site);
+  const old: string[] = [];
+  for (const page of pages) {
+    const promoted = await loadPromoted(site, features, page.doc, upcoming);
+    // With no meeting to promote the section is not shown at all, so there is nothing to refresh.
+    if (promoted && !noteIsCurrent(page.doc.noteFor, noteStamp(promoted))) old.push(page.id);
+  }
+  return old;
 }
 
 /** "Search and share text" on the Landing pages screen: the two fields, into the draft. */
@@ -407,6 +670,35 @@ export async function loadPublicLanding(siteId: string, slug: string): Promise<P
   );
   const page = rows[0];
   return page ? { id: page.id, slug: page.slug, doc: readDoc(page.published) } : null;
+}
+
+/**
+ * The feeds the site's landing pages read for themselves, drafts
+ * included. What those feeds last said is kept with the front page's
+ * (`site_feed_cache`), so the front page's clean-up asks here first.
+ */
+export async function ownFeedUrls(siteId: string): Promise<string[]> {
+  const rows = await siteDb(siteId, (tx) => tx.select({ draft: schema.landingPages.draft, published: schema.landingPages.published }).from(schema.landingPages));
+  const urls = new Set<string>();
+  for (const row of rows) {
+    for (const stored of [row.draft, row.published]) {
+      if (!stored) continue;
+      const { articles } = readDoc(stored);
+      if (articles.source === "own" && articles.url) urls.add(articles.url);
+    }
+  }
+  return [...urls];
+}
+
+/** The site's published pages, for its sitemap: each page name, and when it was last published. */
+export async function publishedLandingPages(siteId: string): Promise<{ slug: string; publishedAt: Date | null }[]> {
+  return siteDb(siteId, (tx) =>
+    tx
+      .select({ slug: schema.landingPages.slug, publishedAt: schema.landingPages.publishedAt })
+      .from(schema.landingPages)
+      .where(eq(schema.landingPages.status, "published"))
+      .orderBy(asc(schema.landingPages.slug)),
+  );
 }
 
 /** The draft of a page as visitors would see it, for the private preview. */

@@ -1,0 +1,193 @@
+/*
+ * Dashboard, Landing pages: "Your landing pages". The table is drawn in
+ * LandingSetup.dc.html; finding, showing and arranging the list, the
+ * headings and Copy link are the owner's additions and use the same
+ * parts. Where the table has no room, each page is drawn as a card.
+ */
+
+.lp .ll {
+  margin-top: 22px;
+}
+
+/* ---------- find, show, arrange by ---------- */
+
+.ll-tools {
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+.ll-tools > div {
+  min-width: 0;
+}
+.ll-tool-find {
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+/* Side by side under the find field on a phone. */
+.ll-tool {
+  flex: 1 1 150px;
+  max-width: 240px;
+}
+.ll .ll-summary {
+  margin-top: 12px;
+}
+
+/* ---------- the list ---------- */
+
+.ll-wrap {
+  margin-top: 12px;
+  container-type: inline-size;
+  container-name: landing-list;
+}
+.ll-table .ll-c-page {
+  width: 32%;
+}
+.ll-table .ll-c-audience {
+  width: 19%;
+}
+.ll-table .ll-c-status {
+  width: 11%;
+}
+.ll-table .ll-c-visits {
+  width: 7%;
+}
+.ll-table .ll-c-clicks {
+  width: 9%;
+}
+/* Room for Copy link and Review side by side, at any width the table is drawn at. */
+.ll-table .ll-c-open {
+  width: 22%;
+}
+.ll-table thead .ll-c-open {
+  text-align: right;
+}
+/* Each cell's column name, for the cards below. The table has its header row. */
+.ll-label {
+  display: none;
+}
+.ll .lp-open {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+/* The same width whether it says Copy link, Copied or Not copied, so nothing moves. */
+.ll .ll-copy {
+  min-width: 98px;
+}
+/* The address is a link one line tall: a target at least 24 pixels tall, without moving anything. */
+.ll .lp-address a {
+  position: relative;
+}
+.ll .lp-address a::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+
+/* A heading inside the table: the group type, industry or area the pages under it share. */
+.ll-table .ll-group th {
+  padding: 9px 12px;
+  background: #f7fafc;
+  border-bottom: 1px solid var(--line-soft);
+}
+/* The last row of a group has no line under it, so the next heading draws the one between them. */
+.ll-table tbody + tbody .ll-group th {
+  border-top: 1px solid var(--line-soft);
+}
+.ll-group-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.ll-group-count {
+  margin-left: 10px;
+  font-size: 13px;
+  color: var(--mute);
+}
+
+/* ---------- no room for six columns: one card for each page ---------- */
+
+@container landing-list (max-width: 960px) {
+  .ll-table,
+  .ll-table tbody,
+  .ll-table tr,
+  .ll-table th,
+  .ll-table td {
+    display: block;
+  }
+  .ll-table {
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+  }
+  /* The header row stays for screen readers; each card names its own values. */
+  .ll-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  .ll-table .ll-c-page,
+  .ll-table .ll-c-audience,
+  .ll-table .ll-c-status,
+  .ll-table .ll-c-visits,
+  .ll-table .ll-c-clicks,
+  .ll-table .ll-c-open {
+    width: auto;
+  }
+  .ll-table .ll-group th,
+  .ll-table tbody + tbody .ll-group th {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .ll-table tbody + tbody .ll-group {
+    margin-top: 20px;
+  }
+  .ll-table tr.ll-page {
+    display: grid;
+    /* Two values to a line on a phone, all four where there is room. */
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 12px 16px;
+    margin-top: 10px;
+    padding: 14px 16px 16px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #fff;
+  }
+  .ll-table tbody:first-of-type tr.ll-page:first-child {
+    margin-top: 0;
+  }
+  .ll-table tr.ll-page > th,
+  .ll-table tr.ll-page > td {
+    padding: 0;
+    border: 0;
+  }
+  .ll-table tr.ll-page > .ll-c-page,
+  .ll-table tr.ll-page > .ll-c-open {
+    grid-column: 1 / -1;
+  }
+  .ll-label {
+    display: block;
+    margin-bottom: 3px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--body);
+  }
+  .ll-table .ll-c-status .row-note {
+    margin-top: 3px;
+  }
+  .ll .lp-open {
+    justify-content: flex-start;
+  }
+  /* A finger's width. */
+  .ll .lp-open .btn-small {
+    min-height: 44px;
+  }
+}

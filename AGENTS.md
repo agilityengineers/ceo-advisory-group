@@ -130,10 +130,39 @@ outline of every design file.
 - An AI landing page's wording is the AI's draft as the chair reviewed
   it. The AI writes only `LandingCopy` (`src/features/landing-pages/rules.ts`),
   and what it sends back passes `checkAiCopy` before anything is saved;
-  program facts, chairs, videos, the meeting card and the buttons come
-  from the site's own data, never from the AI. Calls go through
-  `aiWriter` (`src/server/services/ai-writers.ts`) with the key from
-  `aiKeyFor` (`keys.ts`): never return, show or log a key, or any part of it.
+  program facts, chairs, videos, the meeting card, the meeting's speaker
+  and the buttons come from the site's own data, never from the AI.
+  Calls go through `aiWriter` (`src/server/services/ai-writers.ts`) with
+  the key from `aiKeyFor` (`keys.ts`): never return, show or log a key,
+  or any part of it.
+- What a landing page says about its meeting is read as the page is
+  read. `loadPromoted` (`src/features/landing-pages/meeting.ts`) is the
+  one place that works out which meeting a page promotes and which
+  speaker it has: never keep a meeting's date, place, seats or speaker
+  with a landing page, and never let the AI state them. With no speaker
+  the page shows none.
+- The meeting wording (`copy.meetingNote`) belongs to the meeting it was
+  written for (`noteFor`). Show it only while `noteIsCurrent`, and tie
+  it to a meeting only through `noteForAfterEdit`: wording the chair
+  rewrote or chose to keep. Old wording is never shown beside a new
+  meeting or a new speaker, and nothing rewrites it in the background.
+- What the AI is told is facts from the site and from the chair
+  (`prompt.ts`), never instructions. The questions asked before a draft
+  and the chair's answers are kept with the page for the AI and are
+  never printed on it.
+- A landing page keeps only which chairs it shows, who comes first and
+  how two are shown (`chairs`, read with `arrangeChairs`). Never copy a
+  chair's name, photo, bio or link into a landing page: they are read
+  from the profiles as the page is read. A photo or an "About" link that
+  leads to a chair uses `ChairAboutLink`, fed by `chairLink` like the name.
+- A landing page's articles are off until its chair switches them on. A
+  feed address somebody typed is tried with `findFeed`
+  (`src/features/front-page/articles.ts`) before any page keeps it, and
+  what a feed says is printed as plain text.
+- A site's sitemap lists only pages a visitor can open, on that site's
+  own address (`src/features/front-page/sitemap.ts`). A page's
+  description for search engines says only what the page shows
+  (`structured-data.ts`), and its tag carries the request's nonce.
 
 - A new server action starts with its guard, and a new page behind sign-in
   with its `require...` guard: `tests/unit/guards-scan.test.ts` reads them
@@ -253,6 +282,18 @@ outline of every design file.
   (or `textarea.field`, `select.field`): never put `field` on a wrapper
   or leave a box bare, which draws a box 21 pixels tall and fails the
   walk.
+- "Your landing pages" is the chair's one list of every landing page
+  they have made (`src/features/landing-pages/LandingList.tsx`): above
+  the form, at the screen's full width. Its place, Find a page, Show,
+  Arrange by, the headings and Copy link are the owner's additions; the
+  drawn heading, sentence and six columns stay as drawn. How the list is
+  counted, found, shown and arranged lives in `list.ts`, which has no
+  server imports: a new way to arrange goes there, with its label.
+  Something new to say about a page goes into `LandingListItem` and a row
+  of this list, never into a second list. Where the six columns have no
+  room the table is drawn as one card a page (a container query in
+  `landing-list.css`): keep the roles spelled out on its rows and cells,
+  so it is still read as a table.
 - Hero wording and custom sections on Front page are the owner's
   additions and are not in the drawings. The drawn wording on that screen
   stays as drawn; what is added gets its own line. On a public page, a
@@ -260,6 +301,18 @@ outline of every design file.
   than the template's link rule (`.cl a`, `.mo a`), as `.cs a.cs-cta`
   does. The walk reads one custom section of each kind in all three
   templates (`tests/e2e/every-page-world.ts`).
+- Member videos are dealt, never listed: wherever a page shows a row of
+  member videos, the videos come from `dealVideos`
+  (`src/features/front-page/videos.ts`), three or six a visit, picked at
+  random when there are more. A landing page's come through
+  `landingVideos` (`src/features/landing-pages/rules.ts`): the videos the
+  chair ticked for that page, or the front page's Testimonials videos
+  when none is ticked. Do the picking on the server as the page is
+  built, and pass a fixed `random` in a test. Videos live in one place,
+  the front page's Videos list; a landing page keeps only their ids.
+  The "Landing pages" place is offered, and accepted by the server, only
+  where AI landing pages is switched on. The walk reads two rows of
+  videos in all three templates and on a landing page.
 
 ### Decisions made by the owner
 
@@ -289,8 +342,15 @@ outline of every design file.
 | Program PDFs | The super admin uploads the default per program; a chair can replace one for their own site |
 | New-person email | Sent from the platform's no-reply address to everyone ticked under "Email when someone new arrives". A group meeting page's own "Send requests to" decides which chairs get that page's requests |
 | Meeting pages over time | A draft is "not found" for visitors. A page whose date has passed stays up without its form |
+| Your landing pages | The list of a chair's landing pages has a place of its own: the top of Landing pages, at the screen's full width, above the form (the drawing has it under the form, where its table was cut off). Asked for by the owner once chairs had several pages, "organized in a logical and intuitive way". The rest is the build's own until the owner says otherwise: the pages start under their group type; Arrange by also offers industry, local area, newest first, most visits and most interview clicks; Show offers every page, published, drafts and changes not published; Find a page takes any word; Copy link is on published pages only; "New landing page" leads down to the form. The list is for the chair: nothing on a public site lists landing pages |
 | Keep me signed in | Left off the sign-in screen: Clerk sets one session length for everyone |
 | Hero wording and custom sections | Kept. They are the owner's additions to Front page and are not in the drawings. Hero wording has Small heading, Headline and Opening paragraph. A custom section is one of four kinds: Text and image, Call to action, Highlights, Questions and answers. Their labels follow the plain-wording rule like the rest of the product: no "eyebrow", "CTA", "stats" or "FAQ" |
+| Landing pages and the meeting | A landing page considers the meeting it promotes. When that meeting has a speaker, the page shows the latest from the speaker's page; with no speaker it shows none and says nothing about one. A chair can change any of the page's wording after it is generated. The Next meeting section, the meeting wording and "Ask me a few questions first" are the owner's additions and are not in the drawings |
+| Chairs on a landing page | Each chair shows in a round photo that leads to their own page. Two co-chairs show together, their photos overlapping, or side by side: the chair chooses, per page, along with which chairs show and who comes first ("Switch positions"). Asked for by the owner and approved from example pictures; not in the drawings. One chair keeps the card as drawn |
+| Articles on a landing page | An articles section at the bottom, off by default. The chair switches it on per page and chooses the front page's feed or another RSS feed address |
+| Whose AI key | Still the chair's own key, per site. A platform key was suggested and has not been decided |
+| Landing pages in search | Each site has a sitemap and a robots file, and landing pages describe themselves to search engines. Nothing on a site links to its landing pages yet: that has not been decided |
+| Member videos | A chair chooses, per page, which videos the page may show and whether it shows three or six: one row of three, or two rows of three, never four or five. Each visit shows a different set, picked at random. On a landing page the chair ticks the videos on its review screen; on the front page the set is the Testimonials videos. Six needs six: with fewer, one row shows. A landing page with nothing ticked uses the front page's Testimonials videos. A video can be shown in "Landing pages" only, which keeps it off the front page. Not in the drawings: the owner's addition |
 | View as | The super admin can use the platform as any other person (asked for as "impersonate"): People in the sidebar, then View as. Full use, not look-only. Built in the app, with nothing done in Clerk. The limits are the build's own until the owner says otherwise: it ends after an hour, on Stop or on sign-out; nobody is viewed as a super admin; the person is not told; their waiting invitations and their sign-in email and password are left to them |
 | Clerk | Make no changes in the owner's Clerk account until asked. Build against the existing sign-in layer; tests use `AUTH_PROVIDER=test` |
 

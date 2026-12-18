@@ -34,6 +34,7 @@ import {
   type CustomSectionKind,
   type FrontPageSettings,
   type Placement,
+  type VideoCount,
 } from "./settings";
 import { displayLink, PROVIDER_LABEL } from "./videos";
 import "./front-page.css";
@@ -119,6 +120,8 @@ export function FrontPageScreen(props: {
   feeds: FeedState[];
   /** The Co-chairs feature is switched on for this site. */
   coChairsOn: boolean;
+  /** AI landing pages is switched on for this site. */
+  landingPagesOn: boolean;
   /** How many chairs and co-chairs the site has. */
   chairCount: number;
   /** Profile & integrations, when the viewer may open it. */
@@ -274,6 +277,7 @@ export function FrontPageScreen(props: {
 
           <VideosCard
             draft={draft}
+            landingPagesOn={props.landingPagesOn}
             notice={notes.videos ?? null}
             onAdd={async (input) => settle(await addVideoAction(slug, input), "videos")}
             onPlacement={(id, placement) =>
@@ -284,6 +288,9 @@ export function FrontPageScreen(props: {
             }
             onRemove={(id) =>
               void change({ kind: "videoRemove", id }, "videos", (d) => ({ ...d, videos: d.videos.filter((v) => v.id !== id) }))
+            }
+            onCount={(value) =>
+              void change({ kind: "testimonialCount", value }, "videos", (d) => ({ ...d, testimonials: { ...d.testimonials, count: value } }))
             }
           />
 
@@ -847,13 +854,17 @@ function LogoCard(props: {
 
 function VideosCard(props: {
   draft: FrontPageSettings;
+  landingPagesOn: boolean;
   notice: Notice;
   onAdd: (input: string) => Promise<boolean>;
   onPlacement: (id: string, placement: Placement) => void;
   onRemove: (id: string) => void;
+  onCount: (value: VideoCount) => void;
 }) {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const testimonials = props.draft.videos.filter((video) => video.placement === "testimonials").length;
+  const wanted = props.draft.testimonials.count;
 
   async function add() {
     if (busy) return;
@@ -942,7 +953,8 @@ function VideosCard(props: {
                     value={video.placement}
                     onChange={(event) => props.onPlacement(video.id, event.target.value as Placement)}
                   >
-                    {PLACEMENTS.map((placement) => (
+                    {/* "Landing pages" is offered where the site has landing pages. */}
+                    {PLACEMENTS.filter((placement) => placement !== "landing" || props.landingPagesOn || video.placement === "landing").map((placement) => (
                       <option key={placement} value={placement}>
                         {PLACEMENT_LABEL[placement]}
                       </option>
@@ -961,6 +973,30 @@ function VideosCard(props: {
           </tbody>
         </table>
       </div>
+      {/* Not in the drawing: how many member videos show, and the videos kept for landing pages. */}
+      <div className="lbl fp-gap-18">Member testimonials</div>
+      <Seg
+        label="Videos in Member testimonials"
+        value={wanted}
+        options={[
+          { value: 3, label: "3 videos (default)" },
+          { value: 6, label: "6 videos" },
+        ]}
+        onChange={(value) => props.onCount(value as VideoCount)}
+      />
+      <p className="help">
+        Three videos fill one row. Six fill two rows. When you have more Testimonials videos than that, each visit shows a different set, picked at random.
+      </p>
+      {wanted === 6 && testimonials < 6 ? (
+        <p className="help" data-testid="testimonials-short">
+          Two rows need at least six Testimonials videos. You have {testimonials}, so one row shows for now.
+        </p>
+      ) : null}
+      {props.landingPagesOn ? (
+        <p className="help">
+          A video shown in &quot;Landing pages&quot; stays off your front page. You choose the videos for each landing page when you review that page.
+        </p>
+      ) : null}
     </section>
   );
 }

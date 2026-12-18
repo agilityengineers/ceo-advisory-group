@@ -1,10 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { connectAiKeyAction, generateLandingAction, removeAiKeyAction, saveSearchTextAction, type LandingState } from "./actions";
+import { Plus } from "@/features/speakers/parts";
+import { askLandingQuestionsAction, connectAiKeyAction, generateLandingAction, removeAiKeyAction, saveSearchTextAction, type LandingState } from "./actions";
+import { LandingList } from "./LandingList";
 import {
+  ANSWER_LIMITS,
   EMPLOYEE_SIZES,
   MEETING_MODE_LABEL,
   MEETING_MODES,
@@ -41,6 +43,8 @@ type Props = {
   /** Group meeting pages is switched on for the site. */
   meetingsOn: boolean;
   pages: LandingListItem[];
+  /** The pages whose meeting wording was written for a meeting that has passed or changed. */
+  oldWording: string[];
 };
 
 type GenerateValues = {
@@ -223,6 +227,15 @@ function SearchText(props: { slug: string; page: LandingListItem | null }) {
  *
  * Generating is greyed out until a key is connected. A generated page is
  * a draft: the chair reviews and edits it, then publishes it.
+ *
+ * "Ask me a few questions first" is the owner's addition and is not in
+ * the drawing: it has its own line above the drawn button. The AI asks
+ * what only the chair knows, and the answers go in with "Generate draft".
+ *
+ * "Your landing pages" is drawn under the form, in the main column. The
+ * owner asked for the list to have a place of its own, so it sits above
+ * the two columns at the screen's full width (LandingList.tsx), and "New
+ * landing page" leads down to the form once there is a page to list.
  */
 export function LandingSetup(props: Props) {
   const router = useRouter();
@@ -241,15 +254,31 @@ export function LandingSetup(props: Props) {
   });
   const [state, setState] = useState<LandingState>({ ok: true });
   const [pending, start] = useTransition();
+  const [working, setWorking] = useState<"ask" | "generate" | null>(null);
+  // What the AI asked, each with what the chair has typed in answer.
+  const [asked, setAsked] = useState<{ question: string; answer: string }[]>([]);
   const errors = state.errors ?? {};
   const set = <K extends keyof GenerateValues>(name: K, value: GenerateValues[K]) => setValues((current) => ({ ...current, [name]: value }));
   // The chosen model follows the keys: one that is not connected cannot be used.
   const provider = props.connections[values.provider] ? values.provider : firstConnected;
 
+  function ask() {
+    setState({ ok: true });
+    setWorking("ask");
+    start(async () => {
+      const result = await askLandingQuestionsAction(props.slug, { ...values, provider });
+      setWorking(null);
+      setState(result);
+      if (result.ok && result.questions) setAsked(result.questions.map((question) => ({ question, answer: "" })));
+    });
+  }
+
   function generate() {
     setState({ ok: true });
+    setWorking("generate");
     start(async () => {
-      const result = await generateLandingAction(props.slug, { ...values, provider });
+      const result = await generateLandingAction(props.slug, { ...values, provider, answers: asked });
+      setWorking(null);
       setState(result);
       if (result.ok && result.id) router.push(`/dashboard/${props.slug}/landing-pages/${result.id}`);
     });
@@ -273,16 +302,25 @@ export function LandingSetup(props: Props) {
           <div className="page-kicker">{props.address}</div>
           <h1 className="page-title">Landing pages</h1>
         </div>
+        {/* The owner's addition: with the list first, the way down to the form. */}
+        {props.pages.length > 0 ? (
+          <a href="#generate" className="btn">
+            <Plus /> New landing page
+          </a>
+        ) : null}
       </header>
       <p className="page-lead lp-lead">
         Create a page for one industry in your local area, then send it to prospects you meet on LinkedIn or through an outreach campaign. Every
         page points to your next meeting and asks the visitor to book a CEO interview.
       </p>
 
+      {/* SECTION: your landing pages */}
+      <LandingList slug={props.slug} address={props.address} siteOrigin={props.siteOrigin} pages={props.pages} oldWording={props.oldWording} />
+
       <div className="cols lp-cols">
         <div className="col col-main">
           {/* SECTION: generate a landing page with AI */}
-          <section className="card" aria-labelledby="gen-h">
+          <section className="card" id="generate" aria-labelledby="gen-h">
             <div className="lp-gen-head">
               <span className="lp-spark">
                 <Sparkle />
@@ -432,9 +470,40 @@ export function LandingSetup(props: Props) {
                   </div>
                 ) : null}
               </div>
+              {/* The owner's addition: the AI asks before it drafts. */}
+              <div className="lp-ask">
+                <button type="button" className="btn" disabled={pending} onClick={ask}>
+                  {working === "ask" ? "Thinking of questions" : asked.length > 0 ? "Ask different questions" : "Ask me a few questions first"}
+                </button>
+                <span className="lp-ask-note">Optional. The AI asks about this audience and your next meeting, then uses your answers as facts.</span>
+              </div>
+              {asked.length > 0 ? (
+                <div className="lp-questions" role="group" aria-labelledby="g-q-h">
+                  <div className="lp-questions-h" id="g-q-h">
+                    A few questions before the draft
+                  </div>
+                  {asked.map((row, index) => (
+                    <div key={row.question}>
+                      <label className="lbl" htmlFor={`g-q-${index}`}>
+                        {row.question}
+                      </label>
+                      <textarea
+                        id={`g-q-${index}`}
+                        className="field lp-textarea"
+                        rows={2}
+                        maxLength={ANSWER_LIMITS.answer}
+                        value={row.answer}
+                        onChange={(event) => setAsked(asked.map((item, at) => (at === index ? { ...item, answer: event.target.value } : item)))}
+                        {...invalid(`answers.${index}.answer`)}
+                      />
+                      {errorLine(`answers.${index}.answer`)}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
               <div className="lp-gen-actions">
                 <button type="button" className="btn btn-primary" disabled={pending} onClick={generate}>
-                  <Sparkle /> {pending ? "Writing the draft" : "Generate draft"}
+                  <Sparkle /> {working === "generate" ? "Writing the draft" : "Generate draft"}
                 </button>
                 <span className="lp-gen-note">Saved as a draft. Nothing is published until you say so.</span>
               </div>
@@ -442,96 +511,13 @@ export function LandingSetup(props: Props) {
                 role={!state.ok ? "alert" : "status"}
                 className={pending ? "notice lp-notice" : state.message ? (state.ok ? "notice lp-notice" : "notice notice-error lp-notice") : "sr-only"}
               >
-                {pending ? "The AI is writing your page. This can take a minute." : (state.message ?? "")}
+                {working === "ask"
+                  ? "The AI is reading what you typed. This can take a moment."
+                  : pending
+                    ? "The AI is writing your page. This can take a minute."
+                    : (state.message ?? "")}
               </div>
             </div>
-          </section>
-
-          {/* SECTION: your landing pages */}
-          <section className="card" aria-labelledby="lp-h">
-            <h2 className="h2" id="lp-h">
-              Your landing pages
-            </h2>
-            <p className="help">Review a draft, edit any of its wording, then publish it.</p>
-            {props.pages.length === 0 ? (
-              <div className="note">No landing pages yet. Describe who a page is for above, then choose Generate draft.</div>
-            ) : (
-              <div className="t-scroll">
-                <table className="t lp-table" aria-labelledby="lp-h">
-                  <thead>
-                    <tr>
-                      <th scope="col" style={{ width: "32%" }}>
-                        Page
-                      </th>
-                      <th scope="col" style={{ width: "22%" }}>
-                        Audience
-                      </th>
-                      <th scope="col" style={{ width: "12%" }}>
-                        Status
-                      </th>
-                      <th scope="col" style={{ width: "10%" }}>
-                        Visits
-                      </th>
-                      <th scope="col" style={{ width: "12%" }}>
-                        Interview clicks
-                      </th>
-                      <th scope="col" style={{ width: "12%", textAlign: "right" }}>
-                        Open
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {props.pages.map((page) => {
-                      const live = page.status === "published";
-                      const path = `${props.address}/for/${page.slug}`;
-                      return (
-                        <tr key={page.id} data-page={page.slug}>
-                          <th scope="row">
-                            <div>
-                              <div className="row-title">{page.title}</div>
-                              <div className="lp-address">
-                                {live ? (
-                                  <a href={`${props.siteOrigin}/for/${page.slug}`} target="_blank" rel="noopener">
-                                    {path}
-                                    <span className="sr-only"> (opens in a new tab)</span>
-                                  </a>
-                                ) : (
-                                  path
-                                )}
-                              </div>
-                            </div>
-                          </th>
-                          <td>
-                            <div className="cell-text">{page.audience}</div>
-                          </td>
-                          <td>
-                            <span className={live ? "pill pill-ok" : "pill pill-warn"}>{live ? "Published" : "Draft"}</span>
-                            {page.hasChanges ? <div className="row-note">Changes not published</div> : null}
-                          </td>
-                          <td>
-                            <div className="cell-text" data-count="visits">
-                              {live ? page.visits : "Not live"}
-                            </div>
-                          </td>
-                          <td>
-                            <div className="cell-text" data-count="clicks">
-                              {live ? page.interviewClicks : "Not live"}
-                            </div>
-                          </td>
-                          <td>
-                            <div className="lp-open">
-                              <Link className="btn btn-small lp-review" href={`/dashboard/${props.slug}/landing-pages/${page.id}`} aria-label={`Review ${page.title}`}>
-                                Review
-                              </Link>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
           </section>
         </div>
 
@@ -561,12 +547,14 @@ export function LandingSetup(props: Props) {
               <li>An industry challenges section</li>
               <li>Questions and answers for that audience</li>
               <li>The page title and description for search and social links</li>
+              <li>A few sentences on what is on at your next meeting</li>
             </ul>
             <div className="lbl lp-stays">What stays as you set it</div>
             <ul className="lp-list">
               <li>Vistage program facts, the Explore link and the PDF</li>
               <li>Your chair profile, photo and member videos</li>
               <li>The next meeting and the Book a CEO Interview button</li>
+              <li>The meeting&apos;s speaker and talk, from your speaker pages</li>
             </ul>
           </section>
 

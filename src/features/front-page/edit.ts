@@ -1,11 +1,9 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { ownFeedUrls } from "@/features/landing-pages/store";
 import { publicFilePath, saveUpload } from "@/server/files";
-import { checkOutsideUrl, refusalMessage } from "@/server/services/outside-fetch";
-import { feedSource } from "@/server/services/feeds";
-import { forgetFeeds, refreshFeed } from "./articles";
-import { feedLinkInPage } from "./feed-parser";
+import { findFeed, forgetFeeds } from "./articles";
 import {
   anySectionIdSchema,
   CUSTOM_SECTION_KINDS,
@@ -22,6 +20,7 @@ import {
   PLACEMENTS,
   SECTION_IDS,
   TEMPLATES,
+  videoCountSchema,
   type AnySectionId,
   type CustomSection,
   type CustomSectionId,
@@ -43,6 +42,8 @@ export type Editor = {
   userId: string;
   /** Co-chairs is a feature the super admin switches per site. */
   coChairsOn: boolean;
+  /** AI landing pages is switched on for the site, so a video can be kept for them. */
+  landingPagesOn: boolean;
 };
 
 const uuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
@@ -62,6 +63,7 @@ export const changeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("chairs"), value: z.enum(["single", "co"]) }),
   z.object({ kind: z.literal("videoPlacement"), id: uuid, placement: z.enum(PLACEMENTS) }),
   z.object({ kind: z.literal("videoRemove"), id: uuid }),
+  z.object({ kind: z.literal("testimonialCount"), value: videoCountSchema }),
   z.object({ kind: z.literal("feedRemove"), id: uuid }),
   z.object({ kind: z.literal("columns"), value: z.union([z.literal(2), z.literal(3)]) }),
   z.object({ kind: z.literal("count"), value: z.union([z.literal(3), z.literal(6), z.literal(9)]) }),
@@ -141,7 +143,7 @@ function cleanCustomSection(section: CustomSection): CustomSection {
   }
 }
 
-export function applyChange(draft: FrontPageSettings, change: Change, editor: Pick<Editor, "coChairsOn">): FrontPageSettings {
+export function applyChange(draft: FrontPageSettings, change: Change, editor: Pick<Editor, "coChairsOn" | "landingPagesOn">): FrontPageSettings {
   switch (change.kind) {
     case "section":
       return { ...draft, sections: draft.sections.map((s) => (s.id === change.id ? { ...s, on: change.on } : s)) };
@@ -209,9 +211,14 @@ export function applyChange(draft: FrontPageSettings, change: Change, editor: Pi
       }
       return { ...draft, chairsMode: change.value };
     case "videoPlacement":
+      if (change.placement === "landing" && !editor.landingPagesOn) {
+        throw new FrontPageError("Landing pages are not switched on for your site.");
+      }
       return { ...draft, videos: draft.videos.map((v) => (v.id === change.id ? { ...v, placement: change.placement } : v)) };
     case "videoRemove":
       return { ...draft, videos: draft.videos.filter((v) => v.id !== change.id) };
+    case "testimonialCount":
+      return { ...draft, testimonials: { ...draft.testimonials, count: change.value } };
     case "feedRemove":
       return { ...draft, feeds: draft.feeds.filter((f) => f.id !== change.id) };
     case "columns":
@@ -267,40 +274,18 @@ export async function addVideo(editor: Editor, input: string): Promise<FrontPage
   });
 }
 
-/** The feed address a web page gives for itself, checked like any typed address. */
-async function feedNamedBy(pageUrl: string): Promise<string | null> {
-  const page = await feedSource().read(pageUrl);
-  if (!page.ok) return null;
-  const named = feedLinkInPage(page.body, pageUrl);
-  if (!named || named === pageUrl) return null;
-  return checkOutsideUrl(named).ok ? named : null;
-}
-
 /** "Add feed": the feed must answer and read as a feed before it is kept. */
 export async function addFeed(editor: Editor, input: string): Promise<FrontPage> {
-  const text = input.trim();
-  if (!text) throw new FrontPageError("Enter the address of an RSS feed.");
-  const checked = checkOutsideUrl(/^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`);
-  if (!checked.ok) throw new FrontPageError(refusalMessage(checked.reason));
-  let url = checked.url.toString();
-
-  let read = await refreshFeed(editor.siteId, url);
-  if (!read.ok) {
-    // Perhaps this is the blog's own address. If the page names its feed, use that.
-    const named = await feedNamedBy(url);
-    const second = named ? await refreshFeed(editor.siteId, named) : null;
-    if (!named || !second?.ok) throw new FrontPageError(read.message);
-    url = named;
-    read = second;
-  }
+  const found = await findFeed(editor.siteId, input);
+  if (!found.ok) throw new FrontPageError(found.message);
+  const { url, title } = found;
 
   return changeDraft(editor.siteId, (draft) => {
     if (draft.feeds.some((feed) => feed.url === url)) throw new FrontPageError("That feed is already in your list.");
     if (draft.feeds.length >= MAX_FEEDS) {
       throw new FrontPageError(`A front page can read ${MAX_FEEDS} feeds. Remove one to add another.`);
     }
-    const title = read.title || checked.url.hostname.replace(/^www\./, "");
-    return { ...draft, feeds: [...draft.feeds, { id: randomUUID(), url, title: title.slice(0, 120) }] };
+    return { ...draft, feeds: [...draft.feeds, { id: randomUUID(), url, title }] };
   });
 }
 
@@ -340,10 +325,9 @@ export async function uploadSectionImage(editor: Editor, sectionId: CustomSectio
 /** "Publish changes". */
 export async function publish(editor: Editor): Promise<FrontPage> {
   const frontPage = await publishFrontPage(editor.siteId, editor.userId);
-  // What was kept for feeds no longer in use can go.
-  await forgetFeeds(
-    editor.siteId,
-    frontPage.published.feeds.map((feed) => feed.url),
-  ).catch(() => undefined);
+  // What was kept for feeds no longer in use can go. A landing page's own feed is still in use.
+  await ownFeedUrls(editor.siteId)
+    .then((own) => forgetFeeds(editor.siteId, [...frontPage.published.feeds.map((feed) => feed.url), ...own]))
+    .catch(() => undefined);
   return frontPage;
 }

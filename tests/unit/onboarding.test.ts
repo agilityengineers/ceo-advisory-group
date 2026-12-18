@@ -247,7 +247,7 @@ async function world(slug = "alpha") {
     saveLogistics: async (changes: Record<string, unknown> = {}) =>
       saveLogisticsStep({ site: (await findSiteBySlug(slug))!, memberId: chair.member.id, values: logistics(changes), actorUserId: chair.user.id }),
     saveWebsite: (changes: Record<string, unknown> = {}, chairPage = true) =>
-      saveWebsiteStep({ editor: { siteId: site.id, userId: chair.user.id, coChairsOn: true }, memberId: chair.member.id, values: website(changes), chairPage }),
+      saveWebsiteStep({ editor: { siteId: site.id, userId: chair.user.id, coChairsOn: true, landingPagesOn: false }, memberId: chair.member.id, values: website(changes), chairPage }),
   };
 }
 
@@ -650,7 +650,7 @@ describe("the mark on a chair's invitation", () => {
     // One nobody sent: the invitation the platform itself makes for the owner on the first chair site.
     await platformDb().insert(schema.invitations).values({ siteId: site.id, email: "second-owner@platform.test", role: "chair" });
 
-    const migration = readFileSync("drizzle/0028_step15_onboarding_rls.sql", "utf8");
+    const migration = readFileSync("drizzle/0028_step17_onboarding_rls.sql", "utf8");
     const backfill = migration.split("--> statement-breakpoint").find((statement) => /update\s+invitations/i.test(statement));
     expect(backfill).toBeDefined();
 
@@ -1809,7 +1809,7 @@ describe("Review and publish", () => {
     await named(site, coChair, "Cora", "Co");
     const coViewer = viewerOf(site, coChair);
     // The chair is half way through new wording at the top of the page.
-    await changeFrontPage({ siteId: site.id, userId: chair.user.id, coChairsOn: true }, { kind: "heroCopy", label: "", heading: "A headline not finished ye", intro: "" });
+    await changeFrontPage({ siteId: site.id, userId: chair.user.id, coChairsOn: true, landingPagesOn: false }, { kind: "heroCopy", label: "", heading: "A headline not finished ye", intro: "" });
 
     for (const who of [await context(), await contextOf(site, coViewer)]) {
       const plan = await loadPublishPlan(who, (await loadOnboarding(who))!);
