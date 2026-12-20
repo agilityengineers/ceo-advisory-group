@@ -71,3 +71,25 @@ export const landingAiKeys = pgTable(
     check("landing_ai_keys_provider_valid", sql`${t.provider} in ('anthropic','openai')`),
   ],
 );
+
+/**
+ * Deleted landing page addresses, per site. When a chair removes a
+ * landing page, its slug is recorded here so visitors who follow an old
+ * `/for/<slug>` link are redirected to the site's main address instead of
+ * seeing a 404. Publishing a new page at the same slug clears the row.
+ */
+export const landingPageDeletions = pgTable(
+  "landing_page_deletions",
+  {
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    slug: text("slug").notNull(),
+    deletedByUserId: uuid("deleted_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.siteId, t.slug] }),
+    check("landing_page_deletions_slug_format", sql`${t.slug} ~ '^[a-z0-9]([a-z0-9-]{0,58}[a-z0-9])?$'`),
+  ],
+);

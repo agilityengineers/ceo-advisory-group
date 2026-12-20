@@ -685,7 +685,7 @@ const Q_PAGE = at("quebec", PAGE);
 async function openQuebecReview(page: Page) {
   await signIn(page, "quinn@e2e.test");
   await open(page, "/dashboard/quebec/landing-pages");
-  await page.getByRole("link", { name: /^Review/ }).click();
+  await page.getByRole("link", { name: /^Edit/ }).click();
   await page.waitForURL(/\/dashboard\/quebec\/landing-pages\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
 }

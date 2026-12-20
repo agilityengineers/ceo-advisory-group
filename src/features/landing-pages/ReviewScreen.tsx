@@ -203,7 +203,13 @@ export function ReviewScreen(props: Props) {
   }
 
   function remove() {
-    if (!window.confirm("Remove this landing page? It cannot be brought back. The people who asked for an interview from it stay on your board.")) return;
+    if (
+      !window.confirm(
+        `Delete this landing page? It cannot be brought back. Visitors who open its old link will be sent to ${props.address}. The people who asked for an interview from it stay on your board.`,
+      )
+    ) {
+      return;
+    }
     setWorking("remove");
     start(async () => {
       const result = await removeLandingAction(props.slug, props.id);
@@ -959,7 +965,7 @@ export function ReviewScreen(props: Props) {
             <h2 className="h2" id="r-end-h">
               Take down or remove
             </h2>
-            <p className="help">Taking a page down keeps its draft. Removing it deletes the page.</p>
+            <p className="help">Taking a page down keeps its draft. Removing it deletes the page and sends visitors who open its old link to {props.address}.</p>
             <div className="lp-danger">
               {status === "published" ? (
                 <button type="button" className="btn" disabled={busy} onClick={takeDown}>

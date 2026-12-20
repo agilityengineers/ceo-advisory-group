@@ -225,6 +225,20 @@
       "when": 1797794717750,
       "tag": "0031_guest_form_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797808527177,
+      "tag": "0032_landing_page_deletions",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797808531145,
+      "tag": "0033_landing_page_deletions_rls",
+      "breakpoints": true
     }
   ]
 }

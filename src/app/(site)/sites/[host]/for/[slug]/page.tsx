@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { after } from "next/server";
 import { cache } from "react";
 import { refreshFeeds } from "@/features/front-page/articles";
-import { frontPageMetadata, siteOrigin } from "@/features/front-page/metadata";
+import { frontPageMetadata, publicOrigin, siteOrigin } from "@/features/front-page/metadata";
 import { PUBLIC_LINKS } from "@/features/front-page/view";
 import { LandingPage } from "@/features/landing-pages/LandingPage";
 import { landingPath, looksLikeBot } from "@/features/landing-pages/rules";
-import { countVisit, loadPublicLanding } from "@/features/landing-pages/store";
+import { countVisit, isDeletedLandingSlug, loadPublicLanding } from "@/features/landing-pages/store";
 import { landingStructuredData, structuredDataText } from "@/features/landing-pages/structured-data";
 import { loadLandingView } from "@/features/landing-pages/view";
 import { getSiteFeatures } from "@/server/features";
@@ -18,25 +18,31 @@ import { logWarning } from "@/server/log";
 type Props = { params: Promise<{ host: string; slug: string }> };
 
 /**
- * The page at /for/<page name>, or nothing: with AI landing pages
- * switched off, or a page that has not been published, the address is
- * "not found". Read once for the title and the page.
+ * The page at /for/<page name>, a redirect when that page was deleted, or
+ * nothing: with AI landing pages switched off, or a page that has not been
+ * published, the address is "not found". Read once for the title and the page.
  */
 const find = cache(async (host: string, slug: string) => {
   const site = await findSiteByHost(decodeURIComponent(host));
   if (!site) return null;
   const features = await getSiteFeatures(site.id);
   if (!features.isOn("ai_landing_pages")) return null;
-  const page = await loadPublicLanding(site.id, decodeURIComponent(slug));
-  if (!page) return null;
+  const decodedSlug = decodeURIComponent(slug);
+  const page = await loadPublicLanding(site.id, decodedSlug);
+  if (!page) {
+    if (await isDeletedLandingSlug(site.id, decodedSlug)) {
+      return { kind: "deleted" as const, site };
+    }
+    return null;
+  }
   const view = await loadLandingView(site, features, page, PUBLIC_LINKS);
-  return view ? { site, view } : null;
+  return view ? { kind: "page" as const, site, view } : null;
 });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { host, slug } = await params;
   const found = await find(host, slug);
-  if (!found) return { title: "Not found" };
+  if (!found || found.kind !== "page") return { title: "Not found" };
   const { site, view } = found;
   const base = await frontPageMetadata(site);
   const title = view.doc.copy.seoTitle || view.doc.copy.headline;
@@ -66,6 +72,7 @@ export default async function SiteLandingPage({ params }: Props) {
   const { host, slug } = await params;
   const found = await find(host, slug);
   if (!found) notFound();
+  if (found.kind === "deleted") redirect(`${await publicOrigin(found.site)}/`);
   const { site, view } = found;
   const request = await headers();
   // No cookies and no outside analytics: a plain count, leaving out programs that read pages.

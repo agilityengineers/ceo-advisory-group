@@ -626,6 +626,7 @@ export async function publishLandingPage(input: { siteId: string; id: string; ac
         .update(schema.landingPages)
         .set({ status: "published", published: doc, slug: doc.slug, publishedAt: now, publishedByUserId: input.actorUserId, updatedAt: now })
         .where(eq(schema.landingPages.id, input.id));
+      await tx.delete(schema.landingPageDeletions).where(eq(schema.landingPageDeletions.slug, doc.slug));
       await recordAudit(
         { siteId: input.siteId, actorUserId: input.actorUserId, action: "landing.published", targetType: "landing_page", targetId: input.id, metadata: { slug: doc.slug } },
         tx,
@@ -655,11 +656,29 @@ export async function unpublishLandingPage(input: { siteId: string; id: string; 
   });
 }
 
-/** Removes a page. The people who asked for an interview from it stay on the board. */
+/** Removes a page and records its deleted slug so old links redirect to the site's main address. The people who asked for an interview from it stay on the board. */
 export async function removeLandingPage(input: { siteId: string; id: string; actorUserId: string }): Promise<void> {
   await siteDb(input.siteId, async (tx) => {
-    const removed = await tx.delete(schema.landingPages).where(eq(schema.landingPages.id, input.id)).returning({ slug: schema.landingPages.slug });
+    const removed = await tx
+      .delete(schema.landingPages)
+      .where(eq(schema.landingPages.id, input.id))
+      .returning({ slug: schema.landingPages.slug, published: schema.landingPages.published });
     if (removed.length === 0) return;
+    const slugs = new Set<string>([removed[0].slug]);
+    if (removed[0].published) {
+      const publishedSlug = readDoc(removed[0].published).slug;
+      if (publishedSlug && SLUG.test(publishedSlug)) slugs.add(publishedSlug);
+    }
+    const now = new Date();
+    for (const slug of slugs) {
+      await tx
+        .insert(schema.landingPageDeletions)
+        .values({ siteId: input.siteId, slug, deletedByUserId: input.actorUserId, deletedAt: now })
+        .onConflictDoUpdate({
+          target: [schema.landingPageDeletions.siteId, schema.landingPageDeletions.slug],
+          set: { deletedByUserId: input.actorUserId, deletedAt: now },
+        });
+    }
     await recordAudit(
       { siteId: input.siteId, actorUserId: input.actorUserId, action: "landing.removed", targetType: "landing_page", targetId: input.id, metadata: { slug: removed[0].slug } },
       tx,
@@ -689,6 +708,29 @@ export async function loadPublicLanding(siteId: string, slug: string): Promise<P
   );
   const page = rows[0];
   return page ? { id: page.id, slug: page.slug, doc: readDoc(page.published) } : null;
+}
+
+/**
+ * True when a landing page at /for/<slug> was deleted on this site and
+ * no current landing page (draft or published) uses that slug.
+ */
+export async function isDeletedLandingSlug(siteId: string, slug: string): Promise<boolean> {
+  if (!SLUG.test(slug)) return false;
+  return siteDb(siteId, async (tx) => {
+    const [deleted, active] = await Promise.all([
+      tx
+        .select({ slug: schema.landingPageDeletions.slug })
+        .from(schema.landingPageDeletions)
+        .where(eq(schema.landingPageDeletions.slug, slug))
+        .limit(1),
+      tx
+        .select({ id: schema.landingPages.id })
+        .from(schema.landingPages)
+        .where(eq(schema.landingPages.slug, slug))
+        .limit(1),
+    ]);
+    return deleted.length > 0 && active.length === 0;
+  });
 }
 
 /**
