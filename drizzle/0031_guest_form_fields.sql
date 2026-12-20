@@ -8,7 +8,8 @@ ALTER TABLE "programs" ADD COLUMN "guest_form" jsonb DEFAULT '{}'::jsonb NOT NUL
 ALTER TABLE "leads" ADD COLUMN "profession" text;--> statement-breakpoint
 ALTER TABLE "leads" ADD COLUMN "industries" jsonb DEFAULT '[]'::jsonb NOT NULL;--> statement-breakpoint
 ALTER TABLE "leads" ADD COLUMN "ideal_client" text;--> statement-breakpoint
-ALTER TABLE "leads" ADD COLUMN "referred_by" text;--> statement-breakpoint
+ALTER TABLE "leads" ADD COLUMN "referred_by" text;
+--> statement-breakpoint
 -- The industry list is the platform's own: it is read and kept only
 -- through the platform's door, never a site's, an event's or an advisor's.
 REVOKE ALL ON industries FROM PUBLIC;

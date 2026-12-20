@@ -103,7 +103,7 @@ export default async function globalSetup() {
         groups, chair_pages, public_form_hits, lead_events, leads, lead_board_settings, lead_stages,
         meeting_pages, speaker_attachments, speakers, speaker_access_tries, speaker_list_settings,
         event_signups, event_hosts, events, advisors, advisor_pages, landing_pages, landing_ai_keys,
-        add_on_asks, add_ons, outreach_messages, outreach_tokens, outreach_chairs, outreach_settings, platform_form_hits, impersonations, chair_onboarding, sites
+        add_on_asks, add_ons, outreach_messages, outreach_tokens, outreach_chairs, outreach_settings, platform_form_hits, impersonations, chair_onboarding, recipient_answers, sites
       restart identity cascade
     `);
     // The meeting types, exactly as the platform seeds them.
@@ -241,6 +241,13 @@ export default async function globalSetup() {
       shortBio: "Finn ran a manufacturing company for fifteen years.",
     });
     await invite(foxtrot, "flo@e2e.test", "assistant", "Flo Assistant");
+
+    // Who gets a page's requests (recipients.spec.ts): co-chair Remy accepts after Rory's pages are published.
+    const redwood = await site("redwood", "Redwood CEO Group");
+    await frontPage(redwood, defaultSettings());
+    await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, 'events', true)`, [redwood]);
+    await inviteChair(redwood, "rory@e2e.test", "chair", "Rory Chair", { firstName: "Rory", lastName: "Chair", title: "Vistage Chair" });
+    await inviteChair(redwood, "remy@e2e.test", "co_chair", "Remy Cochair", { firstName: "Remy", lastName: "Cochair", title: "Vistage Chair" });
 
     const golf = await site("golf", "Golf Leaders");
     await frontPage(golf, { ...defaultSettings(), template: "midnight" });

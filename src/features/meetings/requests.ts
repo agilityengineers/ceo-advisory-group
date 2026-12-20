@@ -121,7 +121,7 @@ export async function submitGuestRequest(host: string, address: string, formData
       sourceLabel: lead.sourceLabel,
       askedFor: "a guest seat",
       meeting: [doc.headline, formatDay(doc.date)].filter(Boolean).join(", "),
-      chairMemberIds: doc.sendTo,
+      sendTo: doc.sendTo,
     });
     return { status: "sent", sentAt: Date.now() };
   } catch (error) {

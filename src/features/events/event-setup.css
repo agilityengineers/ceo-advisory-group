@@ -97,6 +97,16 @@
 .es-hosts {
   margin-top: 8px;
 }
+/* Assistants who also get sign-ups: not in the drawing, under the hosts. */
+.es-also {
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.es-also legend {
+  padding: 0;
+}
 .es-invite {
   display: flex;
   gap: 10px;

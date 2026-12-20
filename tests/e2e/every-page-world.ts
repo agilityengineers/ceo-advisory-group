@@ -26,6 +26,8 @@ import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/r
  *            something on every screen: a chair page, meeting pages (one
  *            coming up, one past, one draft), a speaker with an access code,
  *            an event with sign-ups and a co-host (cora, who has no site),
+ *            the question about zia, who joined after the meeting coming
+ *            up and the event were published,
  *            a Trusted Advisors page with one advisor (abe), two published
  *            landing pages (the co-chairs together, with two rows of its
  *            own videos and articles below, and the co-chairs side by
@@ -245,6 +247,10 @@ export async function seedEveryPageWorld(pool: Pool) {
        ($1, $2, 'Wren Waiting', 'wren@example.com', '(404) 555-0182', 'Waiting Co', 'President', 'guest', 'requested', now())`,
     [zulu, event.id],
   );
+  // Zia took the co-chair role after the meeting coming up and the summit were published, and neither sends
+  // Zia its requests: Group meeting pages and Events each ask whether to.
+  await pool.query(`update site_members set role_since = clock_timestamp() where id = $1`, [zia.memberId]);
+
   const cora = await one<{ id: string }>(`insert into users (email, first_name, last_name) values ('cora@e2e.test', 'Cora', 'Cohost') returning id`);
   await pool.query(
     `insert into event_hosts (site_id, event_id, email, user_id, name, status, invited_by_user_id, accepted_at) values ($1, $2, 'cora@e2e.test', $3, 'Cora Cohost', 'accepted', $4, now())`,

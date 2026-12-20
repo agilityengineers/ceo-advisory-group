@@ -126,6 +126,11 @@ export type AgendaItem = { time: string; text: string };
 
 export const MAX_AGENDA = 20;
 export const MAX_GUEST_SEATS = 500;
+/** The most people "Send requests to" can hold. */
+export const MAX_RECIPIENTS = 20;
+
+/** What stops a page with nobody on "Send requests to" from being published. */
+export const NOBODY_GETS_REQUESTS = "Nobody would get this page's guest requests. Tick at least one person under Send requests to.";
 
 /** One group meeting page, as a draft or as published. */
 export type MeetingDoc = {
@@ -146,7 +151,11 @@ export type MeetingDoc = {
   guestSeats: number | null;
   sections: Record<SectionId, boolean>;
   agenda: AgendaItem[];
-  /** The chairs who get each guest request, by membership id. */
+  /**
+   * "Send requests to": everyone emailed each guest request, by membership
+   * id. Chairs, co-chairs, and assistants who can use Guests & leads. The
+   * form names the chairs on it, never an assistant.
+   */
   sendTo: string[];
   ask: Record<AskField, boolean>;
 };
@@ -172,8 +181,8 @@ export function wordingFor(program: Program): Pick<MeetingDoc, "headline" | "lea
   return { headline: program.headline, lead: program.lead, who: program.who, format: program.format };
 }
 
-/** A new page for a meeting type: its wording and guest form filled in, every section but Location on, everyone told. */
-export function startingDoc(program: Program, chairMemberIds: string[]): MeetingDoc {
+/** A new page for a meeting type: its wording and guest form filled in, every section but Location on, and the people to send requests to ticked. */
+export function startingDoc(program: Program, recipientIds: string[]): MeetingDoc {
   return {
     programId: program.id,
     slug: "",
@@ -186,7 +195,7 @@ export function startingDoc(program: Program, chairMemberIds: string[]): Meeting
     guestSeats: null,
     sections: { location: false, about: true, agenda: true, speaker: true, program: true, chair: true },
     agenda: STARTING_AGENDA.map((item) => ({ ...item })),
-    sendTo: [...chairMemberIds],
+    sendTo: [...recipientIds],
     ask: { ...program.guestForm.ask },
   };
 }
@@ -234,7 +243,7 @@ export function readDoc(raw: unknown): MeetingDoc {
         const label = text(row.text, 200);
         return label ? [{ time: isClock(time) ? time : "", text: label }] : [];
       }),
-    sendTo: (Array.isArray(doc.sendTo) ? doc.sendTo : []).filter((id): id is string => typeof id === "string").slice(0, 10),
+    sendTo: (Array.isArray(doc.sendTo) ? doc.sendTo : []).filter((id): id is string => typeof id === "string").slice(0, MAX_RECIPIENTS),
     // A page saved before a field existed keeps the form it had: the drawn fields on, the later ones off.
     ask: Object.fromEntries(ASK_FIELDS.map((field) => [field, flag(ask[field], DRAWN_ASK[field])])) as Record<AskField, boolean>,
   };
@@ -280,7 +289,7 @@ export const meetingSchema = z.object({
     chair: z.boolean(),
   }),
   agenda: z.array(z.object({ time: clock, text: line(200) })).max(MAX_AGENDA, `An agenda can have ${MAX_AGENDA} lines.`),
-  sendTo: z.array(uuid).max(10),
+  sendTo: z.array(uuid).max(MAX_RECIPIENTS),
   ask: guestFormSchema.shape.ask,
 });
 export type MeetingInput = z.infer<typeof meetingSchema>;
@@ -300,7 +309,7 @@ export function publishProblems(doc: MeetingDoc): Record<string, string> {
   const errors = draftProblems(doc);
   if (!doc.date) errors.date = "Choose the meeting's date. A meeting page always shows its date.";
   if (doc.sections.location && !doc.where) errors.where = "Enter the venue address or Zoom link, or switch Location off.";
-  if (doc.sendTo.length === 0) errors.sendTo = "Tick at least one person to send requests to.";
+  if (doc.sendTo.length === 0) errors.sendTo = NOBODY_GETS_REQUESTS;
   return errors;
 }
 

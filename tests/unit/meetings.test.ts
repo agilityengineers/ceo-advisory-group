@@ -12,6 +12,7 @@ import {
   formFields,
   guestRequestSchema,
   meetingSchema,
+  NOBODY_GETS_REQUESTS,
   pillText,
   publishProblems,
   readDoc,
@@ -164,7 +165,7 @@ describe("a meeting page's rules, on their own", () => {
     expect(publishProblems({ ...dated, sections: { ...dated.sections, location: true } })).toEqual({
       where: "Enter the venue address or Zoom link, or switch Location off.",
     });
-    expect(publishProblems({ ...dated, sendTo: [] })).toEqual({ sendTo: "Tick at least one person to send requests to." });
+    expect(publishProblems({ ...dated, sendTo: [] })).toEqual({ sendTo: NOBODY_GETS_REQUESTS });
   });
 
   it("asks a guest only for what the chair ticked, and for annual revenue only when the program asks too", () => {
@@ -358,7 +359,7 @@ describe("group meeting pages", () => {
     expect(await refusal(publish(id))).toEqual({
       date: "Choose the meeting's date. A meeting page always shows its date.",
       where: "Enter the venue address or Zoom link, or switch Location off.",
-      sendTo: "Tick at least one person to send requests to.",
+      sendTo: NOBODY_GETS_REQUESTS,
     });
     expect((await loadMeeting(site.id, id))?.status).toBe("draft");
     expect(await loadPublicMeeting(site, "guest-day")).toBeNull();
@@ -383,15 +384,16 @@ describe("group meeting pages", () => {
     expect((await loadPublicMeeting(b.site, "guest-day"))?.id).not.toBe(first);
   });
 
-  it("only sends requests to people who are chairs of the site, and drops empty agenda lines", async () => {
+  it("only sends requests to the site's chairs and to assistants who can use Guests & leads, and drops empty agenda lines", async () => {
     const { site, chair, save } = await world();
     const assistant = await makeMember(site.id, "assistant", "assistant@alpha.test");
+    const noBoard = await makeMember(site.id, "assistant", "pages-only@alpha.test", ["meetings.edit"]);
     const id = await save(CE, {
-      sendTo: [chair.member.id, assistant.member.id, crypto.randomUUID()],
+      sendTo: [chair.member.id, assistant.member.id, noBoard.member.id, crypto.randomUUID()],
       agenda: [{ time: "08:00", text: "Welcome" }, { time: "", text: "   " }, { time: "", text: "Wrap-up" }],
     });
     const doc = (await loadMeeting(site.id, id))!.draft;
-    expect(doc.sendTo).toEqual([chair.member.id]);
+    expect(doc.sendTo).toEqual([chair.member.id, assistant.member.id]);
     expect(doc.agenda).toEqual([{ time: "08:00", text: "Welcome" }, { time: "", text: "Wrap-up" }]);
   });
 

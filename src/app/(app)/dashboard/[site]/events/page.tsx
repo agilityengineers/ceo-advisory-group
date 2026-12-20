@@ -1,6 +1,7 @@
 import { EventsList } from "@/features/events/EventsList";
 import { listEvents } from "@/features/events/store";
 import { publicOrigin } from "@/features/front-page/metadata";
+import { loadRecipientOffers } from "@/features/recipients/store";
 import { requireSiteAccess } from "@/server/auth/guards";
 import { loadCoHosting } from "@/server/event-hosts";
 import { primaryAddress } from "@/server/tenancy/sites";
@@ -11,6 +12,12 @@ export const metadata = { title: "Events" };
 export default async function EventsPage(props: { params: Promise<{ site: string }> }) {
   const { site: slug } = await props.params;
   const { site, viewer } = await requireSiteAccess(slug, "events.edit");
-  const [events, address, origin, coHosting] = await Promise.all([listEvents(site), primaryAddress(site), publicOrigin(site), loadCoHosting(viewer)]);
-  return <EventsList slug={site.slug} address={address} siteOrigin={origin} events={events} coHosting={coHosting.events} />;
+  const [events, address, origin, coHosting, offers] = await Promise.all([
+    listEvents(site),
+    primaryAddress(site),
+    publicOrigin(site),
+    loadCoHosting(viewer),
+    loadRecipientOffers(site, "event"),
+  ]);
+  return <EventsList slug={site.slug} address={address} siteOrigin={origin} events={events} offers={offers} coHosting={coHosting.events} />;
 }
