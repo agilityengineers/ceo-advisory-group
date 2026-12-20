@@ -3,6 +3,9 @@ import { IntegrationsCard, type IntegrationCardItem } from "@/features/settings/
 import { loadChairs, loadProfile } from "@/features/settings/queries";
 import { SettingsScreen } from "@/features/settings/SettingsScreen";
 import { SignInCard } from "@/features/settings/SignInCard";
+import type { SlackCardView } from "@/features/slack/SlackIntegration";
+import { loadSlack, slackOutcomeMessage } from "@/features/slack/store";
+import { formatStamp } from "@/features/time/zones";
 import { requireSiteAccess } from "@/server/auth/guards";
 import { loadSiteDomain, refreshSiteDomain } from "@/server/domains";
 import { loadEmailSettings, refreshSendingDomain } from "@/server/email-settings";
@@ -32,7 +35,7 @@ const STEPS = [
 /** Profile & integrations. Design file: ChairAdmin.dc.html. */
 export default async function ProfilePage(props: {
   params: Promise<{ site: string }>;
-  searchParams: Promise<{ chair?: string }>;
+  searchParams: Promise<{ chair?: string; slack?: string }>;
 }) {
   const { site: slug } = await props.params;
   const context = await requireSiteAccess(slug, "site.settings");
@@ -43,20 +46,44 @@ export default async function ProfilePage(props: {
   await Promise.all([refreshSiteDomain(site), refreshSendingDomain(site.id)]);
 
   const chairs = await loadChairs(site.id);
-  const requested = (await props.searchParams).chair;
+  const query = await props.searchParams;
+  const requested = query.chair;
   const own = chairs.find((c) => c.memberId === context.memberId);
   const editing = chairs.find((c) => c.memberId === requested) ?? own ?? chairs[0] ?? null;
 
-  const [profile, domain, email, integrations, kicker] = await Promise.all([
+  const [profile, domain, email, integrations, kicker, slackView] = await Promise.all([
     editing ? loadProfile(site.id, editing.memberId) : null,
     loadSiteDomain(site),
     loadEmailSettings(site.id),
     loadIntegrations(site.id, features),
     primaryAddress(site),
+    loadSlack(site.id, features),
   ]);
 
+  // Slack is shown only while it is switched on for the site: loadSlack is null otherwise.
+  const slack: SlackCardView | null = slackView
+    ? {
+        connected: slackView.connected,
+        how: slackView.how,
+        team: slackView.team,
+        channel: slackView.channel,
+        // Keys stay hidden from assistants, down to the last four characters.
+        lastFour: context.isChair ? slackView.lastFour : null,
+        connectedOn: slackView.connectedAt ? day.format(slackView.connectedAt) : null,
+        lastPost: slackView.lastPost
+          ? { ok: slackView.lastPost.ok, when: formatStamp(slackView.lastPost.at.toISOString(), site.timeZone), reason: slackView.lastPost.reason }
+          : null,
+        oauthReady: slackView.oauthReady,
+        connectHref: `/integrations/slack/start?site=${encodeURIComponent(site.slug)}`,
+        outcome: slackOutcomeMessage(query.slack, slackView.channel),
+      }
+    : null;
+
   const cloudflare = integrations.find((i) => i.key === "cloudflare");
-  const items: IntegrationCardItem[] = integrations.map((integration) => ({
+  const items: IntegrationCardItem[] = integrations
+    // Slack switched off leaves no trace of it on the screen.
+    .filter((integration) => integration.key !== "slack" || slack)
+    .map((integration) => ({
     key: integration.key,
     name: integration.name,
     description: integration.description,
@@ -119,6 +146,7 @@ export default async function ProfilePage(props: {
             items={items}
             mayManageKeys={context.isChair}
             addOnsHref={context.can("addons.view") ? `${base}/add-ons` : null}
+            slack={slack}
           />
 
           <SignInCard email={viewer.email} provider={env().AUTH_PROVIDER} viewingAs={Boolean(viewer.impersonatedBy)} />

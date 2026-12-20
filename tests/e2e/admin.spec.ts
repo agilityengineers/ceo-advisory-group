@@ -38,6 +38,8 @@ test("shows the feature table as drawn, with one column per chair site", async (
     "tango.localhost",
     "uniform.localhost",
     "omega.localhost",
+    // slack.spec.ts's own site.
+    "alpharetta.localhost",
     // landing-pages.spec.ts's own site with two co-chairs.
     "quebec.localhost",
     // every-page.spec.ts's own sites.
@@ -61,6 +63,7 @@ test("shows the feature table as drawn, with one column per chair site", async (
     "Get started",
     "Connect SendGrid",
     "Connect Cloudflare",
+    "Connect Slack",
     "Connect Call Flow Tracker",
   ]);
 

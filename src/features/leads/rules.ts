@@ -128,6 +128,14 @@ export function readSentTo(details: Record<string, unknown> | null | undefined):
   return { siteId: text("siteId"), chairs: text("chairs"), address: text("address"), at: text("at"), by: text("by"), leadId: text("leadId") || undefined };
 }
 
+/** How the team is told somebody new arrived: the email's subject, and the Slack post's first line. */
+export const ARRIVAL_HEADING: Record<Kind, string> = {
+  guest: "New guest request",
+  lead: "New CEO interview request",
+  event: "New event sign-up",
+  introduction: "New introduction request",
+};
+
 /** What a person asked for, in a few words, for the email that tells a team about them. */
 export const ASKED_FOR: Record<Kind, string> = {
   guest: "a guest seat",

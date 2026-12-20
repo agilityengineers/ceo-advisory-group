@@ -28,6 +28,7 @@ The build brief holds the rules the screens cannot show.
 | 15 | Landing pages that know their meeting: the meeting's speaker read from the speaker pages, wording written for the meeting, questions for the chair before a draft, and a sitemap and page description for search engines | Done. Tested with stand-ins only. Not built yet: promoting an event, choosing which chair a page shows, and the Classic look |
 | 16 | Chairs and articles on landing pages: each chair in a round photo that leads to their own page, two co-chairs together or side by side in the order they choose, and an articles section at the bottom that starts switched off | Done. Tested with stand-ins only |
 | 17 | Get started: a guided first set-up for a new chair, asked in the same order as Insta Newsletter's own set-up | Done. There is no drawing for it: it is built from the dashboard's shared parts. The answers can be said in Insta Newsletter's words; passing them between the two products is the next step (see "Working with Insta Newsletter") |
+| 18 | Slack alerts: a second, optional way to hear about somebody new on Guests & leads, switched on per site by the super admin | Done. Tested with stand-ins only. Connect Slack on Slack's own screen needs the platform's Slack app (see "Slack alerts"); until then chairs paste a webhook address |
 
 ## How it is put together
 
@@ -919,6 +920,54 @@ who have left can be listed and brought back.
 Cards move by dragging, with a mouse or a finger, and with the "Move to"
 control on each card for the keyboard and screen readers.
 
+## Slack alerts
+
+Email is how a team hears about somebody new. Slack is a second way, for
+a site whose super admin switches on "Connect Slack" on All chair sites
+(off for every site until then). With it off, the site's dashboard shows
+nothing of Slack, its addresses answer "not found" and the server refuses
+every Slack write (`src/features/slack/`).
+
+A chair or co-chair connects one channel on Profile & integrations:
+
+- **Connect Slack** goes to Slack's own screen, where the chair chooses
+  the channel, and Slack sends them back with an incoming webhook for it
+  (OAuth with the one bot scope `incoming-webhook`). This needs the
+  platform's own Slack app: create it at api.slack.com, give it the bot
+  scope `incoming-webhook` and the Redirect URL
+  `https://<first address in APP_HOSTS>/integrations/slack/callback`, and
+  set `SLACK_CLIENT_ID` and `SLACK_CLIENT_SECRET`. To let chairs outside
+  your own workspace install it, turn on public distribution for the app
+  in Slack.
+- **Paste a webhook address** works without the app: the chair makes an
+  incoming webhook in Slack and pastes its address. Only Slack's own
+  `https://hooks.slack.com/services/...` addresses are taken.
+
+Either way a first message is posted to the channel before anything is
+kept: that is the test. The webhook address is a key, so it is stored
+encrypted with the other keys (`site_integrations`, key `slack`), shown
+only by its last four characters and only to a chair, co-chair or the
+super admin, and never logged; connecting and disconnecting are in the
+audit log. Disconnecting also asks Slack to revoke the app's access.
+"Send a test message" posts again whenever the chair wants.
+
+On Guests & leads, "Also post to Slack" sits beside "Email when someone
+new arrives", with a box for each kind of arrival: guest requests, CEO
+interview requests, event sign-ups and introduction requests, all ticked
+to begin with. A post says who arrived, their company, the page they
+came from (with the meeting's name and date for a group meeting page),
+the group, and a link to their card on the board. It never carries a
+phone number, an email address or anything typed into a message box: a
+Slack channel is often shared more widely than an inbox. What a visitor
+typed is written out so Slack cannot read it as a mention or a link.
+
+`notifyNewLead` sends the email first and then posts, so Slack never
+holds up or stops the email. A post Slack refuses, or that takes more
+than five seconds, is logged and shown on the Slack card as "Last post
+failed" with Slack's reason in plain words; the next post that goes
+through clears it. Slack follows the email: a Trusted Advisor
+introduction the page sends to the advisor alone is not posted either.
+
 ## Public forms
 
 The guest request form, the CEO interview form, the form on a speaker
@@ -1050,3 +1099,4 @@ to. Open it on any hostname that points at the app.
 | Database | PostgreSQL (Replit's built-in database) |
 | Files | Any S3-compatible store: AWS S3 or Cloudflare R2 |
 | AI landing pages | The chair's own Anthropic or OpenAI key, per site |
+| Slack alerts | An incoming webhook per site, through the platform's Slack app or pasted by the chair |

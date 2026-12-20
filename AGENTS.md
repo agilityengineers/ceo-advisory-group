@@ -314,6 +314,18 @@ outline of every design file.
   where AI landing pages is switched on. The walk reads two rows of
   videos in all three templates and on a landing page.
 
+- Slack is a second way to tell the team about somebody new, never the
+  first: `notifyNewLead` emails, then calls `postNewLeadToSlack`
+  (`src/features/slack/store.ts`), which never throws. A post carries
+  only what `slackArrivalMessage` (`rules.ts`) puts in it: name, company,
+  the page they came from, the group and the card's link. Never a phone
+  number, an email address or a message. Text from a visitor goes
+  through `slackEscape`.
+- The Slack webhook address is a key: it lives in `site_integrations`
+  (key `slack`), is tested by posting before it is kept, and only Slack's
+  own address (`slackWebhookAddress`) is ever posted to. With
+  `integration:slack` off, no Slack shows anywhere in the site's dashboard.
+
 ### Decisions made by the owner
 
 | Topic | Decision |
@@ -352,6 +364,7 @@ outline of every design file.
 | Landing pages in search | Each site has a sitemap and a robots file, and landing pages describe themselves to search engines. Nothing on a site links to its landing pages yet: that has not been decided |
 | Member videos | A chair chooses, per page, which videos the page may show and whether it shows three or six: one row of three, or two rows of three, never four or five. Each visit shows a different set, picked at random. On a landing page the chair ticks the videos on its review screen; on the front page the set is the Testimonials videos. Six needs six: with fewer, one row shows. A landing page with nothing ticked uses the front page's Testimonials videos. A video can be shown in "Landing pages" only, which keeps it off the front page. Not in the drawings: the owner's addition |
 | View as | The super admin can use the platform as any other person (asked for as "impersonate"): People in the sidebar, then View as. Full use, not look-only. Built in the app, with nothing done in Clerk. The limits are the build's own until the owner says otherwise: it ends after an hour, on Stop or on sign-out; nobody is viewed as a super admin; the person is not told; their waiting invitations and their sign-in email and password are left to them |
+| Slack alerts | A second, optional alert channel beside email, switched on per chair site by the super admin ("Connect Slack", off by default). One channel per site, chosen on Slack's own screen (the platform's Slack app, OAuth) or by pasting an incoming webhook address. "Also post to Slack" on Guests & leads ticks the kinds posted: guest requests, CEO interview requests, event sign-ups, introduction requests. The build's own until the owner says otherwise: all four start ticked; a post follows the email, so an introduction sent to the advisor alone is not posted; the boxes belong to whoever works the board |
 | Clerk | Make no changes in the owner's Clerk account until asked. Build against the existing sign-in layer; tests use `AUTH_PROVIDER=test` |
 
 ### How work is organised
