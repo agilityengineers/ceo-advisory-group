@@ -63,6 +63,8 @@ export function AdvisorForm(props: {
   previewHref: string;
   start: ProfileInput;
   professions: string[];
+  /** The platform's industry list, for "Industries you serve". */
+  industries: string[];
   photoUrl: string | null;
   resourceTypes: Record<string, string>;
   contactShown: boolean;
@@ -159,6 +161,8 @@ export function AdvisorForm(props: {
   };
 
   const professions = values.profession && !props.professions.includes(values.profession) ? [values.profession, ...props.professions] : props.professions;
+  // An industry the profile already has stays offered, even after the list changed.
+  const industryChoices = [...props.industries, ...(values.industries ?? []).filter((name) => !props.industries.includes(name))];
   const choiceLocked = mode.kind === "advisor" && !mode.advisorsChoose;
   const contactNote = props.contactShown ? "On. Visitors see your details and can contact you directly." : "Off. Visitors see them blurred and ask for an introduction.";
   const sees = props.visitorSees;
@@ -344,6 +348,24 @@ export function AdvisorForm(props: {
               3. A good referral for you
             </h2>
             <p className="help">Tell members exactly who to send your way.</p>
+            <fieldset className="ap-industries">
+              <legend className="lbl">{mode.kind === "advisor" ? "Industries you serve" : "Industries they serve"}</legend>
+              <div className="ap-industry-boxes">
+                {industryChoices.map((name) => (
+                  <label key={name} className="ap-industry">
+                    <input
+                      type="checkbox"
+                      checked={(values.industries ?? []).includes(name)}
+                      onChange={(event) =>
+                        set("industries", event.target.checked ? [...(values.industries ?? []), name] : (values.industries ?? []).filter((chosen) => chosen !== name))
+                      }
+                    />{" "}
+                    {name}
+                  </label>
+                ))}
+              </div>
+              {error("industries")}
+            </fieldset>
             <div className="ap-fields">
               <div className="ap-f-wide">
                 <label className="lbl" htmlFor="ad-kind">

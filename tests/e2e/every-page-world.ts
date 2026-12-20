@@ -202,6 +202,17 @@ export async function seedEveryPageWorld(pool: Pool) {
     zulu,
     JSON.stringify(meeting("zulu-draft", day(35))),
   ]);
+  // A Trusted Advisor meeting: its own guest form, with a firm, a profession and the industries served.
+  const advisorsDay = {
+    ...meeting("zulu-advisors", day(28)),
+    programId: "ta",
+    headline: "Join us as a guest at our next Trusted Advisor group meeting",
+    ask: { phone: true, company: true, title: true, employees: false, revenue: false, profession: true, industries: true, idealClient: true, referredBy: true, message: true },
+  };
+  const advisorsMeeting = await one<{ id: string }>(
+    `insert into meeting_pages (site_id, program_id, slug, status, draft, published, published_at) values ($1, 'ta', 'zulu-advisors', 'published', $2, $2, now()) returning id`,
+    [zulu, JSON.stringify(advisorsDay)],
+  );
 
   // A speaker, published, attached to the meeting coming up, with access on.
   const talk = { id: "zulutalk01", title: "Pricing with confidence", summary: "How to raise prices without losing customers.", about: "", takeaways: ["Know your value"], bestFor: "" };
@@ -256,6 +267,12 @@ export async function seedEveryPageWorld(pool: Pool) {
        ($1, 'guest', $2, 'Gina Guest', 'gina@example.com', '(404) 555-0183', 'Guest Co', 'CEO', '11 to 50', '$5M to $20M', 'meeting', 'Group meeting page · Chief Executive', 'ce', $4, now()),
        ($1, 'lead', $3, 'Lou Lead', 'lou.lead@example.com', '(404) 555-0184', 'Lead Co', 'President', '51 to 200', 'Over $20M', 'front', 'Front page', null, null, now())`,
     [zulu, stages[0], stages[1], coming.id],
+  );
+  await pool.query(
+    `insert into leads (site_id, kind, stage_id, name, email, phone, company, title, profession, industries, ideal_client, referred_by, details, source, source_label, program_id, meeting_page_id, consent_at) values
+       ($1, 'guest', $2, 'Tara Advisor', 'tara@example.com', '(404) 555-0185', 'Ledger and Co', 'Managing partner', 'Accounting and tax', '["Manufacturing","Construction","Healthcare","Real estate"]',
+        'Family-owned manufacturers', 'Sam Member', '{"firm":true}', 'meeting', 'Group meeting page · Trusted Advisor', 'ta', $3, now())`,
+    [zulu, stages[0], advisorsMeeting.id],
   );
 
   // Trusted Advisors: verified, on, published, with one advisor invited.

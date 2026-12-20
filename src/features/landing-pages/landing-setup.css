@@ -75,6 +75,31 @@
 .lp-f-model {
   flex: 1 1 200px;
 }
+/* A Trusted Advisor page: the industries its readers serve. */
+.lp-served {
+  margin: 0;
+}
+.lp-served-boxes {
+  margin-top: 4px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 2px 14px;
+}
+.lp-served-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  font-size: 14px;
+  color: #12283a;
+  cursor: pointer;
+}
+.lp-served-box input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: 0 0 auto;
+}
 .lp-f-meeting {
   flex: 1 1 280px;
 }

@@ -2,6 +2,8 @@ import "server-only";
 import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
 import { memberCan } from "@/server/auth/permissions";
 import { recordAudit } from "@/server/audit";
+import { siteProfessions } from "@/features/advisors/store";
+import { readIndustries } from "@/features/industries/rules";
 import { schema, siteDb, type SiteTx } from "@/server/db/client";
 import type { SiteRole } from "@/server/db/schema";
 import {
@@ -13,6 +15,7 @@ import {
   MAIN_SITE_STAGES,
   MAX_STAGES,
   placeLine,
+  professionChoices,
   readSentTo,
   sourceLabel,
   type AddPersonInput,
@@ -100,6 +103,13 @@ export type NewLead = {
   city?: string | null;
   state?: string | null;
   message?: string | null;
+  /** A professional service leader's answers: their profession and the industries they serve. */
+  profession?: string | null;
+  industries?: readonly string[] | null;
+  idealClient?: string | null;
+  referredBy?: string | null;
+  /** The form called the company a firm: the board does too. */
+  firm?: boolean;
   /** The program the request was about, for the Group filter. */
   programId?: string | null;
   /** The meeting a guest asked about. */
@@ -159,11 +169,15 @@ export async function createLead(input: NewLead): Promise<CreatedLead> {
         city: clean(input.city, 120),
         state: clean(input.state, 40),
         message,
+        profession: clean(input.profession, 80),
+        industries: readIndustries(input.industries ?? []),
+        idealClient: clean(input.idealClient, 300),
+        referredBy: clean(input.referredBy, 160),
         source: input.source,
         sourceLabel: label,
         programId: input.programId ?? null,
         meetingPageId: input.meetingPageId ?? null,
-        details: input.details ?? {},
+        details: input.firm ? { ...input.details, firm: true } : (input.details ?? {}),
         consentAt: input.consentAt ?? (input.consent ? now : null),
         createdByUserId: input.actor?.userId ?? null,
       })
@@ -233,6 +247,9 @@ export type Card = {
   revenue: string;
   /** "Atlanta, GA", when the form asked where the person is. */
   place: string;
+  profession: string;
+  /** The industries a professional service leader serves. */
+  industries: string[];
   /** Days until the person leaves the board, for someone in the "not a fit" stage. */
   leavesInDays: number | null;
 };
@@ -276,6 +293,8 @@ export type Board = {
   team: TeamMember[];
   /** The programs to offer under "Group": those the site's groups, meetings and people belong to. */
   groups: { id: string; short: string }[];
+  /** The professions to offer under "Profession": those of the people on the board, in the site's own order first. */
+  professions: string[];
 };
 
 const toCard = (lead: LeadRow, stage: StageRow | undefined, days: number, now: Date): Card => ({
@@ -290,6 +309,8 @@ const toCard = (lead: LeadRow, stage: StageRow | undefined, days: number, now: D
   employees: lead.employees ?? "",
   revenue: lead.revenue ?? "",
   place: placeLine(lead.city, lead.state),
+  profession: lead.profession ?? "",
+  industries: readIndustries(lead.industries),
   leavesInDays: stage?.isNotAFit ? daysUntilLeaving(lead.stageEnteredAt, days, now) : null,
 });
 
@@ -393,6 +414,7 @@ export async function loadBoard(siteId: string, now: Date = new Date()): Promise
       notAFitDays: days,
       team: await loadBoardTeam(tx, siteId),
       groups: programs.filter((program) => used.has(program.id)),
+      professions: professionChoices(await siteProfessions(tx, "draft"), cards.map((card) => card.profession)),
     };
   });
 }
@@ -423,6 +445,12 @@ export type Person = {
   city: string;
   state: string;
   message: string;
+  profession: string;
+  industries: string[];
+  idealClient: string;
+  referredBy: string;
+  /** The form called their company a firm. */
+  firm: boolean;
   source: Source;
   sourceLabel: string;
   /** The program the request was about, by its short name. */
@@ -480,6 +508,11 @@ export async function loadPerson(siteId: string, leadId: string, now: Date = new
       city: lead.city ?? "",
       state: lead.state ?? "",
       message: lead.message ?? "",
+      profession: lead.profession ?? "",
+      industries: readIndustries(lead.industries),
+      idealClient: lead.idealClient ?? "",
+      referredBy: lead.referredBy ?? "",
+      firm: lead.details?.firm === true,
       source: lead.source,
       sourceLabel: lead.sourceLabel,
       group: found.program ?? "",

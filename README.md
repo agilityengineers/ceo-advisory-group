@@ -28,6 +28,7 @@ The build brief holds the rules the screens cannot show.
 | 15 | Landing pages that know their meeting: the meeting's speaker read from the speaker pages, wording written for the meeting, questions for the chair before a draft, and a sitemap and page description for search engines | Done. Tested with stand-ins only. Not built yet: promoting an event, choosing which chair a page shows, and the Classic look |
 | 16 | Chairs and articles on landing pages: each chair in a round photo that leads to their own page, two co-chairs together or side by side in the order they choose, and an articles section at the bottom that starts switched off | Done. Tested with stand-ins only |
 | 17 | Get started: a guided first set-up for a new chair, asked in the same order as Insta Newsletter's own set-up | Done. There is no drawing for it: it is built from the dashboard's shared parts. The answers can be said in Insta Newsletter's words; passing them between the two products is the next step (see "Working with Insta Newsletter") |
+| 18 | Guest forms by meeting type: each type's own starting fields, kept by the super admin; a Trusted Advisor form that asks for a firm, a profession and the industries served; and one industry list for meeting forms, landing pages and Trusted Advisor profiles | Done. There is no drawing for it: the new fields and the super admin's two sections are built from the shared parts. Trusted Advisor pages made before this keep the fields they had |
 
 ## How it is put together
 
@@ -318,6 +319,48 @@ addresses (`src/features/addresses/`):
   page is taken down or its feature is off, and no other page may take
   it. Nothing renames a page on its own.
 
+### Guest form fields by meeting type
+
+Each meeting type has its own guest form to start from
+(`programs.guest_form`, read with `readGuestForm` in
+`src/features/meetings/rules.ts`). The super admin sets it under Guest
+form fields on All chair sites: which fields a new page starts with
+ticked, and whether the form calls the company a firm ("Firm", "Title or
+role"). A chair still ticks each field on or off for their own page under
+"Ask guests for". Changing a type's fields never changes a page already
+made. Annual revenue is asked only on types that allow it (Chief
+Executive, Small Business and Trusted Advisor).
+
+Every type keeps the six drawn fields, except Trusted Advisor, whose
+groups are for leaders of professional service firms. Its form asks for
+full name, email, mobile phone, firm, title or role, profession, the
+industries they serve, their ideal client and who referred them
+(both optional), and a short message (optional). Number of employees and
+annual revenue start off; the chair can switch them back on.
+
+- **Profession** is one choice from the professions the site's Trusted
+  Advisors page filters by: the published list on the public form, as the
+  chair keeps it on their own screens, and the six it starts with before
+  there is a page. "Other" opens a box for their own.
+- **Industries you serve** are boxes from the platform's one industry
+  list, and "Other" opens a box for more. The "Other" boxes are shown by
+  the style sheet, so the form still works with scripts off.
+
+The answers are kept on the person (`leads.profession`, `industries`,
+`ideal_client`, `referred_by`) as they were chosen, and a form that
+called the company a firm marks the person so (`details.firm`).
+
+### The industry list
+
+One list for the whole platform (`industries`), kept by the super admin
+under Industries on All chair sites, one per line. It is offered by
+group meeting forms, by landing pages (as suggestions for a page's
+industry, and as the industries a Trusted Advisor page's readers serve)
+and on Trusted Advisor profiles ("Industries you serve"). It is the
+platform's own data: feature code reads it only through
+`src/server/industries.ts`. Renaming or removing an industry changes what
+is offered from then on; what people already chose stays as they chose it.
+
 ## Speaker pages
 
 A chair gives each speaker one page on Dashboard, Speakers
@@ -443,6 +486,14 @@ to the chair whatever the setting.
 A chair makes a page for one industry in their area on Dashboard, Landing
 pages (`src/features/landing-pages/`), and sends it to prospects. The
 page lives at `/for/<page name>` on the site's address.
+
+A Trusted Advisor group's readers lead professional service firms, so a
+Trusted Advisor page is set up by Profession (the site's Trusted Advisors
+list, any, or one typed under Other) and Industries served (from the
+platform's industry list) in place of Company revenue and Number of
+employees, and the AI is told those instead (`isAdvisorGroup` in
+`rules.ts`, `PromptFacts.advisor` in `prompt.ts`). The Industry field
+offers the industry list as suggestions and still takes any word.
 
 Every page a chair has made is listed under "Your landing pages", at the
 top of that screen and at its full width (`LandingList.tsx`). The table
@@ -942,6 +993,13 @@ who have left can be listed and brought back.
 
 Cards move by dragging, with a mouse or a finger, and with the "Move to"
 control on each card for the keyboard and screen readers.
+
+A card and a person's own view show whichever answers the person gave: a
+Trusted Advisor guest shows their profession and the industries they
+serve where a chief executive shows employees and revenue, and their firm
+is called a firm. The new-person email lists the same answers. Once
+somebody on the board has a profession, a Profession filter joins Came
+from and Group.
 
 ## Public forms
 

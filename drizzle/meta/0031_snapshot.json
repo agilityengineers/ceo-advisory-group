@@ -1,5 +1,5 @@
 {
-  "id": "b0a50408-dabe-4544-83fc-1da88323181f",
+  "id": "2e6ebc38-acc7-4f49-9050-36257e828d78",
   "prevId": "9c2d4cf2-1d3c-47df-849a-77a8c3ed6b34",
   "version": "7",
   "dialect": "postgresql",
@@ -1916,6 +1916,39 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.industries": {
+      "name": "industries",
+      "schema": "",
+      "columns": {
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "sort": {
+          "name": "sort",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.programs": {
       "name": "programs",
       "schema": "",
@@ -1991,6 +2024,13 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": true
+        },
+        "guest_form": {
+          "name": "guest_form",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
         },
         "default_pdf_file_id": {
           "name": "default_pdf_file_id",
@@ -2711,13 +2751,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "previous_slugs": {
-          "name": "previous_slugs",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
         "status": {
           "name": "status",
           "type": "text",
@@ -3284,6 +3317,31 @@
         },
         "message": {
           "name": "message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "profession": {
+          "name": "profession",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "industries": {
+          "name": "industries",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "ideal_client": {
+          "name": "ideal_client",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "referred_by": {
+          "name": "referred_by",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -4610,13 +4668,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "previous_slugs": {
-          "name": "previous_slugs",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
         "status": {
           "name": "status",
           "type": "text",
@@ -5205,13 +5256,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "previous_slugs": {
-          "name": "previous_slugs",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
         },
         "status": {
           "name": "status",

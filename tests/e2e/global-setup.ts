@@ -102,15 +102,15 @@ export default async function globalSetup() {
         site_features, invitations, site_members, users, site_feed_cache, site_front_pages,
         groups, chair_pages, public_form_hits, lead_events, leads, lead_board_settings, lead_stages,
         meeting_pages, speaker_attachments, speakers, speaker_access_tries, speaker_list_settings,
-        event_signups, event_hosts, events, advisors, advisor_pages, landing_pages, landing_ai_keys,
+        event_signups, event_hosts, events, advisors, advisor_pages, landing_pages, landing_ai_keys, landing_page_deletions,
         add_on_asks, add_ons, outreach_messages, outreach_tokens, outreach_chairs, outreach_settings, platform_form_hits, impersonations, chair_onboarding, recipient_answers, sites
       restart identity cascade
     `);
     // The meeting types, exactly as the platform seeds them.
     for (const [index, program] of PROGRAMS.entries()) {
       await pool.query(
-        `insert into programs (id, name, short, label, headline, lead, who, format, blurb, explore_url, has_program, ask_revenue, sort)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+        `insert into programs (id, name, short, label, headline, lead, who, format, blurb, explore_url, has_program, ask_revenue, guest_form, sort)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
         [
           program.id,
           program.name,
@@ -124,6 +124,7 @@ export default async function globalSetup() {
           program.url,
           program.hasProgram,
           program.askRevenue,
+          JSON.stringify(program.guestForm),
           index,
         ],
       );

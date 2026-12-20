@@ -42,10 +42,10 @@
   container-name: landing-list;
 }
 .ll-table .ll-c-page {
-  width: 32%;
+  width: 27%;
 }
 .ll-table .ll-c-audience {
-  width: 19%;
+  width: 17%;
 }
 .ll-table .ll-c-status {
   width: 11%;
@@ -56,9 +56,9 @@
 .ll-table .ll-c-clicks {
   width: 9%;
 }
-/* Room for Copy link and Review side by side, at any width the table is drawn at. */
+/* Room for Copy link, Edit and Delete side by side, at any width the table is drawn at. */
 .ll-table .ll-c-open {
-  width: 22%;
+  width: 29%;
 }
 .ll-table thead .ll-c-open {
   text-align: right;
@@ -74,6 +74,13 @@
 /* The same width whether it says Copy link, Copied or Not copied, so nothing moves. */
 .ll .ll-copy {
   min-width: 98px;
+}
+.ll .ll-delete {
+  color: var(--danger);
+}
+.ll .ll-delete:hover {
+  background: #fbe9e7;
+  border-color: #d99b95;
 }
 /* The address is a link one line tall: a target at least 24 pixels tall, without moving anything. */
 .ll .lp-address a {

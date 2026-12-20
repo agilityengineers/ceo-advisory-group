@@ -15,7 +15,7 @@ import { draftProblems as eventProblems, eventSchema, readDoc as readEvent, star
 import { loadEventSetup, publishEvent, saveEvent } from "@/features/events/store";
 import { connectAiKey } from "@/features/landing-pages/keys";
 import { draftProblems as landingProblems, editSchema, suggestSlug as landingSlug, type GenerateInput, type LandingDoc } from "@/features/landing-pages/rules";
-import { generateLandingPage, loadLandingPage, publishLandingPage, saveLandingPage } from "@/features/landing-pages/store";
+import { generateLandingPage, isDeletedLandingSlug, loadLandingPage, publishLandingPage, removeLandingPage, saveLandingPage } from "@/features/landing-pages/store";
 import {
   draftProblems,
   groupNameFor,
@@ -361,5 +361,11 @@ describe("old addresses lead to the page", () => {
     await expect(saveLandingPage({ ...actor, id: second, values: edit(other, "manufacturing-north-atlanta") })).rejects.toMatchObject({
       errors: { slug: expect.stringMatching(/used that page name before/) },
     });
+
+    // Deleted, the page's addresses old and new lead to the site's front page instead.
+    await removeLandingPage(actor);
+    expect(await movedPagePath("lima.platform.test", "/for/manufacturing-north-atlanta")).toBeNull();
+    expect(await isDeletedLandingSlug(site.id, "manufacturing-north-atlanta")).toBe(true);
+    expect(await isDeletedLandingSlug(site.id, "makers-north-atlanta")).toBe(true);
   });
 });

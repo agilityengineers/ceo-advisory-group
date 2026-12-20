@@ -6,6 +6,7 @@ import { loadAdvisorForChair, loadSetup } from "@/features/advisors/store";
 import { publicOrigin } from "@/features/front-page/metadata";
 import { formatLongDate } from "@/features/time/zones";
 import { requireSiteAccess } from "@/server/auth/guards";
+import { loadIndustries } from "@/server/industries";
 import { primaryAddress } from "@/server/tenancy/sites";
 
 export const metadata = { title: "Trusted Advisors" };
@@ -25,7 +26,7 @@ export default async function EditAdvisorPage(props: { params: Promise<{ site: s
   const { site } = context;
   const advisor = await loadAdvisorForChair(site.id, id);
   if (!advisor) notFound();
-  const [setup, address, origin] = await Promise.all([loadSetup(site.id), primaryAddress(site), publicOrigin(site)]);
+  const [setup, address, origin, industries] = await Promise.all([loadSetup(site.id), primaryAddress(site), publicOrigin(site), loadIndustries()]);
   const name = advisor.live.name || advisor.email;
   const path = `/trusted-advisors/${advisor.slug}`;
   const previewHref = `/preview/${site.slug}/trusted-advisors/${advisor.id}`;
@@ -46,6 +47,7 @@ export default async function EditAdvisorPage(props: { params: Promise<{ site: s
           previewHref={previewHref}
           start={advisor.start}
           professions={setup.draft.professions}
+          industries={industries}
           photoUrl={advisor.photoUrl}
           resourceTypes={advisor.resourceTypes}
           contactShown={advisor.contactShown}
