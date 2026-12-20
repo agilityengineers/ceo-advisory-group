@@ -98,6 +98,12 @@ export const siteMembers = pgTable(
      */
     capabilities: text("capabilities").array(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * When they took the role they hold now: when they accepted an
+     * invitation, came back after being removed, or were made a co-chair.
+     * A page made before this did not know them.
+     */
+    roleSince: timestamp("role_since", { withTimezone: true }).notNull().defaultNow(),
     removedAt: timestamp("removed_at", { withTimezone: true }),
   },
   (t) => [

@@ -91,6 +91,19 @@ outline of every design file.
   Publish page copies it over the published copy, visitors read only the
   published copy (`src/features/meetings/store.ts`). The preview lives at
   `/preview/<site>/meetings/<id>`.
+- A group meeting page's "Send requests to" and an event's hosts (with
+  its `alsoSendTo` assistants) are the page's list, and the list alone
+  decides who is emailed its requests (`newLeadRecipients` with
+  `sendTo`). The form names the chairs on that list
+  (`PublicMeeting.requestsGoTo`), never an assistant and never the site's
+  chair list. Only assistants who can use Guests & leads can be on it
+  (`src/features/recipients/team.ts`). A page whose list has nobody still
+  on the team is not published.
+- A chair or co-chair who takes their role after a page was published is
+  never added to it by itself: Group meeting pages and Events ask
+  (`src/features/recipients/`), worked out as the screen is read, and
+  only the chair's answer changes the published page. The groups the
+  person leads decide which pages are asked about (`pageIsTheirs`).
 - A person reaches the Guests & leads board through `createLead`
   (`src/features/leads/store.ts`) and nothing else, and the team is told
   with `notifyNewLead` (`notify.ts`). Do not insert into `leads` by hand.
@@ -351,6 +364,7 @@ outline of every design file.
 | Footer and legal pages | Per site and editable: business name, address, Contact Us, Terms of Service, Privacy Policy |
 | Program PDFs | The super admin uploads the default per program; a chair can replace one for their own site |
 | New-person email | Sent from the platform's no-reply address to everyone ticked under "Email when someone new arrives". A group meeting page's own "Send requests to" decides which chairs get that page's requests |
+| Who gets a page's requests | The page's own list, chairs and assistants alike; the public form names the chairs on it and never an assistant. Asked for after a co-chair who joined late was named on a form that did not send them its requests. A chair or co-chair who joins after a page was published is offered to the chair with one click on Group meeting pages and Events, not added silently, because what visitors see changes only on Publish. Until the groups a chair leads are assigned, every upcoming page is theirs |
 | Meeting pages over time | A draft is "not found" for visitors. A page whose date has passed stays up without its form |
 | Your landing pages | The list of a chair's landing pages has a place of its own: the top of Landing pages, at the screen's full width, above the form (the drawing has it under the form, where its table was cut off). Asked for by the owner once chairs had several pages, "organized in a logical and intuitive way". The rest is the build's own until the owner says otherwise: the pages start under their group type; Arrange by also offers industry, local area, newest first, most visits and most interview clicks; Show offers every page, published, drafts and changes not published; Find a page takes any word; Copy link is on published pages only; "New landing page" leads down to the form. The list is for the chair: nothing on a public site lists landing pages |
 | Keep me signed in | Left off the sign-in screen: Clerk sets one session length for everyone |

@@ -38,7 +38,7 @@ import {
   type Session,
   type SessionSpeaker,
 } from "./rules";
-import type { ChairChoice, CoHostRow, GroupChoice, SignupCounts, SpeakerChoice } from "./store";
+import type { AssistantChoice, ChairChoice, CoHostRow, GroupChoice, SignupCounts, SpeakerChoice } from "./store";
 import "./event-setup.css";
 
 type Props = {
@@ -60,6 +60,8 @@ type Props = {
   hasChanges: boolean;
   doc: EventDoc;
   chairs: ChairChoice[];
+  /** The site's assistants who can use Guests & leads. Empty for a co-host, who never sees the site's team. */
+  assistants: AssistantChoice[];
   groups: GroupChoice[];
   speakers: SpeakerChoice[];
   coHosts: CoHostRow[];
@@ -738,6 +740,31 @@ export function EventScreen(props: Props) {
                 );
               })}
             </div>
+            {props.assistants.length > 0 ? (
+              <fieldset className="es-also" aria-describedby="ho-also-help">
+                <legend className="lbl">Also send sign-ups to</legend>
+                <div className="es-hosts">
+                  {props.assistants.map((person) => (
+                    <label className="es-check" key={person.memberId}>
+                      <input
+                        type="checkbox"
+                        checked={doc.alsoSendTo.includes(person.memberId)}
+                        onChange={(event) =>
+                          set("alsoSendTo", event.target.checked ? [...doc.alsoSendTo, person.memberId] : doc.alsoSendTo.filter((memberId) => memberId !== person.memberId))
+                        }
+                      />{" "}
+                      <span>
+                        <span className="es-check-name">{person.name}</span> <span className="es-check-note">· Assistant</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                <p className="help" id="ho-also-help">
+                  They get each sign-up email too. Assistants are not shown on the event page.
+                </p>
+              </fieldset>
+            ) : null}
+            {errorLine("hosts", "ho-error")}
             {props.isChair && id ? (
               <>
                 <label className="lbl" htmlFor="ho-add" style={{ marginTop: 10 }}>

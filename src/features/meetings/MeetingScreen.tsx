@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import { AddressNotes, addressWarningId } from "@/features/addresses/AddressNotes";
 import { freePageName } from "@/features/chair-page/rules";
+import { goesToLine, RECIPIENT_ROLE, type RecipientChoice } from "@/features/recipients/rules";
 import { publishMeetingAction, replaceProgramPdfAction, restoreProgramPdfAction, saveMeetingAction, type MeetingState } from "./actions";
 import {
   ASK_LIST,
@@ -42,7 +43,6 @@ const Eye = () => (
   </svg>
 );
 
-export type ChairChoice = { memberId: string; name: string; role: "chair" | "co_chair" };
 
 export type PdfRow = {
   programId: string;
@@ -65,7 +65,8 @@ type Props = {
   hasChanges: boolean;
   doc: MeetingDoc;
   programs: Program[];
-  chairs: ChairChoice[];
+  /** Who "Send requests to" offers: the chairs, then assistants who can use Guests & leads. */
+  recipients: RecipientChoice[];
   /** Page names other meeting pages on this site already use. */
   takenSlugs: string[];
   /** The groups the site's chairs lead: a page name follows the group the page is for. */
@@ -77,7 +78,6 @@ type Props = {
   canOpenTeam: boolean;
 };
 
-const ROLE: Record<ChairChoice["role"], string> = { chair: "Chair", co_chair: "Co-chair" };
 
 /**
  * Dashboard, new or edited group meeting page. Design file: MeetingSetup.dc.html.
@@ -543,23 +543,28 @@ export function MeetingScreen(props: Props) {
             <p className="help">Each request is saved to your guest list and emailed to you, so you can RSVP the guest for the meeting.</p>
             <fieldset className="ms-fieldset" style={{ marginTop: 14 }} aria-describedby={errors.sendTo ? "m-send-error" : undefined}>
               <legend className="lbl">Send requests to</legend>
-              {props.chairs.map((chair) => (
-                <label className="ms-check" key={chair.memberId}>
+              {props.recipients.map((person) => (
+                <label className="ms-check" key={person.memberId}>
                   <input
                     type="checkbox"
-                    checked={doc.sendTo.includes(chair.memberId)}
+                    checked={doc.sendTo.includes(person.memberId)}
                     onChange={(event) =>
-                      set("sendTo", event.target.checked ? [...doc.sendTo, chair.memberId] : doc.sendTo.filter((memberId) => memberId !== chair.memberId))
+                      set("sendTo", event.target.checked ? [...doc.sendTo, person.memberId] : doc.sendTo.filter((memberId) => memberId !== person.memberId))
                     }
                   />{" "}
                   <span>
-                    <span className="ms-check-name">{chair.name}</span> · {ROLE[chair.role]}
+                    <span className="ms-check-name">{person.name}</span> · {RECIPIENT_ROLE[person.role]}
                   </span>
                 </label>
               ))}
-              {props.chairs.length === 0 ? <p className="help">The chair has not signed in yet. Requests go to them once they have.</p> : null}
+              {props.recipients.length === 0 ? <p className="help">The chair has not signed in yet. You can publish this page once they have.</p> : null}
             </fieldset>
             {errorLine("sendTo", "m-send-error")}
+            {goesToLine(props.recipients, doc.sendTo) ? (
+              <p className="help" aria-live="polite">
+                {goesToLine(props.recipients, doc.sendTo)}
+              </p>
+            ) : null}
             <p className="help">
               Everyone checked gets the email and can RSVP the guest. Add or remove people in{" "}
               {props.canOpenTeam ? <Link href={`/dashboard/${props.slug}/team`}>Team &amp; access</Link> : "Team & access"}.

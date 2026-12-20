@@ -16,7 +16,7 @@ export default async function NewMeetingPage(props: { params: Promise<{ site: st
   if (!first) notFound();
   const doc = startingDoc(
     first,
-    parts.chairs.map((chair) => chair.memberId),
+    parts.recipients.flatMap((person) => (person.startsTicked ? [person.memberId] : [])),
   );
   // The suggested name follows the group, the type and the date until the chair types one.
   doc.slug = freePageName(suggestSlug(first, "", groupNameFor(parts.groups, doc)), new Set(parts.takenSlugs));

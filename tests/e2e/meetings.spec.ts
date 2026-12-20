@@ -78,8 +78,8 @@ async function switchFeature(browser: Browser, name: string, site: string, on: b
 /**
  * The foxtrot page the guest request tests send to. Run in order, the tests
  * before them make it through the screen; run on its own, a test makes it
- * here, as those tests leave it: Fay alone under "Send requests to", and
- * every question asked.
+ * here, as those tests leave it: Fay and the assistant Flo under "Send
+ * requests to", and every question asked.
  */
 async function ensureGuestDay(browser: Browser) {
   const db = e2eDb();
@@ -89,11 +89,15 @@ async function ensureGuestDay(browser: Browser) {
   const someone = await (await browser.newContext()).newPage();
   for (const email of ["fay@e2e.test", "finn@e2e.test", "flo@e2e.test"]) await signIn(someone, email);
   await someone.context().close();
-  const fay = (
-    await db.query(
-      `select m.id, m.site_id from site_members m join users u on u.id = m.user_id join sites s on s.id = m.site_id where s.slug = 'foxtrot' and u.email = 'fay@e2e.test'`,
-    )
-  ).rows[0] as { id: string; site_id: string };
+  const member = async (email: string) =>
+    (
+      await db.query(
+        `select m.id, m.site_id from site_members m join users u on u.id = m.user_id join sites s on s.id = m.site_id where s.slug = 'foxtrot' and u.email = $1`,
+        [email],
+      )
+    ).rows[0] as { id: string; site_id: string };
+  const fay = await member("fay@e2e.test");
+  const flo = await member("flo@e2e.test");
   const doc = {
     programId: "ce",
     slug: "ce-guest-day",
@@ -109,7 +113,7 @@ async function ensureGuestDay(browser: Browser) {
     guestSeats: 4,
     sections: { location: true, about: true, agenda: true, speaker: true, program: true, chair: true },
     agenda: [],
-    sendTo: [fay.id],
+    sendTo: [fay.id, flo.id],
     ask: { phone: true, company: true, title: true, employees: true, revenue: true, message: true },
   };
   await db.query(`insert into meeting_pages (site_id, program_id, slug, status, draft, published, published_at) values ($1, 'ce', 'ce-guest-day', 'published', $2, $2, now())`, [
@@ -295,11 +299,16 @@ test("the new page form holds everything drawn, in every state", async ({ page }
   await type(page, "Chief Executive").click();
   await expect(section(page, "About the program")).toHaveAttribute("aria-checked", "true");
 
-  // Guest requests: both chairs ticked; name and email always asked.
+  // Guest requests: both chairs ticked, and the assistant who gets the board's new-person email (named, as on the
+  // board, by her email until she has a name); name and email always asked.
   const sendTo = page.getByRole("group", { name: "Send requests to" });
-  await expect(sendTo.locator("label")).toHaveText(["Fay Chair · Chair", "Finn Cochair · Co-chair"]);
-  await expect(sendTo.getByRole("checkbox")).toHaveCount(2);
+  await expect(sendTo.locator("label")).toHaveText(["Fay Chair · Chair", "Finn Cochair · Co-chair", "flo@e2e.test · Assistant"]);
+  await expect(sendTo.getByRole("checkbox")).toHaveCount(3);
   for (const box of await sendTo.getByRole("checkbox").all()) await expect(box).toBeChecked();
+  // The screen says what the form will tell guests: the chairs ticked, never the assistant.
+  await expect(
+    page.getByText("The form tells guests their request goes to Fay Chair and Finn Cochair. flo@e2e.test gets the email too, and is not named on the page."),
+  ).toBeVisible();
   await expect(page.getByText("Everyone checked gets the email and can RSVP the guest. Add or remove people in Team & access.")).toBeVisible();
   const ask = page.getByRole("group", { name: "Ask guests for" });
   await expect(ask.locator("label")).toHaveText(["Full name", "Email", "Mobile phone", "Company", "Title", "Number of employees", "Annual revenue", "A short message"]);
@@ -489,6 +498,8 @@ test("changes reach visitors only when the page is published again", async ({ pa
   await expect(guest.locator('[data-fact="location"] .mtg-fact-value')).toHaveText("100 Peachtree St, Atlanta, GA");
   await expect(guest.getByLabel("Title")).toHaveCount(0);
   await expect(guest.getByLabel("Company")).toBeVisible();
+  // Finn was unticked under "Send requests to", so the form no longer names him.
+  await expect(guest.locator(".mtg-form-intro")).toHaveText("Tell us a little about you. Your request goes to Fay Chair, who will confirm your seat.");
   // Asked for through the Cloudflare Worker, as a chair's own domain is.
   const moved = await guest.request.get(`http://localhost:${E2E_PORT}/meetings/spring-guest-day?from=email`, {
     headers: { "x-site-host": "foxtrot.localhost", "x-edge-secret": E2E_ENV.EDGE_SHARED_SECRET },
@@ -701,14 +712,14 @@ test("a visitor asks for a seat: the request lands on the board and the chairs n
   await fillRequest(guest, "Greta Guest", "greta@example.com");
   await guest.getByRole("button", { name: "Request my seat" }).click();
   await expect(guest.getByRole("heading", { level: 2, name: "Request received" })).toBeVisible();
-  await expect(guest.locator(".mtg-thanks p")).toHaveText("Thank you. Fay Chair or Finn Cochair will be in touch to set up a short conversation before the meeting.");
+  // Finn is not ticked on this page, so the form does not name him.
+  await expect(guest.locator(".mtg-thanks p")).toHaveText("Thank you. Fay Chair will be in touch to set up a short conversation before the meeting.");
   await expectAccessible(guest);
   await guest.getByRole("link", { name: "Send another request" }).click();
   await expect(guest.getByRole("heading", { level: 2, name: "Request a guest seat" })).toBeVisible();
   await expect(guest.getByLabel("Full name")).toHaveValue("");
 
-  // Only Fay is ticked under "Send requests to" on this page, so Finn gets nothing. The assistant is
-  // told because she is ticked on the board, under "Email when someone new arrives".
+  // Fay and the assistant Flo are ticked under "Send requests to" on this page, so Finn gets nothing.
   const sent = (await fakeServices(request)).sent.slice(before);
   expect(sent.map((mail) => [mail.to, mail.from, mail.subject]).sort()).toEqual([
     ["fay@e2e.test", "noreply@localhost", "New guest request: Greta Guest"],

@@ -4,11 +4,13 @@ import { previousAfterPublish } from "@/features/addresses/rules";
 import { recordAudit } from "@/server/audit";
 import { schema, siteDb, type SiteTx } from "@/server/db/client";
 import { publicFilePath, saveUpload, UploadError, type FileRecord } from "@/server/files";
+import { recipientChoices } from "@/features/recipients/team";
 import { siteDoor, type EventDoor } from "./door";
 import {
   DECISIONS,
   draftProblems,
   hasEnded,
+  NOBODY_GETS_SIGNUPS,
   placeFor,
   publishProblems,
   readDoc,
@@ -121,10 +123,29 @@ async function slugProblem(tx: SiteTx, slug: string, exceptId: string | null): P
   return use === "used" ? SLUG_TAKEN : use === "old" ? SLUG_WAS_TAKEN : null;
 }
 
-export type EditorChoices = { chairs: ChairChoice[]; groups: GroupChoice[]; speakers: SpeakerChoice[] };
+/** An assistant the site's own people can tell about sign-ups. */
+export type AssistantChoice = { memberId: string; name: string; startsTicked: boolean };
+
+export type EditorChoices = { chairs: ChairChoice[]; groups: GroupChoice[]; speakers: SpeakerChoice[]; assistants: AssistantChoice[] };
+
+/**
+ * The site's assistants who can use Guests & leads. Only through the
+ * site's own door: a co-host from another group never sees the site's team.
+ */
+async function siteAssistants(tx: SiteTx, door: EventDoor): Promise<AssistantChoice[]> {
+  if (door.eventId) return [];
+  return (await recipientChoices(tx, door.siteId)).flatMap((person) =>
+    person.role === "assistant" ? [{ memberId: person.memberId, name: person.name, startsTicked: person.startsTicked }] : [],
+  );
+}
 
 export async function loadEditorChoices(door: EventDoor): Promise<EditorChoices> {
-  return door.run(async (tx) => ({ chairs: await siteChairs(tx), groups: await siteGroups(tx), speakers: await speakerPages(tx) }));
+  return door.run(async (tx) => ({
+    chairs: await siteChairs(tx),
+    groups: await siteGroups(tx),
+    speakers: await speakerPages(tx),
+    assistants: await siteAssistants(tx, door),
+  }));
 }
 
 /* ------------------------------------------------------------------ the Events screen */
@@ -250,8 +271,10 @@ function pictureOf(files: Map<string, FileRecord>, photo: { fileId: string } | n
  * groups, speaker pages and pictures, and a partner speaker only while the
  * partner is listed. Partners cannot change while the feature is off.
  */
-async function tidy(tx: SiteTx, values: EventInput, before: EventDoc | null, partnersOn: boolean): Promise<EventDoc> {
+async function tidy(tx: SiteTx, door: EventDoor, values: EventInput, before: EventDoc | null, partnersOn: boolean): Promise<EventDoc> {
   const [chairs, groups, speakers] = await Promise.all([siteChairs(tx), siteGroups(tx), speakerPages(tx)]);
+  // A co-host cannot see the site's assistants, so the list stays as the site's own people left it.
+  const assistantIds = door.eventId ? null : new Set((await siteAssistants(tx, door)).map((person) => person.memberId));
   const chairIds = new Set(chairs.map((chair) => chair.memberId));
   const groupIds = new Set(groups.map((group) => group.id));
   const pages = new Map(speakers.map((speaker) => [speaker.id, speaker]));
@@ -287,6 +310,7 @@ async function tidy(tx: SiteTx, values: EventInput, before: EventDoc | null, par
     sessions: values.sessions.map((session): Session => ({ ...session, speaker: speaker(session.speaker as SessionSpeaker) })),
     partners: partners.map((partner) => ({ ...partner, logo: pictureOf(files, partner.logo, "partner_logo") })),
     hostMemberIds: values.hostMemberIds.filter((id) => chairIds.has(id)),
+    alsoSendTo: assistantIds ? values.alsoSendTo.filter((id) => assistantIds.has(id)) : (before?.alsoSendTo ?? []),
     sections: partnersOn ? values.sections : { ...values.sections, partners: before?.sections.partners ?? values.sections.partners },
     recapPhotos: values.recapPhotos.flatMap((photo) => pictureOf(files, photo, "event_photo") ?? []),
   });
@@ -333,7 +357,7 @@ export async function saveEvent(door: EventDoor, input: { id: string | null; val
       const existing = input.id ? (await tx.select().from(schema.events).where(eq(schema.events.id, input.id)).limit(1).for("update"))[0] : undefined;
       if (input.id && !existing) throw new EventError(GONE);
       const before = existing ? readDoc(existing.draft) : null;
-      const doc = await tidy(tx, input.values, before, input.partnersOn);
+      const doc = await tidy(tx, door, input.values, before, input.partnersOn);
       const errors = draftProblems(doc);
       const taken = errors.slug ? null : await slugProblem(tx, doc.slug, input.id);
       if (taken) errors.slug = taken;
@@ -377,6 +401,12 @@ export async function publishEvent(door: EventDoor, input: { id: string; actorUs
       const errors = publishProblems(doc);
       const taken = errors.slug ? null : await slugProblem(tx, doc.slug, input.id);
       if (taken) errors.slug = taken;
+      // Somebody on the lists may have left the team since the draft was saved. A co-host's door sees only the chairs.
+      if (!errors.hosts) {
+        const live = new Set([...(await siteChairs(tx)).map((chair) => chair.memberId), ...(await siteAssistants(tx, door)).map((person) => person.memberId)]);
+        const assistantsKept = door.eventId ? doc.alsoSendTo.length > 0 : false;
+        if (!assistantsKept && ![...doc.hostMemberIds, ...doc.alsoSendTo].some((memberId) => live.has(memberId))) errors.hosts = NOBODY_GETS_SIGNUPS;
+      }
       if (Object.keys(errors).length > 0) throw new EventError(NOT_PUBLISHED, errors);
       const now = new Date();
       // The address visitors used until now: the last published copy's, whether or not the event is up today.
