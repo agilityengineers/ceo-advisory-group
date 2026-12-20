@@ -294,6 +294,30 @@ zone (`sites.time_zone`, set on the Group meeting pages screen), and
 Each program has one overview PDF: the super admin's default, or the
 site's own where the chair replaced it (`src/server/program-pdfs.ts`).
 
+### Page addresses
+
+Meeting pages, events and landing pages follow the same rules for their
+addresses (`src/features/addresses/`):
+
+- A new meeting page is given an address made from the group's public
+  name, or the meeting type when no group has it, and the month and year:
+  `ceo-peer-group-january-2027`. It follows the type, the date and the
+  people the page sends requests to (which decide the group) until the
+  chair types an address or publishes the page, and it keeps following
+  after Save draft (`slugTyped` in the page). An event's address follows
+  its name and the month it starts in the same way.
+- No address carries an internal Vistage group name or number, such as
+  "CE 1234": a suggestion leaves it out, and one typed is pointed out on
+  the screen and refused on Save.
+- Changing the address of a published page warns that links already
+  shared will change. Publish keeps the old address with the page
+  (`previous_slugs`), and the request proxy answers it with a permanent
+  (301) redirect to the page's address today, query string included
+  (`moved.ts`). Next.js's own `permanentRedirect` answers 308, which is
+  why this happens in the proxy. An old address leads nowhere while the
+  page is taken down or its feature is off, and no other page may take
+  it. Nothing renames a page on its own.
+
 ## Speaker pages
 
 A chair gives each speaker one page on Dashboard, Speakers

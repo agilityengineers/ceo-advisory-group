@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { freePageName, pageNameProblem, suggestPageName } from "@/features/chair-page/rules";
+import { internalNameProblem, publicPageName } from "@/features/addresses/rules";
+import { freePageName, pageNameProblem } from "@/features/chair-page/rules";
 import { MAX_VIDEOS, videoCountSchema, type Video, type VideoCount } from "@/features/front-page/settings";
 import { dealVideos } from "@/features/front-page/videos";
 import { block, line, uuid } from "@/features/leads/rules";
@@ -645,6 +646,8 @@ export function draftProblems(doc: LandingDoc): Record<string, string> {
   const errors: Record<string, string> = {};
   const slug = pageNameProblem(doc.slug);
   if (slug) errors.slug = doc.slug ? slug : "Enter a short page name, such as manufacturing-north-atlanta.";
+  const internal = internalNameProblem(doc.slug);
+  if (!slug && internal) errors.slug = internal;
   doc.copy.challenges.forEach((row, index) => {
     if (!row.title) errors[`copy.challenges.${index}.title`] = "Give this challenge a title, or remove it.";
     if (!row.text) errors[`copy.challenges.${index}.text`] = "Describe this challenge, or remove it.";
@@ -698,9 +701,9 @@ export function landingFrom(slug: string): `landing-${string}` {
   return `landing-${slug}`;
 }
 
-/** A page name from the industry and the area: "manufacturing-north-atlanta", free on the site. */
+/** A page name from the industry and the area: "manufacturing-north-atlanta", free on the site, with no internal Vistage group name in it. */
 export function suggestSlug(industry: string, area: string, taken: ReadonlySet<string>): string {
-  const wanted = suggestPageName(`${industry} ${area}`).slice(0, 50).replace(/-+$/g, "") || "landing-page";
+  const wanted = publicPageName(`${industry} ${area}`).slice(0, 50).replace(/-+$/g, "") || "landing-page";
   return freePageName(wanted, taken);
 }
 

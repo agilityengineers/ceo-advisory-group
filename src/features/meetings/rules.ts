@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { pageNameProblem, suggestPageName } from "@/features/chair-page/rules";
+import { internalNameProblem, suggestAddress } from "@/features/addresses/rules";
+import { pageNameProblem } from "@/features/chair-page/rules";
 import { block, emailAddress, EMPLOYEE_RANGES, line, phoneNumber, REVENUE_RANGES, uuid } from "@/features/leads/rules";
 import { formatClock, isClock, isDate } from "@/features/time/zones";
 
@@ -75,6 +76,11 @@ export const MAX_GUEST_SEATS = 500;
 export type MeetingDoc = {
   programId: string;
   slug: string;
+  /**
+   * The chair chose the page name: typed it, or published the page. Until
+   * then it follows the group, the type and the date (`suggestSlug`).
+   */
+  slugTyped: boolean;
   headline: string;
   lead: string;
   who: string;
@@ -121,6 +127,7 @@ export function startingDoc(program: Program, chairMemberIds: string[]): Meeting
   return {
     programId: program.id,
     slug: "",
+    slugTyped: false,
     ...wordingFor(program),
     date: "",
     startTime: "",
@@ -151,6 +158,8 @@ export function readDoc(raw: unknown): MeetingDoc {
   return {
     programId: text(doc.programId, 20) || "custom",
     slug: text(doc.slug, 60),
+    // A page saved before the name was followed has a name somebody chose.
+    slugTyped: flag(doc.slugTyped, true),
     headline: text(doc.headline, 200),
     lead: text(doc.lead, 600),
     who: text(doc.who, 400),
@@ -204,6 +213,7 @@ export const meetingSchema = z.object({
     .string()
     .max(200)
     .transform((value) => value.trim().toLowerCase()),
+  slugTyped: z.boolean().default(true),
   headline: line(200),
   lead: block(600),
   who: block(400),
@@ -248,6 +258,8 @@ export function draftProblems(doc: MeetingDoc): Record<string, string> {
   if (!doc.headline) errors.headline = "Enter a page headline.";
   const slug = pageNameProblem(doc.slug);
   if (slug) errors.slug = doc.slug ? slug : "Enter a short page name, such as march-guest-day.";
+  const internal = internalNameProblem(doc.slug);
+  if (!slug && internal) errors.slug = internal;
   if (doc.startTime && doc.endTime && doc.endTime <= doc.startTime) errors.endTime = "The end time must be after the start time.";
   return errors;
 }
@@ -261,9 +273,27 @@ export function publishProblems(doc: MeetingDoc): Record<string, string> {
   return errors;
 }
 
-/** A page name made from the meeting type and its date: "chief-executive-2026-03-12". */
-export function suggestSlug(program: Pick<Program, "short">, date: string): string {
-  return suggestPageName(date ? `${program.short} ${date}` : program.short);
+/**
+ * A page name made from the group's public name, or the meeting type when
+ * there is no group, and the month and year: "ceo-peer-group-january-2027".
+ * An internal Vistage group name or number in the group's name is left out.
+ */
+export function suggestSlug(program: Pick<Program, "short">, date: string, groupName = ""): string {
+  return suggestAddress(groupName, date) || suggestAddress(program.short, date) || "meeting";
+}
+
+/** A group a chair leads, as the page name needs it. */
+export type GroupChoice = { name: string; programId: string | null; memberId: string };
+
+/**
+ * The group a meeting page is for, by name: the first of the site's groups
+ * of the page's type, led by a chair the page sends requests to when
+ * there is one. Empty when no group has the type.
+ */
+export function groupNameFor(groups: readonly GroupChoice[], doc: Pick<MeetingDoc, "programId" | "sendTo">): string {
+  const ofType = groups.filter((group) => group.programId === doc.programId && group.name.trim());
+  const led = ofType.find((group) => doc.sendTo.includes(group.memberId));
+  return (led ?? ofType[0])?.name.trim() ?? "";
 }
 
 /* ------------------------------------------------------------------ what the public page shows */

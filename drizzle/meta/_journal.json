@@ -204,6 +204,13 @@
       "when": 1797598271445,
       "tag": "0028_step17_onboarding_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797789841703,
+      "tag": "0029_page_addresses",
+      "breakpoints": true
     }
   ]
 }

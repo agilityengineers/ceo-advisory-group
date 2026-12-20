@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, desc, eq, ne } from "drizzle-orm";
+import { previousAfterPublish } from "@/features/addresses/rules";
 import { confirmedSeats, seatsLeft } from "@/features/leads/store";
 import { isTimeZone, todayIn } from "@/features/time/zones";
 import { recordAudit } from "@/server/audit";
@@ -12,6 +13,7 @@ import {
   readDoc,
   sameDoc,
   type FormFields,
+  type GroupChoice,
   type MeetingDoc,
   type MeetingInput,
   type Program,
@@ -120,26 +122,45 @@ export async function loadMeeting(siteId: string, id: string): Promise<MeetingSe
   };
 }
 
-/** Every page name in use on the site, as an address or in a draft, leaving one page out. */
-export async function takenPageNames(siteId: string, exceptId: string | null): Promise<string[]> {
-  return siteDb(siteId, async (tx) => [...(await takenNames(tx, exceptId))]);
+/** The groups the site's chairs lead, in their order, for the page name a new page is given. */
+export async function loadSiteGroups(siteId: string): Promise<GroupChoice[]> {
+  return siteDb(siteId, (tx) =>
+    tx
+      .select({ name: schema.groups.name, programId: schema.groups.programId, memberId: schema.groups.memberId })
+      .from(schema.groups)
+      .orderBy(asc(schema.groups.sort), asc(schema.groups.createdAt)),
+  );
 }
 
-async function takenNames(tx: SiteTx, exceptId: string | null): Promise<Set<string>> {
+/** Every page name in use on the site, as an address, in a draft or as an old address, leaving one page out. */
+export async function takenPageNames(siteId: string, exceptId: string | null): Promise<string[]> {
+  return siteDb(siteId, async (tx) => [...(await takenNames(tx, exceptId)).keys()]);
+}
+
+/** Each page name in use, and whether it is an old address that still leads to its page. */
+async function takenNames(tx: SiteTx, exceptId: string | null): Promise<Map<string, "used" | "old">> {
   const rows = await tx
-    .select({ slug: schema.meetingPages.slug, draft: schema.meetingPages.draft })
+    .select({ slug: schema.meetingPages.slug, draft: schema.meetingPages.draft, previous: schema.meetingPages.previousSlugs })
     .from(schema.meetingPages)
     .where(exceptId ? ne(schema.meetingPages.id, exceptId) : undefined);
-  const taken = new Set<string>();
+  const taken = new Map<string, "used" | "old">();
   for (const row of rows) {
-    taken.add(row.slug);
+    for (const old of row.previous) taken.set(old, "old");
+    taken.set(row.slug, "used");
     const drafted = readDoc(row.draft).slug;
-    if (drafted) taken.add(drafted);
+    if (drafted) taken.set(drafted, "used");
   }
   return taken;
 }
 
 const SLUG_TAKEN = "Another meeting page on this site already uses that page name. Choose another.";
+const SLUG_WAS_TAKEN = "Another meeting page used that page name before, and links to it still lead there. Choose another.";
+
+/** Why a page name cannot be used, or null when it is free. */
+async function slugProblem(tx: SiteTx, slug: string, exceptId: string | null): Promise<string | null> {
+  const use = (await takenNames(tx, exceptId)).get(slug);
+  return use === "old" ? SLUG_WAS_TAKEN : use ? SLUG_TAKEN : null;
+}
 const NOT_SAVED = "Nothing was saved yet. Check the fields marked below.";
 
 function isUniqueViolation(error: unknown, constraint: string): boolean {
@@ -182,7 +203,8 @@ export async function saveMeeting(input: { siteId: string; id: string | null; va
     return await siteDb(siteId, async (tx) => {
       const { doc } = await tidy(tx, input.values);
       const errors = draftProblems(doc);
-      if (!errors.slug && (await takenNames(tx, input.id)).has(doc.slug)) errors.slug = SLUG_TAKEN;
+      const taken = errors.slug ? null : await slugProblem(tx, doc.slug, input.id);
+      if (taken) errors.slug = taken;
       if (Object.keys(errors).length > 0) throw new MeetingError(NOT_SAVED, errors);
 
       const now = new Date();
@@ -210,24 +232,34 @@ export async function saveMeeting(input: { siteId: string; id: string | null; va
   }
 }
 
-/** "Publish page": makes the saved draft what visitors see. */
+/**
+ * "Publish page": makes the saved draft what visitors see. A page that
+ * moves to a new page name keeps its old address, which leads to the new
+ * one. From now on the page name is the chair's: it no longer follows the
+ * type or the date.
+ */
 export async function publishMeeting(input: { siteId: string; id: string; actorUserId: string }): Promise<{ slug: string }> {
   const { siteId, id, actorUserId } = input;
   try {
     return await siteDb(siteId, async (tx) => {
       const existing = (await tx.select().from(schema.meetingPages).where(eq(schema.meetingPages.id, id)).limit(1).for("update"))[0];
       if (!existing) throw new MeetingError("That meeting page no longer exists.");
-      const doc = readDoc(existing.draft);
+      const doc = { ...readDoc(existing.draft), slugTyped: true };
       const errors = publishProblems(doc);
-      if (!errors.slug && (await takenNames(tx, id)).has(doc.slug)) errors.slug = SLUG_TAKEN;
+      const taken = errors.slug ? null : await slugProblem(tx, doc.slug, id);
+      if (taken) errors.slug = taken;
       if (Object.keys(errors).length > 0) throw new MeetingError("Not published yet. Check the fields marked below.", errors);
       const now = new Date();
+      // The address visitors used until now: the last published copy's, whether or not the page is up today.
+      const live = existing.published ? readDoc(existing.published).slug || existing.slug : null;
       await tx
         .update(schema.meetingPages)
         .set({
           status: "published",
+          draft: doc,
           published: doc,
           slug: doc.slug,
+          previousSlugs: previousAfterPublish(existing.previousSlugs, live, doc.slug),
           programId: doc.programId,
           publishedAt: now,
           publishedByUserId: actorUserId,
@@ -235,7 +267,14 @@ export async function publishMeeting(input: { siteId: string; id: string; actorU
         })
         .where(eq(schema.meetingPages.id, id));
       await recordAudit(
-        { siteId, actorUserId, action: "meeting.published", targetType: "meeting_page", targetId: id, metadata: { slug: doc.slug, date: doc.date } },
+        {
+          siteId,
+          actorUserId,
+          action: "meeting.published",
+          targetType: "meeting_page",
+          targetId: id,
+          metadata: { slug: doc.slug, date: doc.date, ...(live && live !== doc.slug ? { movedFrom: live } : {}) },
+        },
         tx,
       );
       return { slug: doc.slug };

@@ -135,7 +135,7 @@ describe("a meeting page's rules, on their own", () => {
     expect(wordingFor(CUSTOM)).toEqual({ headline: "Join us at our next event", lead: "", who: "", format: "" });
     expect(pillText(CE)).toBe("Chief Executive · Guest invitation");
     expect(pillText(CUSTOM)).toBe("Event invitation");
-    expect(suggestSlug(CE, "2026-03-12")).toBe("chief-executive-2026-03-12");
+    expect(suggestSlug(CE, "2026-03-12")).toBe("chief-executive-march-2026");
     expect(suggestSlug(CUSTOM, "")).toBe("custom-event");
   });
 

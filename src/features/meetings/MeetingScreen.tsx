@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
+import { AddressNotes, addressWarningId } from "@/features/addresses/AddressNotes";
 import { freePageName } from "@/features/chair-page/rules";
 import { publishMeetingAction, replaceProgramPdfAction, restoreProgramPdfAction, saveMeetingAction, type MeetingState } from "./actions";
 import {
@@ -10,12 +11,14 @@ import {
   ATTEND_LABEL,
   ATTENDS,
   CUSTOM_HINTS,
+  groupNameFor,
   MAX_AGENDA,
   SECTIONS,
   suggestSlug,
   wordingFor,
   type AskField,
   type Attend,
+  type GroupChoice,
   type MeetingDoc,
   type Program,
   type SectionId,
@@ -65,13 +68,13 @@ type Props = {
   chairs: ChairChoice[];
   /** Page names other meeting pages on this site already use. */
   takenSlugs: string[];
+  /** The groups the site's chairs lead: a page name follows the group the page is for. */
+  groups: GroupChoice[];
   pdfs: PdfRow[];
   /** "Eastern Time": the zone the times are written in. */
   timeZoneLabel: string;
   /** The viewer can open Team & access, so its name is a link. */
   canOpenTeam: boolean;
-  /** A new page: its page name follows the type and date until the chair types one. */
-  suggestName?: boolean;
 };
 
 const ROLE: Record<ChairChoice["role"], string> = { chair: "Chair", co_chair: "Co-chair" };
@@ -91,7 +94,6 @@ export function MeetingScreen(props: Props) {
   const [status, setStatus] = useState(props.status);
   const [liveSlug, setLiveSlug] = useState(props.liveSlug);
   const [unpublished, setUnpublished] = useState(props.hasChanges);
-  const [slugTyped, setSlugTyped] = useState(!props.suggestName);
   const [state, setState] = useState<MeetingState>({ ok: true });
   const [busy, startBusy] = useTransition();
   const [working, setWorking] = useState<"save" | "preview" | "publish" | null>(null);
@@ -109,10 +111,22 @@ export function MeetingScreen(props: Props) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty, busy]);
 
-  const set = <K extends keyof MeetingDoc>(name: K, value: MeetingDoc[K]) => setDoc((current) => ({ ...current, [name]: value }));
+  /**
+   * Until the chair types a page name, it follows the group the page is
+   * for (found from its type and who gets its requests), the type and the
+   * date: "ceo-peer-group-january-2027".
+   */
+  const named = (next: MeetingDoc): MeetingDoc => {
+    if (next.slugTyped) return next;
+    const type = programs.find((candidate) => candidate.id === next.programId) ?? programs[0];
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(next.date) ? next.date : "";
+    return { ...next, slug: freePageName(suggestSlug(type, date, groupNameFor(props.groups, next)), taken) };
+  };
+  const change = (make: (current: MeetingDoc) => MeetingDoc) => setDoc((current) => named(make(current)));
+  const set = <K extends keyof MeetingDoc>(name: K, value: MeetingDoc[K]) => change((current) => ({ ...current, [name]: value }));
 
   function pickType(next: Program) {
-    setDoc((current) => {
+    change((current) => {
       const before = wordingFor(programs.find((candidate) => candidate.id === current.programId) ?? next);
       const after = wordingFor(next);
       // Wording the chair has not changed follows the type; wording they wrote is kept.
@@ -124,7 +138,6 @@ export function MeetingScreen(props: Props) {
         lead: follow("lead"),
         who: follow("who"),
         format: follow("format"),
-        slug: slugTyped ? current.slug : freePageName(suggestSlug(next, current.date), taken),
       };
     });
   }
@@ -139,7 +152,6 @@ export function MeetingScreen(props: Props) {
       if (result.id) {
         // Saved, even when it could not be published yet.
         setSaved(sending);
-        setSlugTyped(true);
         if (id === null) {
           setId(result.id);
           window.history.replaceState(null, "", `/dashboard/${props.slug}/meetings/${result.id}`);
@@ -148,6 +160,10 @@ export function MeetingScreen(props: Props) {
       }
       if (!result.ok) return;
       if (kind === "publish" && result.publishedSlug) {
+        // Once published, the page name is the chair's: it no longer follows the type or the date.
+        const chosen = { ...sending, slugTyped: true };
+        setSaved(chosen);
+        setDoc((current) => (current === sending ? chosen : { ...current, slugTyped: true }));
         setStatus("published");
         setLiveSlug(result.publishedSlug);
         setUnpublished(false);
@@ -269,14 +285,7 @@ export function MeetingScreen(props: Props) {
                   className="field"
                   type="date"
                   value={doc.date}
-                  onChange={(event) => {
-                    const date = event.target.value;
-                    setDoc((current) => ({
-                      ...current,
-                      date,
-                      slug: slugTyped ? current.slug : freePageName(suggestSlug(program, /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : ""), taken),
-                    }));
-                  }}
+                  onChange={(event) => set("date", event.target.value)}
                   {...invalid("date", "m-date-error")}
                 />
                 {errorLine("date", "m-date-error")}
@@ -598,15 +607,21 @@ export function MeetingScreen(props: Props) {
               maxLength={60}
               value={doc.slug}
               onChange={(event) => {
-                setSlugTyped(true);
-                set("slug", event.target.value.toLowerCase());
+                const slug = event.target.value.toLowerCase();
+                setDoc((current) => ({ ...current, slug, slugTyped: true }));
               }}
               {...invalid("slug", "u-slug-error")}
+              aria-describedby={errors.slug ? "u-slug-error" : addressWarningId({ id: "u-slug-warning", slug: doc.slug, marked: false })}
             />
             {errorLine("slug", "u-slug-error")}
-            {status === "published" && doc.slug !== liveSlug ? (
-              <p className="help">Visitors keep using {props.address}/meetings/{liveSlug} until you publish.</p>
-            ) : null}
+            <AddressNotes
+              id="u-slug-warning"
+              slug={doc.slug}
+              liveSlug={status === "published" ? liveSlug : ""}
+              address={props.address}
+              folder="meetings"
+              marked={Boolean(errors.slug)}
+            />
           </section>
 
           <ProgramPdfs slug={props.slug} rows={props.pdfs} />

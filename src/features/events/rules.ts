@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { pageNameProblem, suggestPageName } from "@/features/chair-page/rules";
+import { internalNameProblem, publicPageName, suggestAddress } from "@/features/addresses/rules";
+import { pageNameProblem } from "@/features/chair-page/rules";
 import { block, emailAddress, line, phoneNumber, uuid } from "@/features/leads/rules";
 import { ATTEND_LABEL, ATTENDS, type Attend } from "@/features/meetings/rules";
 import { formatClock, formatDay, isClock, isDate, zonedInstant } from "@/features/time/zones";
@@ -101,6 +102,11 @@ export type Signup = {
 /** One event, as a draft or as published. */
 export type EventDoc = {
   slug: string;
+  /**
+   * The chair chose the page name: typed it, or published the event. Until
+   * then it follows the event's name and start date (`suggestSlug`).
+   */
+  slugTyped: boolean;
   name: string;
   description: string;
   /** YYYY-MM-DD. The end date is the start date for a one-day event. */
@@ -138,6 +144,7 @@ export function newItemId(): string {
 export function startingDoc(chairMemberIds: string[]): EventDoc {
   return {
     slug: "",
+    slugTyped: false,
     name: "",
     description: "",
     startDate: "",
@@ -228,6 +235,8 @@ export function readDoc(raw: unknown): EventDoc {
   });
   return {
     slug: text(doc.slug, 60),
+    // An event saved before the name was followed has a name somebody chose.
+    slugTyped: flag(doc.slugTyped, true),
     name: text(doc.name, 200),
     description: text(doc.description, 600),
     startDate: isDate(startDate) ? startDate : "",
@@ -457,6 +466,7 @@ export const eventSchema = z.object({
     .string()
     .max(200)
     .transform((value) => value.trim().toLowerCase()),
+  slugTyped: z.boolean().default(true),
   name: line(200),
   description: block(600),
   startDate: date,
@@ -536,6 +546,8 @@ export function draftProblems(doc: EventDoc): Record<string, string> {
   if (!doc.name) errors.name = "Enter the event's name.";
   const slug = pageNameProblem(doc.slug);
   if (slug) errors.slug = doc.slug ? slug : "Enter a short event name for the address, such as leadership-summit.";
+  const internal = internalNameProblem(doc.slug);
+  if (!slug && internal) errors.slug = internal;
   if (doc.startDate && doc.endDate && doc.endDate < doc.startDate) errors.endDate = "The end date cannot be before the start date.";
   else if (doc.startDate && doc.endDate && dayNumber(doc.endDate) - dayNumber(doc.startDate) + 1 > MAX_DAYS) {
     errors.endDate = `An event can run for ${MAX_DAYS} days or fewer.`;
@@ -559,9 +571,14 @@ export function publishProblems(doc: EventDoc): Record<string, string> {
   return errors;
 }
 
-/** A page name from the event's name: "Leadership Summit" becomes "leadership-summit". */
-export function suggestSlug(name: string): string {
-  return suggestPageName(name) || "event";
+/**
+ * A page name from the event's name and the month and year it starts:
+ * "Leadership Summit" in March 2027 becomes "leadership-summit-march-2027".
+ * A name that already says its year is used as it is. An internal Vistage
+ * group name or number in the name is left out.
+ */
+export function suggestSlug(name: string, startDate = ""): string {
+  return publicPageName(name) ? suggestAddress(name, startDate) : "event";
 }
 
 export function eventPath(slug: string): string {

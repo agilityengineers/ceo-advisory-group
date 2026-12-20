@@ -40,7 +40,6 @@ export async function loadNewEventScreen(context: SiteContext) {
     ownHostId: null,
     counts: { confirmed: 0, requested: 0, waitlist: 0 },
     partnersOn: context.features.isOn("event_partners"),
-    suggestName: true,
   };
 }
 

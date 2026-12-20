@@ -1,5 +1,8 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse, type NextFetchEvent } from "next/server";
+import { pageAddressAsked } from "@/features/addresses/rules";
+import { movedPagePath } from "@/features/addresses/moved";
+import { logError } from "@/server/log";
 import { clerkFrontendApi, contentSecurityPolicy, makeNonce } from "@/server/security-headers";
 import {
   classifyHost,
@@ -130,7 +133,31 @@ function route(request: NextRequest): NextResponse {
 
 const withClerk = clerkMiddleware((_auth, request) => route(request));
 
-export default function proxy(request: NextRequest, event: NextFetchEvent) {
+/**
+ * An old address of a meeting page, event or landing page on a chair's
+ * site: a permanent (301) redirect to the page's address today, keeping
+ * the query string. Null for anything else, and whenever the lookup
+ * fails: the request then carries on as it would have.
+ */
+async function movedPage(request: NextRequest, host: string, viaEdge: boolean): Promise<NextResponse | null> {
+  const { pathname, search } = request.nextUrl;
+  if ((request.method !== "GET" && request.method !== "HEAD") || !pageAddressAsked(pathname)) return null;
+  const rootDomain = process.env.PLATFORM_ROOT_DOMAIN ?? "localhost";
+  const shownSite = viaEdge ? null : hostingAddressSite(host, pathname, process.env.HOSTING_ADDRESS_SITE, rootDomain);
+  if (!shownSite && classifyHost(host, appHosts()) === "app") return null;
+  try {
+    const to = await movedPagePath(shownSite ?? host, pathname);
+    if (!to) return null;
+    // On the address the visitor used: Next.js wants it whole.
+    const scheme = viaEdge ? "https:" : request.nextUrl.protocol;
+    return NextResponse.redirect(`${scheme}//${host}${to}${search}`, 301);
+  } catch (error) {
+    logError("Looking up a moved page address", error);
+    return null;
+  }
+}
+
+export default async function proxy(request: NextRequest, event: NextFetchEvent) {
   const edgeSecret = process.env.EDGE_SHARED_SECRET;
   const { host, viaEdge } = effectiveHost(request.headers, edgeSecret);
   const { pathname, search } = request.nextUrl;
@@ -166,7 +193,11 @@ export default function proxy(request: NextRequest, event: NextFetchEvent) {
     return NextResponse.redirect(movedTo, 301);
   }
 
-  // 3. When the request came through the Cloudflare Worker with a valid secret,
+  // 3. An old address of a page that was published under a new one leads to it.
+  const moved = await movedPage(request, host, viaEdge);
+  if (moved) return moved;
+
+  // 4. When the request came through the Cloudflare Worker with a valid secret,
   //    restore the verified forwarded headers BEFORE Clerk runs (keeping
   //    request.url on Next.js's own origin so rewrites stay internal).
   const effectiveRequest = viaEdge ? rebuildRequestForEdgeHost(request, edgeSecret) : request;

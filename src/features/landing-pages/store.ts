@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
+import { previousAfterPublish } from "@/features/addresses/rules";
 import { findFeed } from "@/features/front-page/articles";
 import { PLACEMENT_LABEL } from "@/features/front-page/settings";
 import { loadFrontPage } from "@/features/front-page/store";
@@ -202,19 +203,31 @@ export async function listLandingPages(siteId: string): Promise<LandingListItem[
 
 const INVALID = "The AI's draft did not pass our checks, so nothing was saved. Try again.";
 
-/** Every page name in use on the site, as an address or in a draft, leaving one page out. */
+/** Every page name in use on the site, as an address, in a draft or as an old address that still leads to its page, leaving one page out. */
 async function takenNames(tx: SiteTx, exceptId: string | null): Promise<Set<string>> {
+  return new Set((await namesInUse(tx, exceptId)).keys());
+}
+
+/** Each page name in use, and whether it is an old address that still leads to its page. */
+async function namesInUse(tx: SiteTx, exceptId: string | null): Promise<Map<string, "used" | "old">> {
   const rows = await tx
-    .select({ slug: schema.landingPages.slug, draft: schema.landingPages.draft })
+    .select({ slug: schema.landingPages.slug, draft: schema.landingPages.draft, previous: schema.landingPages.previousSlugs })
     .from(schema.landingPages)
     .where(exceptId ? ne(schema.landingPages.id, exceptId) : undefined);
-  const taken = new Set<string>();
+  const taken = new Map<string, "used" | "old">();
   for (const row of rows) {
-    taken.add(row.slug);
+    for (const old of row.previous) taken.set(old, "old");
+    taken.set(row.slug, "used");
     const drafted = readDoc(row.draft).slug;
-    if (drafted) taken.add(drafted);
+    if (drafted) taken.set(drafted, "used");
   }
   return taken;
+}
+
+/** Why a page name cannot be used, or null when it is free. */
+async function slugProblem(tx: SiteTx, slug: string, exceptId: string | null): Promise<string | null> {
+  const use = (await namesInUse(tx, exceptId)).get(slug);
+  return use === "old" ? SLUG_WAS_TAKEN : use ? SLUG_TAKEN : null;
 }
 
 /** Who is generating: the screen's own check has already been made; this makes it again. */
@@ -443,6 +456,7 @@ export async function takenPageNames(siteId: string, exceptId: string | null): P
 }
 
 const SLUG_TAKEN = "Another landing page on this site already uses that page name. Choose another.";
+const SLUG_WAS_TAKEN = "Another landing page used that page name before, and links to it still lead there. Choose another.";
 const NOT_SAVED = "Nothing was saved yet. Check the fields marked below.";
 
 function isUniqueViolation(error: unknown): boolean {
@@ -489,7 +503,8 @@ export async function saveLandingPage(input: { siteId: string; id: string; value
       if (ties && seenMeeting !== undefined && !noteIsCurrent(seenMeeting, promotes)) throw new LandingError(MEETING_CHANGED);
       const doc: LandingDoc = { ...edited, noteFor: noteForAfterEdit(before, edited, promotes, keep) };
       const errors = draftProblems(doc);
-      if (!errors.slug && (await takenNames(tx, input.id)).has(doc.slug)) errors.slug = SLUG_TAKEN;
+      const taken = errors.slug ? null : await slugProblem(tx, doc.slug, input.id);
+      if (taken) errors.slug = taken;
       if (Object.keys(errors).length > 0) throw new LandingError(NOT_SAVED, errors);
       // A page nobody can see yet takes its new page name at once.
       const unseen = existing.status === "draft";
@@ -593,22 +608,40 @@ export async function saveSearchText(input: { siteId: string; id: string; seoTit
   });
 }
 
-/** "Publish page": makes the saved draft what visitors see. */
+/** "Publish page": makes the saved draft what visitors see. A page that moves to a new page name keeps its old address, which leads to the new one. */
 export async function publishLandingPage(input: { siteId: string; id: string; actorUserId: string }): Promise<{ slug: string }> {
   try {
     return await siteDb(input.siteId, async (tx) => {
       const existing = await lockedRow(tx, input.id);
       const doc = readDoc(existing.draft);
       const errors = publishProblems(doc);
-      if (!errors.slug && (await takenNames(tx, input.id)).has(doc.slug)) errors.slug = SLUG_TAKEN;
+      const taken = errors.slug ? null : await slugProblem(tx, doc.slug, input.id);
+      if (taken) errors.slug = taken;
       if (Object.keys(errors).length > 0) throw new LandingError("Not published yet. Check the fields marked below.", errors);
       const now = new Date();
+      // The address visitors used until now: the last published copy's, whether or not the page is up today.
+      const live = existing.published ? readDoc(existing.published).slug || existing.slug : null;
       await tx
         .update(schema.landingPages)
-        .set({ status: "published", published: doc, slug: doc.slug, publishedAt: now, publishedByUserId: input.actorUserId, updatedAt: now })
+        .set({
+          status: "published",
+          published: doc,
+          slug: doc.slug,
+          previousSlugs: previousAfterPublish(existing.previousSlugs, live, doc.slug),
+          publishedAt: now,
+          publishedByUserId: input.actorUserId,
+          updatedAt: now,
+        })
         .where(eq(schema.landingPages.id, input.id));
       await recordAudit(
-        { siteId: input.siteId, actorUserId: input.actorUserId, action: "landing.published", targetType: "landing_page", targetId: input.id, metadata: { slug: doc.slug } },
+        {
+          siteId: input.siteId,
+          actorUserId: input.actorUserId,
+          action: "landing.published",
+          targetType: "landing_page",
+          targetId: input.id,
+          metadata: { slug: doc.slug, ...(live && live !== doc.slug ? { movedFrom: live } : {}) },
+        },
         tx,
       );
       return { slug: doc.slug };
