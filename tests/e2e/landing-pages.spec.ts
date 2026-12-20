@@ -623,6 +623,43 @@ test("the AI asks a few questions first, and the answers go into the draft as fa
   await expect(row(page, SLUG)).toBeVisible();
 });
 
+test("a Trusted Advisor page is set up by profession and industries served, and the AI is told them", async ({ page, request }) => {
+  acceptDialogs(page);
+  await signIn(page, "nina@e2e.test");
+  await open(page, LIST);
+  // A chief executive page asks for company size.
+  await expect(page.getByLabel("Company revenue")).toBeVisible();
+  await expect(page.getByLabel("Profession", { exact: true })).toHaveCount(0);
+
+  await page.getByLabel("Group type").selectOption({ label: "Trusted Advisor" });
+  await expect(page.getByLabel("Company revenue")).toHaveCount(0);
+  await expect(page.getByLabel("Number of employees")).toHaveCount(0);
+  await page.getByLabel("Profession", { exact: true }).selectOption("Accounting and tax");
+  const served = page.getByRole("group", { name: /Industries served/ });
+  await served.getByLabel("Manufacturing").check();
+  await served.getByLabel("Healthcare").check();
+  await expectAccessible(page);
+  await page.getByLabel("Industry").fill("Accounting");
+  await page.getByLabel("Local area").fill("North Atlanta");
+  await page.getByRole("button", { name: "Generate draft" }).click();
+  await page.waitForURL(/\/dashboard\/november\/landing-pages\/[0-9a-f-]{36}$/);
+
+  const asked = ((await (await request.get("/api/test-services")).json()) as { aiAsked: { schemaName: string; prompt: string }[] }).aiAsked;
+  expect(asked.at(-1)?.prompt).toContain("Their profession: Accounting and tax");
+  expect(asked.at(-1)?.prompt).toContain("Industries their clients are in: Manufacturing, Healthcare");
+  expect(asked.at(-1)?.prompt).not.toContain("Company revenue");
+
+  const about = page.locator('[aria-labelledby="r-who-h"]');
+  await expect(about).toContainText("ProfessionAccounting and tax");
+  await expect(about).toContainText("Industries servedManufacturing and Healthcare");
+  await expect(about).not.toContainText("Company revenue");
+
+  // Back as it was for the tests that follow.
+  await page.getByRole("button", { name: "Remove page" }).click();
+  await page.waitForURL(/\/dashboard\/november\/landing-pages$/);
+  await expect(page.locator("tr[data-page]")).toHaveCount(1);
+});
+
 test("taking the page down and removing the key", async ({ page, browser }) => {
   acceptDialogs(page);
   await signIn(page, "nina@e2e.test");

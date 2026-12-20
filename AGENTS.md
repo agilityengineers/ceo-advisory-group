@@ -327,6 +327,18 @@ outline of every design file.
   where AI landing pages is switched on. The walk reads two rows of
   videos in all three templates and on a landing page.
 
+- A meeting type's guest form starts from `programs.guest_form`, which
+  the super admin sets (`readGuestForm`); a chair still ticks fields per
+  page, and a page already made keeps its own. A field added to the form
+  goes into `ASK_FIELDS` with its label in `askLabels`, and a page saved
+  before it existed reads it as off (`DRAWN_ASK`).
+- Profession on a guest form offers the site's Trusted Advisors
+  professions (`siteProfessions`: published for visitors, the draft on the
+  chair's screens). Industries come from the one platform list, read only
+  through `src/server/industries.ts` and changed only by the super admin;
+  never keep a second list of industries. What a person chose is kept as
+  the words they chose.
+
 ### Decisions made by the owner
 
 | Topic | Decision |
@@ -366,6 +378,8 @@ outline of every design file.
 | Landing pages in search | Each site has a sitemap and a robots file, and landing pages describe themselves to search engines. Nothing on a site links to its landing pages yet: that has not been decided |
 | Member videos | A chair chooses, per page, which videos the page may show and whether it shows three or six: one row of three, or two rows of three, never four or five. Each visit shows a different set, picked at random. On a landing page the chair ticks the videos on its review screen; on the front page the set is the Testimonials videos. Six needs six: with fewer, one row shows. A landing page with nothing ticked uses the front page's Testimonials videos. A video can be shown in "Landing pages" only, which keeps it off the front page. Not in the drawings: the owner's addition |
 | View as | The super admin can use the platform as any other person (asked for as "impersonate"): People in the sidebar, then View as. Full use, not look-only. Built in the app, with nothing done in Clerk. The limits are the build's own until the owner says otherwise: it ends after an hour, on Stop or on sign-out; nobody is viewed as a super admin; the person is not told; their waiting invitations and their sign-in email and password are left to them |
+| Guest forms by meeting type | Each meeting type has its own default guest form fields, kept by the super admin; the chair still switches fields per page. Trusted Advisor pages ask for firm, title or role, profession (the site's Trusted Advisor list, plus Other), industries served (the shared list, plus Other), ideal client and who referred them; employees and revenue start off and the chair can turn them on. Every other type keeps the drawn fields. Asked for by the owner; not in the drawings |
+| Industry list | One list for meeting forms, landing pages and Trusted Advisor profiles, editable by the super admin |
 | Clerk | Make no changes in the owner's Clerk account until asked. Build against the existing sign-in layer; tests use `AUTH_PROVIDER=test` |
 
 ### How work is organised

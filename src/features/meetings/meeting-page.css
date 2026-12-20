@@ -369,6 +369,42 @@ textarea.mtg-input {
   font-weight: 600;
   color: #a3261b;
 }
+/* A list to choose from, with "Other" opening a box of its own. */
+.mtg-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.mtg-boxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 4px 12px;
+}
+.mtg-box {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 32px;
+  font-size: 14px;
+  line-height: 1.35;
+  color: #12283a;
+  cursor: pointer;
+}
+.mtg-box input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: 0 0 auto;
+}
+.mtg-other {
+  display: none;
+  margin-top: 10px;
+}
+.mtg-pick:has(option[value="__other"]:checked) .mtg-other,
+.mtg-pick:has(input[name="industryOther"]:checked) .mtg-other {
+  display: block;
+}
 .mtg-consent {
   display: flex;
   gap: 10px;

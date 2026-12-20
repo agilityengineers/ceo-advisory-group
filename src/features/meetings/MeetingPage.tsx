@@ -238,6 +238,7 @@ export function MeetingPage(props: {
                   <GuestForm
                     meeting={meeting.slug}
                     fields={meeting.fields}
+                    choices={meeting.choices}
                     goesTo={joinNames(meeting.requestsGoTo, "and") || view.siteName}
                     inTouch={joinNames(meeting.requestsGoTo, "or") || view.siteName}
                     again={meetingPath(meeting.slug)}

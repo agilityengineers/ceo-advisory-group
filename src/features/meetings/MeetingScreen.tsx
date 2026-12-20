@@ -7,7 +7,7 @@ import { freePageName } from "@/features/chair-page/rules";
 import { goesToLine, RECIPIENT_ROLE, type RecipientChoice } from "@/features/recipients/rules";
 import { publishMeetingAction, replaceProgramPdfAction, restoreProgramPdfAction, saveMeetingAction, type MeetingState } from "./actions";
 import {
-  ASK_LIST,
+  askList,
   ATTEND_LABEL,
   ATTENDS,
   CUSTOM_HINTS,
@@ -117,9 +117,13 @@ export function MeetingScreen(props: Props) {
       const after = wordingFor(next);
       // Wording the chair has not changed follows the type; wording they wrote is kept.
       const follow = <K extends keyof typeof after>(key: K) => (current[key] === before[key] || current[key] === "" ? after[key] : current[key]);
+      const was = programs.find((candidate) => candidate.id === current.programId)?.guestForm.ask;
+      // The guest form follows the type too, unless the chair has ticked it their own way.
+      const ask = !was || JSON.stringify(current.ask) === JSON.stringify(was) ? { ...next.guestForm.ask } : current.ask;
       return {
         ...current,
         programId: next.id,
+        ask,
         headline: follow("headline"),
         lead: follow("lead"),
         who: follow("who"),
@@ -563,7 +567,7 @@ export function MeetingScreen(props: Props) {
             <fieldset className="ms-fieldset" style={{ marginTop: 16 }}>
               <legend className="lbl">Ask guests for</legend>
               <div className="ms-ask">
-                {ASK_LIST.map((item) => {
+                {askList(program.guestForm.firm).map((item) => {
                   const always = item.id === "name" || item.id === "email";
                   return (
                     <label className="ms-check ms-check-small" key={item.id}>
@@ -580,7 +584,10 @@ export function MeetingScreen(props: Props) {
               </div>
             </fieldset>
             {doc.ask.revenue && !program.askRevenue ? (
-              <p className="help">Annual revenue is asked only on Chief Executive and Small Business pages, so it is left off this one.</p>
+              <p className="help">Annual revenue is not asked on {program.hasProgram ? `${program.short} pages` : "custom events"}, so it is left off this one.</p>
+            ) : null}
+            {doc.ask.profession ? (
+              <p className="help">Profession offers the professions on your Trusted Advisors page, and Other.</p>
             ) : null}
           </section>
 

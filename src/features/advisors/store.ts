@@ -423,6 +423,7 @@ export async function buildProfile(
     about: values.about,
     services: values.services.filter(Boolean),
     referral: values.referral,
+    industries: values.industries ?? [],
     contact: values.contact,
     video,
     resources,
@@ -582,6 +583,8 @@ export type PublicAdvisor = {
   about: string;
   services: string[];
   referral: { kind: string; size: string; situation: string };
+  /** The industries the advisor serves. */
+  industries: string[];
   video: AdvisorVideo | null;
   resources: { id: string; title: string; typeLabel: string; href: string; isLink: boolean }[];
   quote: { text: string; by: string };
@@ -619,6 +622,7 @@ export function toPublicAdvisor(row: Pick<AdvisorRow, "slug" | "contactShown" | 
     about: doc.about,
     services: doc.services,
     referral: doc.referral,
+    industries: doc.industries,
     video: doc.video,
     resources: doc.resources.map((resource) => ({
       id: resource.id,
@@ -791,4 +795,16 @@ export async function signInFacts(siteId: string): Promise<{ groupName: string; 
     const doc = readPage(page?.published ?? page?.draft ?? {});
     return { groupName: doc.groupName, vistage: doc.brands.vistage, published: Boolean(page?.published) };
   });
+}
+
+/**
+ * The site's profession list: the one the Trusted Advisors page filters
+ * by. A form visitors see offers the published list, as visitors see it on
+ * the page; the chair's own screens offer the list as the chair is editing
+ * it. Before there is one, the professions a page starts with.
+ */
+export async function siteProfessions(tx: SiteTx, which: "published" | "draft"): Promise<string[]> {
+  const row = (await tx.select({ draft: schema.advisorPages.draft, published: schema.advisorPages.published }).from(schema.advisorPages).limit(1))[0];
+  const stored = which === "published" ? row?.published : row?.draft;
+  return readPage(stored ?? startingPage()).professions;
 }
