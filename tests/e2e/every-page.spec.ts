@@ -162,7 +162,7 @@ const VISITS: Visit[] = [
   { route: "app:/dashboard/[site]/get-started", state: "When and where you meet: a page drafted here, one drafted elsewhere, and a group with no date yet", as: "xena", url: `${GET_STARTED}?step=logistics`, then: async (page) => {
     await onStep("When and where you meet")(page);
     await expect(page.getByText("A meeting page is drafted for this date.")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Open that meeting page" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open that meeting page, for Xray Key Executives" })).toBeVisible();
     await expect(page.getByLabel("Next meeting date for Xray Peer Circle")).toHaveValue("");
   } },
   { route: "app:/dashboard/[site]/get-started", state: "Your website: where a chair three steps in is sent after signing in", as: "xena", url: "/dashboard", then: onStep("Your website") },

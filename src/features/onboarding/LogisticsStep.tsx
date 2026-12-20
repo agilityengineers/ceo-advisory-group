@@ -162,7 +162,7 @@ export function LogisticsStep(props: {
                   </p>
                   <p className="prose">
                     {standing.date ? `A meeting page for ${formatDay(standing.date)}` : "A meeting page"} is already {standing.status === "published" ? "published" : "drafted"}.{" "}
-                    <Link href={`${base}/${standing.id}`} aria-label={`Open the meeting page${row.group ? ` for ${row.group}` : ""}`}>
+                    <Link href={`${base}/${standing.id}`} aria-label={`Open that meeting page${row.group ? `, for ${row.group}` : ""}`}>
                       Open that meeting page
                     </Link>{" "}
                     to change it.
