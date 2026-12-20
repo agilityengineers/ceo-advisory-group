@@ -4,6 +4,8 @@ import { loadArticles } from "@/features/front-page/articles";
 import type { FeedArticle } from "@/features/front-page/feed-parser";
 import type { Video } from "@/features/front-page/settings";
 import { loadFrontPageView, type FrontPageView, type PageLinks, type ViewChair } from "@/features/front-page/view";
+import { groupChairsOf } from "@/features/groups/public";
+import { loadPublicGroupFor } from "@/features/groups/store";
 import type { MeetingSpeaker } from "@/features/meetings/speaker";
 import { schema, siteDb } from "@/server/db/client";
 import type { SiteFeatures } from "@/server/features";
@@ -81,20 +83,28 @@ export type LandingView = {
 };
 
 /** The meeting to show, as the chair set it (see `loadPromoted`), with its speaker and the wording written for it. */
-async function promotedMeeting(site: Pick<SiteRecord, "id" | "timeZone">, features: Pick<SiteFeatures, "isOn">, doc: LandingDoc, links: PageLinks): Promise<LandingMeeting | null> {
+async function promotedMeeting(
+  site: Pick<SiteRecord, "id" | "timeZone">,
+  features: Pick<SiteFeatures, "isOn">,
+  doc: LandingDoc,
+  links: PageLinks,
+): Promise<{ meeting: LandingMeeting; groupId: string | null } | null> {
   const promoted = await loadPromoted(site, features, doc);
   if (!promoted) return null;
   const { meeting, kind, speaker } = promoted;
   return {
-    label: `Next ${kind}`,
-    sentence: `The next ${kind}`,
-    heading: `At the next ${kind}`,
-    date: meeting.doc.date,
-    where: meeting.doc.sections.location ? meeting.doc.where : "",
-    seatsLeft: meeting.seatsLeft,
-    // A speaker's page lives on the site itself: the preview, shown elsewhere, links there.
-    speaker: speaker ? { ...speaker, href: `${links.siteOrigin ?? ""}${speaker.href}` } : null,
-    note: noteIsCurrent(doc.noteFor, noteStamp(promoted)) ? doc.copy.meetingNote : "",
+    groupId: meeting.group?.id ?? null,
+    meeting: {
+      label: `Next ${kind}`,
+      sentence: `The next ${kind}`,
+      heading: `At the next ${kind}`,
+      date: meeting.doc.date,
+      where: meeting.doc.sections.location ? meeting.doc.where : "",
+      seatsLeft: meeting.seatsLeft,
+      // A speaker's page lives on the site itself: the preview, shown elsewhere, links there.
+      speaker: speaker ? { ...speaker, href: `${links.siteOrigin ?? ""}${speaker.href}` } : null,
+      note: noteIsCurrent(doc.noteFor, noteStamp(promoted)) ? doc.copy.meetingNote : "",
+    },
   };
 }
 
@@ -119,12 +129,15 @@ export async function loadLandingView(
 ): Promise<LandingView | null> {
   const program = await loadProgram(site.id, page.doc.programId);
   if (!program) return null;
-  const [{ view, settings }, pdfHref, meeting] = await Promise.all([
+  const [{ view, settings }, pdfHref, promoted] = await Promise.all([
     loadFrontPageView(site, "published", links, { articles: false }),
     programPdfHref(site.id, program.id),
     promotedMeeting(site, features, page.doc, links),
   ]);
-  const chairs = arrangeChairs(view.chairs, page.doc.chairs);
+  // The chairs the page can show are the ones who lead its meeting's group, whatever the front page's setting.
+  const group = await loadPublicGroupFor(site.id, { programId: page.doc.programId, groupId: promoted?.groupId });
+  const meeting = promoted?.meeting ?? null;
+  const chairs = arrangeChairs(groupChairsOf(view.everyChair, group), page.doc.chairs);
   // The page's own feed, or the feeds the front page reads. What they say is text from outside: the page prints it as plain text.
   const { articles: choice } = page.doc;
   const feeds = !choice.on ? [] : choice.source === "own" ? (choice.url ? [{ url: choice.url }] : []) : settings.feeds;

@@ -159,6 +159,7 @@ export async function saveGroupsAction(slug: string, _previous: StepState, formD
       memberId: who.memberId,
       groups: parsed.data.groups,
       actorUserId: who.context.viewer.userId,
+      coChairsOn: who.context.features.isOn("co_chairs"),
     });
     await markStep({ siteId: who.context.site.id, memberId: who.memberId, step: "groups", done: true });
   } catch (error) {

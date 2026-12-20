@@ -196,3 +196,30 @@
   flex-direction: column;
   gap: 10px;
 }
+
+/* "Led by" on a group: the owner's addition, built like "Send requests to" on a meeting page. */
+.cp-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.cp-fieldset legend {
+  padding: 0;
+}
+.cp-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 14px;
+  color: #12283a;
+}
+.cp-check input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+.cp-check-name {
+  font-weight: 700;
+}

@@ -382,7 +382,8 @@ describe("the links in a message", () => {
     const [site] = await platformDb().select().from(schema.sites).where(eq(schema.sites.slug, "patgroup"));
     expect(site).toMatchObject({ name: "Pat's CEO Group", createdByUserId: admin.userId });
     expect(await platformDb().select().from(schema.siteEmailSettings).where(eq(schema.siteEmailSettings.siteId, site.id))).toHaveLength(1);
-    expect(await platformDb().select().from(schema.taVerifications).where(eq(schema.taVerifications.siteId, site.id))).toHaveLength(1);
+    // A new site has no groups yet: its chair adds them, and asks for Trusted Advisor verification from there.
+    expect(await platformDb().select().from(schema.groups).where(eq(schema.groups.siteId, site.id))).toHaveLength(0);
     // Launch defaults: no switch set by hand.
     expect(await platformDb().select().from(schema.siteFeatures).where(eq(schema.siteFeatures.siteId, site.id))).toEqual([]);
     const features = await getSiteFeatures(site.id);

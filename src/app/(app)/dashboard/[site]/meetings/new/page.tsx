@@ -14,9 +14,12 @@ export default async function NewMeetingPage(props: { params: Promise<{ site: st
   const parts = await loadSetupParts(context, null);
   const first = parts.programs[0];
   if (!first) notFound();
+  // A new page belongs to the first group of its type, and its requests go to that group's chairs.
+  const group = parts.groups.find((candidate) => candidate.programId === first.id) ?? null;
   const doc = startingDoc(
     first,
-    parts.chairs.map((chair) => chair.memberId),
+    group && group.chairMemberIds.length > 0 ? group.chairMemberIds : parts.chairs.map((chair) => chair.memberId),
+    group?.id ?? "",
   );
   doc.slug = freePageName(suggestSlug(first, ""), new Set(parts.takenSlugs));
   // The suggested name still follows the type and date until the chair types one.

@@ -1,6 +1,6 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { recordAudit } from "@/server/audit";
@@ -68,43 +68,45 @@ export async function switchFeatureAction(
 
 const verifySchema = z.object({
   siteId: z.uuid(),
+  groupId: z.uuid(),
   howVerified: z.string().trim().max(300).optional(),
 });
 
-/** Marks a chair's Trusted Advisor group verified, which unlocks the page switch. */
+/** Marks one Trusted Advisor group verified, which unlocks its site's page switch. */
 export async function markVerifiedAction(_prev: FormState, formData: FormData): Promise<FormState> {
   try {
     const viewer = await assertSuperAdmin();
     const input = verifySchema.parse({
       siteId: formData.get("siteId"),
+      groupId: formData.get("groupId"),
       howVerified: formData.get("howVerified") ?? undefined,
     });
     const db = platformDb();
     const existing = await db
       .select()
-      .from(schema.taVerifications)
-      .where(eq(schema.taVerifications.siteId, input.siteId))
+      .from(schema.groupVerifications)
+      .where(and(eq(schema.groupVerifications.groupId, input.groupId), eq(schema.groupVerifications.siteId, input.siteId)))
       .limit(1);
     if (!existing[0] || existing[0].status === "none") {
       return { ok: false, message: "This chair has not asked to be verified yet." };
     }
     await db.transaction(async (tx) => {
       await tx
-        .update(schema.taVerifications)
+        .update(schema.groupVerifications)
         .set({
           status: "verified",
           verifiedAt: new Date(),
           verifiedByUserId: viewer.userId,
           howVerified: input.howVerified || null,
         })
-        .where(eq(schema.taVerifications.siteId, input.siteId));
+        .where(eq(schema.groupVerifications.groupId, input.groupId));
       await recordAudit(
         {
           siteId: input.siteId,
           actorUserId: viewer.userId,
           action: "trusted_advisors.verified",
-          targetType: "site",
-          targetId: input.siteId,
+          targetType: "group",
+          targetId: input.groupId,
           metadata: { howVerified: input.howVerified ?? null },
         },
         tx,
@@ -117,36 +119,44 @@ export async function markVerifiedAction(_prev: FormState, formData: FormData): 
   }
 }
 
-/** Removes verification. The Trusted Advisors page goes off with it. */
+/** Removes one group's verification. With no verified group left, the Trusted Advisors page goes off with it. */
 export async function removeVerificationAction(_prev: FormState, formData: FormData): Promise<FormState> {
   try {
     const viewer = await assertSuperAdmin();
-    const { siteId } = verifySchema.pick({ siteId: true }).parse({ siteId: formData.get("siteId") });
-    await platformDb().transaction(async (tx) => {
+    const { siteId, groupId } = verifySchema.pick({ siteId: true, groupId: true }).parse({ siteId: formData.get("siteId"), groupId: formData.get("groupId") });
+    const pageOff = await platformDb().transaction(async (tx) => {
       await tx
-        .update(schema.taVerifications)
+        .update(schema.groupVerifications)
         .set({ status: "requested", verifiedAt: null, verifiedByUserId: null })
-        .where(eq(schema.taVerifications.siteId, siteId));
-      await tx
-        .insert(schema.siteFeatures)
-        .values({ siteId, featureKey: "trusted_advisors", enabled: false, updatedByUserId: viewer.userId })
-        .onConflictDoUpdate({
-          target: [schema.siteFeatures.siteId, schema.siteFeatures.featureKey],
-          set: { enabled: false, updatedByUserId: viewer.userId, updatedAt: new Date() },
-        });
+        .where(and(eq(schema.groupVerifications.groupId, groupId), eq(schema.groupVerifications.siteId, siteId)));
+      const stillVerified = await tx
+        .select({ groupId: schema.groupVerifications.groupId })
+        .from(schema.groupVerifications)
+        .where(and(eq(schema.groupVerifications.siteId, siteId), eq(schema.groupVerifications.status, "verified")))
+        .limit(1);
+      if (stillVerified.length === 0) {
+        await tx
+          .insert(schema.siteFeatures)
+          .values({ siteId, featureKey: "trusted_advisors", enabled: false, updatedByUserId: viewer.userId })
+          .onConflictDoUpdate({
+            target: [schema.siteFeatures.siteId, schema.siteFeatures.featureKey],
+            set: { enabled: false, updatedByUserId: viewer.userId, updatedAt: new Date() },
+          });
+      }
       await recordAudit(
         {
           siteId,
           actorUserId: viewer.userId,
           action: "trusted_advisors.verification_removed",
-          targetType: "site",
-          targetId: siteId,
+          targetType: "group",
+          targetId: groupId,
         },
         tx,
       );
+      return stillVerified.length === 0;
     });
     revalidatePath(PAGE);
-    return { ok: true, message: "Verification removed. The Trusted Advisors page is off." };
+    return { ok: true, message: pageOff ? "Verification removed. The Trusted Advisors page is off." : "Verification removed. The site's other verified group keeps the page on." };
   } catch (error) {
     return { ok: false, message: friendly(error) };
   }

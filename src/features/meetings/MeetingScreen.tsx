@@ -41,6 +41,9 @@ const Eye = () => (
 
 export type ChairChoice = { memberId: string; name: string; role: "chair" | "co_chair" };
 
+/** One of the site's groups, for "Group" under the meeting type. Named as the dashboard names it. */
+export type GroupChoice = { id: string; programId: string | null; name: string; chairMemberIds: string[] };
+
 export type PdfRow = {
   programId: string;
   programName: string;
@@ -63,6 +66,7 @@ type Props = {
   doc: MeetingDoc;
   programs: Program[];
   chairs: ChairChoice[];
+  groups: GroupChoice[];
   /** Page names other meeting pages on this site already use. */
   takenSlugs: string[];
   pdfs: PdfRow[];
@@ -98,6 +102,8 @@ export function MeetingScreen(props: Props) {
 
   const program = programs.find((candidate) => candidate.id === doc.programId) ?? programs[0];
   const taken = useMemo(() => new Set(props.takenSlugs), [props.takenSlugs]);
+  // A Group choice shows only when the site has more than one group of this type.
+  const sameType = props.groups.filter((group) => group.programId === doc.programId);
   const dirty = JSON.stringify(doc) !== JSON.stringify(saved);
   const errors = state.errors ?? {};
 
@@ -111,14 +117,25 @@ export function MeetingScreen(props: Props) {
 
   const set = <K extends keyof MeetingDoc>(name: K, value: MeetingDoc[K]) => setDoc((current) => ({ ...current, [name]: value }));
 
+  /** A page's group, and "Send requests to" following it while the chair has not chosen others. */
+  function withGroup(current: MeetingDoc, group: GroupChoice | null): Pick<MeetingDoc, "groupId" | "sendTo"> {
+    const before = props.groups.find((candidate) => candidate.id === current.groupId);
+    const followed = !before || JSON.stringify([...current.sendTo].sort()) === JSON.stringify([...before.chairMemberIds].sort());
+    const leaders = group?.chairMemberIds.filter((memberId) => props.chairs.some((chair) => chair.memberId === memberId)) ?? [];
+    return { groupId: group?.id ?? "", sendTo: followed && leaders.length > 0 ? leaders : current.sendTo };
+  }
+
   function pickType(next: Program) {
     setDoc((current) => {
       const before = wordingFor(programs.find((candidate) => candidate.id === current.programId) ?? next);
       const after = wordingFor(next);
       // Wording the chair has not changed follows the type; wording they wrote is kept.
       const follow = <K extends keyof typeof after>(key: K) => (current[key] === before[key] || current[key] === "" ? after[key] : current[key]);
+      // The page moves to the first group of its new type, and its requests to that group's chairs.
+      const group = props.groups.find((candidate) => candidate.programId === next.id) ?? null;
       return {
         ...current,
+        ...withGroup(current, group),
         programId: next.id,
         headline: follow("headline"),
         lead: follow("lead"),
@@ -235,6 +252,29 @@ export function MeetingScreen(props: Props) {
               ))}
             </div>
             {errorLine("programId", "m-type-error")}
+            {sameType.length > 1 ? (
+              <div style={{ marginTop: 14, maxWidth: 420 }}>
+                <label className="lbl" htmlFor="m-group">
+                  Group
+                </label>
+                <select
+                  id="m-group"
+                  className="field"
+                  value={doc.groupId}
+                  onChange={(event) => {
+                    const group = sameType.find((candidate) => candidate.id === event.target.value) ?? null;
+                    setDoc((current) => ({ ...current, ...withGroup(current, group) }));
+                  }}
+                >
+                  {sameType.map((group) => (
+                    <option key={group.id} value={group.id}>
+                      {group.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="help">The page names this group&apos;s chairs.</p>
+              </div>
+            ) : null}
           </section>
 
           {/* SECTION: 2. meeting details */}

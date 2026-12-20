@@ -68,12 +68,13 @@ export async function getSiteFeatures(siteId: string): Promise<SiteFeatures> {
     db.select().from(schema.siteFeatures).where(eq(schema.siteFeatures.siteId, siteId)),
     db.select({ key: schema.integrations.key }).from(schema.integrations),
     db
-      .select({ status: schema.taVerifications.status })
-      .from(schema.taVerifications)
-      .where(eq(schema.taVerifications.siteId, siteId))
+      .select({ status: schema.groupVerifications.status })
+      .from(schema.groupVerifications)
+      .where(and(eq(schema.groupVerifications.siteId, siteId), eq(schema.groupVerifications.status, "verified")))
       .limit(1),
   ]);
-  const taVerified = verification[0]?.status === "verified";
+  // The Trusted Advisors page unlocks once one of the site's Trusted Advisor groups is verified.
+  const taVerified = verification.length > 0;
   const overrides = new Map(rows.map((r) => [r.featureKey, r.enabled]));
   const all = resolve(
     overrides,
@@ -91,14 +92,14 @@ export async function getFeaturesForSites(siteIds: string[]): Promise<Map<string
   const [rows, catalogue, verifications] = await Promise.all([
     db.select().from(schema.siteFeatures),
     db.select({ key: schema.integrations.key }).from(schema.integrations),
-    db.select().from(schema.taVerifications),
+    db.select({ siteId: schema.groupVerifications.siteId, status: schema.groupVerifications.status }).from(schema.groupVerifications),
   ]);
   const keys = catalogue.map((c) => c.key);
   for (const siteId of siteIds) {
     const overrides = new Map(
       rows.filter((r) => r.siteId === siteId).map((r) => [r.featureKey, r.enabled]),
     );
-    const taVerified = verifications.find((v) => v.siteId === siteId)?.status === "verified";
+    const taVerified = verifications.some((v) => v.siteId === siteId && v.status === "verified");
     const all = resolve(overrides, keys, taVerified);
     result.set(siteId, { all, taVerified, isOn: (key) => all[key] === true });
   }
@@ -140,11 +141,11 @@ export async function setSiteFeature(input: {
     }
     if (feature.needsVerifiedTaGroup && enabled) {
       const verification = await db
-        .select({ status: schema.taVerifications.status })
-        .from(schema.taVerifications)
-        .where(eq(schema.taVerifications.siteId, siteId))
+        .select({ status: schema.groupVerifications.status })
+        .from(schema.groupVerifications)
+        .where(and(eq(schema.groupVerifications.siteId, siteId), eq(schema.groupVerifications.status, "verified")))
         .limit(1);
-      if (verification[0]?.status !== "verified") {
+      if (verification.length === 0) {
         throw new FeatureSwitchError(
           "Mark the Trusted Advisor group verified before turning this page on.",
         );

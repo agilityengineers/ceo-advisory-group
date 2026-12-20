@@ -28,6 +28,7 @@ The build brief holds the rules the screens cannot show.
 | 15 | Landing pages that know their meeting: the meeting's speaker read from the speaker pages, wording written for the meeting, questions for the chair before a draft, and a sitemap and page description for search engines | Done. Tested with stand-ins only. Not built yet: promoting an event, choosing which chair a page shows, and the Classic look |
 | 16 | Chairs and articles on landing pages: each chair in a round photo that leads to their own page, two co-chairs together or side by side in the order they choose, and an articles section at the bottom that starts switched off | Done. Tested with stand-ins only |
 | 17 | Get started: a guided first set-up for a new chair, asked in the same order as Insta Newsletter's own set-up | Done. There is no drawing for it: it is built from the dashboard's shared parts. The answers can be said in Insta Newsletter's words; passing them between the two products is the next step (see "Working with Insta Newsletter") |
+| 18 | Groups as the site's own records: each with its chairs, a private Vistage name or number, the name visitors see and its own Trusted Advisor verification. Pages name, and send requests to, only their group's chairs | Done. After deploying, run `npm run groups:report` and give each group its public name |
 
 ## How it is put together
 

@@ -48,6 +48,6 @@ export default async function SiteAdvisorPage({ params, searchParams }: Props) {
   if (!found) notFound();
   const { view } = await loadFrontPageView(found.site, "published", PUBLIC_LINKS, { articles: false });
   return (
-    <AdvisorProfilePage view={view} page={found.page} advisor={found.advisor} hosts={hostsOf(view)} memberKey={found.key} signInHref={advisorSignInHref(found.site.slug)} />
+    <AdvisorProfilePage view={view} page={found.page} advisor={found.advisor} group={found.group} hosts={hostsOf(view, found.group)} memberKey={found.key} signInHref={advisorSignInHref(found.site.slug)} />
   );
 }

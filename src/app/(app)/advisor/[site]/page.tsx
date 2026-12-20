@@ -26,7 +26,8 @@ export default async function AdvisorDashboardPage(props: { params: Promise<{ si
   const { facts } = self;
   const chairNames = joinNames(self.chairNames, "and") || "your chair";
   const chairName = joinNames(self.chairNames, "or") || "your chair";
-  const group = facts.groupName || access.site.name;
+  // The group as visitors know it: the advisor's screen never shows the Vistage name or number.
+  const group = facts.group?.named ? facts.group.name : null;
   const kind = facts.vistage ? "Vistage Trusted Advisor group" : "Trusted Advisor group";
   const previewHref = `/advisor/${access.site.slug}/preview`;
   // The page itself, once visitors can open it without the members' private link.
@@ -92,7 +93,15 @@ export default async function AdvisorDashboardPage(props: { params: Promise<{ si
                 </div>
               ) : null}
               <div className="ap-group-text">
-                <strong>{group}</strong>, a {kind} chaired by {chairNames}.
+                {group ? (
+                  <>
+                    <strong>{group}</strong>, a {kind} chaired by {chairNames}.
+                  </>
+                ) : (
+                  <>
+                    A {kind} chaired by {chairNames}.
+                  </>
+                )}
               </div>
             </div>
             <p className="help">You can edit your own profile. Everything else on the site is managed by your chair.</p>

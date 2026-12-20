@@ -1,4 +1,6 @@
 import "server-only";
+import { toPublicGroup } from "@/features/groups/public";
+import { siteGroups } from "@/features/groups/store";
 import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import { freePageName } from "@/features/chair-page/rules";
 import { findVideo, keepVideoPicture, UNREADABLE_VIDEO, type FoundVideo } from "@/features/front-page/video-lookup";
@@ -123,7 +125,8 @@ export async function attachmentsOf(tx: SiteTx, speakerIds?: string[]): Promise<
     .innerJoin(schema.programs, eq(schema.programs.id, schema.meetingPages.programId))
     .where(speakerIds ? inArray(schema.speakerAttachments.speakerId, speakerIds) : undefined)
     .orderBy(asc(schema.speakerAttachments.createdAt));
-  const groups = await tx.select({ name: schema.groups.name, programId: schema.groups.programId }).from(schema.groups).orderBy(asc(schema.groups.sort));
+  // Speaker pages are public: a group is named by its public name, never its Vistage name or number.
+  const groups = (await siteGroups(tx)).map(toPublicGroup);
   const meetings = rows.map(({ attachment, page, program }): Attachment => {
     const published = page.status === "published";
     const doc = readMeetingDoc(published ? page.published : page.draft);
@@ -133,7 +136,9 @@ export async function attachmentsOf(tx: SiteTx, speakerIds?: string[]): Promise<
       kind: "meeting",
       targetId: page.id,
       title: program.hasProgram ? `${program.short} group meeting` : doc.headline || "Meeting",
-      groupName: groups.find((group) => group.programId === program.id)?.name ?? (program.hasProgram ? `${program.short} group` : doc.headline),
+      groupName:
+        (groups.find((group) => group.id === doc.groupId) ?? groups.find((group) => group.programId === program.id))?.title ??
+        (program.hasProgram ? `${program.short} group` : doc.headline),
       programId: program.id,
       date: doc.date,
       startTime: doc.startTime,

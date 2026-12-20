@@ -43,6 +43,9 @@ const EMAILS: Record<Exclude<Person, "visitor">, string> = {
   owner: "owner@e2e.test",
 };
 
+/** The people who are not one of a site's team: what they are sent never names a group by its Vistage number. */
+const OUTSIDERS: Person[] = ["visitor", "abe", "cora"];
+
 type Visit = {
   /** The page as src/app names it: "app:/dashboard/[site]/leads" or "site:/meetings/[slug]". */
   route: string;
@@ -133,6 +136,7 @@ const VISITS: Visit[] = [
   { route: "app:/admin/main-site", state: "the super admin is sent on to the main site's board", as: "owner", url: "/admin/main-site" },
   { route: "app:/admin/main-site", state: "a chair: not found", as: "zed", url: "/admin/main-site", status: 404 },
   { route: "app:/advisor/sign-in/[[...rest]]", state: "signed out", as: "visitor", url: "/advisor/sign-in" },
+  { route: "app:/advisor/sign-in/[[...rest]]", state: "from a site's page: its group and the group's chairs", as: "visitor", url: "/advisor/sign-in?site=zulu" },
   { route: "app:/advisor/accept-invitation/[site]", state: "no invitation: sent on to sign in", as: "visitor", url: "/advisor/accept-invitation/zulu" },
   { route: "app:/advisor", state: "an advisor in one group lands on their profile", as: "abe", url: "/advisor" },
   { route: "app:/advisor/[site]", state: "the advisor's own profile", as: "abe", url: "/advisor/zulu" },
@@ -154,10 +158,10 @@ const VISITS: Visit[] = [
   { route: "app:/dashboard/[site]/get-started", state: "Your groups: three groups, one of a type the chair named", as: "xena", url: `${GET_STARTED}?step=groups`, then: onStep("Your groups") },
   { route: "app:/dashboard/[site]/get-started", state: "Your groups, with mistakes", as: "xena", url: `${GET_STARTED}?step=groups`, then: async (page) => {
     await page.waitForLoadState("networkidle");
-    await page.getByLabel("Group name").nth(1).fill("");
+    await page.getByLabel("Type name").fill("");
     await page.getByRole("button", { name: "Save and continue" }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "Nothing was saved yet. Check the fields marked below." })).toBeVisible();
-    await expect(page.getByText("Give the group a name.")).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: "Nothing was saved yet." })).toBeVisible();
+    await expect(page.getByText("Choose a type for Xray Peer Circle.")).toBeVisible();
   } },
   { route: "app:/dashboard/[site]/get-started", state: "When and where you meet: a page drafted here, one drafted elsewhere, and a group with no date yet", as: "xena", url: `${GET_STARTED}?step=logistics`, then: async (page) => {
     await onStep("When and where you meet")(page);
@@ -522,6 +526,12 @@ for (const [label, size] of [
           await page.evaluate(() => document.fonts.ready);
 
           expect(await page.title(), "a page title").not.toBe("");
+          // A group's Vistage number is for the site's own team: never in what a visitor, an advisor or a co-host
+          // is sent, whether in the text, the page's source, its title or its tags.
+          if (OUTSIDERS.includes(visit.as)) {
+            const sent = await page.content();
+            for (const number of EVERY_PAGE.privateNumbers) expect(sent.includes(number), `Vistage number ${number} on the page`).toBe(false);
+          }
           await expect(page.locator("h1"), "one main heading").toHaveCount(1);
           await expectAccessible(page, visit.keep);
           if (label === "390") {

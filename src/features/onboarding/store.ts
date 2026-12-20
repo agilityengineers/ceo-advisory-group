@@ -1,4 +1,5 @@
 import "server-only";
+import { groupDashboardName } from "@/features/groups/rules";
 import { and, eq } from "drizzle-orm";
 import { freePageName, type ChairPageInput, type Mode } from "@/features/chair-page/rules";
 import {
@@ -241,7 +242,7 @@ function buildMeetingRows(input: {
 }): MeetingRow[] {
   const { groups, made, pages, today } = input;
   const lines = groups.length
-    ? groups.map((group) => ({ ref: group.id, group: group.name, type: group.type, programId: programOf(group) }))
+    ? groups.map((group) => ({ ref: group.id, group: groupDashboardName(group), type: group.type, programId: programOf(group) }))
     : [{ ref: FIRST_MEETING, group: "", type: "", programId: input.firstProgramId }];
   const followed = followedPages(lines, made, pages, today);
   return lines.map((line) => {
@@ -394,6 +395,7 @@ export async function saveGroupsStep(input: {
   memberId: string;
   groups: ChairPageInput["groups"];
   actorUserId: string;
+  coChairsOn: boolean;
 }): Promise<GroupView[]> {
   try {
     return await saveChairGroups(input);
@@ -406,9 +408,11 @@ export async function saveGroupsStep(input: {
 /* ------------------------------------------------------------------ "When and where you meet" */
 
 /** A new meeting page for one date: the type's own wording, the usual times and place, every chair told. */
-function draftFor(program: Program, chairIds: string[], date: string, usual: UsualMeeting, slug: string): MeetingDoc {
+function draftFor(program: Program, chairIds: string[], date: string, usual: UsualMeeting, slug: string, group: GroupView | null): MeetingDoc {
+  // The meeting belongs to the group it was asked for, and its requests go to that group's chairs.
+  const leaders = group ? group.chairMemberIds.filter((memberId) => chairIds.includes(memberId)) : [];
   return {
-    ...startingDoc(program, chairIds),
+    ...startingDoc(program, leaders.length > 0 ? leaders : chairIds, group?.id ?? ""),
     slug,
     date,
     startTime: usual.startTime,
@@ -516,7 +520,7 @@ export async function saveLogisticsStep(input: {
         // Somebody already made this meeting's page: it is theirs to publish. A "Custom event" is nobody's but its own group's.
         if (program.id !== CUSTOM && (await meetingPagesOf(site.id)).some((page) => page.programId === program.id && page.date === row.date)) continue;
         const slug = freePageName(suggestSlug(program, row.date), new Set(await takenPageNames(site.id, null)));
-        const pageId = await saveMeeting({ siteId: site.id, id: null, values: draftFor(program, chairIds, row.date, usual, slug), actorUserId });
+        const pageId = await saveMeeting({ siteId: site.id, id: null, values: draftFor(program, chairIds, row.date, usual, slug, group && group.programId === program.id ? group : null), actorUserId });
         made[row.ref] = { pageId, date: row.date };
         created += 1;
       } catch (error) {
@@ -571,6 +575,7 @@ export async function saveWebsiteStep(input: {
       await saveChairPage({
         siteId: editor.siteId,
         actorUserId: editor.userId,
+        coChairsOn: editor.coChairsOn,
         values: {
           memberId,
           mode: values.chairPageMode,
@@ -584,7 +589,11 @@ export async function saveWebsiteStep(input: {
           experience: setup.experience,
           groups: setup.groups.map((group) => ({
             id: group.id,
-            name: group.name,
+            internalName: group.internalName,
+            publicName: group.publicName,
+            city: group.city,
+            state: group.state,
+            chairIds: group.chairMemberIds,
             programId: group.programId,
             customType: group.customType,
             description: group.description,

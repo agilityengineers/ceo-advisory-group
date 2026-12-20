@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { addFeed, changeFrontPage, publish as publishFront } from "@/features/front-page/edit";
+import { addFeed, publish as publishFront } from "@/features/front-page/edit";
 import { PUBLIC_LINKS } from "@/features/front-page/view";
 import { connectAiKey } from "@/features/landing-pages/keys";
 import {
@@ -32,7 +32,7 @@ import { platformDb, schema, siteDb } from "@/server/db/client";
 import { getSiteFeatures } from "@/server/features";
 import { fakeSetFeed, fakeWorld, resetFakeWorld } from "@/server/services/fake-world";
 import { findSiteBySlug } from "@/server/tenancy/sites";
-import { makeMember, makeSite, resetDatabase, switchOn } from "./helpers";
+import { makeGroup, makeMember, makeSite, resetDatabase, switchOn } from "./helpers";
 
 /**
  * The chairs a landing page shows, and the articles at the bottom of it.
@@ -234,13 +234,16 @@ describe("the chairs on a page", () => {
     await siteDb(w.site.id, (tx) => tx.update(schema.chairProfiles).set({ lastName: "Chair-Lee", shortBio: "A new bio." }).where(eq(schema.chairProfiles.memberId, w.ann.member.id)));
     expect((await w.view()).chairs[0]).toMatchObject({ name: "Ann Chair-Lee", bio: "A new bio.", city: "Alpharetta, GA" });
 
-    // A co-chair joins, and the chair sets the front page to show both and publishes it: the co-chair follows the chair the page already knew.
-    await w.addCoChair();
-    expect(w.names((await w.view()).chairs)).toEqual(["Ann Chair-Lee"]);
-    await changeFrontPage(w.editor, { kind: "chairs", value: "co" });
-    await publishFront(w.editor);
+    // A co-chair joins. The page's group leads it: with no group yet, every chair of the site, after the chair the page already knew.
+    // The front page's Single chair / Co-chairs setting plays no part.
+    const ben = await w.addCoChair();
     expect(w.names((await w.view()).chairs)).toEqual(["Ann Chair-Lee", "Ben Cochair"]);
-    // With Co-chairs switched off for the site, only the first chair shows anywhere.
+    // The page's group is led by Ann alone: Ben is not on the page.
+    const group = await makeGroup(w.site.id, { programId: "ce", internalName: "CE 7120", chairIds: [w.ann.member.id] });
+    expect(w.names((await w.view()).chairs)).toEqual(["Ann Chair-Lee"]);
+    await platformDb().insert(schema.groupChairs).values({ siteId: w.site.id, groupId: group.id, memberId: ben.member.id });
+    expect(w.names((await w.view()).chairs)).toEqual(["Ann Chair-Lee", "Ben Cochair"]);
+    // With Co-chairs switched off for the site, no co-chair shows anywhere.
     await switchOn(w.site.id, "co_chairs", false);
     expect(w.names((await w.view()).chairs)).toEqual(["Ann Chair-Lee"]);
   });

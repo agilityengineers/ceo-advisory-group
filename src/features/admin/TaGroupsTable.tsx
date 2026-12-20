@@ -23,7 +23,7 @@ function VerificationRow({ row }: { row: TaRow }) {
     isVerified ? removeVerificationAction : markVerifiedAction,
     idle,
   );
-  const formId = `ta-form-${row.site.id}`;
+  const formId = `ta-form-${row.groupId ?? row.site.id}`;
 
   return (
     <tr>
@@ -35,10 +35,12 @@ function VerificationRow({ row }: { row: TaRow }) {
       </th>
       <td>
         <div style={{ fontSize: 13, fontWeight: 700, color: "var(--ink)" }}>{row.groupName}</div>
+        {row.groupChairs ? <div style={{ fontSize: 13, color: "var(--body)" }}>Led by {row.groupChairs}</div> : null}
       </td>
       <td>
         <form id={formId} action={action}>
           <input type="hidden" name="siteId" value={row.site.id} />
+          <input type="hidden" name="groupId" value={row.groupId ?? ""} />
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <span className={isVerified ? "pill pill-ok" : "pill pill-warn"}>
               {isVerified ? "Verified" : "Not verified"}
@@ -61,7 +63,7 @@ function VerificationRow({ row }: { row: TaRow }) {
         <input
           form={formId}
           name="howVerified"
-          aria-label={`How you verified ${row.site.address}`}
+          aria-label={`How you verified ${row.groupName ?? row.site.address}`}
           className="field field-small"
           type="text"
           maxLength={300}
@@ -73,7 +75,7 @@ function VerificationRow({ row }: { row: TaRow }) {
       <td>
         <div className="cell-center">
           <Switch
-            label={`Trusted Advisors page for ${row.site.address}`}
+            label={`Trusted Advisors page for ${row.site.address}, ${row.groupName ?? ""}`.replace(/, $/, "")}
             checked={row.pageOn}
             disabled={!isVerified}
             onChange={(next) => switchFeatureAction(row.site.id, "trusted_advisors", next)}
@@ -111,7 +113,7 @@ export function TaGroupsTable({ rows }: { rows: TaRow[] }) {
         <tbody>
           {rows.map((row) =>
             row.status === "none" ? (
-              <tr key={row.site.id}>
+              <tr key={row.groupId ?? row.site.id}>
                 <th scope="row">
                   <div>
                     <div className="row-title">{row.site.address}</div>
@@ -119,7 +121,8 @@ export function TaGroupsTable({ rows }: { rows: TaRow[] }) {
                   </div>
                 </th>
                 <td>
-                  <div style={{ fontSize: 13, color: "var(--body)" }}>None</div>
+                  <div style={{ fontSize: 13, color: row.groupName ? "var(--ink)" : "var(--body)", fontWeight: row.groupName ? 700 : 400 }}>{row.groupName ?? "None"}</div>
+                  {row.groupChairs ? <div style={{ fontSize: 13, color: "var(--body)" }}>Led by {row.groupChairs}</div> : null}
                 </td>
                 <td>
                   <div style={{ fontSize: 13, color: "var(--body)" }}>Has not asked</div>
@@ -130,7 +133,7 @@ export function TaGroupsTable({ rows }: { rows: TaRow[] }) {
                 </td>
               </tr>
             ) : (
-              <VerificationRow key={`${row.site.id}-${row.status}`} row={row} />
+              <VerificationRow key={`${row.groupId ?? row.site.id}-${row.status}`} row={row} />
             ),
           )}
         </tbody>

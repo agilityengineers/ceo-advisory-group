@@ -94,7 +94,7 @@ async function world() {
   const site = await makeSite("alpha");
   const chair = await makeMember(site.id, "chair", "ann@platform.test");
   const save = (changes: Partial<Record<keyof ChairPageInput, unknown>> = {}, photo?: File) =>
-    saveChairPage({ siteId: site.id, values: input(chair.member.id, changes), photo, actorUserId: chair.user.id });
+    saveChairPage({ siteId: site.id, values: input(chair.member.id, changes), photo, actorUserId: chair.user.id, coChairsOn: true });
   return { site, chair, save };
 }
 
@@ -170,9 +170,9 @@ describe("chair page rules", () => {
     expect(refused({ mainButton: "buy" })).toBe(true);
     expect(refused({ memberId: "1 or 1=1" })).toBe(true);
     expect(refused({ tagline: "x".repeat(201) })).toBe(true);
-    const group = { name: "Group", programId: "ce", customType: "", description: "", linksTo: "meeting" };
+    const group = { internalName: "Group", programId: "ce", customType: "", description: "", linksTo: "meeting" };
     expect(refused({ groups: Array.from({ length: 13 }, () => group) })).toBe(true);
-    expect(refused({ groups: [{ ...group, name: " " }] })).toBe(true);
+    expect(refused({ groups: [{ ...group, chairIds: ["not-a-chair"] }] })).toBe(true);
     expect(refused({ groups: [{ ...group, linksTo: "https://elsewhere.example" }] })).toBe(true);
   });
 
@@ -326,7 +326,7 @@ describe("chair pages", () => {
     expect(await loadPublicChairPage(site.id, "ann-lee")).toMatchObject({ name: "Ann Lee", tagline: "I work with owners." });
     // The same address on another site is that site's business.
     expect(await loadPublicChairPage(other.id, "ann-lee")).toBeNull();
-    await saveChairPage({ siteId: other.id, values: input(bob.member.id, { name: "Bob Roe", slug: "ann-lee" }), actorUserId: bob.user.id });
+    await saveChairPage({ siteId: other.id, values: input(bob.member.id, { name: "Bob Roe", slug: "ann-lee" }), actorUserId: bob.user.id, coChairsOn: true });
     expect(await loadPublicChairPage(other.id, "ann-lee")).toMatchObject({ name: "Bob Roe" });
     expect(await loadPublicChairPage(site.id, "ann-lee")).toMatchObject({ name: "Ann Lee" });
   });
@@ -338,7 +338,7 @@ describe("chair pages", () => {
     const amy = await makeMember(site.id, "assistant");
 
     for (const memberId of [bob.member.id, amy.member.id]) {
-      await expect(saveChairPage({ siteId: site.id, values: input(memberId), actorUserId: chair.user.id })).rejects.toThrow(
+      await expect(saveChairPage({ siteId: site.id, values: input(memberId), actorUserId: chair.user.id, coChairsOn: true })).rejects.toThrow(
         "That chair is not part of this site.",
       );
       expect(await loadChairPageSetup(site.id, memberId)).toBeNull();
@@ -357,7 +357,7 @@ describe("chair pages", () => {
     const { site, chair, save } = await world();
     const coChair = await makeMember(site.id, "co_chair", "ben@platform.test");
     const saveBen = (changes: Partial<Record<keyof ChairPageInput, unknown>>) =>
-      saveChairPage({ siteId: site.id, values: input(coChair.member.id, { name: "Ben Ray", ...changes }), actorUserId: coChair.user.id });
+      saveChairPage({ siteId: site.id, values: input(coChair.member.id, { name: "Ben Ray", ...changes }), actorUserId: coChair.user.id, coChairsOn: true });
 
     expect(await refusal(save({ slug: "" }))).toEqual({ slug: "Enter a page name, such as your own name." });
     expect((await refusal(save({ slug: "ann lee" }))).slug).toMatch(/lowercase letters, numbers and hyphens/);
@@ -407,6 +407,7 @@ describe("chair pages", () => {
       siteId: site.id,
       values: input(twin.member.id, { mode: "vistage", slug: "", vistageUrl: "https://www.vistage.com/chairs/ann2" }),
       actorUserId: twin.user.id,
+      coChairsOn: true,
     });
     const rows = await platformDb().select().from(schema.chairPages).where(eq(schema.chairPages.memberId, twin.member.id));
     expect(rows[0]).toMatchObject({ mode: "vistage", slug: "ann-lee-2" });
@@ -532,21 +533,21 @@ describe("chair pages", () => {
       { id: "ta", short: "Trusted Advisor" },
     ]);
 
-    const ce = { name: "CEO Peer Group 42", programId: "ce", customType: "", description: "For CEOs. Meets monthly.", linksTo: "meeting" };
-    const ta = { name: "Advisors 7", programId: "ta", customType: "", description: "", linksTo: "advisors" };
+    const ce = { internalName: "CEO Peer Group 42", programId: "ce", customType: "", description: "For CEOs. Meets monthly.", linksTo: "meeting" };
+    const ta = { internalName: "Advisors 7", programId: "ta", customType: "", description: "", linksTo: "advisors" };
     await save({ groups: [ce, ta] });
     let groups = (await loadChairPageSetup(site.id, chair.member.id))!.groups;
     expect(groups).toMatchObject([
-      { name: "CEO Peer Group 42", type: "Chief Executive", programId: "ce", description: "For CEOs. Meets monthly.", linksTo: "meeting" },
-      { name: "Advisors 7", type: "Trusted Advisor", programId: "ta", linksTo: "advisors" },
+      { internalName: "CEO Peer Group 42", type: "Chief Executive", programId: "ce", description: "For CEOs. Meets monthly.", linksTo: "meeting" },
+      { internalName: "Advisors 7", type: "Trusted Advisor", programId: "ta", linksTo: "advisors" },
     ]);
     const [first, second] = groups;
 
     // Edit one, add one with a type of the chair's own, and put the new one first.
-    const own = { name: "Women Who Lead", programId: null, customType: "Leadership circle", description: "", linksTo: "meeting" };
-    await save({ groups: [own, { ...ce, id: first.id, name: "CEO Group 42", linksTo: "advisors" }, { ...ta, id: second.id }] });
+    const own = { internalName: "Women Who Lead", programId: null, customType: "Leadership circle", description: "", linksTo: "meeting" };
+    await save({ groups: [own, { ...ce, id: first.id, internalName: "CEO Group 42", linksTo: "advisors" }, { ...ta, id: second.id }] });
     groups = (await loadChairPageSetup(site.id, chair.member.id))!.groups;
-    expect(groups.map((g) => [g.name, g.type, g.linksTo])).toEqual([
+    expect(groups.map((g) => [g.internalName, g.type, g.linksTo])).toEqual([
       ["Women Who Lead", "Leadership circle", "meeting"],
       ["CEO Group 42", "Chief Executive", "advisors"],
       ["Advisors 7", "Trusted Advisor", "advisors"],
@@ -554,11 +555,13 @@ describe("chair pages", () => {
     // Edited groups are the same rows; later steps attach meeting pages to them.
     expect(groups[1].id).toBe(first.id);
     expect(groups[2].id).toBe(second.id);
-    expect((await loadPublicChairPage(site.id, "ann-lee"))!.groups.map((g) => g.name)).toEqual(["Women Who Lead", "CEO Group 42", "Advisors 7"]);
+    // Visitors read only public names: with none given, the generic wording, never the Vistage name.
+    expect((await loadPublicChairPage(site.id, "ann-lee"))!.groups.map((g) => g.title)).toEqual(["Leadership circle group", "Chief Executive group", "Trusted Advisor group"]);
+    expect(JSON.stringify((await loadPublicChairPage(site.id, "ann-lee"))!.groups)).not.toMatch(/CEO Group 42|Advisors 7|Women Who Lead/);
 
     // Remove two.
     await save({ groups: [{ ...ta, id: second.id }] });
-    expect((await loadChairPageSetup(site.id, chair.member.id))!.groups.map((g) => g.name)).toEqual(["Advisors 7"]);
+    expect((await loadChairPageSetup(site.id, chair.member.id))!.groups.map((g) => g.internalName)).toEqual(["Advisors 7"]);
     await save({ groups: [] });
     expect(await platformDb().select().from(schema.groups)).toEqual([]);
 
@@ -569,29 +572,63 @@ describe("chair pages", () => {
     expect(await platformDb().select().from(schema.groups)).toEqual([]);
   });
 
-  it("never lets one chair's save change another chair's groups", async () => {
+  it("shares a group between the chairs who lead it, and never reaches another site's", async () => {
     const { site, chair, save } = await world();
     await addPrograms();
     const coChair = await makeMember(site.id, "co_chair", "ben@platform.test");
     const other = await makeSite("bravo");
     const bob = await makeMember(other.id, "chair", "bob@platform.test");
-    const group = { name: "Ben's group", programId: "ce", customType: "", description: "", linksTo: "meeting" };
-    await saveChairPage({ siteId: site.id, values: input(coChair.member.id, { name: "Ben Ray", slug: "ben-ray", groups: [group] }), actorUserId: coChair.user.id });
-    await saveChairPage({ siteId: other.id, values: input(bob.member.id, { name: "Bob Roe", slug: "bob-roe", groups: [{ ...group, name: "Bob's group" }] }), actorUserId: bob.user.id });
-    const bens = (await loadChairPageSetup(site.id, coChair.member.id))!.groups[0];
+    const group = { internalName: "CE 7120", programId: "ce", customType: "", description: "", linksTo: "meeting" };
+    // A new group is led by every chair of the site, unless the screen sends its own ticks.
+    await save({ groups: [group] });
+    const [shared] = (await loadChairPageSetup(site.id, chair.member.id))!.groups;
+    expect(shared.chairMemberIds.sort()).toEqual([chair.member.id, coChair.member.id].sort());
+    expect((await loadChairPageSetup(site.id, coChair.member.id))!.groups.map((g) => g.id)).toEqual([shared.id]);
+
+    // Ben edits it from his own screen: it is the same group for Ann.
+    await saveChairPage({
+      siteId: site.id,
+      values: input(coChair.member.id, { name: "Ben Ray", slug: "ben-ray", groups: [{ ...group, id: shared.id, publicName: "Alpharetta CEOs", chairIds: [chair.member.id, coChair.member.id] }] }),
+      actorUserId: coChair.user.id,
+      coChairsOn: true,
+    });
+    expect((await loadChairPageSetup(site.id, chair.member.id))!.groups[0]).toMatchObject({ id: shared.id, publicName: "Alpharetta CEOs" });
+
+    // Ann unticks Ben: it leaves his list, and stays on hers.
+    await save({ groups: [{ ...group, id: shared.id, publicName: "Alpharetta CEOs", chairIds: [chair.member.id] }] });
+    expect((await loadChairPageSetup(site.id, coChair.member.id))!.groups).toEqual([]);
+    expect((await loadChairPageSetup(site.id, chair.member.id))!.groups[0].chairMemberIds).toEqual([chair.member.id]);
+    // A group needs a chair.
+    expect(await refusal(save({ groups: [{ ...group, id: shared.id, chairIds: [] }] }))).toEqual({ "groups.0": "Tick at least one chair who leads CE 7120." });
+
+    // Another site's group, sent by its id, is not touched: a new group is made here instead.
+    await saveChairPage({ siteId: other.id, values: input(bob.member.id, { name: "Bob Roe", slug: "bob-roe", groups: [{ ...group, internalName: "Bob's group" }] }), actorUserId: bob.user.id, coChairsOn: true });
     const bobs = (await loadChairPageSetup(other.id, bob.member.id))!.groups[0];
+    await save({ groups: [{ ...group, id: bobs.id, internalName: "Taken over" }] });
+    expect((await loadChairPageSetup(other.id, bob.member.id))!.groups).toMatchObject([{ id: bobs.id, internalName: "Bob's group" }]);
+    expect((await loadChairPageSetup(site.id, chair.member.id))!.groups.map((g) => g.internalName)).toEqual(["Taken over"]);
 
-    // Ann sends their ids as if the groups were hers, and an empty list that would delete "everything".
-    await save({ groups: [{ ...group, id: bens.id, name: "Taken over" }, { ...group, id: bobs.id, name: "Taken over too" }] });
-    expect((await loadChairPageSetup(site.id, coChair.member.id))!.groups).toMatchObject([{ id: bens.id, name: "Ben's group" }]);
-    expect((await loadChairPageSetup(other.id, bob.member.id))!.groups).toMatchObject([{ id: bobs.id, name: "Bob's group" }]);
-    // Hers were added as new groups of her own.
-    const hers = (await loadChairPageSetup(site.id, chair.member.id))!.groups;
-    expect(hers.map((g) => g.name)).toEqual(["Taken over", "Taken over too"]);
-    expect(hers.map((g) => g.id)).not.toContain(bens.id);
-
+    // A group taken off the last list that held it is removed. One Ben still leads stays, now his alone; another site's stays.
     await save({ groups: [] });
-    expect((await platformDb().select().from(schema.groups)).map((g) => g.name).sort()).toEqual(["Ben's group", "Bob's group"]);
+    expect((await platformDb().select().from(schema.groups)).map((g) => g.internalName).sort()).toEqual(["Bob's group", "Taken over"]);
+    expect((await loadChairPageSetup(site.id, coChair.member.id))!.groups.map((g) => [g.internalName, g.chairMemberIds])).toEqual([["Taken over", [coChair.member.id]]]);
+  });
+
+  it("refuses a public name or description that carries a group's Vistage number, and offers co-chairs only while Co-chairs is on", async () => {
+    const { site, chair, save } = await world();
+    await addPrograms();
+    const coChair = await makeMember(site.id, "co_chair", "ben@platform.test");
+    const group = { internalName: "TA 01533", programId: "ta", customType: "", description: "", linksTo: "advisors" };
+    expect(await refusal(save({ groups: [{ ...group, publicName: "TA 01533 Alpharetta" }] }))).toEqual({ "groups.0": expect.stringMatching(/private/) });
+    expect(await refusal(save({ groups: [{ ...group, description: "Group 01533 meets monthly." }] }))).toEqual({ "groups.0": expect.stringMatching(/private/) });
+
+    await saveChairPage({
+      siteId: site.id,
+      values: input(chair.member.id, { groups: [{ ...group, chairIds: [chair.member.id, coChair.member.id] }] }),
+      actorUserId: chair.user.id,
+      coChairsOn: false,
+    });
+    expect((await loadChairPageSetup(site.id, chair.member.id))!.groups[0].chairMemberIds).toEqual([chair.member.id]);
   });
 
   it("keeps a video by its id, asks the video site once, and shows it only while switched on", async () => {
@@ -683,9 +720,9 @@ describe("chair pages and groups belong to one site", () => {
     const b = await makeSite("bravo");
     const ann = await makeMember(a.id, "chair", "ann@platform.test");
     const bob = await makeMember(b.id, "chair", "bob@platform.test");
-    const group = { name: "Group", programId: "ce", customType: "", description: "", linksTo: "meeting" };
-    await saveChairPage({ siteId: a.id, values: input(ann.member.id, { groups: [group] }), actorUserId: ann.user.id });
-    await saveChairPage({ siteId: b.id, values: input(bob.member.id, { name: "Bob Roe", slug: "bob-roe", groups: [group] }), actorUserId: bob.user.id });
+    const group = { internalName: "Group", programId: "ce", customType: "", description: "", linksTo: "meeting" };
+    await saveChairPage({ siteId: a.id, values: input(ann.member.id, { groups: [group] }), actorUserId: ann.user.id, coChairsOn: true });
+    await saveChairPage({ siteId: b.id, values: input(bob.member.id, { name: "Bob Roe", slug: "bob-roe", groups: [group] }), actorUserId: bob.user.id, coChairsOn: true });
     const [pageB] = await platformDb().select().from(schema.chairPages).where(eq(schema.chairPages.siteId, b.id));
     const [groupB] = await platformDb().select().from(schema.groups).where(eq(schema.groups.siteId, b.id));
     return { a, b, ann, bob, pageB, groupB };
@@ -707,21 +744,28 @@ describe("chair pages and groups belong to one site", () => {
     expect(
       await siteDb(a.id, (tx) => tx.update(schema.chairPages).set({ tagline: "defaced" }).where(eq(schema.chairPages.id, pageB.id)).returning()),
     ).toEqual([]);
-    expect(await siteDb(a.id, (tx) => tx.update(schema.groups).set({ name: "defaced" }).where(eq(schema.groups.id, groupB.id)).returning())).toEqual([]);
+    expect(await siteDb(a.id, (tx) => tx.update(schema.groups).set({ internalName: "defaced" }).where(eq(schema.groups.id, groupB.id)).returning())).toEqual([]);
+    expect(await siteDb(a.id, (tx) => tx.select().from(schema.groupChairs).where(eq(schema.groupChairs.groupId, groupB.id)))).toEqual([]);
     expect(await siteDb(a.id, (tx) => tx.delete(schema.chairPages).where(eq(schema.chairPages.id, pageB.id)).returning())).toEqual([]);
     expect(await siteDb(a.id, (tx) => tx.delete(schema.groups).where(eq(schema.groups.id, groupB.id)).returning())).toEqual([]);
 
     const [page] = await platformDb().select().from(schema.chairPages).where(eq(schema.chairPages.id, pageB.id));
     const [group] = await platformDb().select().from(schema.groups).where(eq(schema.groups.id, groupB.id));
     expect(page.tagline).toBeNull();
-    expect(group.name).toBe("Group");
+    expect(group.internalName).toBe("Group");
   });
 
   it("is refused when it tries to write a page or group into another site", async () => {
     const { a, b, bob } = await twoSites();
     await expect(
-      siteDb(a.id, (tx) => tx.insert(schema.groups).values({ siteId: b.id, memberId: bob.member.id, name: "Planted", programId: "ce" })),
+      siteDb(a.id, (tx) => tx.insert(schema.groups).values({ siteId: b.id, internalName: "Planted", programId: "ce" })),
     ).rejects.toThrow();
+    const { groupB } = await platformDb()
+      .select()
+      .from(schema.groups)
+      .where(eq(schema.groups.siteId, b.id))
+      .then((rows) => ({ groupB: rows[0] }));
+    await expect(siteDb(a.id, (tx) => tx.insert(schema.groupChairs).values({ siteId: b.id, groupId: groupB.id, memberId: bob.member.id }))).rejects.toThrow();
     await expect(siteDb(a.id, (tx) => tx.update(schema.groups).set({ siteId: b.id }))).rejects.toThrow();
     await expect(siteDb(a.id, (tx) => tx.update(schema.chairPages).set({ siteId: b.id }))).rejects.toThrow();
     await expect(
@@ -736,7 +780,7 @@ describe("chair pages and groups belong to one site", () => {
     await expect(db.insert(schema.chairPages).values({ siteId: a.id, memberId: ann.member.id, slug: "second" })).rejects.toThrow();
     await expect(db.insert(schema.chairPages).values({ siteId: a.id, memberId: co.member.id, slug: "ann-lee" })).rejects.toThrow();
     await expect(db.insert(schema.chairPages).values({ siteId: a.id, memberId: co.member.id, slug: "Not Valid" })).rejects.toThrow();
-    await expect(db.insert(schema.groups).values({ siteId: a.id, memberId: ann.member.id, name: "Both", programId: "ce", customType: "Also" })).rejects.toThrow();
-    await expect(db.insert(schema.groups).values({ siteId: a.id, memberId: ann.member.id, name: "Neither" })).rejects.toThrow();
+    await expect(db.insert(schema.groups).values({ siteId: a.id, internalName: "Both", programId: "ce", customType: "Also" })).rejects.toThrow();
+    await expect(db.insert(schema.groups).values({ siteId: a.id, internalName: "Neither" })).rejects.toThrow();
   });
 });

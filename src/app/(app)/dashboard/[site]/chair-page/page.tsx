@@ -41,6 +41,7 @@ export default async function ChairPageSetupPage(props: {
       page={page}
       programs={programs}
       hasNextMeeting={editing ? targets.nextMeetingForChair(editing.memberId) !== null : false}
+      coChairsOn={context.features.isOn("co_chairs")}
     />
   );
 }

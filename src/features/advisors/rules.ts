@@ -49,9 +49,12 @@ export type PageSections = {
   intro: boolean;
 };
 
-/** The /trusted-advisors page, as a draft or as published. */
+/**
+ * The /trusted-advisors page, as a draft or as published. The group it is
+ * for, with its public name and its chairs, is the page's group record
+ * (`advisor_pages.group_id`), never wording kept here.
+ */
 export type PageDoc = {
-  groupName: string;
   headline: string;
   intro: string;
   professions: string[];
@@ -64,9 +67,8 @@ export type PageDoc = {
 };
 
 /** A new page: everything drawn as on, the Vistage brand included (the owner has permission to use it). */
-export function startingPage(groupName = ""): PageDoc {
+export function startingPage(): PageDoc {
   return {
-    groupName,
     headline: "",
     intro: "",
     professions: [...STARTING_PROFESSIONS],
@@ -111,7 +113,6 @@ export function readPage(raw: unknown): PageDoc {
   const brands = record(doc.brands);
   const starting = startingPage();
   return {
-    groupName: text(doc.groupName, 120),
     headline: text(doc.headline, 200),
     intro: text(doc.intro, 1500),
     professions: Array.isArray(doc.professions) ? professionsFrom(doc.professions.map((item) => text(item, PROFESSION_MAX))) : starting.professions,
@@ -125,7 +126,6 @@ export function readPage(raw: unknown): PageDoc {
 
 /** One change from the Trusted Advisors screen. Each control saves into the draft as it is used. */
 export const pageChangeSchema = z.discriminatedUnion("field", [
-  z.object({ field: z.literal("groupName"), value: line(120) }),
   z.object({ field: z.literal("headline"), value: line(200) }),
   z.object({ field: z.literal("intro"), value: block(1500) }),
   z.object({ field: z.literal("professions"), value: z.string().max(2000) }),
@@ -139,7 +139,6 @@ export type PageChange = z.infer<typeof pageChangeSchema>;
 
 export function applyPageChange(doc: PageDoc, change: PageChange): PageDoc {
   switch (change.field) {
-    case "groupName":
     case "headline":
     case "intro":
     case "disclaimer":
@@ -159,11 +158,10 @@ export function samePage(a: PageDoc, b: PageDoc): boolean {
   return JSON.stringify(readPage(a)) === JSON.stringify(readPage(b));
 }
 
-/** What must be right before visitors can see the page. */
+/** What must be right before visitors can see the page, besides having a group. */
 export function publishProblems(doc: PageDoc): Record<string, string> {
-  const errors: Record<string, string> = {};
-  if (!doc.groupName.trim()) errors.groupName = "Enter your group's name.";
-  return errors;
+  void doc;
+  return {};
 }
 
 /* ------------------------------------------------------------------ an advisor's profile */
@@ -596,3 +594,13 @@ export function joinNames(names: string[], word: "and" | "or"): string {
 }
 
 export { paragraphs };
+
+/**
+ * How the page names its group. Only the group's public name is ever
+ * printed; until the chair gives one, the page speaks of "our" group.
+ * `pill` heads the page, `memberOf` follows "a member of".
+ */
+export function groupWords(group: { name: string; named: boolean } | null, kind: string): { pill: string; memberOf: string; title: string } {
+  if (group?.named) return { pill: `${group.name} · ${kind}`, memberOf: `${group.name}, the ${kind}`, title: group.name };
+  return { pill: kind.charAt(0).toUpperCase() + kind.slice(1), memberOf: `our ${kind}`, title: `Our ${kind}` };
+}

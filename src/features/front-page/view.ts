@@ -57,7 +57,14 @@ export type FrontPageView = {
   template: Template;
   /** True when two chairs are shown together. */
   co: boolean;
+  /** The chairs the front page shows: one, or two with the Co-chairs setting. */
   chairs: ViewChair[];
+  /**
+   * Every chair and co-chair of the site, in the site's order, whatever the
+   * front page's setting. A page that belongs to a group shows the group's
+   * chairs from this list (`groupChairsOf`).
+   */
+  everyChair: ViewChair[];
   /** The sections to draw after the hero, in order. */
   sections: AnySectionId[];
   /** Custom sections keyed by their id (custom:<uuid>), with links validated. */
@@ -155,10 +162,13 @@ export function buildView(input: {
   const people = main ? [] : input.chairs;
   // Two chairs are shown only when the feature is on and the site really has two.
   const co = settings.chairsMode === "co" && input.coChairsOn !== false && people.length >= 2;
-  const chairs = people.slice(0, co ? 2 : 1).map((chair) => ({
+  const withLink = (chair: PublicChair) => ({
     ...chair,
     about: chairLink(chair, { chairPageOn: input.chairPageOn !== false, origin: input.links.siteOrigin }),
-  }));
+  });
+  const chairs = people.slice(0, co ? 2 : 1).map(withLink);
+  // While Co-chairs is off, a co-chair shows on no page.
+  const everyChair = people.filter((chair) => input.coChairsOn !== false || chair.role !== "co_chair").map(withLink);
   const at = (placement: Video["placement"]) => settings.videos.filter((video) => video.placement === placement);
   const testimonials = dealVideos(at("testimonials"), settings.testimonials.count, input.random);
 
@@ -199,6 +209,7 @@ export function buildView(input: {
     template: settings.template,
     co,
     chairs,
+    everyChair,
     sections,
     customSections,
     heroCopy: settings.heroCopy,

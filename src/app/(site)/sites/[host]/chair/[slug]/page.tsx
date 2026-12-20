@@ -60,7 +60,7 @@ export default async function SiteChairPage({ params }: Props) {
     <ChairPage
       view={view}
       page={page}
-      groups={page.groups.map((group) => ({ ...group, link: groupLink({ ...group, memberId: page.memberId }, targets) }))}
+      groups={page.groups.map((group) => ({ ...group, link: groupLink(group, targets) }))}
       main={mainButton(page.mainButton, page.memberId, targets, { interview: view.links.interview })}
     />
   );

@@ -798,7 +798,8 @@ test("the chair page links a group, and See my next meeting, to the next publish
   const guest = await visitor(browser);
   await guest.goto(at("foxtrot", "/chair/fay-chair"));
   const cards = guest.locator(".chp-group");
-  await expect(cards.locator("h3")).toHaveText(["CEO Group 12", "Key Leaders 3", "Owners Table"]);
+  // Visitors read each group by its type until it has a public name: never the Vistage name.
+  await expect(cards.locator("h3")).toHaveText(["Chief Executive group", "Key Executive group", "Small Business group"]);
   // The Chief Executive group has a meeting coming up. The Key Executive one has only a past meeting, and Small Business none.
   await expect(cards.nth(0).getByRole("link", { name: "See the next meeting" })).toHaveAttribute("href", "/meetings/ce-guest-day");
   await expect(cards.nth(1).getByRole("link")).toHaveCount(0);

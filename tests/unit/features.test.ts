@@ -4,7 +4,7 @@ import { FEATURES, integrationFeatureKey } from "@/features/access/registry";
 import { ensureReferenceData } from "@/server/bootstrap";
 import { platformDb, schema } from "@/server/db/client";
 import { FeatureSwitchError, getSiteFeatures, setSiteFeature } from "@/server/features";
-import { makeSite, makeUser, resetDatabase } from "./helpers";
+import { makeSite, makeUser, resetDatabase, verifyTaGroup } from "./helpers";
 
 describe("feature switches", () => {
   beforeEach(async () => {
@@ -89,18 +89,22 @@ describe("feature switches", () => {
       setSiteFeature({ siteId: site.id, featureKey: "trusted_advisors", enabled: true, actorUserId: admin.id }),
     ).rejects.toThrow(/verified/);
 
+    const group = await verifyTaGroup(site.id, { status: "requested" });
+    await expect(
+      setSiteFeature({ siteId: site.id, featureKey: "trusted_advisors", enabled: true, actorUserId: admin.id }),
+    ).rejects.toThrow(/verified/);
     await platformDb()
-      .update(schema.taVerifications)
+      .update(schema.groupVerifications)
       .set({ status: "verified", verifiedAt: new Date() })
-      .where(eq(schema.taVerifications.siteId, site.id));
+      .where(eq(schema.groupVerifications.groupId, group.id));
     await setSiteFeature({ siteId: site.id, featureKey: "trusted_advisors", enabled: true, actorUserId: admin.id });
     expect((await getSiteFeatures(site.id)).isOn("trusted_advisors")).toBe(true);
 
     // Verification removed: the page is off again whatever the stored switch says.
     await platformDb()
-      .update(schema.taVerifications)
+      .update(schema.groupVerifications)
       .set({ status: "requested" })
-      .where(eq(schema.taVerifications.siteId, site.id));
+      .where(eq(schema.groupVerifications.groupId, group.id));
     expect((await getSiteFeatures(site.id)).isOn("trusted_advisors")).toBe(false);
   });
 

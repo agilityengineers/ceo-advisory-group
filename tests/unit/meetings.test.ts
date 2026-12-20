@@ -49,7 +49,7 @@ import { loadProgramPdfs, programPdfHref, replaceSiteProgramPdf, restoreDefaultP
 import { saveUpload } from "@/server/files";
 import { fakeWorld, resetFakeWorld } from "@/server/services/fake-world";
 import { findSiteBySlug, forgetSiteCache } from "@/server/tenancy/sites";
-import { makeMember, makeSite, resetDatabase, switchOn } from "./helpers";
+import { makeGroup, makeMember, makeSite, resetDatabase, switchOn } from "./helpers";
 
 const program = (id: string): Program => {
   const seed = PROGRAMS.find((candidate) => candidate.id === id)!;
@@ -606,11 +606,14 @@ describe("group meeting pages", () => {
     it("lead to the soonest published meeting of the group's program that has not happened yet", async () => {
       const { site, chair, coChair, save, published } = await world();
       const features = await getSiteFeatures(site.id);
-      const group = (programId: string | null, memberId = chair.member.id) => ({ id: crypto.randomUUID(), memberId, programId, linksTo: "meeting" as const });
-      await platformDb().insert(schema.groups).values([
-        { siteId: site.id, memberId: chair.member.id, name: "CE 42", programId: "ce" },
-        { siteId: site.id, memberId: coChair.member.id, name: "Advisors 7", programId: "ta" },
-      ]);
+      const ceGroup = await makeGroup(site.id, { programId: "ce", internalName: "CE 42", chairIds: [chair.member.id] });
+      const advisorsGroup = await makeGroup(site.id, { programId: "ta", internalName: "Advisors 7", chairIds: [coChair.member.id] });
+      // A stored group by its type; a type with no group of the site's matches on its program alone.
+      const group = (programId: string | null) => ({
+        id: programId === "ce" ? ceGroup.id : programId === "ta" ? advisorsGroup.id : crypto.randomUUID(),
+        programId,
+        linksTo: "meeting" as const,
+      });
 
       // Nothing published yet: no link anywhere.
       await save(CE, { slug: "ce-draft", date: day(3) });
@@ -641,8 +644,8 @@ describe("group meeting pages", () => {
         bottom: "/meetings/ce-next",
       });
 
-      // A chair who has listed no groups gets the site's next meeting, whatever it is.
-      await platformDb().delete(schema.groups).where(eq(schema.groups.memberId, coChair.member.id));
+      // A chair who leads no group gets the site's next meeting, whatever it is.
+      await platformDb().delete(schema.groups).where(eq(schema.groups.id, advisorsGroup.id));
       targets = await loadTargets(site, features);
       expect(targets.nextMeetingForChair(coChair.member.id)).toBe("/meetings/breakfast");
 

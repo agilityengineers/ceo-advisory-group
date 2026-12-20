@@ -14,7 +14,7 @@ vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-cag-visit
 const { askVerifiedAction } = await import("@/features/advisors/actions");
 const { TOO_MANY } = await import("@/features/leads/protect");
 const { fakeWorld, resetFakeWorld } = await import("@/server/services/fake-world");
-const { makeMember, makeSite, resetDatabase } = await import("./helpers");
+const { makeMember, makeSite, resetDatabase, seedProgram } = await import("./helpers");
 
 beforeEach(async () => {
   await resetDatabase();
@@ -24,6 +24,7 @@ beforeEach(async () => {
 describe("Ask to be verified", () => {
   it("emails the platform admin, and one address may ask only so often", async () => {
     const site = await makeSite("alpha");
+    await seedProgram("ta");
     const { user, member } = await makeMember(site.id, "chair", "chair@alpha.test");
     request.viewer = {
       userId: user.id,
@@ -33,12 +34,12 @@ describe("Ask to be verified", () => {
       memberships: [{ memberId: member.id, siteId: site.id, siteSlug: "alpha", siteName: site.name, role: "chair", capabilities: null }],
     };
     request.address = "203.0.113.40";
-    for (let i = 0; i < 5; i += 1) expect((await askVerifiedAction("alpha", "Alpha Advisors")).ok).toBe(true);
+    for (let i = 0; i < 5; i += 1) expect((await askVerifiedAction("alpha", "TA 01533")).ok).toBe(true);
     const sent = fakeWorld().sent.length;
-    expect(await askVerifiedAction("alpha", "Alpha Advisors")).toEqual({ ok: false, message: TOO_MANY });
+    expect(await askVerifiedAction("alpha", "TA 01533")).toEqual({ ok: false, message: TOO_MANY });
     expect(fakeWorld().sent.length).toBe(sent);
     // Someone at another address is not held back.
     request.address = "203.0.113.41";
-    expect((await askVerifiedAction("alpha", "Alpha Advisors")).ok).toBe(true);
+    expect((await askVerifiedAction("alpha", "TA 01533")).ok).toBe(true);
   });
 });

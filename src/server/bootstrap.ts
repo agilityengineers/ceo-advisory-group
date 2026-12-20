@@ -77,7 +77,6 @@ export async function ensureFirstSite(input: { slug: string; name: string }) {
     const site = created[0];
     // Replies to the email this site sends in its chair's name go to his Vistage address.
     await tx.insert(schema.siteEmailSettings).values({ siteId: site.id, replyTo: FIRST_SITE_CHAIR.publicEmail });
-    await tx.insert(schema.taVerifications).values({ siteId: site.id });
     for (const email of superAdminEmails()) {
       await tx.insert(schema.invitations).values({ siteId: site.id, email, role: "chair" });
     }
@@ -117,7 +116,6 @@ export async function ensureMainSite(input: { name: string }): Promise<SiteRecor
     const created = await tx.insert(schema.sites).values({ slug, name: input.name.trim() || "CEO Advisory Group", kind: "main" }).returning();
     const site = created[0];
     await tx.insert(schema.siteEmailSettings).values({ siteId: site.id });
-    await tx.insert(schema.taVerifications).values({ siteId: site.id });
 
     // Only what a site with no chair can use: its front page and its board.
     const off = FEATURES.filter((feature) => feature.startsWith !== "always_on" && !MAIN_SITE_FEATURES.includes(feature.key));

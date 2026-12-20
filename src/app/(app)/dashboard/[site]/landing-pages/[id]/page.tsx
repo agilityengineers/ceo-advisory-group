@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { publicOrigin } from "@/features/front-page/metadata";
 import { loadFrontPageView, PUBLIC_LINKS } from "@/features/front-page/view";
+import { groupChairsOf } from "@/features/groups/public";
+import { loadPublicGroupFor } from "@/features/groups/store";
 import { loadAiConnections } from "@/features/landing-pages/keys";
 import { loadPromotedChoices } from "@/features/landing-pages/meeting";
 import { ReviewScreen } from "@/features/landing-pages/ReviewScreen";
@@ -21,7 +23,7 @@ export default async function ReviewLandingPage(props: { params: Promise<{ site:
   const page = await loadLandingPage(site.id, id);
   if (!page) notFound();
   const meetingsOn = features.isOn("meetings");
-  const [groupTypes, meetings, meetingInfo, connections, address, origin, front, videos] = await Promise.all([
+  const [groupTypes, meetings, meetingInfo, connections, address, origin, front, videos, group] = await Promise.all([
     loadGroupTypes(site.id),
     meetingsOn ? meetingChoices(site) : [],
     loadPromotedChoices(site, features, page.draft.programId),
@@ -31,6 +33,8 @@ export default async function ReviewLandingPage(props: { params: Promise<{ site:
     // The chairs as the site shows them (one, or two co-chairs), and the feeds its front page reads.
     loadFrontPageView(site, "published", PUBLIC_LINKS, { articles: false }),
     videoChoices(site.id),
+    // The page's group: the chairs it can show are the ones who lead it.
+    loadPublicGroupFor(site.id, { programId: page.draft.programId }),
   ]);
   return (
     <ReviewScreen
@@ -50,7 +54,7 @@ export default async function ReviewLandingPage(props: { params: Promise<{ site:
       meetingsOn={meetingsOn}
       meetingInfo={meetingInfo}
       aiConnected={connections.anthropic || connections.openai}
-      chairs={front.view.chairs.map((chair) => ({ memberId: chair.memberId, name: chair.name, title: chair.title, photoUrl: chair.photoUrl }))}
+      chairs={groupChairsOf(front.view.everyChair, group).map((chair) => ({ memberId: chair.memberId, name: chair.name, title: chair.title, photoUrl: chair.photoUrl }))}
       frontFeeds={front.settings.feeds.length}
       videos={videos}
       frontPageHref={context.can("front_page.edit") ? `/dashboard/${site.slug}/front-page#videos` : null}

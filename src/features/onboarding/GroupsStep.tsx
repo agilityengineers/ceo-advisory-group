@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { MAX_GROUPS, type LinkTarget } from "@/features/chair-page/rules";
 import type { GroupView, ProgramOption } from "@/features/chair-page/store";
+import { genericGroupName } from "@/features/groups/rules";
 import { saveGroupsAction } from "./actions";
 import { IDLE, SelectField, StepActions, StepMessage, TextField } from "./parts";
 
@@ -10,7 +11,10 @@ type Row = {
   /** Stays with the row while it is on screen, saved or not. */
   key: string;
   id?: string;
-  name: string;
+  /** Private: Vistage's name or number for the group. */
+  internalName: string;
+  /** What visitors read. Empty means the generic wording. */
+  publicName: string;
   /** A program's id, or "custom" for a type the chair types. */
   type: string;
   customType: string;
@@ -29,30 +33,36 @@ export function GroupsStep(props: { slug: string; groups: GroupView[]; groupType
   const errors = state.errors ?? {};
   const firstType = props.groupTypes[0]?.id ?? CUSTOM;
   const made = useRef(0);
-  const blank = (): Row => ({ key: `new-${(made.current += 1)}`, name: "", type: firstType, customType: "", description: "", linksTo: firstType === "ta" ? "advisors" : "meeting" });
+  const blank = (): Row => ({ key: `new-${(made.current += 1)}`, internalName: "", publicName: "", type: firstType, customType: "", description: "", linksTo: firstType === "ta" ? "advisors" : "meeting" });
   const [rows, setRows] = useState<Row[]>(() =>
     props.groups.length > 0
       ? props.groups.map((group) => ({
           key: group.id,
           id: group.id,
-          name: group.name,
+          internalName: group.internalName,
+          publicName: group.publicName,
           type: group.programId ?? CUSTOM,
           customType: group.customType,
           description: group.description,
           linksTo: group.linksTo,
         }))
       : // A chair setting up for their first group starts with one empty card.
-        [{ key: "new-0", name: "", type: firstType, customType: "", description: "", linksTo: firstType === "ta" ? "advisors" : "meeting" }],
+        [{ key: "new-0", internalName: "", publicName: "", type: firstType, customType: "", description: "", linksTo: firstType === "ta" ? "advisors" : "meeting" }],
   );
+  const groupsById = new Map(props.groups.map((group) => [group.id, group]));
   const change = (key: string, patch: Partial<Row>) => setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
 
   // An empty card is not a group: a chair who adds one by mistake is not asked to fill it in.
-  // A group already saved is always sent, so one whose name was cleared is asked for its name, not quietly removed.
-  const filled = rows.filter((row) => row.id || row.name.trim() || row.description.trim() || row.customType.trim());
+  // A group already saved is always sent, so one whose fields were cleared is not quietly removed.
+  const filled = rows.filter((row) => row.id || row.internalName.trim() || row.publicName.trim() || row.description.trim() || row.customType.trim());
   const data = JSON.stringify({
     groups: filled.map((row) => ({
       ...(row.id ? { id: row.id } : {}),
-      name: row.name,
+      internalName: row.internalName,
+      publicName: row.publicName,
+      // Get started asks no city, no state and no "Led by": a stored group keeps its own, a new one is led by every chair.
+      city: groupsById.get(row.id ?? "")?.city ?? "",
+      state: groupsById.get(row.id ?? "")?.state ?? "",
       programId: row.type === CUSTOM ? null : row.type,
       customType: row.type === CUSTOM ? row.customType : "",
       description: row.description,
@@ -76,7 +86,7 @@ export function GroupsStep(props: { slug: string; groups: GroupView[]; groupType
   const add = () => {
     const row = blank();
     setRows((current) => [...current, row]);
-    setMoved({ to: `gs-g-${row.key}-name`, said: "A group was added. Give it a name." });
+    setMoved({ to: `gs-g-${row.key}-internal`, said: "A group was added." });
   };
   const remove = (row: Row, label: string) => {
     setRows((current) => current.filter((other) => other.key !== row.key));
@@ -92,7 +102,8 @@ export function GroupsStep(props: { slug: string; groups: GroupView[]; groupType
       </p>
 
       {rows.map((row, index) => {
-        const label = row.name.trim() || `Group ${index + 1}`;
+        const label = row.internalName.trim() || row.publicName.trim() || `Group ${index + 1}`;
+        const typeName = row.type === CUSTOM ? row.customType : (props.groupTypes.find((type) => type.id === row.type)?.short ?? "");
         return (
           <section key={row.key} className="gs-item" aria-labelledby={`gs-g-${row.key}-h`}>
             <div className="gs-item-head">
@@ -107,13 +118,24 @@ export function GroupsStep(props: { slug: string; groups: GroupView[]; groupType
             </div>
             <div className="fields">
               <TextField
-                id={`gs-g-${row.key}-name`}
-                label="Group name"
-                value={row.name}
-                onChange={(name) => change(row.key, { name })}
+                id={`gs-g-${row.key}-internal`}
+                label="Vistage group name or number"
+                value={row.internalName}
+                onChange={(internalName) => change(row.key, { internalName })}
                 maxLength={120}
-                placeholder="For example: Atlanta CEO Peer Group"
-                error={errorFor(row, "name")}
+                placeholder="For example: TA 01533"
+                help="Private. It shows only on your dashboard."
+                error={errorFor(row, "internalName")}
+              />
+              <TextField
+                id={`gs-g-${row.key}-public`}
+                label="Name visitors see"
+                value={row.publicName}
+                onChange={(publicName) => change(row.key, { publicName })}
+                maxLength={120}
+                placeholder="For example: Alpharetta Trusted Advisors"
+                help={`Left empty, pages say "${genericGroupName(typeName)}".`}
+                error={errorFor(row, "publicName")}
               />
               <SelectField
                 id={`gs-g-${row.key}-type`}

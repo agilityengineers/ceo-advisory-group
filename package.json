@@ -17,6 +17,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --conditions=react-server scripts/migrate.ts",
     "db:seed": "tsx --conditions=react-server scripts/seed.ts",
+    "groups:report": "tsx --conditions=react-server scripts/groups-report.ts",
     "storage:migrate-local": "tsx --conditions=react-server scripts/migrate-local-files-to-r2.ts",
     "check": "npm run typecheck && npm run lint && npm run test"
   },

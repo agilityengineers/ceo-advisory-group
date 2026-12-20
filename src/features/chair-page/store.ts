@@ -1,7 +1,9 @@
 import "server-only";
-import { and, asc, eq, inArray, ne, notInArray } from "drizzle-orm";
+import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { findVideo, keepVideoPicture, UNREADABLE_VIDEO, type FoundVideo } from "@/features/front-page/video-lookup";
 import { parseVideoInput, watchUrl } from "@/features/front-page/videos";
+import { toPublicGroup, type PublicGroup } from "@/features/groups/public";
+import { chairGroups, GroupError, saveGroupsOfChair, type GroupRecord } from "@/features/groups/store";
 import { recordAudit } from "@/server/audit";
 import { schema, siteDb, type SiteTx } from "@/server/db/client";
 import type { ChairPageVideo } from "@/server/db/schema";
@@ -15,7 +17,6 @@ import {
   splitName,
   suggestPageName,
   type ChairPageInput,
-  type LinkTarget,
   type MainButton,
   type Mode,
 } from "./rules";
@@ -42,16 +43,8 @@ export class ChairPageError extends Error {
 
 export type ProgramOption = { id: string; short: string };
 
-export type GroupView = {
-  id: string;
-  name: string;
-  programId: string | null;
-  customType: string;
-  /** The type as shown: the program's short name, or what the chair typed. */
-  type: string;
-  description: string;
-  linksTo: LinkTarget;
-};
+/** A group as the chair's dashboard shows it, internal name and all. Never sent to a visitor. */
+export type GroupView = GroupRecord;
 
 export type ChairPageSetup = {
   memberId: string;
@@ -96,21 +89,7 @@ export async function loadPrograms(siteId: string): Promise<ProgramOption[]> {
 }
 
 async function groupsOf(tx: SiteTx, memberId: string): Promise<GroupView[]> {
-  const rows = await tx
-    .select({ group: schema.groups, short: schema.programs.short })
-    .from(schema.groups)
-    .leftJoin(schema.programs, eq(schema.programs.id, schema.groups.programId))
-    .where(eq(schema.groups.memberId, memberId))
-    .orderBy(asc(schema.groups.sort), asc(schema.groups.createdAt));
-  return rows.map(({ group, short }) => ({
-    id: group.id,
-    name: group.name,
-    programId: group.programId,
-    customType: group.customType ?? "",
-    type: short ?? group.customType ?? "",
-    description: group.description ?? "",
-    linksTo: group.linksTo,
-  }));
+  return chairGroups(tx, memberId);
 }
 
 /** One active chair or co-chair of the site with their profile, photo and page. */
@@ -204,6 +183,8 @@ export async function saveChairPage(input: {
   values: ChairPageInput;
   photo?: File | null;
   actorUserId: string;
+  /** The Co-chairs feature: while it is off, only a chair can be ticked to lead a group. */
+  coChairsOn: boolean;
 }): Promise<void> {
   const { siteId, values, actorUserId } = input;
   const { memberId } = values;
@@ -252,7 +233,6 @@ export async function saveChairPage(input: {
         if (slugProblem) errors.slug = slugProblem;
         else if (taken.has(values.slug)) errors.slug = "Another chair on this site already uses that page name. Choose another.";
 
-        Object.assign(errors, await groupTypeProblems(tx, values.groups));
         if (Object.keys(errors).length > 0) {
           throw new ChairPageError("Nothing was saved yet. Check the fields marked below.", errors);
         }
@@ -305,7 +285,13 @@ export async function saveChairPage(input: {
           .values({ siteId, memberId, ...fields })
           .onConflictDoUpdate({ target: schema.chairPages.memberId, set: fields });
 
-        await saveGroups(tx, siteId, memberId, values.groups);
+        // The groups are the site's: a change here is a change for every chair who leads them.
+        try {
+          await saveGroupsOfChair(tx, { siteId, memberId, groups: values.groups, coChairsOn: input.coChairsOn });
+        } catch (error) {
+          if (error instanceof GroupError) throw new ChairPageError(error.message, error.errors);
+          throw error;
+        }
       }
 
       if (profile) {
@@ -347,25 +333,6 @@ function isUniqueViolation(error: unknown, constraint: string): boolean {
   return false;
 }
 
-/** A group needs a type: one of the Vistage programs, or one the chair typed. Problems are named by row. */
-async function groupTypeProblems(tx: SiteTx, groups: ChairPageInput["groups"]): Promise<Record<string, string>> {
-  const errors: Record<string, string> = {};
-  const programIds = [...new Set(groups.flatMap((group) => (group.programId ? [group.programId] : [])))];
-  const programs = programIds.length
-    ? await tx
-        .select({ id: schema.programs.id })
-        .from(schema.programs)
-        .where(and(inArray(schema.programs.id, programIds), eq(schema.programs.hasProgram, true)))
-    : [];
-  const known = new Set(programs.map((program) => program.id));
-  groups.forEach((group, index) => {
-    if (group.programId ? !known.has(group.programId) : !group.customType) {
-      errors[`groups.${index}`] = `Choose a type for ${group.name}.`;
-    }
-  });
-  return errors;
-}
-
 /** The groups one chair leads, in their own order. Empty when they are not a chair of this site. */
 export async function loadChairGroups(siteId: string, memberId: string): Promise<GroupView[]> {
   return siteDb(siteId, (tx) => groupsOf(tx, memberId));
@@ -382,52 +349,26 @@ export async function saveChairGroups(input: {
   memberId: string;
   groups: ChairPageInput["groups"];
   actorUserId: string;
+  /** The Co-chairs feature: while it is off, only a chair can be ticked to lead a group. */
+  coChairsOn: boolean;
 }): Promise<GroupView[]> {
   const { siteId, memberId, groups, actorUserId } = input;
   return siteDb(siteId, async (tx) => {
     const row = await chairRow(tx, memberId);
     if (!row) throw new ChairPageError("That chair is not part of this site.");
-    const errors = await groupTypeProblems(tx, groups);
-    if (Object.keys(errors).length > 0) {
-      throw new ChairPageError("Nothing was saved yet. Check the groups marked below.", errors);
+    let saved: GroupView[];
+    try {
+      saved = await saveGroupsOfChair(tx, { siteId, memberId, groups, coChairsOn: input.coChairsOn });
+    } catch (error) {
+      if (error instanceof GroupError) throw new ChairPageError(error.message, error.errors);
+      throw error;
     }
-    await saveGroups(tx, siteId, memberId, groups);
     await recordAudit(
       { siteId, actorUserId, action: "chair_groups.saved", targetType: "member", targetId: memberId, metadata: { groups: groups.length } },
       tx,
     );
-    return groupsOf(tx, memberId);
+    return saved;
   });
-}
-
-/** Makes the chair's stored groups match the list on the screen: same order, new ones added, missing ones removed. */
-async function saveGroups(tx: SiteTx, siteId: string, memberId: string, groups: ChairPageInput["groups"]) {
-  const kept = groups.flatMap((group) => (group.id ? [group.id] : []));
-  await tx
-    .delete(schema.groups)
-    .where(kept.length ? and(eq(schema.groups.memberId, memberId), notInArray(schema.groups.id, kept)) : eq(schema.groups.memberId, memberId));
-
-  for (const [sort, group] of groups.entries()) {
-    const fields = {
-      name: group.name,
-      programId: group.programId,
-      customType: group.programId ? null : group.customType,
-      description: group.description || null,
-      linksTo: group.linksTo,
-      sort,
-      updatedAt: new Date(),
-    };
-    if (group.id) {
-      // Another chair's group, or another site's, matches nothing here.
-      const updated = await tx
-        .update(schema.groups)
-        .set(fields)
-        .where(and(eq(schema.groups.id, group.id), eq(schema.groups.memberId, memberId)))
-        .returning({ id: schema.groups.id });
-      if (updated.length > 0) continue;
-    }
-    await tx.insert(schema.groups).values({ siteId, memberId, ...fields });
-  }
 }
 
 /* ------------------------------------------------------------------ what visitors see */
@@ -445,7 +386,8 @@ export type PublicChairPage = {
   story: string;
   approach: string;
   experience: string[];
-  groups: GroupView[];
+  /** The groups this chair leads, as visitors may see them: no internal name. */
+  groups: PublicGroup[];
   /** Null when the video is switched off or no video was given. */
   video: ChairPageVideo | null;
   /** Null when the quote is switched off or empty. */
@@ -487,7 +429,7 @@ export async function loadPublicChairPage(siteId: string, slug: string): Promise
       story: page.story ?? "",
       approach: page.approach ?? "",
       experience: page.experience.filter(Boolean),
-      groups: await groupsOf(tx, row.memberId),
+      groups: (await groupsOf(tx, row.memberId)).map(toPublicGroup),
       video: page.showVideo ? page.video : null,
       quote:
         page.showQuote && quoteText

@@ -26,7 +26,7 @@ export default async function AdvisorSelfPreview(props: { params: Promise<{ site
         </span>
         <Link href={`/advisor/${access.site.slug}`}>Back to my profile</Link>
       </div>
-      <AdvisorProfilePage view={view} page={found.page} advisor={found.advisor} hosts={hostsOf(view)} memberKey={null} signInHref={advisorSignInHref(access.site.slug)} preview />
+      <AdvisorProfilePage view={view} page={found.page} advisor={found.advisor} group={found.group} hosts={hostsOf(view, found.group)} memberKey={null} signInHref={advisorSignInHref(access.site.slug)} preview />
     </>
   );
 }

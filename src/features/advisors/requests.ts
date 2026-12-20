@@ -1,5 +1,6 @@
 import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
+import { groupChairsOf, type PublicGroup } from "@/features/groups/public";
 import { notifyNewLead } from "@/features/leads/notify";
 import { allowPublicForm, honeypotTripped, TOO_MANY } from "@/features/leads/protect";
 import { fieldErrors } from "@/features/leads/rules";
@@ -9,6 +10,7 @@ import { getSiteFeatures } from "@/server/features";
 import { sendSiteEmail } from "@/server/services/email";
 import { findSiteByHost, type SiteRecord } from "@/server/tenancy/sites";
 import { advisorVisible, introRecipients, introSchema, joinNames, keyMatches, readPage, readProfile } from "./rules";
+import { publicPageGroup } from "./store";
 import { logError } from "@/server/log";
 
 /**
@@ -60,7 +62,8 @@ export async function submitIntroduction(
       const page = (await tx.select().from(schema.advisorPages).limit(1))[0];
       if (!page?.published) return null;
       const doc = readPage(page.published);
-      return { doc, member: keyMatches(key, page.membersKey) };
+      // Requests go to the chairs who lead the page's group, never to every chair of the site.
+      return { doc, member: keyMatches(key, page.membersKey), group: await publicPageGroup(tx) };
     });
     if (!found || !found.doc.sections.intro) return refused(CLOSED);
 
@@ -109,9 +112,10 @@ export async function submitIntroduction(
           message,
           sourceLabel: lead.sourceLabel,
           askedFor: advisor ? `an introduction to ${advisor.name}` : "an introduction to a Trusted Advisor",
+          chairMemberIds: found.group?.chairMemberIds ?? null,
         })
       : [];
-    const advisorEmailedTo = to.advisor && advisor ? await tellAdvisor(site, advisor, request, to.chairs) : null;
+    const advisorEmailedTo = to.advisor && advisor ? await tellAdvisor(site, advisor, request, to.chairs, found.group) : null;
     return { state: { status: "sent", sentAt: Date.now() }, sent: { leadId: lead.id, advisorEmailedTo, teamEmailedTo } };
   } catch (error) {
     logError("An introduction request failed", error);
@@ -125,15 +129,18 @@ async function tellAdvisor(
   advisor: { name: string; email: string },
   request: { name: string; email: string; company: string; group: string; need: string },
   chairsToo: boolean,
+  group: PublicGroup | null,
 ): Promise<string | null> {
   try {
-    const chairs = await siteDb(site.id, (tx) =>
+    const everyone = await siteDb(site.id, (tx) =>
       tx
-        .select({ first: schema.chairProfiles.firstName, last: schema.chairProfiles.lastName })
+        .select({ memberId: schema.siteMembers.id, first: schema.chairProfiles.firstName, last: schema.chairProfiles.lastName })
         .from(schema.siteMembers)
         .leftJoin(schema.chairProfiles, eq(schema.chairProfiles.memberId, schema.siteMembers.id))
         .where(and(eq(schema.siteMembers.status, "active"), inArray(schema.siteMembers.role, ["chair", "co_chair"]))),
     );
+    // The chairs who got a copy: the group's own.
+    const chairs = groupChairsOf(everyone, group);
     const named = chairs.map((chair) => [chair.first, chair.last].filter(Boolean).join(" ").trim()).filter(Boolean);
     const names = joinNames(named, "and");
     const sent = await sendSiteEmail({

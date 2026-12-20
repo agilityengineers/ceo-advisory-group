@@ -39,9 +39,15 @@ export type FeatureRow = {
   states: Record<string, boolean>;
 };
 
+/** One Trusted Advisor group to verify, or one site that has none yet. */
 export type TaRow = {
   site: AdminSite;
+  /** Null for a site with no Trusted Advisor group. */
+  groupId: string | null;
+  /** The group's Vistage name or number: the super admin checks it with Vistage. */
   groupName: string | null;
+  /** The chairs who lead the group, by name. */
+  groupChairs: string;
   status: "none" | "requested" | "verified";
   requestedAt: Date | null;
   verifiedAt: Date | null;
@@ -224,21 +230,54 @@ export async function loadFeatureAccess(sites: AdminSite[]): Promise<FeatureRow[
 
 export async function loadTaRows(sites: AdminSite[]): Promise<TaRow[]> {
   if (sites.length === 0) return [];
-  const [verifications, bySite] = await Promise.all([
-    platformDb().select().from(schema.taVerifications),
-    getFeaturesForSites(sites.map((s) => s.id)),
+  const db = platformDb();
+  const siteIds = sites.map((s) => s.id);
+  const [groups, leaders, bySite] = await Promise.all([
+    db
+      .select({ group: schema.groups, verification: schema.groupVerifications })
+      .from(schema.groups)
+      .leftJoin(schema.groupVerifications, eq(schema.groupVerifications.groupId, schema.groups.id))
+      .where(and(inArray(schema.groups.siteId, siteIds), eq(schema.groups.programId, "ta")))
+      .orderBy(asc(schema.groups.sort), asc(schema.groups.createdAt)),
+    db
+      .select({
+        groupId: schema.groupChairs.groupId,
+        first: schema.chairProfiles.firstName,
+        last: schema.chairProfiles.lastName,
+        userFirst: schema.users.firstName,
+        userLast: schema.users.lastName,
+        email: schema.users.email,
+      })
+      .from(schema.groupChairs)
+      .innerJoin(schema.siteMembers, and(eq(schema.siteMembers.id, schema.groupChairs.memberId), eq(schema.siteMembers.status, "active")))
+      .innerJoin(schema.users, eq(schema.users.id, schema.siteMembers.userId))
+      .leftJoin(schema.chairProfiles, eq(schema.chairProfiles.memberId, schema.siteMembers.id))
+      .where(inArray(schema.groupChairs.siteId, siteIds))
+      .orderBy(asc(schema.siteMembers.role), asc(schema.siteMembers.createdAt)),
+    getFeaturesForSites(siteIds),
   ]);
-  return sites.map((site) => {
-    const v = verifications.find((row) => row.siteId === site.id);
-    return {
+  const nameOf = (row: (typeof leaders)[number]) =>
+    [row.first, row.last].filter(Boolean).join(" ").trim() || [row.userFirst, row.userLast].filter(Boolean).join(" ").trim() || row.email;
+  return sites.flatMap((site): TaRow[] => {
+    const pageOn = bySite.get(site.id)?.all.trusted_advisors === true;
+    const mine = groups.filter((row) => row.group.siteId === site.id);
+    if (mine.length === 0) {
+      return [{ site, groupId: null, groupName: null, groupChairs: "", status: "none", requestedAt: null, verifiedAt: null, howVerified: null, pageOn }];
+    }
+    return mine.map(({ group, verification }) => ({
       site,
-      groupName: v?.groupName ?? null,
-      status: v?.status ?? "none",
-      requestedAt: v?.requestedAt ?? null,
-      verifiedAt: v?.verifiedAt ?? null,
-      howVerified: v?.howVerified ?? null,
-      pageOn: bySite.get(site.id)?.all.trusted_advisors === true,
-    };
+      groupId: group.id,
+      groupName: group.internalName || group.publicName || "Trusted Advisor group",
+      groupChairs: leaders
+        .filter((row) => row.groupId === group.id)
+        .map(nameOf)
+        .join(" & "),
+      status: verification?.status ?? "none",
+      requestedAt: verification?.requestedAt ?? null,
+      verifiedAt: verification?.verifiedAt ?? null,
+      howVerified: verification?.howVerified ?? null,
+      pageOn,
+    }));
   });
 }
 

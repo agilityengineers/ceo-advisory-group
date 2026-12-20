@@ -113,13 +113,14 @@ test("the Trusted Advisors page stays locked until the group is verified", async
   await expect(alpha.getByRole("switch")).toHaveCount(0);
 
   // bravo has asked: not verified yet, switch present but locked.
-  await expect(bravo).toContainText("Bravo Trusted Advisors");
+  // The group by its Vistage number: the super admin checks it with Vistage.
+  await expect(bravo).toContainText("TA 04417");
   await expect(bravo).toContainText("Not verified");
   await expect(bravo).toContainText("Asked on");
   const pageSwitch = page.getByRole("switch", { name: "Trusted Advisors page for bravo.localhost" });
   await expect(pageSwitch.first()).toBeDisabled();
 
-  await bravo.getByLabel("How you verified bravo.localhost").fill("Confirmed with the regional office");
+  await bravo.getByLabel("How you verified TA 04417").fill("Confirmed with the regional office");
   await bravo.getByRole("button", { name: "Mark verified" }).click();
   await expect(bravo).toContainText("Verified");
   await expect(bravo).toContainText("Confirmed with Vistage on");
@@ -130,7 +131,7 @@ test("the Trusted Advisors page stays locked until the group is verified", async
   await expect(pageSwitch.last()).toBeChecked();
   await page.reload();
   await expect(pageSwitch.first()).toBeChecked();
-  await expect(bravo.getByLabel("How you verified bravo.localhost")).toHaveValue("Confirmed with the regional office");
+  await expect(bravo.getByLabel("How you verified TA 04417")).toHaveValue("Confirmed with the regional office");
 
   // Removing verification turns the page off and locks it again.
   await bravo.getByRole("button", { name: "Remove" }).click();

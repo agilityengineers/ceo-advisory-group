@@ -98,7 +98,7 @@ export default async function globalSetup() {
     await pool.query(`
       truncate table
         audit_log, email_log, site_program_pdfs, programs, site_integrations, integrations,
-        site_email_settings, site_domains, chair_profiles, files, ta_verifications,
+        site_email_settings, site_domains, chair_profiles, files, group_verifications, group_chairs,
         site_features, invitations, site_members, users, site_feed_cache, site_front_pages,
         groups, chair_pages, public_form_hits, lead_events, leads, lead_board_settings, lead_stages,
         meeting_pages, speaker_attachments, speakers, speaker_access_tries, speaker_list_settings,
@@ -145,7 +145,6 @@ export default async function globalSetup() {
       const created = await pool.query(`insert into sites (slug, name) values ($1, $2) returning id`, [slug, name]);
       const id = created.rows[0].id as string;
       await pool.query(`insert into site_email_settings (site_id) values ($1)`, [id]);
-      await pool.query(`insert into ta_verifications (site_id) values ($1)`, [id]);
       return id;
     };
     const invite = (siteId: string, email: string, role: string, name: string) =>
@@ -158,10 +157,11 @@ export default async function globalSetup() {
     await invite(alpha, "alice@e2e.test", "chair", "Alice Chair");
     await invite(alpha, "amy@e2e.test", "assistant", "Amy Assistant");
     await invite(bravo, "bob@e2e.test", "chair", "Bob Chair");
-    await pool.query(
-      `update ta_verifications set status = 'requested', group_name = 'Bravo Trusted Advisors', requested_at = now() where site_id = $1`,
-      [bravo],
-    );
+    // Bravo asked to have its Trusted Advisor group verified, under its Vistage number.
+    {
+      const asked = await pool.query(`insert into groups (site_id, internal_name, program_id, links_to, sort) values ($1, 'TA 04417', 'ta', 'advisors', 0) returning id`, [bravo]);
+      await pool.query(`insert into group_verifications (group_id, site_id, status, requested_at) values ($1, $2, 'requested', now())`, [asked.rows[0].id, bravo]);
+    }
 
     const frontPage = (siteId: string, settings: object) =>
       pool.query(`insert into site_front_pages (site_id, draft, published, published_at) values ($1, $2, $2, now())`, [
@@ -382,14 +382,19 @@ export default async function globalSetup() {
       [mike, miaMember],
     );
     await pool.query(`insert into chair_pages (site_id, member_id, mode, slug, tagline) values ($1, $2, 'own', 'mia-chair', 'Chair of two groups')`, [mike, miaMember]);
+    const mikeGroup = (
+      await pool.query(
+        `insert into groups (site_id, internal_name, public_name, program_id, description, links_to, sort) values ($1, 'TA 05521', 'Mike Trusted Advisors', 'ta', 'Professional service leaders.', 'advisors', 0) returning id`,
+        [mike],
+      )
+    ).rows[0].id as string;
+    await pool.query(`insert into group_chairs (site_id, group_id, member_id) values ($1, $2, $3)`, [mike, mikeGroup, miaMember]);
     await pool.query(
-      `insert into groups (site_id, member_id, name, program_id, description, links_to, sort) values ($1, $2, 'Mike Advisors', 'ta', 'Professional service leaders.', 'advisors', 0)`,
-      [mike, miaMember],
+      `insert into group_verifications (group_id, site_id, status, requested_at, verified_at, how_verified) values ($1, $2, 'verified', now(), now(), 'Confirmed with Vistage')`,
+      [mikeGroup, mike],
     );
-    await pool.query(`update ta_verifications set status = 'verified', group_name = 'Mike Trusted Advisors', requested_at = now(), verified_at = now(), how_verified = 'Confirmed with Vistage' where site_id = $1`, [mike]);
     await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, 'trusted_advisors', true)`, [mike]);
     const taPage = {
-      groupName: "Mike Trusted Advisors",
       headline: "",
       intro: "",
       professions: ["Accounting and tax", "Business law", "Banking and lending", "HR and benefits", "Marketing", "Insurance and risk"],

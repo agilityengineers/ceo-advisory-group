@@ -88,7 +88,6 @@ test.beforeAll(async () => {
   await removeRomeo();
   const site = (await db.query(`insert into sites (slug, name) values ('romeo', 'Romeo CEO Group') returning id`)).rows[0].id as string;
   await db.query(`insert into site_email_settings (site_id) values ($1)`, [site]);
-  await db.query(`insert into ta_verifications (site_id) values ($1)`, [site]);
   await db.query(`insert into site_features (site_id, feature_key, enabled) values ($1, 'ai_landing_pages', true)`, [site]);
   const user = (await db.query(`insert into users (email, first_name, last_name) values ($1, 'Rae', 'Chair') returning id`, [CHAIR])).rows[0].id as string;
   const member = (await db.query(`insert into site_members (site_id, user_id, role) values ($1, $2, 'chair') returning id`, [site, user])).rows[0].id as string;

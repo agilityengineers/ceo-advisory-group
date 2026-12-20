@@ -5,6 +5,8 @@ import { CopyIcon, Cross, Eye, Pencil } from "@/features/speakers/parts";
 import { Switch, type SwitchResult } from "@/ui/Switch";
 import {
   askVerifiedAction,
+  choosePageGroupAction,
+  saveGroupNameAction,
   changePageAction,
   inviteAdvisorAction,
   newMembersKeyAction,
@@ -100,7 +102,8 @@ export function AdvisorsScreen(props: {
   const [busy, setBusy] = useState<string | null>(null);
   const [invite, setInvite] = useState({ name: "", email: "", profession: setup.draft.professions[0] ?? ADD_PROFESSION, newProfession: "" });
   const [inviteErrors, setInviteErrors] = useState<Record<string, string>>({});
-  const [askName, setAskName] = useState(setup.verification.groupName);
+  const [askName, setAskName] = useState(setup.verification.internalName);
+  const [publicName, setPublicName] = useState(setup.verification.publicName);
   const [asked, setAsked] = useState(setup.verification.status === "requested" ? props.requestedOn : "");
   const [professionsText, setProfessionsText] = useState(setup.draft.professions.join(", "));
   const sent = useRef(0);
@@ -133,7 +136,7 @@ export function AdvisorsScreen(props: {
   }
 
   /** A text field: saved into the draft when the person leaves it. */
-  const saveText = (field: "groupName" | "headline" | "intro" | "disclaimer", value: string) => {
+  const saveText = (field: "headline" | "intro" | "disclaimer", value: string) => {
     if (value === draft[field]) return;
     void change({ field, value } as PageChange, field, (doc) => ({ ...doc, [field]: value }));
   };
@@ -226,17 +229,22 @@ export function AdvisorsScreen(props: {
       >
         <div className="as-lock-field">
           <label className="lbl" htmlFor="lk-group">
-            Name of your Trusted Advisor group
+            Vistage name or number of your Trusted Advisor group
           </label>
           <input
             id="lk-group"
             className="field"
             type="text"
             maxLength={120}
+            placeholder="For example: TA 01533"
             value={askName}
             aria-invalid={notes.ask && !notes.ask.ok ? true : undefined}
+            aria-describedby="lk-group-help"
             onChange={(event) => setAskName(event.target.value)}
           />
+          <p className="help" id="lk-group-help">
+            Private. The platform admin uses it to confirm the group with Vistage. Visitors never see it.
+          </p>
         </div>
         <button type="submit" className="btn btn-primary" disabled={busy === "ask"}>
           Ask to be verified
@@ -402,19 +410,53 @@ export function AdvisorsScreen(props: {
       </h2>
       <div className="as-fields">
         <div className="as-f-group">
+          {setup.groups.length > 1 ? (
+            <>
+              <label className="lbl" htmlFor="pc-which">
+                Which group this page is for
+              </label>
+              <select
+                id="pc-which"
+                className="field"
+                defaultValue={setup.verification.groupId ?? ""}
+                onChange={async (event) => {
+                  const result = await choosePageGroupAction(slug, event.target.value);
+                  if (settle("which", result, true)) window.location.reload();
+                }}
+              >
+                {setup.groups.map((group) => (
+                  <option key={group.id} value={group.id}>
+                    {group.verified ? group.name : `${group.name} (not verified)`}
+                  </option>
+                ))}
+              </select>
+              <Note notice={notes.which ?? null} />
+            </>
+          ) : null}
           <label className="lbl" htmlFor="pc-group">
-            Group name
+            Group name visitors see
           </label>
           <input
             id="pc-group"
             className="field"
             type="text"
             maxLength={120}
-            placeholder="Your Trusted Advisor group's name"
-            defaultValue={draft.groupName}
+            placeholder="For example: Alpharetta Trusted Advisors"
+            value={publicName}
+            aria-describedby="pc-group-help"
             aria-invalid={notes.groupName && !notes.groupName.ok ? true : undefined}
-            onBlur={(event) => saveText("groupName", event.target.value.trim())}
+            onChange={(event) => setPublicName(event.target.value)}
+            onBlur={async (event) => {
+              const value = event.target.value.trim();
+              if (value === setup.verification.publicName) return;
+              settle("groupName", await saveGroupNameAction(slug, value), true);
+            }}
           />
+          <p className="help" id="pc-group-help">
+            {`Left empty, the page says "our ${draft.brands.vistage ? "Vistage " : ""}Trusted Advisor group". `}
+            {setup.verification.internalName ? `Your group's Vistage name or number, ${setup.verification.internalName}, stays private. ` : ""}
+            This is the group&apos;s own name, so it changes at once wherever the group shows.
+          </p>
           <Note notice={notes.groupName ?? null} />
         </div>
         <div className="as-f-head">

@@ -4,7 +4,8 @@ import { notifyNewLead } from "@/features/leads/notify";
 import { allowPublicForm, honeypotTripped, TOO_MANY } from "@/features/leads/protect";
 import { fieldErrors } from "@/features/leads/rules";
 import { createLead } from "@/features/leads/store";
-import { landingInterviewSource } from "@/features/landing-pages/store";
+import { groupChairsOf } from "@/features/groups/public";
+import { landingGroup, landingInterviewSource } from "@/features/landing-pages/store";
 import { speakerNameForSource } from "@/features/speakers/store";
 import { getSiteFeatures } from "@/server/features";
 import { findSiteByHost, isMainSite } from "@/server/tenancy/sites";
@@ -90,6 +91,8 @@ export async function submitInterviewRequest(
         : came.landingSlug && features.isOn("ai_landing_pages")
           ? ((await landingInterviewSource(site.id, came.landingSlug)) ?? undefined)
           : came.detail;
+    // A request from a landing page goes to the chairs who lead its group.
+    const group = came.landingSlug && features.isOn("ai_landing_pages") ? await landingGroup(site.id, came.landingSlug) : null;
     const lead = await createLead({
       siteId: site.id,
       kind: "lead",
@@ -121,11 +124,13 @@ export async function submitInterviewRequest(
       message: request.message,
       sourceLabel: lead.sourceLabel,
       askedFor: "a 15-minute call",
+      chairMemberIds: group?.chairMemberIds ?? null,
     });
 
     // With co-chairs the request has gone to both; the booking link is the first chair's that has one.
+    // From a landing page, it is the first of the group's own chairs that has one.
     const { view } = await loadFrontPageView(site, "published", PUBLIC_LINKS, { articles: false });
-    const booking = bookingLink(view);
+    const booking = group ? (bookingLink({ chairs: groupChairsOf(view.everyChair, group) }) ?? bookingLink(view)) : bookingLink(view);
     if (booking) handOff = bookingHandOff(booking, request);
   } catch (error) {
     logError("A CEO interview request failed", error);

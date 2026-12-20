@@ -30,7 +30,7 @@ export default async function TrustedAdvisorsPreview(props: { params: Promise<{ 
         </span>
         <Link href={`/dashboard/${site.slug}/trusted-advisors`}>Back to Trusted Advisors</Link>
       </div>
-      <TrustedAdvisorsPage view={view} page={page} hosts={hostsOf(view)} signInHref={advisorSignInHref(site.slug)} area={area} preview />
+      <TrustedAdvisorsPage view={view} page={page} hosts={hostsOf(view, page.group)} signInHref={advisorSignInHref(site.slug)} area={area} preview />
     </>
   );
 }

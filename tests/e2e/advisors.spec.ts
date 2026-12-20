@@ -81,7 +81,7 @@ test("a chair asks to be verified, the super admin verifies and switches the pag
   expect((await siteGet(request, "lima", "/trusted-advisors")).status()).toBe(404);
 
   const before = (await fakeServices(request)).sent.length;
-  await page.getByLabel("Name of your Trusted Advisor group").fill("Lima Trusted Advisors");
+  await page.getByLabel("Vistage name or number of your Trusted Advisor group").fill("TA 07730");
   await act(page, () => page.getByRole("button", { name: "Ask to be verified" }).click());
   await expect(page.getByRole("status").filter({ hasText: "Sent. The platform admin will confirm your group with Vistage" })).toBeVisible();
   const sent = (await fakeServices(request)).sent.slice(before);
@@ -90,7 +90,8 @@ test("a chair asks to be verified, the super admin verifies and switches the pag
   const owner = await person(browser, "owner@e2e.test");
   await open(owner, "/admin/sites");
   const lima = owner.getByRole("region", { name: "Trusted Advisor groups" }).getByRole("row", { name: /lima\.localhost/ });
-  await expect(lima).toContainText("Lima Trusted Advisors");
+  // The super admin checks the group with Vistage by its number.
+  await expect(lima).toContainText("TA 07730");
   await lima.getByRole("button", { name: "Mark verified" }).click();
   await expect(lima).toContainText("Confirmed with Vistage on");
   await owner.context().close();
@@ -102,7 +103,11 @@ test("a chair asks to be verified, the super admin verifies and switches the pag
   await switchFeature(browser, "lima", true);
   await open(page, LIMA);
   await expect(page.getByRole("status").filter({ hasText: "Your Trusted Advisor group is verified. Confirmed with Vistage by the platform admin on" })).toBeVisible();
-  await expect(page.getByLabel("Group name")).toHaveValue("Lima Trusted Advisors");
+  // The name visitors read is the chair's to give; the Vistage number stays on this screen.
+  await expect(page.getByLabel("Group name visitors see")).toHaveValue("");
+  await expect(page.getByText("Your group's Vistage name or number, TA 07730, stays private.")).toBeVisible();
+  await page.getByLabel("Group name visitors see").fill("Lima Trusted Advisors");
+  await act(page, () => page.getByLabel("Group name visitors see").blur());
   await expect(page.getByText("The page is not published yet.")).toBeVisible();
   await page.getByLabel("Headline").fill("Advisors our members trust.");
   await act(page, () => page.getByLabel("Headline").blur());
@@ -113,6 +118,7 @@ test("a chair asks to be verified, the super admin verifies and switches the pag
   await expect(guest.getByRole("heading", { level: 1, name: "Trusted Advisors" })).toBeVisible();
   await expect(guest.getByText("Advisors our members trust.")).toBeVisible();
   await expect(guest.getByText("Lima Trusted Advisors · Vistage Trusted Advisor group")).toBeVisible();
+  expect(await guest.content()).not.toContain("07730");
   await guest.context().close();
 });
 

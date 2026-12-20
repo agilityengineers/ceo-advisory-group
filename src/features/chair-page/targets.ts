@@ -2,7 +2,8 @@ import "server-only";
 import { publishedPagePath } from "@/features/advisors/store";
 import { meetingPath } from "@/features/meetings/rules";
 import { upcomingMeetings } from "@/features/meetings/store";
-import { schema, siteDb } from "@/server/db/client";
+import { siteGroups } from "@/features/groups/store";
+import { siteDb } from "@/server/db/client";
 import type { SiteFeatures } from "@/server/features";
 import type { SiteRecord } from "@/server/tenancy/sites";
 import { GROUP_LINK_LABEL, MAIN_BUTTON_LABEL, type LinkTarget, type MainButton } from "./rules";
@@ -17,7 +18,7 @@ import { GROUP_LINK_LABEL, MAIN_BUTTON_LABEL, type LinkTarget, type MainButton }
  * Trusted Advisors page.
  */
 
-export type GroupForTarget = { id: string; memberId: string; programId: string | null; linksTo: LinkTarget };
+export type GroupForTarget = { id: string; programId: string | null; linksTo: LinkTarget };
 
 export type Targets = {
   /** The address of a group's next meeting page, or null when it has none visitors can open. */
@@ -82,10 +83,11 @@ export async function loadTargets(site: Pick<SiteRecord, "id" | "timeZone">, fea
  * Group meeting pages supply this: for the site, the address of the next
  * published meeting page of a group, and of a chair.
  *
- * A group's next meeting is the soonest published meeting of the group's
- * program that has not happened yet. A chair's is the soonest such
- * meeting of any program they lead a group of; a chair who has listed no
- * groups gets the site's next meeting.
+ * A group's next meeting is the soonest published meeting of the group
+ * that has not happened yet; a meeting page that belongs to no group
+ * counts for every group of its program. A chair's is the soonest such
+ * meeting of any group they lead; a chair who leads no group gets the
+ * site's next meeting.
  */
 async function nextMeetingPages(site: Pick<SiteRecord, "id" | "timeZone">): Promise<{
   forGroup: Targets["nextMeetingForGroup"];
@@ -93,16 +95,17 @@ async function nextMeetingPages(site: Pick<SiteRecord, "id" | "timeZone">): Prom
 } | null> {
   const upcoming = await upcomingMeetings(site);
   if (upcoming.length === 0) return null;
-  const groups = await siteDb(site.id, (tx) => tx.select({ memberId: schema.groups.memberId, programId: schema.groups.programId }).from(schema.groups));
-  const nextOf = (programIds: ReadonlySet<string>) => upcoming.find((meeting) => programIds.has(meeting.programId));
+  const groups = await siteDb(site.id, (tx) => siteGroups(tx));
+  const isFor = (meeting: (typeof upcoming)[number], group: Pick<GroupForTarget, "id" | "programId">) =>
+    meeting.groupId ? meeting.groupId === group.id : group.programId !== null && meeting.programId === group.programId;
   return {
     forGroup: (group) => {
-      const next = group.programId ? nextOf(new Set([group.programId])) : undefined;
+      const next = upcoming.find((meeting) => isFor(meeting, group));
       return next ? meetingPath(next.slug) : null;
     },
     forChair: (memberId) => {
-      const own = groups.filter((group) => group.memberId === memberId);
-      const next = own.length === 0 ? upcoming[0] : nextOf(new Set(own.flatMap((group) => (group.programId ? [group.programId] : []))));
+      const own = groups.filter((group) => group.chairMemberIds.includes(memberId));
+      const next = own.length === 0 ? upcoming[0] : upcoming.find((meeting) => own.some((group) => isFor(meeting, group)));
       return next ? meetingPath(next.slug) : null;
     },
   };

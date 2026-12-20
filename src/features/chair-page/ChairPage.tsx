@@ -7,7 +7,8 @@ import { footerLine } from "@/features/front-page/templates/wording";
 import type { FrontPageView } from "@/features/front-page/view";
 import "@/features/front-page/templates/video.css";
 import { MAIN_BUTTON_LABEL, paragraphs, quoteAttribution } from "./rules";
-import type { GroupView, PublicChairPage } from "./store";
+import type { PublicGroup } from "@/features/groups/public";
+import type { PublicChairPage } from "./store";
 import type { MainButtonView } from "./targets";
 import "./chair-page.css";
 
@@ -31,7 +32,7 @@ const HERO_TINT = {
   midnight: "linear-gradient(100deg,rgba(4,14,25,.96) 0%,rgba(8,28,47,.9) 55%,rgba(8,28,47,.78) 100%)",
 };
 
-export type GroupCard = GroupView & { link: { href: string; label: string } | null };
+export type GroupCard = PublicGroup & { link: { href: string; label: string } | null };
 
 /**
  * A chair's own page. Design file: ChairPage.dc.html.
@@ -175,10 +176,10 @@ export function ChairPage(props: {
                   <div key={group.id} className="chp-group">
                     <div className="chp-group-bar" />
                     {group.type ? <div className="chp-group-type">{group.type}</div> : null}
-                    <h3>{group.name}</h3>
+                    <h3>{group.title}</h3>
                     {group.description ? <p>{group.description}</p> : null}
                     {group.link ? (
-                      <a href={group.link.href} aria-label={`${group.link.label}: ${group.name}`}>
+                      <a href={group.link.href} aria-label={`${group.link.label}: ${group.title}`}>
                         {group.link.label} <Arrow size={16} />
                       </a>
                     ) : null}

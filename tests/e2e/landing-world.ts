@@ -28,7 +28,6 @@ export async function seedLandingWorld(pool: Pool) {
   const one = async <T = string>(sql: string, values: unknown[] = []) => (await pool.query(sql, values)).rows[0] as T;
   const { id: quebec } = await one<{ id: string }>(`insert into sites (slug, name, chairs_mode) values ('quebec', 'Quebec CEO Group', 'co') returning id`);
   await pool.query(`insert into site_email_settings (site_id) values ($1)`, [quebec]);
-  await pool.query(`insert into ta_verifications (site_id) values ($1)`, [quebec]);
   await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, 'ai_landing_pages', true)`, [quebec]);
 
   const settings = {

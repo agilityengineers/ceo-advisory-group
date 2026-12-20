@@ -73,6 +73,7 @@ export async function saveChairPageAction(
       values: parsed.data,
       photo: photo instanceof File ? photo : null,
       actorUserId: context.viewer.userId,
+      coChairsOn: context.features.isOn("co_chairs"),
     });
   } catch (error) {
     if (error instanceof ChairPageError) return refused(error.message, error.errors);

@@ -74,6 +74,8 @@ export const MAX_GUEST_SEATS = 500;
 /** One group meeting page, as a draft or as published. */
 export type MeetingDoc = {
   programId: string;
+  /** The group the meeting is for, or empty: its chairs are the ones the page names. */
+  groupId: string;
   slug: string;
   headline: string;
   lead: string;
@@ -117,9 +119,10 @@ export function wordingFor(program: Program): Pick<MeetingDoc, "headline" | "lea
 }
 
 /** A new page for a meeting type: its wording filled in, every section but Location on, everyone told. */
-export function startingDoc(program: Program, chairMemberIds: string[]): MeetingDoc {
+export function startingDoc(program: Program, chairMemberIds: string[], groupId = ""): MeetingDoc {
   return {
     programId: program.id,
+    groupId,
     slug: "",
     ...wordingFor(program),
     date: "",
@@ -135,6 +138,7 @@ export function startingDoc(program: Program, chairMemberIds: string[]): Meeting
   };
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (value: unknown, max: number): string => (typeof value === "string" ? value.slice(0, max) : "");
 const flag = (value: unknown, fallback: boolean): boolean => (typeof value === "boolean" ? value : fallback);
 
@@ -150,6 +154,7 @@ export function readDoc(raw: unknown): MeetingDoc {
   const endTime = text(doc.endTime, 5);
   return {
     programId: text(doc.programId, 20) || "custom",
+    groupId: UUID.test(text(doc.groupId, 36)) ? text(doc.groupId, 36) : "",
     slug: text(doc.slug, 60),
     headline: text(doc.headline, 200),
     lead: text(doc.lead, 600),
@@ -200,6 +205,7 @@ const clock = z.union([z.literal(""), z.string().refine(isClock, "Enter a time, 
 
 export const meetingSchema = z.object({
   programId: z.string().regex(/^[a-z0-9_]{1,20}$/),
+  groupId: z.union([z.literal(""), uuid]).default(""),
   slug: z
     .string()
     .max(200)
