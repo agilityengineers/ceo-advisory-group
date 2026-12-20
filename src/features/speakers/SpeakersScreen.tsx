@@ -153,7 +153,7 @@ export function SpeakersScreen(props: {
           <SwitchRow
             last
             label="Show past speakers"
-            note="Your Speakers page lists speakers whose meeting is over, below those coming up. Turn it off to list only the speakers coming up."
+            note="Your Speakers page includes a button below those coming up so visitors can open past speakers. Turn it off to show only the speakers coming up."
             checked={props.showPast}
             onChange={async (next) => {
               const result = await setShowPastAction(props.slug, next);

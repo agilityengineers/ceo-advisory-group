@@ -508,9 +508,25 @@ test("the Speakers page lists who is coming and who has been, and the chair can 
   const coming = guest.locator('[data-section="coming"]');
   await expect(coming.locator(".spk-person h3")).toHaveText(["Sam Rivera"]);
   await expect(coming.locator(".spk-person-pill")).toHaveText(["Upcoming"]);
+
+  // Past speakers start hidden behind the subtle button at the bottom of Coming up.
+  const pastToggle = coming.getByRole("button", { name: "Check out our past speakers" });
+  await expect(pastToggle).toBeVisible();
+  await expect(pastToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(guest.locator('[data-section="past"]')).toHaveCount(0);
+  await expect(guest.getByRole("heading", { name: "Past speakers" })).toHaveCount(0);
+
+  // Clicking reveals past speakers inline, and clicking again collapses them.
+  await pastToggle.click();
+  const hideToggle = coming.getByRole("button", { name: "Hide past speakers" });
+  await expect(hideToggle).toHaveAttribute("aria-expanded", "true");
   const past = guest.locator('[data-section="past"]');
+  await expect(past.getByRole("heading", { name: "Past speakers" })).toBeVisible();
   await expect(past.locator(".spk-person h3")).toHaveText(["Dana Lee"]);
   await expect(past.locator(".spk-person-date")).toHaveText(/^[A-Z][a-z]+ \d{4}$/);
+  await hideToggle.click();
+  await expect(coming.getByRole("button", { name: "Check out our past speakers" })).toHaveAttribute("aria-expanded", "false");
+  await expect(guest.locator('[data-section="past"]')).toHaveCount(0);
   await expect(guest.getByRole("link", { name: "Book a CEO interview" }).last()).toHaveAttribute("href", "/interview?from=speakers");
 
   await signIn(page, "ivy@e2e.test");
@@ -519,12 +535,15 @@ test("the Speakers page lists who is coming and who has been, and the chair can 
   await expect(page.getByRole("switch", { name: "Show past speakers" })).not.toBeChecked();
   await expect(page.getByRole("switch", { name: "Show past speakers" })).not.toHaveAttribute("data-busy", "true");
   await guest.reload();
+  await expect(guest.getByRole("button", { name: "Check out our past speakers" })).toHaveCount(0);
   await expect(guest.getByRole("heading", { name: "Past speakers" })).toHaveCount(0);
   await expect(guest.locator(".spk-person")).toHaveCount(1);
   await page.getByRole("switch", { name: "Show past speakers" }).click();
   await expect(page.getByRole("switch", { name: "Show past speakers" })).toBeChecked();
   await expect(page.getByRole("switch", { name: "Show past speakers" })).not.toHaveAttribute("data-busy", "true");
   await guest.reload();
+  await expect(guest.getByRole("heading", { name: "Past speakers" })).toHaveCount(0);
+  await coming.getByRole("button", { name: "Check out our past speakers" }).click();
   await expect(guest.getByRole("heading", { name: "Past speakers" })).toBeVisible();
 
   await guest.getByRole("link", { name: /Sam Rivera/ }).click();
@@ -603,6 +622,9 @@ test.describe("accessibility: WCAG AA", () => {
       await guest.goto(at("india", pathname));
       await expectAccessible(guest);
     }
+    await guest.getByRole("button", { name: "Check out our past speakers" }).click();
+    await expect(guest.getByRole("heading", { name: "Past speakers" })).toBeVisible();
+    await expectAccessible(guest);
     await guest.context().close();
   });
 
@@ -787,6 +809,8 @@ test.describe("matches the design", () => {
   test("Speakers.dc.html: the site's Speakers page", async ({ browser }) => {
     const guest = await visitor(browser);
     await guest.goto(at("india", "/speakers"));
+    await guest.getByRole("button", { name: "Check out our past speakers" }).click();
+    await expect(guest.locator('[data-section="past"]')).toBeVisible();
     await expectToMatchDesign(guest, browser, "Speakers.dc.html", LIST_PARTS, "h1");
     await guest.context().close();
   });
