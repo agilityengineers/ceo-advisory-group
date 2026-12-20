@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { NewRecipientsNotice } from "@/features/recipients/NewRecipientsNotice";
+import type { RecipientOffer } from "@/features/recipients/rules";
 import { formatShortDay } from "@/features/time/zones";
 import { removeMeetingAction, setTimeZoneAction, unpublishMeetingAction, type MeetingState } from "./actions";
 import type { MeetingListItem } from "./store";
@@ -24,6 +26,8 @@ export function MeetingsList(props: {
   address: string;
   siteOrigin: string;
   meetings: MeetingListItem[];
+  /** Chairs who joined after some upcoming pages were published, and those pages. */
+  offers: RecipientOffer[];
   timeZone: string;
   timeZones: { value: string; label: string }[];
 }) {
@@ -57,6 +61,8 @@ export function MeetingsList(props: {
       <div role={state.message && !state.ok ? "alert" : "status"} className={state.message ? (state.ok ? "notice" : "notice notice-error") : "sr-only"}>
         {state.message ?? ""}
       </div>
+
+      <NewRecipientsNotice slug={props.slug} kind="meeting" offers={props.offers} />
 
       <section className="card" aria-labelledby="ml-h" style={{ marginTop: 22 }}>
         <h2 className="h2" id="ml-h">
