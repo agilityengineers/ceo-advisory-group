@@ -121,6 +121,11 @@ export type EventDoc = {
    * shown and sent sign-ups for as long as they have access.
    */
   hostMemberIds: string[];
+  /**
+   * Assistants who also get each sign-up email, by membership id. They are
+   * never shown on the page: assistants do not appear on the site.
+   */
+  alsoSendTo: string[];
   signup: Signup;
   sections: Record<SectionId, boolean>;
   recap: string;
@@ -134,8 +139,12 @@ export function newItemId(): string {
   return Array.from(bytes, (byte) => (byte % 36).toString(36)).join("");
 }
 
-/** A new event, as drawn: every audience and section ticked, seats limited with a waitlist, the site's chairs as hosts. */
-export function startingDoc(chairMemberIds: string[]): EventDoc {
+/**
+ * A new event, as drawn: every audience and section ticked, seats limited
+ * with a waitlist, the site's chairs as hosts, and the assistants who get
+ * the board's new-person email told about sign-ups too.
+ */
+export function startingDoc(chairMemberIds: string[], assistantMemberIds: string[] = []): EventDoc {
   return {
     slug: "",
     name: "",
@@ -153,6 +162,7 @@ export function startingDoc(chairMemberIds: string[]): EventDoc {
     ],
     partners: [],
     hostMemberIds: [...chairMemberIds],
+    alsoSendTo: [...assistantMemberIds],
     signup: { mode: "instant", limitSeats: true, seats: null, waitlist: true },
     sections: { schedule: true, speakers: true, partners: true, recap: true },
     recap: "",
@@ -255,6 +265,7 @@ export function readDoc(raw: unknown): EventDoc {
     }),
     partners,
     hostMemberIds: ids(doc.hostMemberIds, 10),
+    alsoSendTo: ids(doc.alsoSendTo, 10),
     signup: {
       mode: SIGNUP_MODES.find((mode) => mode === signup.mode) ?? "instant",
       limitSeats: flag(signup.limitSeats, true),
@@ -498,6 +509,7 @@ export const eventSchema = z.object({
     )
     .max(MAX_PARTNERS, `An event can list ${MAX_PARTNERS} partners.`),
   hostMemberIds: z.array(uuid).max(10),
+  alsoSendTo: z.array(uuid).max(10),
   signup: z.object({
     mode: z.enum(SIGNUP_MODES),
     limitSeats: z.boolean(),
@@ -547,9 +559,13 @@ export function draftProblems(doc: EventDoc): Record<string, string> {
   return errors;
 }
 
+/** What stops an event that would send its sign-ups to nobody from being published. */
+export const NOBODY_GETS_SIGNUPS = "Nobody would get this event's sign-ups. Tick at least one host, or an assistant under Also send sign-ups to.";
+
 /** What must also be right before visitors can see the event. */
 export function publishProblems(doc: EventDoc): Record<string, string> {
   const errors = draftProblems(doc);
+  if (doc.hostMemberIds.length === 0 && doc.alsoSendTo.length === 0) errors.hosts = NOBODY_GETS_SIGNUPS;
   if (!doc.startDate) errors.startDate = "Choose the event's start date. An event page always shows its date.";
   if (!doc.where) errors.where = "Enter the venue address or Zoom link. An event page always shows where it is.";
   if (doc.signup.limitSeats && doc.signup.seats === null) errors["signup.seats"] = "Enter the number of seats, or switch Limit seats off.";

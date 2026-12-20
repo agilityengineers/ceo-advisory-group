@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, ne } from "drizzle-orm";
 import { confirmedSeats, seatsLeft } from "@/features/leads/store";
+import { namedRecipients, recipientIds } from "@/features/recipients/team";
 import { isTimeZone, todayIn } from "@/features/time/zones";
 import { recordAudit } from "@/server/audit";
 import { schema, siteDb, type SiteTx } from "@/server/db/client";
@@ -8,6 +9,7 @@ import { forgetSiteCache } from "@/server/tenancy/sites";
 import {
   draftProblems,
   formFields,
+  NOBODY_GETS_REQUESTS,
   publishProblems,
   readDoc,
   sameDoc,
@@ -152,19 +154,19 @@ function isUniqueViolation(error: unknown, constraint: string): boolean {
   return false;
 }
 
-/** The checked page as it will be stored: only real chairs are sent requests, empty agenda lines are dropped. */
-async function tidy(tx: SiteTx, values: MeetingInput): Promise<{ doc: MeetingDoc; program: typeof schema.programs.$inferSelect }> {
+/**
+ * The checked page as it will be stored: requests go only to the site's
+ * chairs and to assistants who can use Guests & leads, and empty agenda
+ * lines are dropped.
+ */
+async function tidy(tx: SiteTx, siteId: string, values: MeetingInput): Promise<{ doc: MeetingDoc; program: typeof schema.programs.$inferSelect }> {
   const program = (await tx.select().from(schema.programs).where(eq(schema.programs.id, values.programId)).limit(1))[0];
   if (!program) throw new MeetingError("Choose a meeting type.", { programId: "Choose a meeting type." });
-  const chairs = await tx
-    .select({ id: schema.siteMembers.id, role: schema.siteMembers.role })
-    .from(schema.siteMembers)
-    .where(eq(schema.siteMembers.status, "active"));
-  const chairIds = new Set(chairs.filter((member) => member.role === "chair" || member.role === "co_chair").map((member) => member.id));
+  const allowed = await recipientIds(tx, siteId);
   const doc = readDoc({
     ...values,
     agenda: values.agenda.filter((item) => item.text),
-    sendTo: values.sendTo.filter((id) => chairIds.has(id)),
+    sendTo: values.sendTo.filter((id) => allowed.has(id)),
     // "About the program" is not used for custom events.
     sections: { ...values.sections, program: values.sections.program && program.hasProgram },
   });
@@ -180,7 +182,7 @@ export async function saveMeeting(input: { siteId: string; id: string | null; va
   const { siteId, actorUserId } = input;
   try {
     return await siteDb(siteId, async (tx) => {
-      const { doc } = await tidy(tx, input.values);
+      const { doc } = await tidy(tx, siteId, input.values);
       const errors = draftProblems(doc);
       if (!errors.slug && (await takenNames(tx, input.id)).has(doc.slug)) errors.slug = SLUG_TAKEN;
       if (Object.keys(errors).length > 0) throw new MeetingError(NOT_SAVED, errors);
@@ -220,6 +222,11 @@ export async function publishMeeting(input: { siteId: string; id: string; actorU
       const doc = readDoc(existing.draft);
       const errors = publishProblems(doc);
       if (!errors.slug && (await takenNames(tx, id)).has(doc.slug)) errors.slug = SLUG_TAKEN;
+      // Somebody on the list may have left the team since the draft was saved.
+      if (!errors.sendTo) {
+        const allowed = await recipientIds(tx, siteId);
+        if (!doc.sendTo.some((memberId) => allowed.has(memberId))) errors.sendTo = NOBODY_GETS_REQUESTS;
+      }
       if (Object.keys(errors).length > 0) throw new MeetingError("Not published yet. Check the fields marked below.", errors);
       const now = new Date();
       await tx
@@ -301,6 +308,8 @@ export type PublicMeeting = {
   seatsLeft: number | null;
   /** The meeting's day is over: the page stays up, without its form. */
   isPast: boolean;
+  /** The chairs the form says requests go to: the ones on "Send requests to", never an assistant. */
+  requestsGoTo: string[];
 };
 
 const toProgram = (row: typeof schema.programs.$inferSelect): Program => ({
@@ -336,6 +345,7 @@ async function toPublic(tx: SiteTx, page: Row, which: "published" | "draft", tim
     fields: formFields(doc, program),
     seatsLeft: doc.guestSeats === null ? null : seatsLeft(doc.guestSeats, taken),
     isPast: isPast(doc.date, timeZone, now),
+    requestsGoTo: await namedRecipients(tx, doc.sendTo),
   };
 }
 

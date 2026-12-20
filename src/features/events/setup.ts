@@ -22,7 +22,10 @@ async function shared(site: SiteContext["site"]) {
 export async function loadNewEventScreen(context: SiteContext) {
   const door = siteDoor(context.site.id);
   const [parts, choices] = await Promise.all([shared(context.site), loadEditorChoices(door)]);
-  const doc = startingDoc(choices.chairs.map((chair) => chair.memberId));
+  const doc = startingDoc(
+    choices.chairs.map((chair) => chair.memberId),
+    choices.assistants.flatMap((person) => (person.startsTicked ? [person.memberId] : [])),
+  );
   return {
     ...parts,
     base: eventBase(context.site.slug, "member"),
@@ -34,6 +37,7 @@ export async function loadNewEventScreen(context: SiteContext) {
     hasChanges: false,
     doc,
     chairs: choices.chairs,
+    assistants: choices.assistants,
     groups: choices.groups,
     speakers: context.features.isOn("speakers") ? choices.speakers : [],
     coHosts: [],
@@ -60,6 +64,7 @@ export async function loadEventScreen(access: EventAccess) {
     hasChanges: setup.hasChanges,
     doc: setup.draft,
     chairs: choices.chairs,
+    assistants: choices.assistants,
     groups: choices.groups,
     speakers: access.features.isOn("speakers") ? choices.speakers : [],
     coHosts: setup.coHosts,

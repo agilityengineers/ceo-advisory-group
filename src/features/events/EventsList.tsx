@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { NewRecipientsNotice } from "@/features/recipients/NewRecipientsNotice";
+import type { RecipientOffer } from "@/features/recipients/rules";
 import { Cross, Pencil, Plus } from "@/features/speakers/parts";
 import type { CoHostItem } from "@/server/event-hosts";
 import { removeEventAction, unpublishEventAction, type EventState } from "./actions";
@@ -28,7 +30,15 @@ function signupLine(event: EventListItem): { main: string; extra: string } {
  * co-hosts for other groups. The list is not drawn in the design; it uses
  * the same parts as the screens that are, as Group meeting pages does.
  */
-export function EventsList(props: { slug: string; address: string; siteOrigin: string; events: EventListItem[]; coHosting: CoHostItem[] }) {
+export function EventsList(props: {
+  slug: string;
+  address: string;
+  siteOrigin: string;
+  events: EventListItem[];
+  /** Chairs who joined after some upcoming events were published, and those events. */
+  offers: RecipientOffer[];
+  coHosting: CoHostItem[];
+}) {
   const router = useRouter();
   const [state, setState] = useState<EventState>({ ok: true });
   const [pending, start] = useTransition();
@@ -56,6 +66,8 @@ export function EventsList(props: { slug: string; address: string; siteOrigin: s
       <div role={state.message && !state.ok ? "alert" : "status"} className={state.message ? (state.ok ? "notice" : "notice notice-error") : "sr-only"}>
         {state.message ?? ""}
       </div>
+
+      <NewRecipientsNotice slug={props.slug} kind="event" offers={props.offers} />
 
       <section className="card" aria-labelledby="el-h" style={{ marginTop: 22 }}>
         <h2 className="h2" id="el-h">
