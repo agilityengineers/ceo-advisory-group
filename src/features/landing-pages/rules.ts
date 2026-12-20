@@ -1,3 +1,4 @@
+import { INDUSTRY_MAX, MAX_CHOSEN_INDUSTRIES, readIndustries } from "@/features/industries/rules";
 import { z } from "zod";
 import { freePageName, pageNameProblem, suggestPageName } from "@/features/chair-page/rules";
 import { MAX_VIDEOS, videoCountSchema, type Video, type VideoCount } from "@/features/front-page/settings";
@@ -43,6 +44,17 @@ export const PROVIDER_INFO: Record<Provider, { name: string; company: string; op
 export const REVENUE_SIZES = ["Any size", "Under $1M", "$1M to $4M", "$5M to $20M", "Over $20M"] as const;
 export const EMPLOYEE_SIZES = ["Any size", "1 to 10", "11 to 50", "51 to 200", "201 to 500", "Over 500"] as const;
 export type RevenueSize = (typeof REVENUE_SIZES)[number];
+
+/**
+ * Trusted Advisor groups are for leaders of professional service firms.
+ * For them a page is set up by their profession and the industries they
+ * serve, in place of company revenue and number of employees.
+ */
+export const ADVISOR_GROUP = "ta";
+export function isAdvisorGroup(programId: string): boolean {
+  return programId === ADVISOR_GROUP;
+}
+export const PAGE_PROFESSION_MAX = 60;
 export type EmployeeSize = (typeof EMPLOYEE_SIZES)[number];
 
 /** "Meeting to promote", as drawn. */
@@ -394,6 +406,10 @@ export type LandingDoc = {
   area: string;
   revenue: RevenueSize;
   employees: EmployeeSize;
+  /** On a Trusted Advisor page: the readers' profession, or empty for any. */
+  profession: string;
+  /** On a Trusted Advisor page: the industries the readers serve, from the platform's list. */
+  industriesServed: string[];
   /** "Angle or pain points", as the chair typed it. */
   angle: string;
   /** The AI service that drafted the page. */
@@ -478,6 +494,8 @@ export function readDoc(raw: unknown): LandingDoc {
     area: text(doc.area, 200),
     revenue: pick(REVENUE_SIZES, doc.revenue, "Any size"),
     employees: pick(EMPLOYEE_SIZES, doc.employees, "Any size"),
+    profession: text(doc.profession, PAGE_PROFESSION_MAX),
+    industriesServed: readIndustries(doc.industriesServed),
     angle: text(doc.angle, 1000),
     provider: pick(PROVIDERS, doc.provider, "anthropic"),
     meeting: { mode: pick(MEETING_MODES, meeting.mode, "next"), meetingId: uuid.safeParse(meetingId).success ? meetingId : "" },
@@ -548,6 +566,9 @@ export const generateSchema = z.object({
   area: line(200).pipe(z.string().min(2, "Enter the local area, such as North Atlanta.")),
   revenue: z.enum(REVENUE_SIZES, "Choose a company revenue."),
   employees: z.enum(EMPLOYEE_SIZES, "Choose a number of employees."),
+  /** Asked for a Trusted Advisor page only; empty means any profession. */
+  profession: line(PAGE_PROFESSION_MAX).optional(),
+  industriesServed: z.array(line(INDUSTRY_MAX)).max(MAX_CHOSEN_INDUSTRIES, `Choose ${MAX_CHOSEN_INDUSTRIES} industries or fewer.`).optional(),
   angle: block(1000),
   meetingMode: z.enum(MEETING_MODES, "Choose the meeting to promote."),
   meetingId: z.union([z.literal(""), uuid]),
@@ -713,8 +734,12 @@ export function pageTitle(doc: Pick<LandingDoc, "industry" | "area" | "copy">): 
   return [who, where].filter(Boolean).join(" · ") || "Untitled page";
 }
 
-/** "[Company size]": the revenue the chair chose, else the number of employees, else nothing. */
-export function sizeText(doc: Pick<LandingDoc, "revenue" | "employees">): string {
+/**
+ * "[Company size]": the revenue the chair chose, else the number of
+ * employees, else nothing. A Trusted Advisor page is set up by profession instead.
+ */
+export function sizeText(doc: Pick<LandingDoc, "revenue" | "employees"> & Partial<Pick<LandingDoc, "profession">>): string {
+  if (doc.profession) return doc.profession;
   if (doc.revenue !== "Any size") return doc.revenue;
   if (doc.employees !== "Any size") return `${doc.employees} employees`;
   return "";

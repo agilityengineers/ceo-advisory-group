@@ -18,7 +18,19 @@ export type ProgramSeed = {
   pdf: string;
   hasProgram: boolean;
   askRevenue: boolean;
+  /** The guest form a new meeting page of this type starts with. The super admin can change it. */
+  guestForm: { ask: Record<string, boolean>; firm: boolean };
 };
+
+/** The six fields drawn on the guest form, all ticked. */
+const DRAWN = { phone: true, company: true, title: true, employees: true, revenue: true, profession: false, industries: false, idealClient: false, referredBy: false, message: true };
+
+/**
+ * Trusted Advisor groups are for leaders of professional service firms:
+ * their profession and the industries they serve matter more than the
+ * size of their firm, which their chair can still ask for.
+ */
+const ADVISOR = { phone: true, company: true, title: true, employees: false, revenue: false, profession: true, industries: true, idealClient: true, referredBy: true, message: true };
 
 export const PROGRAMS: ProgramSeed[] = [
   {
@@ -34,7 +46,8 @@ export const PROGRAMS: ProgramSeed[] = [
     "url": "https://vistage.com/membership/programs/chief-executive-program/",
     "pdf": "One-Sheet-CE-2025.pdf",
     "hasProgram": true,
-    "askRevenue": true
+    "askRevenue": true,
+    "guestForm": { "ask": DRAWN, "firm": false }
   },
   {
     "id": "sb",
@@ -49,7 +62,8 @@ export const PROGRAMS: ProgramSeed[] = [
     "url": "https://vistage.com/membership/programs/small-business-program/",
     "pdf": "One-Sheet-SB-2025.pdf",
     "hasProgram": true,
-    "askRevenue": true
+    "askRevenue": true,
+    "guestForm": { "ask": DRAWN, "firm": false }
   },
   {
     "id": "ta",
@@ -64,7 +78,8 @@ export const PROGRAMS: ProgramSeed[] = [
     "url": "https://vistage.com/membership/programs/trusted-advisor-program/",
     "pdf": "TA-Product-One-Sheet-2026.pdf",
     "hasProgram": true,
-    "askRevenue": false
+    "askRevenue": true,
+    "guestForm": { "ask": ADVISOR, "firm": true }
   },
   {
     "id": "ke",
@@ -79,7 +94,8 @@ export const PROGRAMS: ProgramSeed[] = [
     "url": "https://vistage.com/membership/programs/key-executive-program/",
     "pdf": "Product-One-Sheet-KE.pdf",
     "hasProgram": true,
-    "askRevenue": false
+    "askRevenue": false,
+    "guestForm": { "ask": DRAWN, "firm": false }
   },
   {
     "id": "al",
@@ -94,7 +110,8 @@ export const PROGRAMS: ProgramSeed[] = [
     "url": "https://vistage.com/membership/programs/advancing-leader-program/",
     "pdf": "Product-One-Sheets-AL-2023-10.pdf",
     "hasProgram": true,
-    "askRevenue": false
+    "askRevenue": false,
+    "guestForm": { "ask": DRAWN, "firm": false }
   },
   {
     "id": "el",
@@ -109,7 +126,8 @@ export const PROGRAMS: ProgramSeed[] = [
     "url": "https://vistage.com/membership/programs/emerging-leader-program/",
     "pdf": "Product-One-Sheet-EL.pdf",
     "hasProgram": true,
-    "askRevenue": false
+    "askRevenue": false,
+    "guestForm": { "ask": DRAWN, "firm": false }
   },
   {
     "id": "vi",
@@ -124,7 +142,8 @@ export const PROGRAMS: ProgramSeed[] = [
     "url": "https://vistage.com/membership/programs/vistage-inside-program/",
     "pdf": "Product-One-Sheet-VI.pdf",
     "hasProgram": true,
-    "askRevenue": false
+    "askRevenue": false,
+    "guestForm": { "ask": DRAWN, "firm": false }
   },
   {
     "id": "custom",
@@ -139,6 +158,7 @@ export const PROGRAMS: ProgramSeed[] = [
     "url": "",
     "pdf": "",
     "hasProgram": false,
-    "askRevenue": false
+    "askRevenue": false,
+    "guestForm": { "ask": DRAWN, "firm": false }
   }
 ];

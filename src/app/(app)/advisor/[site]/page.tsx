@@ -7,6 +7,7 @@ import { DEFAULT_LOGO } from "@/features/front-page/settings";
 import { loadFrontPage } from "@/features/front-page/store";
 import { requireAdvisorAccess } from "@/server/auth/advisor-access";
 import { env } from "@/server/env";
+import { loadIndustries } from "@/server/industries";
 import { DashboardShell } from "@/ui/DashboardShell";
 import { SignOut } from "@/ui/SignOut";
 
@@ -22,7 +23,7 @@ export const metadata = { title: "My profile" };
 export default async function AdvisorDashboardPage(props: { params: Promise<{ site: string }> }) {
   const { site: slug } = await props.params;
   const access = await requireAdvisorAccess(slug);
-  const [self, origin, frontPage] = await Promise.all([loadSelf(access), publicOrigin(access.site), loadFrontPage(access.site.id)]);
+  const [self, origin, frontPage, industries] = await Promise.all([loadSelf(access), publicOrigin(access.site), loadFrontPage(access.site.id), loadIndustries()]);
   const { facts } = self;
   const chairNames = joinNames(self.chairNames, "and") || "your chair";
   const chairName = joinNames(self.chairNames, "or") || "your chair";
@@ -61,6 +62,7 @@ export default async function AdvisorDashboardPage(props: { params: Promise<{ si
         previewHref={previewHref}
         start={self.start}
         professions={facts.professions}
+        industries={industries}
         photoUrl={self.photoUrl}
         resourceTypes={self.resourceTypes}
         contactShown={self.contactShown}

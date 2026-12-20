@@ -4,6 +4,7 @@ import { siteOrigin } from "@/features/front-page/metadata";
 import { schema, siteDb } from "@/server/db/client";
 import { appHosts, superAdminEmails } from "@/server/env";
 import { sendEmail } from "@/server/services/email";
+import { industriesText } from "@/features/industries/rules";
 import { KIND_LABEL, placeLine, sizeLine, type Kind } from "./rules";
 import { loadBoardTeam } from "./store";
 import { logError } from "@/server/log";
@@ -69,6 +70,13 @@ export type NewLeadNotice = {
   city?: string | null;
   state?: string | null;
   message?: string | null;
+  /** A professional service leader's answers. */
+  profession?: string | null;
+  industries?: readonly string[] | null;
+  idealClient?: string | null;
+  referredBy?: string | null;
+  /** The form called the company a firm. */
+  firm?: boolean;
   sourceLabel: string;
   /** What they asked for, in a few words: "a guest seat", "a 15-minute call". */
   askedFor: string;
@@ -100,8 +108,12 @@ export async function notifyNewLead(notice: NewLeadNotice): Promise<string[]> {
       `Name: ${notice.name}`,
       notice.email ? `Email: ${notice.email}` : "",
       notice.phone ? `Mobile phone: ${notice.phone}` : "",
-      notice.company ? `Company: ${notice.company}` : "",
-      notice.title ? `Title: ${notice.title}` : "",
+      notice.company ? `${notice.firm ? "Firm" : "Company"}: ${notice.company}` : "",
+      notice.title ? `${notice.firm ? "Title or role" : "Title"}: ${notice.title}` : "",
+      notice.profession ? `Profession: ${notice.profession}` : "",
+      notice.industries?.length ? `Industries served: ${industriesText(notice.industries)}` : "",
+      notice.idealClient ? `Ideal client: ${notice.idealClient}` : "",
+      notice.referredBy ? `Referred by: ${notice.referredBy}` : "",
       sizeLine(notice.employees, notice.revenue) ? `Size: ${sizeLine(notice.employees, notice.revenue)}` : "",
       placeLine(notice.city, notice.state) ? `City and state: ${placeLine(notice.city, notice.state)}` : "",
       notice.meeting ? `Meeting: ${notice.meeting}` : "",

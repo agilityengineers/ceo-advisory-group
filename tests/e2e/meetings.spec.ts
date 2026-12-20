@@ -278,11 +278,19 @@ test("the new page form holds everything drawn, in every state", async ({ page }
   await type(page, "Trusted Advisor").click();
   await expect(page.getByLabel("Who it is for")).toHaveValue("Owners I have met in person.");
   await expect(page.getByLabel("How the group works", { exact: true })).toHaveValue("Members meet for 12 half-day peer advisory meetings a year.");
-  // Annual revenue is ticked, but this program does not ask for it.
-  await expect(page.getByText("Annual revenue is asked only on Chief Executive and Small Business pages, so it is left off this one.")).toBeVisible();
+  // The guest form follows the type: a Trusted Advisor page asks for a firm and a profession, not size.
+  const asked = page.getByRole("group", { name: "Ask guests for" });
+  await expect(asked.getByLabel("Firm", { exact: true })).toBeChecked();
+  await expect(asked.getByLabel("Profession", { exact: true })).toBeChecked();
+  await expect(asked.getByLabel("Number of employees")).not.toBeChecked();
+  await expect(asked.getByLabel("Annual revenue")).not.toBeChecked();
+  await expect(page.getByText("Profession offers the professions on your Trusted Advisors page, and Other.")).toBeVisible();
 
   // A custom event: no program content, and About the program is not used.
   await type(page, "Custom event").click();
+  // Its form is the drawn one: annual revenue is ticked, but a custom event does not ask for it.
+  await expect(asked.getByLabel("Annual revenue")).toBeChecked();
+  await expect(page.getByText("Annual revenue is not asked on custom events, so it is left off this one.")).toBeVisible();
   await expect(added).toContainText(
     "A custom event starts with the meeting details, agenda and guest request form only. No program content, Explore link or PDF is added. Write your own description on the page.",
   );
@@ -302,7 +310,22 @@ test("the new page form holds everything drawn, in every state", async ({ page }
   for (const box of await sendTo.getByRole("checkbox").all()) await expect(box).toBeChecked();
   await expect(page.getByText("Everyone checked gets the email and can RSVP the guest. Add or remove people in Team & access.")).toBeVisible();
   const ask = page.getByRole("group", { name: "Ask guests for" });
-  await expect(ask.locator("label")).toHaveText(["Full name", "Email", "Mobile phone", "Company", "Title", "Number of employees", "Annual revenue", "A short message"]);
+  // As drawn, with the fields added since before the message. Those start off on a Chief Executive page.
+  await expect(ask.locator("label")).toHaveText([
+    "Full name",
+    "Email",
+    "Mobile phone",
+    "Company",
+    "Title",
+    "Number of employees",
+    "Annual revenue",
+    "Profession",
+    "Industries served",
+    "Their ideal client",
+    "Who referred them",
+    "A short message",
+  ]);
+  for (const name of ["Profession", "Industries served", "Their ideal client", "Who referred them"]) await expect(ask.getByLabel(name)).not.toBeChecked();
   await expect(ask.getByLabel("Full name")).toBeDisabled();
   await expect(ask.getByLabel("Email")).toBeDisabled();
   await expect(ask.getByLabel("Mobile phone")).toBeEnabled();
@@ -608,6 +631,85 @@ test("a custom event has no program content, and one chair hosts it", async ({ p
   await expect(guest.locator(".mtg-card p").last()).toHaveText("Hal Chair, Vistage Chair, facilitates the meeting and will be your point of contact before and after.");
   await expectAccessible(guest);
   await guest.context().close();
+});
+
+test("a Trusted Advisor page asks for a firm, a profession and the industries served, and the board and email show them", async ({ page, browser, request }) => {
+  await signIn(page, "hal@e2e.test");
+  await open(page, "/dashboard/hotel/meetings/new");
+  await type(page, "Trusted Advisor").click();
+  // The Trusted Advisor form, as the super admin set it: no size, a firm, a profession and the industries served.
+  const ask = page.getByRole("group", { name: "Ask guests for" });
+  await expect(ask.getByLabel("Number of employees")).not.toBeChecked();
+  await expect(ask.getByLabel("Annual revenue")).not.toBeChecked();
+  for (const name of ["Firm", "Title or role", "Profession", "Industries served", "Their ideal client", "Who referred them", "A short message"]) {
+    await expect(ask.getByLabel(name, { exact: true })).toBeChecked();
+  }
+  await page.getByLabel("Date").fill(dateIn(16));
+  await page.locator("#u-slug").fill("advisors-day");
+  await expectAccessible(page);
+  await publish(page);
+
+  const guest = await visitor(browser, { address: "203.0.113.31" });
+  await guest.goto(at("hotel", "/meetings/advisors-day"));
+  await guest.waitForLoadState("networkidle");
+  await expect(guest.getByLabel("Number of employees")).toHaveCount(0);
+  await expect(guest.getByLabel("Annual revenue")).toHaveCount(0);
+  await expect(guest.getByLabel("Company")).toHaveCount(0);
+  const industries = guest.getByRole("group", { name: "Industries you serve" });
+  await expect(industries.getByRole("checkbox")).toHaveCount(18);
+  // "Other" opens its own box.
+  await expect(guest.getByLabel("Your profession")).toBeHidden();
+  await guest.getByRole("button", { name: "Request my seat" }).click();
+  await expect(guest.getByText("Enter your firm.")).toBeVisible();
+  await expect(guest.getByText("Choose your profession.", { exact: true })).toBeVisible();
+  await expect(guest.getByText("Choose at least one industry you serve.")).toBeVisible();
+  await expectAccessible(guest);
+
+  await guest.getByLabel("Full name").fill("Tara Advisor");
+  await guest.getByLabel("Email").fill("tara@ledger.example");
+  await guest.getByLabel("Mobile phone").fill("(404) 555-0123");
+  await guest.getByLabel("Firm").fill("Ledger and Co");
+  await guest.getByLabel("Title or role").fill("Managing partner");
+  await guest.getByLabel("Profession", { exact: true }).selectOption({ label: "Other" });
+  await expect(guest.getByLabel("Your profession")).toBeVisible();
+  await guest.getByLabel("Your profession").fill("Wealth planning");
+  await industries.getByLabel("Manufacturing").check();
+  await industries.getByLabel("Construction").check();
+  await guest.getByLabel("Your ideal client").fill("Family-owned manufacturers");
+  await guest.getByLabel("Who referred you").fill("Sam Member");
+  await guest.getByLabel("I agree to be contacted about this meeting.").check();
+  await expectAccessible(guest);
+  const before = (await fakeServices(request)).sent.length;
+  await guest.getByRole("button", { name: "Request my seat" }).click();
+  await expect(guest.getByRole("heading", { level: 2, name: "Request received" })).toBeVisible();
+  await guest.context().close();
+
+  const [mail] = (await fakeServices(request)).sent.slice(before);
+  expect(mail.subject).toBe("New guest request: Tara Advisor");
+  expect(mail.text).toContain("Firm: Ledger and Co");
+  expect(mail.text).toContain("Profession: Wealth planning");
+  expect(mail.text).toContain("Industries served: Construction and Manufacturing");
+  expect(mail.text).toContain("Referred by: Sam Member");
+
+  await open(page, "/dashboard/hotel/leads");
+  const card = page.locator(".gl-card").filter({ hasText: "Tara Advisor" });
+  await expect(card.locator(".gl-company")).toHaveText("Ledger and Co");
+  await expect(card.locator(".gl-size")).toHaveText(["Wealth planning", "Serves Construction and Manufacturing"]);
+  await page.getByLabel("Profession", { exact: true }).selectOption("Wealth planning");
+  await expect(page.locator(".gl-card")).toHaveCount(1);
+  await card.getByRole("link", { name: "Open Tara Advisor" }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.locator(".gl-facts").first().locator("dt")).toHaveText([
+    "Email",
+    "Mobile phone",
+    "Firm",
+    "Title or role",
+    "Profession",
+    "Industries served",
+    "Their ideal client",
+    "Who referred them",
+  ]);
+  await expectAccessible(page);
 });
 
 /* ------------------------------------------------------------------ the guest request */

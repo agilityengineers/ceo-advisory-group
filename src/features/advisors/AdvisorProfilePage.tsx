@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { industriesText } from "@/features/industries/rules";
 import { VideoCard } from "@/features/front-page/templates/VideoCard";
 import type { FrontPageView } from "@/features/front-page/view";
 import { IntroForm } from "./IntroForm";
@@ -82,7 +83,7 @@ export function AdvisorProfilePage(props: {
   const masked = advisor.contact.kind === "private" ? advisor.contact.rows : null;
   const listHref = props.preview ? "#main" : pagePath({ key: props.memberKey });
   const midnight = view.template === "midnight";
-  const hasReferral = Boolean(advisor.referral.kind || advisor.referral.size || advisor.referral.situation);
+  const hasReferral = Boolean(advisor.referral.kind || advisor.referral.size || advisor.referral.situation || advisor.industries.length > 0);
 
   return (
     <div className={midnight ? "ta" : "ta ta-light"} style={advisorVars(view)}>
@@ -165,6 +166,12 @@ export function AdvisorProfilePage(props: {
                   <h3>A good referral for {first}</h3>
                   <p>Send {first} someone who fits this description.</p>
                   <dl>
+                    {advisor.industries.length > 0 ? (
+                      <div>
+                        <dt>Industries served</dt>
+                        <dd>{industriesText(advisor.industries)}</dd>
+                      </div>
+                    ) : null}
                     {advisor.referral.kind ? (
                       <div>
                         <dt>Kind of company</dt>

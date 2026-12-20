@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { freePageName, paragraphs, suggestPageName, typedLink } from "@/features/chair-page/rules";
+import { INDUSTRY_MAX, MAX_CHOSEN_INDUSTRIES, readIndustries } from "@/features/industries/rules";
 import { block, emailAddress, line, phoneNumber, uuid } from "@/features/leads/rules";
 
 /**
@@ -241,6 +242,8 @@ export type AdvisorDoc = {
   about: string;
   services: string[];
   referral: { kind: string; size: string; situation: string };
+  /** The industries the advisor serves, from the platform's industry list. */
+  industries: string[];
   contact: Contact;
   video: AdvisorVideo | null;
   resources: Resource[];
@@ -259,6 +262,7 @@ export function startingProfile(name: string, profession: string): AdvisorDoc {
     about: "",
     services: [],
     referral: { kind: "", size: "", situation: "" },
+    industries: [],
     contact: { email: "", phone: "", booking: "", website: "", linkedin: "" },
     video: null,
     resources: [],
@@ -334,6 +338,7 @@ export function readProfile(raw: unknown): AdvisorDoc {
       .map((item) => text(item, 200))
       .filter(Boolean),
     referral: { kind: text(referral.kind, 200), size: text(referral.size, 200), situation: text(referral.situation, 300) },
+    industries: readIndustries(doc.industries),
     contact: {
       email: text(contact.email, 254),
       phone: text(contact.phone, 40),
@@ -370,6 +375,7 @@ export const profileSchema = z.object({
   about: block(6000),
   services: z.array(line(200)).max(MAX_SERVICES, `You can list up to ${MAX_SERVICES} services.`),
   referral: z.object({ kind: line(200), size: line(200), situation: line(300) }),
+  industries: z.array(line(INDUSTRY_MAX)).max(MAX_CHOSEN_INDUSTRIES, `Choose ${MAX_CHOSEN_INDUSTRIES} industries or fewer.`).optional(),
   contact: z.object({
     email: z.union([z.literal(""), emailAddress]),
     phone: z.union([z.literal(""), phoneNumber]),
@@ -403,6 +409,7 @@ export function inputFromProfile(doc: AdvisorDoc, videoLink: string): ProfileInp
     about: doc.about,
     services: [...doc.services],
     referral: { ...doc.referral },
+    industries: [...doc.industries],
     contact: { ...doc.contact },
     videoLink,
     resources: doc.resources.map((resource) =>
@@ -445,6 +452,7 @@ const PROFILE_PARTS: { label: string; pick: (doc: AdvisorDoc) => unknown }[] = [
   { label: "About them and their firm", pick: (doc) => doc.about },
   { label: "Services", pick: (doc) => doc.services },
   { label: "A good referral", pick: (doc) => doc.referral },
+  { label: "Industries served", pick: (doc) => doc.industries },
   { label: "Contact details", pick: (doc) => doc.contact },
   { label: "Video", pick: (doc) => (doc.video ? [doc.video.provider, doc.video.videoId, doc.video.hash ?? ""] : null) },
   { label: "Articles and resources", pick: (doc) => doc.resources },

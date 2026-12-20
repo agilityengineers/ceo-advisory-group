@@ -239,6 +239,7 @@ export function MeetingPage(props: {
                   <GuestForm
                     meeting={meeting.slug}
                     fields={meeting.fields}
+                    choices={meeting.choices}
                     goesTo={plainNames(chairs, " and ") || view.siteName}
                     inTouch={plainNames(chairs, " or ") || view.siteName}
                     again={meetingPath(meeting.slug)}

@@ -88,6 +88,15 @@ export const leads = pgTable(
     city: text("city"),
     state: text("state"),
     message: text("message"),
+    /**
+     * What a professional service leader is asked on a Trusted Advisor
+     * meeting page: their profession, the industries they serve (as the
+     * words they chose), their ideal client and who referred them.
+     */
+    profession: text("profession"),
+    industries: jsonb("industries").$type<string[]>().notNull().default([]),
+    idealClient: text("ideal_client"),
+    referredBy: text("referred_by"),
     source: text("source").$type<LeadSource>().notNull(),
     /** As shown on the card, such as "Group meeting page · Chief Executive". */
     sourceLabel: text("source_label").notNull(),

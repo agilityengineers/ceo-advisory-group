@@ -1,8 +1,10 @@
 import "server-only";
 import { and, asc, desc, eq, ne } from "drizzle-orm";
+import { siteProfessions } from "@/features/advisors/store";
 import { confirmedSeats, seatsLeft } from "@/features/leads/store";
 import { isTimeZone, todayIn } from "@/features/time/zones";
 import { recordAudit } from "@/server/audit";
+import { loadIndustries } from "@/server/industries";
 import { schema, siteDb, type SiteTx } from "@/server/db/client";
 import { forgetSiteCache } from "@/server/tenancy/sites";
 import {
@@ -10,8 +12,10 @@ import {
   formFields,
   publishProblems,
   readDoc,
+  readGuestForm,
   sameDoc,
   type FormFields,
+  type GuestChoices,
   type MeetingDoc,
   type MeetingInput,
   type Program,
@@ -54,6 +58,7 @@ export async function loadPrograms(siteId: string): Promise<Program[]> {
     exploreUrl: row.exploreUrl,
     hasProgram: row.hasProgram,
     askRevenue: row.askRevenue,
+    guestForm: readGuestForm(row.guestForm),
   }));
 }
 
@@ -297,6 +302,8 @@ export type PublicMeeting = {
   program: Program;
   /** The fields the guest request form asks for. */
   fields: FormFields;
+  /** The lists the form offers, for the fields it asks. */
+  choices: GuestChoices;
   /** Guest seats less confirmed guests, or null when the chair gave no number. */
   seatsLeft: number | null;
   /** The meeting's day is over: the page stays up, without its form. */
@@ -316,6 +323,7 @@ const toProgram = (row: typeof schema.programs.$inferSelect): Program => ({
   exploreUrl: row.exploreUrl,
   hasProgram: row.hasProgram,
   askRevenue: row.askRevenue,
+  guestForm: readGuestForm(row.guestForm),
 });
 
 /** True once the meeting's day is over in the site's time zone. A page with no date is never past. */
@@ -328,12 +336,19 @@ async function toPublic(tx: SiteTx, page: Row, which: "published" | "draft", tim
   const program = (await tx.select().from(schema.programs).where(eq(schema.programs.id, doc.programId)).limit(1))[0];
   if (!program) return null;
   const taken = (await confirmedSeats(tx, [page.id])).get(page.id) ?? 0;
+  const type = toProgram(program);
+  const fields = formFields(doc, type);
   return {
     id: page.id,
     slug: which === "published" ? page.slug : doc.slug,
     doc,
-    program: toProgram(program),
-    fields: formFields(doc, program),
+    program: type,
+    fields,
+    // Visitors are offered the professions the published Trusted Advisors page offers; the preview, the chair's own list.
+    choices: {
+      professions: fields.profession ? await siteProfessions(tx, which) : [],
+      industries: fields.industries ? await loadIndustries() : [],
+    },
     seatsLeft: doc.guestSeats === null ? null : seatsLeft(doc.guestSeats, taken),
     isPast: isPast(doc.date, timeZone, now),
   };

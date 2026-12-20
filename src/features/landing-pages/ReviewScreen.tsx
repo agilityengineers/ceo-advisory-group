@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { draftMeetingNoteAction, publishLandingAction, removeLandingAction, saveLandingAction, unpublishLandingAction, type LandingState } from "./actions";
+import { industriesText } from "@/features/industries/rules";
 import type { PromotedInfo } from "./meeting";
 import {
   ARTICLE_SOURCE_LABEL,
@@ -14,6 +15,7 @@ import {
   chairKey,
   EDIT_LIMITS,
   initials,
+  isAdvisorGroup,
   MEETING_MODE_LABEL,
   MEETING_MODES,
   noteForAfterEdit,
@@ -604,10 +606,21 @@ export function ReviewScreen(props: Props) {
               <dd>{props.groupType}</dd>
               <dt>Local area</dt>
               <dd>{doc.area}</dd>
-              <dt>Company revenue</dt>
-              <dd>{doc.revenue}</dd>
-              <dt>Employees</dt>
-              <dd>{doc.employees}</dd>
+              {isAdvisorGroup(doc.programId) ? (
+                <>
+                  <dt>Profession</dt>
+                  <dd>{doc.profession || "Any profession"}</dd>
+                  <dt>Industries served</dt>
+                  <dd>{doc.industriesServed.length > 0 ? industriesText(doc.industriesServed) : "Any"}</dd>
+                </>
+              ) : (
+                <>
+                  <dt>Company revenue</dt>
+                  <dd>{doc.revenue}</dd>
+                  <dt>Employees</dt>
+                  <dd>{doc.employees}</dd>
+                </>
+              )}
               {doc.angle ? (
                 <>
                   <dt>Angle</dt>
