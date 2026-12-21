@@ -251,6 +251,8 @@ test.describe("a new chair, from first sign-in to a published site", () => {
       "Another type",
     ]);
     await first.getByLabel("Group name").fill("Kappa Chief Executives");
+    // The page address and the pages visitors read take the name visitors see.
+    await first.getByLabel("Name visitors see").fill("Kappa Chief Executives");
     await first.getByLabel("Type", { exact: true }).selectOption({ label: "Chief Executive" });
     await first.getByLabel("Who this group is for and when it meets").fill("Chief executives of companies with $5M or more in revenue.");
     await expect(first.getByLabel("Type name")).toHaveCount(0);
@@ -495,7 +497,7 @@ test.describe("a new chair, from first sign-in to a published site", () => {
     expect((await guest.goto(at("kappa", "/chair/kira-newchair")))?.status()).toBe(200);
     await expect(guest.getByRole("heading", { level: 1 })).toHaveText("Kira Newchair");
     // Visitors read each group by its type until it has a public name: never the Vistage name.
-    await expect(guest.locator(".chp-group h3")).toHaveText(["Chief Executive group", "Peer circle group"]);
+    await expect(guest.locator(".chp-group h3")).toHaveText(["Kappa Chief Executives", "Peer circle group"]);
     await expect(guest.locator(".chp-group-type")).toHaveText(["Chief Executive", "Peer circle"]);
 
     expect((await guest.goto(at("kappa", `/meetings/${MEETING_PAGE}`)))?.status()).toBe(200);
