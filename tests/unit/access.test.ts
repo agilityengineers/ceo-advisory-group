@@ -16,7 +16,7 @@ type Site = Awaited<ReturnType<typeof makeSite>>;
 async function viewerFor(
   site: Site,
   role: SiteRole | null,
-  options: { capabilities?: string[] | null; superAdmin?: boolean } = {},
+  options: { capabilities?: string[] | null; superAdmin?: boolean; fullAccess?: boolean } = {},
 ) {
   const made = role ? await makeMember(site.id, role, undefined, options.capabilities ?? null) : null;
   const viewer: Viewer = {
@@ -25,7 +25,7 @@ async function viewerFor(
     name: "Someone",
     isSuperAdmin: options.superAdmin ?? false,
     memberships: made
-      ? [{ memberId: made.member.id, siteId: site.id, siteSlug: site.slug, siteName: site.name, role: role!, capabilities: made.member.capabilities }]
+      ? [{ memberId: made.member.id, siteId: site.id, siteSlug: site.slug, siteName: site.name, role: role!, capabilities: made.member.capabilities, fullAccess: options.fullAccess ?? false }]
       : [],
   };
   const context = makeSiteContext(viewer, site, await getSiteFeatures(site.id));
@@ -49,6 +49,17 @@ describe("what a person may open on a site", () => {
       "Group meeting pages",
       "Guests & leads",
     ]);
+  });
+
+  it("gives an assistant with Full access every screen a chair has, and the keys, while they stay an assistant", async () => {
+    const site = await makeSite("alpha");
+    const chair = await viewerFor(site, "chair");
+    const { context } = await viewerFor(site, "assistant", { capabilities: ["leads.work"], fullAccess: true });
+    expect(CAPABILITIES.filter((c) => context!.holds(c))).toEqual(CAPABILITIES.filter((c) => chair.context!.holds(c)));
+    expect(context).toMatchObject({ role: "assistant", isChair: false, fullAccess: true, actsAsChair: true });
+
+    const plain = await viewerFor(site, "assistant", { capabilities: [...CAPABILITIES] });
+    expect(plain.context).toMatchObject({ fullAccess: false, actsAsChair: false });
   });
 
   it("adds the screens a chair has given, including Profile & integrations and Team & access", async () => {

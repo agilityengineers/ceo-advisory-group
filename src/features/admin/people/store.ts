@@ -41,6 +41,11 @@ export type PersonAccess = {
   role: string;
   /** The site it is on, by name. */
   site: string;
+  /**
+   * A co-chair or an assistant: the super admin can change their role
+   * and an assistant's Full access from here. Left out for everyone else.
+   */
+  member?: { siteSlug: string; memberId: string; role: "co_chair" | "assistant"; fullAccess: boolean };
 };
 
 export type PersonRow = {
@@ -70,7 +75,10 @@ export async function loadPeople(viewer: Admin): Promise<PersonRow[]> {
     db
       .select({
         userId: schema.siteMembers.userId,
+        memberId: schema.siteMembers.id,
         role: schema.siteMembers.role,
+        fullAccess: schema.siteMembers.fullAccess,
+        siteSlug: schema.sites.slug,
         siteName: schema.sites.name,
         siteKind: schema.sites.kind,
         siteStatus: schema.sites.status,
@@ -105,7 +113,15 @@ export async function loadPeople(viewer: Admin): Promise<PersonRow[]> {
       const profile = own.map((member) => fullName(member.profileFirst, member.profileLast)).find(Boolean);
       const typed = invited.find((invitation) => invitation.email === user.email && invitation.name?.trim())?.name?.trim();
       const access: PersonAccess[] = [
-        ...own.map((member) => ({ role: ROLE_LABEL[member.role], site: siteLabel(member.siteName, member.siteKind, member.siteStatus) })),
+        ...own.map(
+          (member): PersonAccess => ({
+            role: member.role === "assistant" && member.fullAccess ? "Assistant with full access" : ROLE_LABEL[member.role],
+            site: siteLabel(member.siteName, member.siteKind, member.siteStatus),
+            ...(member.role === "co_chair" || member.role === "assistant"
+              ? { member: { siteSlug: member.siteSlug, memberId: member.memberId, role: member.role, fullAccess: member.fullAccess } }
+              : {}),
+          }),
+        ),
         ...coHosting
           .filter((host) => host.userId === user.id)
           // One line per site, however many of its events they co-host.

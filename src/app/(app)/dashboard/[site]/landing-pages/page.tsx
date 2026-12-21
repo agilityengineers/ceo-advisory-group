@@ -29,7 +29,7 @@ export default async function LandingPagesPage(props: { params: Promise<{ site: 
       address={address}
       siteOrigin={origin}
       connections={connections}
-      mayManageKeys={context.isChair}
+      mayManageKeys={context.actsAsChair}
       groupTypes={groupTypes}
       professions={choices.professions}
       industries={choices.industries}

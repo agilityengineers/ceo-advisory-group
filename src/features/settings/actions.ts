@@ -295,7 +295,7 @@ export async function checkSendingDomainAction(slug: string): Promise<EmailResul
 
 async function assertMayManageKeys(slug: string): Promise<SiteContext> {
   const context = await assertSiteAccess(slugSchema.parse(slug), "site.settings");
-  if (!context.isChair) throw new NotAllowedError("Only a chair can connect or disconnect a service.");
+  if (!context.actsAsChair) throw new NotAllowedError("Only a chair can connect or disconnect a service.");
   return context;
 }
 

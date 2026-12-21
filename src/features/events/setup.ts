@@ -30,7 +30,7 @@ export async function loadNewEventScreen(context: SiteContext) {
     ...parts,
     base: eventBase(context.site.slug, "member"),
     mode: "member" as const,
-    isChair: context.isChair,
+    isChair: context.actsAsChair,
     id: null,
     status: "draft" as const,
     liveSlug: "",

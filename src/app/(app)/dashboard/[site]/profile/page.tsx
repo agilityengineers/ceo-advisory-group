@@ -68,7 +68,7 @@ export default async function ProfilePage(props: {
         team: slackView.team,
         channel: slackView.channel,
         // Keys stay hidden from assistants, down to the last four characters.
-        lastFour: context.isChair ? slackView.lastFour : null,
+        lastFour: context.actsAsChair ? slackView.lastFour : null,
         connectedOn: slackView.connectedAt ? day.format(slackView.connectedAt) : null,
         lastPost: slackView.lastPost
           ? { ok: slackView.lastPost.ok, when: formatStamp(slackView.lastPost.at.toISOString(), site.timeZone), reason: slackView.lastPost.reason }
@@ -92,7 +92,7 @@ export default async function ProfilePage(props: {
     isAddon: integration.isAddon,
     state: integration.state,
     // Keys stay hidden from assistants, down to the last four characters.
-    lastFour: context.isChair ? integration.lastFour : null,
+    lastFour: context.actsAsChair ? integration.lastFour : null,
     connectedOn: integration.connectedAt ? day.format(integration.connectedAt) : null,
   }));
 
@@ -144,7 +144,7 @@ export default async function ProfilePage(props: {
           <IntegrationsCard
             slug={site.slug}
             items={items}
-            mayManageKeys={context.isChair}
+            mayManageKeys={context.actsAsChair}
             addOnsHref={context.can("addons.view") ? `${base}/add-ons` : null}
             slack={slack}
           />

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { assertSiteAccess, NotAllowedError } from "@/server/auth/guards";
 import { ROLE_LABEL } from "@/server/auth/permissions";
 import type { SwitchResult } from "@/ui/Switch";
-import { changeRole, invitePerson, removePerson, setAssistantAccess, TeamError, type TeamContext } from "./team";
+import { changeRole, invitePerson, removePerson, setAssistantAccess, setFullAccess, TeamError, type TeamContext } from "./team";
 import { logError } from "@/server/log";
 
 /**
@@ -30,6 +30,7 @@ async function teamContext(slug: string): Promise<TeamContext> {
       name: context.viewer.name,
       isSuperAdmin: context.viewer.isSuperAdmin,
       isChair: context.isChair,
+      fullAccess: context.fullAccess,
       memberId: context.memberId,
     },
     coChairsOn: context.features.isOn("co_chairs"),
@@ -97,6 +98,19 @@ export async function setAccessAction(
   try {
     const context = await teamContext(slug);
     await setAssistantAccess(context, kindSchema.parse(kind), id, z.string().max(40).parse(capability), enabled === true);
+    refresh(slug);
+    return { ok: true };
+  } catch (error) {
+    refresh(slug);
+    return { ok: false, message: friendly(error) };
+  }
+}
+
+/** Full access for one assistant: the super admin's alone, checked again in setFullAccess. */
+export async function setFullAccessAction(slug: string, id: string, enabled: boolean): Promise<SwitchResult> {
+  try {
+    const context = await teamContext(slug);
+    await setFullAccess(context, id, enabled === true);
     refresh(slug);
     return { ok: true };
   } catch (error) {

@@ -28,10 +28,18 @@ export type SiteContext = {
   /** The viewer's own membership row, or null for the super admin visiting. */
   memberId: string | null;
   /**
-   * A chair, a co-chair, or the super admin. Only they may connect keys
-   * or change what an assistant can use, whatever screens an assistant holds.
+   * A chair, a co-chair, or the super admin: someone who leads the site.
+   * Use it for what belongs to a chair as a person (Get started, being
+   * named on pages). For keys and other people's access use actsAsChair.
    */
   isChair: boolean;
+  /** An assistant the super admin gave Full access. Still an assistant: never in a group or on a page. */
+  fullAccess: boolean;
+  /**
+   * A chair, a co-chair, the super admin, or an assistant with Full access.
+   * Only they may connect keys or change what an assistant can use.
+   */
+  actsAsChair: boolean;
   features: SiteFeatures;
   /** Holds the capability and the feature behind it is on. */
   can(capability: Capability): boolean;
@@ -100,7 +108,8 @@ export function makeSiteContext(viewer: Viewer, site: SiteRecord, features: Site
   // The super admin acts as a chair on every site, their own included.
   const role: SiteRole = viewer.isSuperAdmin ? "chair" : (membership?.role ?? "chair");
   // An assistant's screens are the ones their chair chose for them.
-  const held = capabilitiesFor(role, membership?.capabilities);
+  const fullAccess = !viewer.isSuperAdmin && role === "assistant" && membership?.fullAccess === true;
+  const held = capabilitiesFor(role, membership?.capabilities, fullAccess);
   const holds = (capability: Capability) => held.includes(capability);
   const can = (capability: Capability) => {
     if (!holds(capability)) return false;
@@ -114,6 +123,8 @@ export function makeSiteContext(viewer: Viewer, site: SiteRecord, features: Site
     actingAsSuperAdmin: !membership,
     memberId: membership?.memberId ?? null,
     isChair: isChairRole(role),
+    fullAccess,
+    actsAsChair: isChairRole(role) || fullAccess,
     features,
     can,
     holds,

@@ -1,0 +1,1 @@
+ALTER TABLE "site_members" ADD COLUMN "full_access" boolean DEFAULT false NOT NULL;

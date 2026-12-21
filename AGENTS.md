@@ -54,8 +54,17 @@ outline of every design file.
 - Plain wording in the product: short sentences, no jargon, no arrows or
   emoji, sentence case.
 - An assistant's screens are their own: check `context.can(...)`, never the
-  role. Use `context.isChair` for what only a chair, co-chair or the super
-  admin may do (keys, other people's access).
+  role. Use `context.actsAsChair` for what only a chair, co-chair, the super
+  admin or an assistant with Full access may do (keys, other people's
+  access). `context.isChair` is for what belongs to a chair as a person:
+  Get started, leading a group, being named on a page.
+- Full access (`site_members.full_access`) is an assistant the super admin
+  trusts with everything a chair does on the site: every screen, now and
+  later (`capabilitiesFor`), keys and other assistants' access. They stay
+  an assistant: never in a group, never named or pictured on a page, never
+  sent to Get started. Only the super admin switches it, signed in as
+  themselves (`setFullAccess`, `canGrantFullAccess`), on Team & access or
+  People. Use it instead of making an assistant a co-chair.
 - Email a site sends in its chair's name (invitations, confirmations,
   notices) goes through `sendSiteEmail`, which decides the sender and the
   reply address. `sendEmail` is for the platform's own messages.
@@ -400,10 +409,11 @@ outline of every design file.
 | After sign-in | Get started while a chair's first set-up is open: until they finish it or choose Finish later. Otherwise as before: Front page once the chair's profile has a first and last name; before that, Profile & integrations |
 | Get started | A chair or co-chair who accepts an invitation goes through a guided first set-up of about fifteen minutes: About you, Your groups, When and where you meet, Your website, Review and publish. Asked for as "an onboarding process". There is no drawing. The limits are the build's own until the owner says otherwise: only the chair's name is needed to finish; each step can be skipped; nothing reaches visitors until Publish and finish, apart from what is live on Save on its own screen too (profile, groups, chair page, time zone); the front page is published from there only while the design and footer chosen there are all that is waiting; an assistant has none; chairs who were already here are not sent to it; it has a switch of its own on All chair sites, on for a new site |
 | Insta Newsletter | The two products ask a chair the same set-up questions in the same order and are meant to share one set of answers, so nobody types them twice. Built here: the questions, and the translation of the answers into the newsletter's own keys. Not built: passing the answers between the products, which needs an addition to Insta Newsletter. Make no change in the Insta Newsletter repository until asked |
-| Assistants | The chair chooses, per assistant, which screens the assistant can use. Group meeting pages and Guests & leads are on by default. Any screen can be granted, including Profile & integrations and Team & access. Keys stay hidden from assistants. Only a chair, co-chair or the super admin can change what an assistant may use |
+| Assistants | The chair chooses, per assistant, which screens the assistant can use. Group meeting pages and Guests & leads are on by default. Any screen can be granted, including Profile & integrations and Team & access. Keys stay hidden from assistants, apart from one with Full access. Only a chair, co-chair, the super admin or an assistant with Full access can change what an assistant may use |
 | Co-chair profiles | Each chair and co-chair has their own profile; domain, email and integrations are shared by the site |
 | Groups | Each group is a record of the site: type, Vistage name or number (private), the name visitors see, city and state, the chairs who lead it, and Trusted Advisor verification. A new group is led by every chair; a chair unticks anyone who does not lead it. A chair or co-chair who joins later leads every group. While Co-chairs is off, only a chair can lead a group. Groups are edited in "Groups you chair" on the Chair page screen; the Trusted Advisors screen edits its group's public name. With three or more chairs, a page names them all and shows the first two photos. Existing sites were moved over with one group per type in use, every chair ticked, and no public name. Assistants still get every request they are ticked for, whatever the group |
 | Removing a chair | Only the super admin can remove a chair or co-chair. Chairs can remove assistants and Trusted Advisors |
+| Full access for assistants | An assistant who works on every chair's behalf gets Full access instead of being made a co-chair: everything a chair does on the site, keys included (only the last four characters are ever shown), with no public presence and no group. Only the super admin gives it or takes it away, on Team & access or People. People also lets the super admin turn a co-chair back into an assistant, which takes them off every group. Asked for after an assistant was made a co-chair in production to get full access and could not be turned back |
 | Not a fit | People leave the board after the set number of days and stay in the records (hidden, not deleted) |
 | Speaker codes | Five wrong tries lock the link for 15 minutes. A code stops working 30 days after the speaker's last attached meeting or event, or when the chair changes it. Codes are stored hashed |
 | Vistage name and logo | The owner has permission. The Vistage brand switch on Trusted Advisor pages starts on. The disclaimer is the chair's own editable text, starting from the design's example |

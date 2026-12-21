@@ -15,7 +15,16 @@ import type { SiteRole } from "@/server/db/schema";
 import { createInvitation, ONBOARDING_META, revokeSignUpTicket } from "@/server/invitations";
 import { logInvite } from "@/server/invite-links";
 import { sendSiteEmail } from "@/server/services/email";
-import { canChangeAccess, canInvite, canRemove, roleChoices, TEAM_ROLES, type TeamActor, type TeamTarget } from "./rules";
+import {
+  canChangeAccess,
+  canGrantFullAccess,
+  canInvite,
+  canRemove,
+  roleChoices,
+  TEAM_ROLES,
+  type TeamActor,
+  type TeamTarget,
+} from "./rules";
 
 /**
  * Changes to who can sign in to a site. Every function looks the person
@@ -45,6 +54,7 @@ async function find(siteId: string, kind: "member" | "invitation", id: string): 
           id: schema.siteMembers.id,
           role: schema.siteMembers.role,
           capabilities: schema.siteMembers.capabilities,
+          fullAccess: schema.siteMembers.fullAccess,
           email: schema.users.email,
         })
         .from(schema.siteMembers)
@@ -53,7 +63,15 @@ async function find(siteId: string, kind: "member" | "invitation", id: string): 
         .limit(1);
       const row = rows[0];
       return row
-        ? { kind, id: row.id, role: row.role, email: row.email, grants: row.capabilities, clerkInvitationId: null }
+        ? {
+            kind,
+            id: row.id,
+            role: row.role,
+            fullAccess: row.fullAccess,
+            email: row.email,
+            grants: row.capabilities,
+            clerkInvitationId: null,
+          }
         : null;
     }
     const rows = await tx
@@ -215,11 +233,15 @@ export async function changeRole(
   }
   await siteDb(site.id, async (tx) => {
     if (target.kind === "member") {
-      // A new role starts from that role's usual access.
+      // A new role starts from that role's usual access, and Full access does not carry over.
       await tx
         .update(schema.siteMembers)
-        .set({ role: next.data, capabilities: null, roleSince: new Date() })
+        .set({ role: next.data, capabilities: null, fullAccess: false, roleSince: new Date() })
         .where(eq(schema.siteMembers.id, target.id));
+      // An assistant is never part of a group: a co-chair made an assistant stops leading every group.
+      if (next.data === "assistant") {
+        await tx.delete(schema.groupChairs).where(eq(schema.groupChairs.memberId, target.id));
+      }
     } else {
       // The screens chosen for an assistant go with the old role. A co-chair starts with Get started, as one invited as a co-chair would.
       await tx
@@ -278,6 +300,34 @@ export async function setAssistantAccess(
         targetType: target.kind,
         targetId: target.id,
         metadata: { email: target.email, capability, enabled },
+      },
+      tx,
+    );
+  });
+}
+
+/**
+ * Turns Full access on or off for one assistant: everything a chair does
+ * on the site, every screen now and later, keys included, while they stay
+ * an assistant who is never named on a page or ticked on a group. Only
+ * the super admin, signed in as themselves, may do it.
+ */
+export async function setFullAccess(context: TeamContext, id: string, enabled: boolean): Promise<void> {
+  const { site, actor } = context;
+  if (!actor.isSuperAdmin) throw new TeamError("Only the super admin can give an assistant full access.");
+  const target = await find(site.id, "member", id);
+  if (!canGrantFullAccess(actor, target)) throw new TeamError("Only an assistant who has signed in can be given full access.");
+  if (target.fullAccess === enabled) return;
+  await siteDb(site.id, async (tx) => {
+    await tx.update(schema.siteMembers).set({ fullAccess: enabled }).where(eq(schema.siteMembers.id, target.id));
+    await recordAudit(
+      {
+        siteId: site.id,
+        actorUserId: actor.userId,
+        action: "team.full_access_changed",
+        targetType: "member",
+        targetId: target.id,
+        metadata: { email: target.email, enabled },
       },
       tx,
     );

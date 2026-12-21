@@ -21,6 +21,8 @@ export type TeamPerson = {
   grants: string[] | null;
   /** The screens an assistant holds, worked out from `grants`. */
   capabilities: Capability[];
+  /** An assistant the super admin gave Full access. */
+  fullAccess: boolean;
 };
 
 const ORDER: Record<string, number> = { chair: 0, co_chair: 1, assistant: 2 };
@@ -37,6 +39,7 @@ export async function loadTeam(siteId: string): Promise<TeamPerson[]> {
         id: schema.siteMembers.id,
         role: schema.siteMembers.role,
         capabilities: schema.siteMembers.capabilities,
+        fullAccess: schema.siteMembers.fullAccess,
         email: schema.users.email,
         userFirst: schema.users.firstName,
         userLast: schema.users.lastName,
@@ -80,7 +83,8 @@ export async function loadTeam(siteId: string): Promise<TeamPerson[]> {
       role: m.role,
       status: "active",
       grants: m.role === "assistant" ? m.capabilities : null,
-      capabilities: [...capabilitiesFor(m.role, m.capabilities)],
+      capabilities: [...capabilitiesFor(m.role, m.capabilities, m.fullAccess)],
+      fullAccess: m.role === "assistant" && m.fullAccess,
     })),
     ...invitations
       .filter((i) => !memberEmails.has(i.email))
@@ -95,6 +99,7 @@ export async function loadTeam(siteId: string): Promise<TeamPerson[]> {
           status: "invited",
           grants,
           capabilities: [...capabilitiesFor(i.role, grants)],
+          fullAccess: false,
         };
       }),
   ];
