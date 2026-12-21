@@ -376,13 +376,24 @@ describe("View as", () => {
         name: "Alice Chair",
         email: "alice@alpha.test",
         // Site by site, in order of the sites' names.
+        // A co-chair's or an assistant's row carries what the super admin can change there: the role, and Full access.
         access: [
           { role: "Chair", site: alpha.name },
-          { role: "Assistant", site: bravo.name },
+          { role: "Assistant", site: bravo.name, member: { siteSlug: "bravo", memberId: expect.any(String), role: "assistant", fullAccess: false } },
         ].sort((a, b) => a.site.localeCompare(b.site)),
       },
-      { userId: amy.user.id, name: "Amy Assistant", email: "amy@alpha.test", access: [{ role: "Assistant", site: alpha.name }] },
+      {
+        userId: amy.user.id,
+        name: "Amy Assistant",
+        email: "amy@alpha.test",
+        access: [{ role: "Assistant", site: alpha.name, member: { siteSlug: "alpha", memberId: amy.member.id, role: "assistant", fullAccess: false } }],
+      },
       { userId: gone.user.id, name: null, email: "gone@bravo.test", access: [] },
     ]);
+
+    // With Full access, the row says so.
+    await platformDb().update(schema.siteMembers).set({ fullAccess: true }).where(eq(schema.siteMembers.id, amy.member.id));
+    const amyNow = (await loadPeople((await getViewer())!)).find((person) => person.userId === amy.user.id);
+    expect(amyNow?.access[0]).toMatchObject({ role: "Assistant with full access", member: { fullAccess: true } });
   });
 });
