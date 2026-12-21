@@ -177,6 +177,16 @@ outline of every design file.
   description for search engines says only what the page shows
   (`structured-data.ts`), and its tag carries the request's nonce.
 
+- Page addresses (meeting pages, events, landing pages) follow
+  `src/features/addresses/rules.ts`. A suggestion is the group's public
+  name, or the meeting type, then the month and year, and never holds an
+  internal Vistage group name or number (`publicPageName`); an address
+  that does is refused (`internalNameProblem`). A page's `slugTyped` says
+  the chair chose its address: only then, or once published, does it
+  stop following. Publish keeps a moved page's old address in
+  `previous_slugs`, and only the proxy answers it, with a 301
+  (`moved.ts`). Never rename a page that visitors have seen on your own.
+
 - A new server action starts with its guard, and a new page behind sign-in
   with its `require...` guard: `tests/unit/guards-scan.test.ts` reads them
   all. A form anyone can send is listed there and only hands over to its

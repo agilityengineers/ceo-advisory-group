@@ -5,18 +5,19 @@ import type { SiteContext } from "@/server/auth/guards";
 import { loadProgramPdfs } from "@/server/program-pdfs";
 import { primaryAddress } from "@/server/tenancy/sites";
 import { loadRecipientChoices } from "@/features/recipients/team";
-import { loadPrograms, takenPageNames } from "./store";
+import { loadPrograms, loadSiteGroups, takenPageNames } from "./store";
 
 /** What the new and edit screens both need, whichever page they show. */
 export async function loadSetupParts(context: SiteContext, pageId: string | null) {
   const { site } = context;
-  const [programs, recipients, taken, pdfs, address, siteOrigin] = await Promise.all([
+  const [programs, recipients, taken, pdfs, address, siteOrigin, groups] = await Promise.all([
     loadPrograms(site.id),
     loadRecipientChoices(site.id),
     takenPageNames(site.id, pageId),
     loadProgramPdfs(site.id),
     primaryAddress(site),
     publicOrigin(site),
+    loadSiteGroups(site.id),
   ]);
   return {
     slug: site.slug,
@@ -25,6 +26,7 @@ export async function loadSetupParts(context: SiteContext, pageId: string | null
     programs,
     recipients,
     takenSlugs: taken,
+    groups,
     pdfs,
     timeZoneLabel: timeZoneLabel(site.timeZone),
     canOpenTeam: context.can("site.team"),

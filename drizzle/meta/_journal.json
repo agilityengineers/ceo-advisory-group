@@ -239,6 +239,13 @@
       "when": 1797808531145,
       "tag": "0033_landing_page_deletions_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797809533744,
+      "tag": "0034_page_addresses",
+      "breakpoints": true
     }
   ]
 }

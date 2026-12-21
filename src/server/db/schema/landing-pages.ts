@@ -28,6 +28,12 @@ export const landingPages = pgTable(
       .references(() => sites.id, { onDelete: "cascade" }),
     /** The page name in `/for/<slug>`. */
     slug: text("slug").notNull(),
+    /**
+     * Addresses visitors used before the page was published under a new one,
+     * oldest first. Each still leads to the page: the request proxy answers
+     * /for/<old> with a permanent redirect (src/features/addresses/moved.ts).
+     */
+    previousSlugs: text("previous_slugs").array().notNull().default(sql`'{}'::text[]`),
     status: text("status").$type<"draft" | "published">().notNull().default("draft"),
     draft: jsonb("draft").$type<Record<string, unknown>>().notNull(),
     published: jsonb("published").$type<Record<string, unknown>>(),

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import { AddressNotes, addressWarningId } from "@/features/addresses/AddressNotes";
 import { draftMeetingNoteAction, publishLandingAction, removeLandingAction, saveLandingAction, unpublishLandingAction, type LandingState } from "./actions";
 import { industriesText } from "@/features/industries/rules";
 import type { PromotedInfo } from "./meeting";
@@ -315,9 +316,26 @@ export function ReviewScreen(props: Props) {
                   <span className="lp-slug-prefix" aria-hidden="true">
                     {props.address}/for/
                   </span>
-                  <input id="r-slug" className="field" type="text" maxLength={60} value={doc.slug} onChange={(event) => setDoc({ ...doc, slug: event.target.value })} {...invalid("slug")} />
+                  <input
+                    id="r-slug"
+                    className="field"
+                    type="text"
+                    maxLength={60}
+                    value={doc.slug}
+                    onChange={(event) => setDoc({ ...doc, slug: event.target.value })}
+                    {...invalid("slug")}
+                    aria-describedby={errors.slug ? "r-slug-error" : addressWarningId({ id: "r-slug-warning", slug: doc.slug, marked: false })}
+                  />
                 </div>
                 {errorLine("slug")}
+                <AddressNotes
+                  id="r-slug-warning"
+                  slug={doc.slug}
+                  liveSlug={status === "published" ? liveSlug : ""}
+                  address={props.address}
+                  folder="for"
+                  marked={Boolean(errors.slug)}
+                />
               </div>
             </div>
           </section>

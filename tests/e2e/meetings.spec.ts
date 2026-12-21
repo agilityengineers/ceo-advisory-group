@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { E2E_PORT } from "../../playwright.config";
-import { answered, e2eDb, expectAccessible, expectNotFound, expectToMatchDesign, fakeServices, open, sidebarLinks, signIn, type DesignPart } from "./helpers";
+import { E2E_ENV, E2E_PORT } from "../../playwright.config";
+import { answered, e2eDb, expectAccessible, expectNotFound, expectToMatchDesign, fakeServices, monthSlug, open, sidebarLinks, signIn, type DesignPart } from "./helpers";
 
 /**
  * Group meeting pages, end to end: the list and the new/edit form in the
@@ -495,7 +495,11 @@ test("changes reach visitors only when the page is published again", async ({ pa
   await page.getByRole("group", { name: "Send requests to" }).getByLabel(/Finn Cochair/).uncheck();
   await page.getByRole("group", { name: "Ask guests for" }).getByLabel("Title").uncheck();
   await page.locator("#u-slug").fill("ce-guest-day");
-  await expect(page.getByText("Visitors keep using foxtrot.localhost/meetings/spring-guest-day until you publish.")).toBeVisible();
+  await expect(
+    page.getByText(
+      "Links you have already shared to foxtrot.localhost/meetings/spring-guest-day will change when you publish. Visitors who use the old address are sent to the new one.",
+    ),
+  ).toBeVisible();
   await saveDraft(page);
   await expect(state(page)).toContainText("You have changes visitors cannot see yet. Publish the page to show them.");
 
@@ -512,14 +516,23 @@ test("changes reach visitors only when the page is published again", async ({ pa
   await publish(page);
   await expect(state(page).getByRole("link")).toHaveAttribute("href", at("foxtrot", "/meetings/ce-guest-day"));
 
-  // Now the venue shows, the form no longer asks for a title, and the old address is gone.
+  // Now the venue shows, the form no longer asks for a title, and the old address leads to the new one.
   await guest.goto(at("foxtrot", "/meetings/ce-guest-day"));
   await expect(guest.locator('[data-fact="location"] .mtg-fact-value')).toHaveText("100 Peachtree St, Atlanta, GA");
   await expect(guest.getByLabel("Title")).toHaveCount(0);
   await expect(guest.getByLabel("Company")).toBeVisible();
   // Finn was unticked under "Send requests to", so the form no longer names him.
   await expect(guest.locator(".mtg-form-intro")).toHaveText("Tell us a little about you. Your request goes to Fay Chair, who will confirm your seat.");
-  expect((await guest.goto(at("foxtrot", "/meetings/spring-guest-day")))?.status()).toBe(404);
+  // Asked for through the Cloudflare Worker, as a chair's own domain is.
+  const moved = await guest.request.get(`http://localhost:${E2E_PORT}/meetings/spring-guest-day?from=email`, {
+    headers: { "x-site-host": "foxtrot.localhost", "x-edge-secret": E2E_ENV.EDGE_SHARED_SECRET },
+    maxRedirects: 0,
+  });
+  expect(moved.status()).toBe(301);
+  expect(moved.headers().location).toBe("https://foxtrot.localhost/meetings/ce-guest-day?from=email");
+  await guest.goto(at("foxtrot", "/meetings/spring-guest-day"));
+  await expect(guest).toHaveURL(at("foxtrot", "/meetings/ce-guest-day"));
+  await expect(guest.getByLabel("Company")).toBeVisible();
   await guest.context().close();
 
   // Title is asked again for the tests that follow.
@@ -614,7 +627,7 @@ test("a custom event has no program content, and one chair hosts it", async ({ p
   await page.getByLabel("How guests attend").selectOption("Zoom");
   await page.getByLabel("Venue address or Zoom link").fill("https://zoom.us/j/1234567890");
   await setSection(page, "Location", true);
-  await expect(page.locator("#u-slug")).toHaveValue(`custom-event-${dateIn(14)}`);
+  await expect(page.locator("#u-slug")).toHaveValue(`custom-event-${monthSlug(dateIn(14))}`);
   await page.locator("#u-slug").fill("leadership-breakfast");
   await publish(page);
   await expect(page).toHaveURL(/\/dashboard\/hotel\/meetings\/[0-9a-f-]{36}$/);
@@ -642,6 +655,59 @@ test("a custom event has no program content, and one chair hosts it", async ({ p
   await expect(guest.locator(".mtg-card p").last()).toHaveText("Hal Chair, Vistage Chair, facilitates the meeting and will be your point of contact before and after.");
   await expectAccessible(guest);
   await guest.context().close();
+});
+
+test("a new page's address follows its group, type and month until the chair types one, and never names a group internally", async ({ page }) => {
+  await signIn(page, "hal@e2e.test");
+  const db = e2eDb();
+  const when = dateIn(45);
+
+  // Trusted Advisor first, saved as a draft with the address it was given.
+  await open(page, "/dashboard/hotel/meetings/new");
+  await type(page, "Trusted Advisor").click();
+  await page.getByLabel("Date").fill(when);
+  await expect(page.locator("#u-slug")).toHaveValue(`trusted-advisor-${monthSlug(when)}`);
+  await saveDraft(page);
+  await expect(page).toHaveURL(/\/dashboard\/hotel\/meetings\/[0-9a-f-]{36}$/);
+
+  // Back on the page later, the chair switches to Chief Executive: the address follows.
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await type(page, "Chief Executive").click();
+  await expect(page.locator("#u-slug")).toHaveValue(`chief-executive-${monthSlug(when)}`);
+  await saveDraft(page);
+  const id = page.url().split("/").pop()!;
+  expect((await db.query(`select slug, draft->>'programId' as type from meeting_pages where id = $1`, [id])).rows).toEqual([
+    { slug: `chief-executive-${monthSlug(when)}`, type: "ce" },
+  ]);
+
+  // A group of the type gives the page its public name.
+  const hal = (
+    await db.query(`select m.id, m.site_id from site_members m join users u on u.id = m.user_id join sites s on s.id = m.site_id where s.slug = 'hotel' and u.email = 'hal@e2e.test'`)
+  ).rows[0];
+  await db.query(`insert into groups (site_id, member_id, name, program_id, sort) values ($1, $2, 'CE 4321 Hotel CEO Peer Group', 'ce', 0)`, [hal.site_id, hal.id]);
+  try {
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("Date").fill(dateIn(46));
+    // The group's internal number is left out.
+    await expect(page.locator("#u-slug")).toHaveValue(`hotel-ceo-peer-group-${monthSlug(dateIn(46))}`);
+
+    // Typed by the chair: it stays, whatever else changes. An internal group name is pointed out and refused.
+    await page.locator("#u-slug").fill("ce-4321-guest-day");
+    await expect(page.locator("#u-slug-warning")).toHaveText(
+      'Leave out "ce-4321". It looks like an internal Vistage group name or number, and everyone who sees the link can read it.',
+    );
+    await expect(page.locator("#u-slug")).toHaveAttribute("aria-describedby", "u-slug-warning");
+    await type(page, "Small Business").click();
+    await expect(page.locator("#u-slug")).toHaveValue("ce-4321-guest-day");
+    await answered(page, () => page.getByRole("button", { name: "Save draft" }).click());
+    await expect(page.locator("#u-slug-error")).toContainText("internal Vistage group name or number");
+    await expect(page.locator("#u-slug-warning")).toHaveCount(0);
+  } finally {
+    await db.query(`delete from groups where site_id = $1 and name = 'CE 4321 Hotel CEO Peer Group'`, [hal.site_id]);
+    await db.query(`delete from meeting_pages where id = $1`, [id]);
+  }
 });
 
 test("a Trusted Advisor page asks for a firm, a profession and the industries served, and the board and email show them", async ({ page, browser, request }) => {
