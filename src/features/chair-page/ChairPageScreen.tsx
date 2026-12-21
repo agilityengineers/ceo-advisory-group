@@ -568,12 +568,12 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
               </div>
             </section>
 
-            {/* Not in the drawing: the owner's addition, the space beside the story under Experience. */}
+            {/* Not in the drawing: the owner's addition. "Picture or video": the space beside the story, under Experience. */}
             <section className="card" aria-labelledby="bs-h">
               <h2 className="h2" id="bs-h">
-                Beside your story
+                Picture or video
               </h2>
-              <p className="help">The space under Experience on your page. Choose what fills it.</p>
+              <p className="help">The space beside your story, under Experience. Choose what fills it.</p>
               <div style={{ marginTop: 12 }}>
                 <Choices
                   labelledBy="bs-h"

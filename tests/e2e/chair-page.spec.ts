@@ -178,11 +178,17 @@ test("the screen opens as drawn, and nothing is live until Save", async ({ page,
     "Where your chair page lives",
     "1. About you",
     "2. Experience",
+    // The owner's addition: what fills the space beside the story.
+    "Picture or video",
     "3. Groups you chair",
     "Page address",
     "Page options",
+    // The owner's addition: the page's own design.
+    "Page design",
     "Main button",
   ]);
+  await expect(page.getByRole("radio", { name: /^Nothing/ })).toBeChecked();
+  await expect(page.getByRole("group", { name: "Chair page design" }).getByRole("radio", { name: "Same as my front page" })).toBeChecked();
 
   // The same fields as the profile, already filled in.
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Erin Chair");
@@ -945,7 +951,8 @@ test.describe("matches the design", () => {
       { name: "photo note", design: "#ab-h + div > div:nth-child(3) > div:last-child > span", built: ".cp-photo-help", props: ["fontSize", "color"] },
       { name: "one line field", design: "#cp-line", built: "#cp-line", props: [...FIELD, "width", "height"] },
       { name: "story field", design: "#cp-story", built: "#cp-story", props: [...FIELD, "width", "height", "resize"] },
-      { name: "about card", design: 'section[aria-labelledby="ab-h"]', built: 'section[aria-labelledby="ab-h"]', props: ["width", "height"] },
+      // Taller than drawn by the two help lines under the story fields (the owner's addition), so only its width is compared.
+      { name: "about card", design: 'section[aria-labelledby="ab-h"]', built: 'section[aria-labelledby="ab-h"]', props: ["width"] },
       { name: "experience lines", design: "#ex-h + div", built: ".cp-lines", props: ["marginTop", "rowGap", "flexDirection", "width"] },
       { name: "experience line", design: '[aria-label="Experience 1"]', built: '[aria-label="Experience 1"]', props: [...FIELD, "width", "height"] },
       { name: "Add a line", design: "#ex-h + div button", built: ".cp-lines button", props: BUTTON },
@@ -1050,9 +1057,11 @@ test.describe("matches the design", () => {
       { name: "about wrap", design: `${about} .wrap`, built: ".chp-wrap-about", props: ["maxWidth", "width"] },
       { name: "accent bar", design: `${about} .wrap > div:first-child`, built: '[data-section="about"] .chp-bar', props: ["width", "height", "backgroundColor", "borderTopLeftRadius", "marginLeft"] },
       { name: "section heading", design: `${about} h2`, built: '[data-section="about"] .chp-h2', props: [...TYPE, "marginTop", "textAlign", "height"] },
-      { name: "about grid", design: `${about} .g2`, built: ".chp-about", props: ["marginTop", "gridTemplateColumns", "columnGap", "alignItems"] },
-      { name: "story", design: `${about} .g2 p`, built: ".chp-story p", props: [...TYPE, "marginTop"] },
-      { name: "story, next paragraph", design: `${about} .g2 p:nth-child(2)`, built: ".chp-story p:nth-child(2)", props: [...TYPE, "marginTop"] },
+      // The owner's changes to About: both columns run the full height, so a picture beside the story can fill the space,
+      // and the story reads at a line height of 1.6 instead of the drawn 1.7. Everything else is as drawn.
+      { name: "about grid", design: `${about} .g2`, built: ".chp-about", props: ["marginTop", "gridTemplateColumns", "columnGap"] },
+      { name: "story", design: `${about} .g2 p`, built: ".chp-story p", props: [...TYPE.filter((prop) => prop !== "lineHeight"), "marginTop"] },
+      { name: "story, next paragraph", design: `${about} .g2 p:nth-child(2)`, built: ".chp-story p:nth-child(2)", props: [...TYPE.filter((prop) => prop !== "lineHeight"), "marginTop"] },
       { name: "experience box", design: `${about} .g2 > div:last-child`, built: ".chp-experience", props: ["paddingTop", "paddingLeft", "paddingBottom", "backgroundColor", "borderTopLeftRadius", "width", "height"] },
       { name: "experience heading", design: `${about} h3`, built: ".chp-experience h3", props: [...TYPE, "marginTop", "marginBottom"] },
       { name: "experience list", design: `${about} ul`, built: ".chp-experience ul", props: ["marginTop", "rowGap", "paddingLeft", "listStyleType"] },
@@ -1119,7 +1128,9 @@ for (const width of [412, 390]) {
         expect(box!.width, button).toBeGreaterThanOrEqual(44);
       }
       expect((await page.getByRole("link", { name: "Preview page" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      for (const control of [...(await page.getByRole("switch").all()), ...(await page.getByRole("radio").all()), ...(await page.locator(".cp .field").all())]) {
+      // A design is chosen by its whole card, snapshot and name together, as on Front page: the card is the target.
+      const radios = page.locator('[role="radio"], input[type="radio"]:not(.dz-option input)');
+      for (const control of [...(await page.getByRole("switch").all()), ...(await radios.all()), ...(await page.locator(".dz-option").all()), ...(await page.locator(".cp .field").all())]) {
         const box = await control.boundingBox();
         expect(box!.width).toBeGreaterThanOrEqual(44);
         expect(box!.height).toBeGreaterThanOrEqual(44);

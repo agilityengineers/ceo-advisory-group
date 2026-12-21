@@ -224,7 +224,7 @@
   font-weight: 700;
 }
 
-/* Beside your story: the owner's addition. The picture's small preview, shaped like the space it fills. */
+/* Picture or video: the owner's addition. The picture's small preview, shaped like the space it fills. */
 .cp-picture {
   flex: 0 0 auto;
   width: 96px;
