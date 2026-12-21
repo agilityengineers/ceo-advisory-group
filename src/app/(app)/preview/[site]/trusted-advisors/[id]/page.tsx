@@ -29,7 +29,7 @@ export default async function AdvisorPreview(props: { params: Promise<{ site: st
         </span>
         <Link href={`/dashboard/${site.slug}/trusted-advisors/${id}`}>Back to the advisor</Link>
       </div>
-      <AdvisorProfilePage view={view} page={found.page} advisor={found.advisor} hosts={hostsOf(view)} memberKey={null} signInHref={advisorSignInHref(site.slug)} preview />
+      <AdvisorProfilePage view={view} page={found.page} advisor={found.advisor} group={found.group} hosts={hostsOf(view, found.group)} memberKey={null} signInHref={advisorSignInHref(site.slug)} preview />
     </>
   );
 }

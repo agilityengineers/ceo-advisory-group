@@ -136,6 +136,8 @@ export const NOBODY_GETS_REQUESTS = "Nobody would get this page's guest requests
 /** One group meeting page, as a draft or as published. */
 export type MeetingDoc = {
   programId: string;
+  /** The group the meeting is for, or empty: its chairs are the ones the page names. */
+  groupId: string;
   slug: string;
   /**
    * The chair chose the page name: typed it, or published the page. Until
@@ -188,9 +190,10 @@ export function wordingFor(program: Program): Pick<MeetingDoc, "headline" | "lea
 }
 
 /** A new page for a meeting type: its wording and guest form filled in, every section but Location on, and the people to send requests to ticked. */
-export function startingDoc(program: Program, recipientIds: string[]): MeetingDoc {
+export function startingDoc(program: Program, recipientIds: string[], groupId = ""): MeetingDoc {
   return {
     programId: program.id,
+    groupId,
     slug: "",
     slugTyped: false,
     ...wordingFor(program),
@@ -207,6 +210,7 @@ export function startingDoc(program: Program, recipientIds: string[]): MeetingDo
   };
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (value: unknown, max: number): string => (typeof value === "string" ? value.slice(0, max) : "");
 const flag = (value: unknown, fallback: boolean): boolean => (typeof value === "boolean" ? value : fallback);
 
@@ -222,6 +226,7 @@ export function readDoc(raw: unknown): MeetingDoc {
   const endTime = text(doc.endTime, 5);
   return {
     programId: text(doc.programId, 20) || "custom",
+    groupId: UUID.test(text(doc.groupId, 36)) ? text(doc.groupId, 36) : "",
     slug: text(doc.slug, 60),
     // A page saved before the name was followed has a name somebody chose.
     slugTyped: flag(doc.slugTyped, true),
@@ -268,6 +273,7 @@ const clock = z.union([z.literal(""), z.string().refine(isClock, "Enter a time, 
 
 export const meetingSchema = z.object({
   programId: z.string().regex(/^[a-z0-9_]{1,20}$/),
+  groupId: z.union([z.literal(""), uuid]).default(""),
   slug: z
     .string()
     .max(200)
@@ -334,17 +340,49 @@ export function suggestSlug(program: Pick<Program, "short">, date: string, group
   return suggestAddress(groupName, date) || suggestAddress(program.short, date) || "meeting";
 }
 
-/** A group a chair leads, as the page name needs it. */
-export type GroupChoice = { name: string; programId: string | null; memberId: string };
+/**
+ * One of the site's groups, as the set-up screen needs it: for the page
+ * name, for the Group choice under the type, and for who "Send requests
+ * to" starts with.
+ */
+export type GroupChoice = {
+  id: string;
+  /** The group's public name, or empty: page names never carry its Vistage name or number. */
+  name: string;
+  /** How the dashboard names it: its Vistage name or number, for the chair's own screen. */
+  label: string;
+  programId: string | null;
+  /** The chairs who lead it, by membership id. */
+  chairMemberIds: string[];
+};
 
 /**
- * The group a meeting page is for, by name: the first of the site's groups
- * of the page's type, led by a chair the page sends requests to when
- * there is one. Empty when no group has the type.
+ * Who "Send requests to" starts with for a page of a group: the group's
+ * chairs, and the assistants who get the board's new-person email. With
+ * no group, or none of its chairs on the team yet, everyone who starts
+ * ticked.
  */
-export function groupNameFor(groups: readonly GroupChoice[], doc: Pick<MeetingDoc, "programId" | "sendTo">): string {
-  const ofType = groups.filter((group) => group.programId === doc.programId && group.name.trim());
-  const led = ofType.find((group) => doc.sendTo.includes(group.memberId));
+export function startingRecipients(
+  people: readonly { memberId: string; role: "chair" | "co_chair" | "assistant"; startsTicked: boolean }[],
+  group: Pick<GroupChoice, "chairMemberIds"> | null,
+): string[] {
+  const ticked = people.filter((person) => person.startsTicked);
+  const leaders = group ? ticked.filter((person) => person.role !== "assistant" && group.chairMemberIds.includes(person.memberId)) : [];
+  if (leaders.length === 0) return ticked.map((person) => person.memberId);
+  return [...leaders, ...ticked.filter((person) => person.role === "assistant")].map((person) => person.memberId);
+}
+
+/**
+ * The group a meeting page is for, by its public name: the page's own
+ * group, else the first of the site's groups of the page's type led by a
+ * chair the page sends requests to, else the first of that type. Empty
+ * when the group has no public name, or no group has the type.
+ */
+export function groupNameFor(groups: readonly GroupChoice[], doc: Pick<MeetingDoc, "programId" | "sendTo" | "groupId">): string {
+  const own = doc.groupId ? groups.find((group) => group.id === doc.groupId) : undefined;
+  if (own) return own.name.trim();
+  const ofType = groups.filter((group) => group.programId === doc.programId);
+  const led = ofType.find((group) => group.chairMemberIds.some((memberId) => doc.sendTo.includes(memberId)));
   return (led ?? ofType[0])?.name.trim() ?? "";
 }
 

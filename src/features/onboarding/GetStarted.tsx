@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MODE_INFO } from "@/features/chair-page/rules";
+import { groupDashboardName } from "@/features/groups/rules";
 import { TEMPLATE_LABEL } from "@/features/front-page/settings";
 import { meetingPath } from "@/features/meetings/rules";
 import { formatClock, formatDay, timeZoneLabel, timeZoneOptions } from "@/features/time/zones";
@@ -52,7 +53,14 @@ function summariesFor(slug: string, view: OnboardingView): StepSummary[] {
       ...fact("Photo", profile.photoUrl ? "Added" : ""),
       ...fact("Short bio", profile.shortBio),
     ],
-    groups: view.groups.map((group, index) => ({ label: `Group ${index + 1}`, value: [group.name, group.type].filter(Boolean).join(", ") })),
+    groups: view.groups.map((group, index) => ({ label: `Group ${index + 1}`, value: [
+        groupDashboardName(group),
+        // Said only when it differs: a chair who typed the same name in both boxes sees it once.
+        group.publicName && group.publicName !== groupDashboardName(group) ? `visitors see ${group.publicName}` : "",
+        group.type,
+      ]
+        .filter(Boolean)
+        .join(", ") })),
     logistics: [
       { label: "Time zone", value: timeZoneLabel(view.timeZone) },
       ...fact("Usual meeting", [scheduleSentence(usual), times].filter(Boolean).join(", ")),

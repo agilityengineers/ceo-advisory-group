@@ -111,15 +111,20 @@ describe("page addresses, on their own", () => {
     expect(suggestSlug(CE, "2027-01-19", "CE 4321")).toBe("chief-executive-january-2027");
     expect(suggestSlug(CE, "2027-01-19", "Alpharetta CE 4321")).toBe("alpharetta-january-2027");
 
+    // A group's name here is its public name: the Vistage name or number (`label`) never makes an address.
     const groups = [
-      { name: "Trusted Advisor Circle", programId: "ta", memberId: "m1" },
-      { name: "Morning CEO Group", programId: "ce", memberId: "m1" },
-      { name: "CEO Peer Group", programId: "ce", memberId: "m2" },
+      { id: "g1", name: "Trusted Advisor Circle", label: "TA 01533", programId: "ta", chairMemberIds: ["m1"] },
+      { id: "g2", name: "Morning CEO Group", label: "CE 1111", programId: "ce", chairMemberIds: ["m1"] },
+      { id: "g3", name: "CEO Peer Group", label: "CE 2222", programId: "ce", chairMemberIds: ["m2"] },
+      { id: "g4", name: "", label: "KE 3333", programId: "ke", chairMemberIds: ["m1"] },
     ];
-    // The group led by a chair the page sends requests to comes first; any group of the type does otherwise.
-    expect(groupNameFor(groups, { programId: "ce", sendTo: ["m2"] })).toBe("CEO Peer Group");
-    expect(groupNameFor(groups, { programId: "ce", sendTo: [] })).toBe("Morning CEO Group");
-    expect(groupNameFor(groups, { programId: "sb", sendTo: ["m1"] })).toBe("");
+    // The page's own group first; then the group led by a chair the page sends requests to; any group of the type otherwise.
+    expect(groupNameFor(groups, { programId: "ce", sendTo: ["m1"], groupId: "g3" })).toBe("CEO Peer Group");
+    expect(groupNameFor(groups, { programId: "ce", sendTo: ["m2"], groupId: "" })).toBe("CEO Peer Group");
+    expect(groupNameFor(groups, { programId: "ce", sendTo: [], groupId: "" })).toBe("Morning CEO Group");
+    expect(groupNameFor(groups, { programId: "sb", sendTo: ["m1"], groupId: "" })).toBe("");
+    // A group with no public name gives none: the address says the type.
+    expect(groupNameFor(groups, { programId: "ke", sendTo: ["m1"], groupId: "g4" })).toBe("");
   });
 
   it("follows the type and the date on a new page until the chair types a name, and treats an older page's name as chosen", () => {

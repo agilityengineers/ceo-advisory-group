@@ -1,5 +1,4 @@
-import { sql } from "drizzle-orm";
-import { boolean, check, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { sites, users } from "./platform";
 
 /**
@@ -23,32 +22,4 @@ export const siteFeatures = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.siteId, t.featureKey] })],
-);
-
-/**
- * Trusted Advisor group verification. The Trusted Advisors switch for a
- * site stays locked until the super admin has marked the group verified.
- */
-export const taVerifications = pgTable(
-  "ta_verifications",
-  {
-    siteId: uuid("site_id")
-      .primaryKey()
-      .references(() => sites.id, { onDelete: "cascade" }),
-    groupName: text("group_name"),
-    status: text("status")
-      .$type<"none" | "requested" | "verified">()
-      .notNull()
-      .default("none"),
-    requestedAt: timestamp("requested_at", { withTimezone: true }),
-    requestedByUserId: uuid("requested_by_user_id").references(() => users.id, {
-      onDelete: "set null",
-    }),
-    verifiedAt: timestamp("verified_at", { withTimezone: true }),
-    verifiedByUserId: uuid("verified_by_user_id").references(() => users.id, {
-      onDelete: "set null",
-    }),
-    howVerified: text("how_verified"),
-  },
-  (t) => [check("ta_verifications_status_valid", sql`${t.status} in ('none','requested','verified')`)],
 );

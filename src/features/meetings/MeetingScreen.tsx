@@ -13,6 +13,7 @@ import {
   ATTENDS,
   CUSTOM_HINTS,
   groupNameFor,
+  startingRecipients,
   MAX_AGENDA,
   SECTIONS,
   suggestSlug,
@@ -43,7 +44,6 @@ const Eye = () => (
   </svg>
 );
 
-
 export type PdfRow = {
   programId: string;
   programName: string;
@@ -69,7 +69,7 @@ type Props = {
   recipients: RecipientChoice[];
   /** Page names other meeting pages on this site already use. */
   takenSlugs: string[];
-  /** The groups the site's chairs lead: a page name follows the group the page is for. */
+  /** The site's groups: a page belongs to one, its name follows the group's public name, and its requests start with the group's chairs. */
   groups: GroupChoice[];
   pdfs: PdfRow[];
   /** "Eastern Time": the zone the times are written in. */
@@ -100,6 +100,8 @@ export function MeetingScreen(props: Props) {
 
   const program = programs.find((candidate) => candidate.id === doc.programId) ?? programs[0];
   const taken = useMemo(() => new Set(props.takenSlugs), [props.takenSlugs]);
+  // A Group choice shows only when the site has more than one group of this type.
+  const sameType = props.groups.filter((group) => group.programId === doc.programId);
   const dirty = JSON.stringify(doc) !== JSON.stringify(saved);
   const errors = state.errors ?? {};
 
@@ -125,17 +127,28 @@ export function MeetingScreen(props: Props) {
   const change = (make: (current: MeetingDoc) => MeetingDoc) => setDoc((current) => named(make(current)));
   const set = <K extends keyof MeetingDoc>(name: K, value: MeetingDoc[K]) => change((current) => ({ ...current, [name]: value }));
 
+  /** A page's group, and "Send requests to" following it while the chair has not ticked others. */
+  function withGroup(current: MeetingDoc, group: GroupChoice | null): Pick<MeetingDoc, "groupId" | "sendTo"> {
+    const before = props.groups.find((candidate) => candidate.id === current.groupId) ?? null;
+    const same = (a: string[], b: string[]) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+    const followed = same(current.sendTo, startingRecipients(props.recipients, before));
+    return { groupId: group?.id ?? "", sendTo: followed ? startingRecipients(props.recipients, group) : current.sendTo };
+  }
+
   function pickType(next: Program) {
     change((current) => {
       const before = wordingFor(programs.find((candidate) => candidate.id === current.programId) ?? next);
       const after = wordingFor(next);
       // Wording the chair has not changed follows the type; wording they wrote is kept.
       const follow = <K extends keyof typeof after>(key: K) => (current[key] === before[key] || current[key] === "" ? after[key] : current[key]);
+      // The page moves to the first group of its new type, and its requests to that group's chairs.
+      const group = props.groups.find((candidate) => candidate.programId === next.id) ?? null;
       const was = programs.find((candidate) => candidate.id === current.programId)?.guestForm.ask;
       // The guest form follows the type too, unless the chair has ticked it their own way.
       const ask = !was || JSON.stringify(current.ask) === JSON.stringify(was) ? { ...next.guestForm.ask } : current.ask;
       return {
         ...current,
+        ...withGroup(current, group),
         programId: next.id,
         ask,
         headline: follow("headline"),
@@ -255,6 +268,29 @@ export function MeetingScreen(props: Props) {
               ))}
             </div>
             {errorLine("programId", "m-type-error")}
+            {sameType.length > 1 ? (
+              <div style={{ marginTop: 14, maxWidth: 420 }}>
+                <label className="lbl" htmlFor="m-group">
+                  Group
+                </label>
+                <select
+                  id="m-group"
+                  className="field"
+                  value={doc.groupId}
+                  onChange={(event) => {
+                    const group = sameType.find((candidate) => candidate.id === event.target.value) ?? null;
+                    change((current) => ({ ...current, ...withGroup(current, group) }));
+                  }}
+                >
+                  {sameType.map((group) => (
+                    <option key={group.id} value={group.id}>
+                      {group.label}
+                    </option>
+                  ))}
+                </select>
+                <p className="help">The page names this group&apos;s chairs.</p>
+              </div>
+            ) : null}
           </section>
 
           {/* SECTION: 2. meeting details */}

@@ -32,6 +32,7 @@ import {
   publishPage,
   removeAdvisor,
   requestVerification,
+  savePageGroupName,
   saveAdvisorByChair,
   setAdvisorMembersOnly,
   setContactShown,
@@ -49,7 +50,7 @@ import { fakeWorld, resetFakeWorld } from "@/server/services/fake-world";
 import { hostingAddressSite, isAppPath } from "@/server/tenancy/host";
 import { findSiteBySlug, forgetSiteCache } from "@/server/tenancy/sites";
 import { buildNav } from "@/ui/nav";
-import { makeMember, makeSite, makeUser, resetDatabase, switchOn } from "./helpers";
+import { makeMember, makeSite, makeUser, resetDatabase, seedProgram, switchOn, verifyTaGroup } from "./helpers";
 
 const pdf = (name = "guide.pdf") => new File([Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(64, 1)])], name, { type: "application/pdf" });
 const png = (name = "me.png") =>
@@ -58,14 +59,12 @@ const png = (name = "me.png") =>
 /** A site whose group the super admin has verified, with the page switched on. */
 async function world(slug = "alpha", options: { verified?: boolean; on?: boolean } = {}) {
   await makeSite(slug);
+  await seedProgram("ta");
   const site = (await findSiteBySlug(slug))!;
   const chair = await makeMember(site.id, "chair", `chair@${slug}.test`);
   await platformDb().insert(schema.chairProfiles).values({ siteId: site.id, memberId: chair.member.id, firstName: "Cara", lastName: "Chair" });
   if (options.verified !== false) {
-    await platformDb()
-      .update(schema.taVerifications)
-      .set({ status: "verified", groupName: "Alpha Advisors", verifiedAt: new Date() })
-      .where(eq(schema.taVerifications.siteId, site.id));
+    await verifyTaGroup(site.id, { internalName: "TA 01533", publicName: "Alpha Advisors", chairIds: [chair.member.id] });
     if (options.on !== false) await switchOn(site.id, "trusted_advisors");
   }
   const chairViewer: Viewer = {
@@ -125,9 +124,8 @@ function introForm(changes: Record<string, string> = {}): FormData {
 
 describe("Trusted Advisors rules, on their own", () => {
   it("starts as drawn: every section on, both brands on, requests to the advisor and the chair, the example disclaimer", () => {
-    const page = startingPage("Alpha Advisors");
+    const page = startingPage();
     expect(page).toMatchObject({
-      groupName: "Alpha Advisors",
       sections: { why: true, filter: true, intro: true },
       membersOnly: false,
       introTo: "both",
@@ -203,13 +201,18 @@ describe("Trusted Advisors", () => {
 
       const before = await loadSetup(w.site.id);
       expect(before.verification.status).toBe("none");
-      const told = await requestVerification({ site: w.site, viewer: w.chairViewer, groupName: "Alpha Advisors" });
+      const told = await requestVerification({ site: w.site, viewer: w.chairViewer, internalName: "TA 01533" });
       expect(told).toEqual(["owner@platform.test"]);
       const mail = fakeWorld().sent.find((sent) => sent.to === "owner@platform.test");
       expect(mail?.subject).toBe(`Trusted Advisor group to verify: ${w.site.name}`);
       expect(mail?.from).toMatch(/^noreply@/);
+      // The super admin checks the group with Vistage, so the email names it by its Vistage number.
+      expect(mail?.text).toContain("Trusted Advisor group: TA 01533");
       const after = await loadSetup(w.site.id);
-      expect(after.verification).toMatchObject({ status: "requested", groupName: "Alpha Advisors" });
+      expect(after.verification).toMatchObject({ status: "requested", internalName: "TA 01533", publicName: "" });
+      // Asking made the site's Trusted Advisor group, led by its chair.
+      const [made] = await platformDb().select().from(schema.groups).where(eq(schema.groups.siteId, w.site.id));
+      expect(made).toMatchObject({ programId: "ta", internalName: "TA 01533", publicName: "" });
 
       // The nav keeps the screen for asking, and drops it once verified while off.
       const nav = (taVerified: boolean, on: boolean) =>
@@ -221,10 +224,10 @@ describe("Trusted Advisors", () => {
       expect(nav(true, true)).toBe(true);
     });
 
-    it("starts the page's group name from the name given when asking", async () => {
+    it("is for the site's verified Trusted Advisor group, named on the screen by both its names", async () => {
       const w = await world("alpha");
       const setup = await loadSetup(w.site.id);
-      expect(setup.draft.groupName).toBe("Alpha Advisors");
+      expect(setup.verification).toMatchObject({ status: "verified", internalName: "TA 01533", publicName: "Alpha Advisors" });
       expect(setup.isPublished).toBe(false);
       expect(setup.reviewChanges).toBe(true);
       expect(setup.advisorsChoose).toBe(true);
@@ -243,12 +246,17 @@ describe("Trusted Advisors", () => {
       expect((await loadSetup(w.site.id)).hasChanges).toBe(true);
     });
 
-    it("will not publish without a group name", async () => {
+    it("refuses page wording that names the group by its Vistage number", async () => {
       const w = await world();
-      await changePage({ siteId: w.site.id, change: { field: "groupName", value: "" }, actorUserId: w.actor.userId });
-      const error = await publishPage({ siteId: w.site.id, actorUserId: w.actor.userId }).catch((caught: unknown) => caught);
-      expect(error).toBeInstanceOf(AdvisorError);
-      expect((error as AdvisorError).fields.groupName).toBeTruthy();
+      for (const value of ["Members of TA 01533 only", "Advisors from group 01533", "The TA01533 advisors"]) {
+        const error = await changePage({ siteId: w.site.id, change: { field: "headline", value }, actorUserId: w.actor.userId }).catch((caught: unknown) => caught);
+        expect(error).toBeInstanceOf(AdvisorError);
+        expect((error as AdvisorError).fields.headline).toMatch(/private/);
+      }
+      // A public name may not carry it either.
+      await expect(savePageGroupName({ siteId: w.site.id, publicName: "TA 01533 Alpharetta", actorUserId: w.actor.userId })).rejects.toThrow(/private/);
+      await savePageGroupName({ siteId: w.site.id, publicName: "Alpharetta Trusted Advisors", actorUserId: w.actor.userId });
+      expect((await loadSetup(w.site.id)).verification.publicName).toBe("Alpharetta Trusted Advisors");
     });
 
     it("links the chair page's Trusted Advisor group card once the page is published and switched on", async () => {
@@ -380,6 +388,9 @@ describe("Trusted Advisors", () => {
       await denied("select * from invitations");
       await denied("select * from email_log");
       await denied("select * from audit_log");
+      await denied("select * from groups");
+      await denied("select * from group_chairs");
+      await denied("select * from group_verifications");
       await denied(`update advisors set members_only = false`);
       await denied(`update advisors set slug = 'taken'`);
       await denied(`update advisors set member_id = null`);
@@ -389,6 +400,11 @@ describe("Trusted Advisors", () => {
       expect(JSON.stringify(facts.rows[0])).not.toContain((await loadSetup(w.site.id)).membersKey);
       const chairs = await advisorDb(w.site.id, ann.id, ann.user.id, (tx) => tx.execute(sql`select * from app_event_site_chairs()`));
       expect(chairs.rows).toEqual([expect.objectContaining({ chair_name: "Cara Chair" })]);
+      // The page's group: its public name and its chairs, never its Vistage name or number.
+      const group = await advisorDb(w.site.id, ann.id, ann.user.id, (tx) => tx.execute(sql`select * from app_advisor_page_group()`));
+      expect(Object.keys(group.rows[0] as object).sort()).toEqual(["chair_ids", "city", "group_id", "group_type", "public_name", "state"]);
+      expect(group.rows[0]).toMatchObject({ public_name: "Alpha Advisors", group_type: "Trusted Advisor" });
+      expect(JSON.stringify(group.rows)).not.toContain("01533");
     });
 
     it("cannot reach another site, even with the other site's advisor id", async () => {

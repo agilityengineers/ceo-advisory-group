@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { ChairNameLink } from "@/features/chair-page/ChairNameLink";
 import { telHref } from "@/features/front-page/chairs";
+import { groupChairsOf } from "@/features/groups/public";
 import { PRESETS } from "@/features/front-page/templates/Modern";
 import { BOOK, footerLine } from "@/features/front-page/templates/wording";
 import type { FrontPageView, ViewChair } from "@/features/front-page/view";
@@ -106,11 +107,13 @@ export function MeetingPage(props: {
     "--mtg-focus-light": midnight ? "#ffb400" : t.link,
   } as CSSProperties;
 
-  const chairs = view.chairs;
+  // The chairs who lead the meeting's group, whatever the front page's Single chair / Co-chairs setting.
+  const chairs = groupChairsOf(view.everyChair, meeting.group);
   const co = chairs.length > 1;
   const phone = chairs.find((chair) => chair.phone)?.phone ?? "";
   const tel = telHref(phone);
-  const photos = chairs.filter((chair) => chair.photoUrl);
+  // The layout is drawn for one or two chairs: a group with more names them all and shows the first two photos.
+  const photos = chairs.filter((chair) => chair.photoUrl).slice(0, 2);
   const date = formatDay(doc.date);
   const time = formatTimeRange(doc.date, doc.startTime, doc.endTime, props.timeZone);
   const open = !meeting.isPast;

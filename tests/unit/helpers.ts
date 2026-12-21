@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { PROGRAMS } from "@/features/programs/programs.data";
 import { platformDb, schema } from "@/server/db/client";
 import type { SiteRole } from "@/server/db/schema";
 
@@ -7,7 +8,7 @@ export async function resetDatabase() {
   await platformDb().execute(sql`
     truncate table
       audit_log, email_log, site_program_pdfs, programs, site_integrations, integrations,
-      site_email_settings, site_domains, chair_profiles, files, ta_verifications,
+      site_email_settings, site_domains, chair_profiles, files, group_verifications, group_chairs,
       site_features, invitations, site_members, users, site_feed_cache, site_front_pages,
       groups, chair_pages, public_form_hits, lead_events, leads, lead_board_settings, lead_stages,
       meeting_pages, speaker_attachments, speakers, speaker_access_tries, speaker_list_settings,
@@ -25,7 +26,6 @@ export async function makeSite(slug?: string) {
     .insert(schema.sites)
     .values({ slug: slug ?? `site-${counter}`, name: `Site ${counter}` })
     .returning();
-  await platformDb().insert(schema.taVerifications).values({ siteId: site.id });
   await platformDb().insert(schema.siteEmailSettings).values({ siteId: site.id });
   return site;
 }
@@ -62,4 +62,69 @@ export async function switchOn(siteId: string, featureKey: string, enabled = tru
       target: [schema.siteFeatures.siteId, schema.siteFeatures.featureKey],
       set: { enabled },
     });
+}
+
+/** Adds one of the platform's programs, as the platform starts with it, unless it is there already. */
+export async function seedProgram(programId: string) {
+  const index = PROGRAMS.findIndex((program) => program.id === programId);
+  const seed = PROGRAMS[index];
+  if (!seed) return;
+  await platformDb()
+    .insert(schema.programs)
+    .values({
+      id: seed.id,
+      name: seed.name,
+      short: seed.short,
+      label: seed.label,
+      headline: seed.headline,
+      lead: seed.lead,
+      who: seed.who,
+      format: seed.format,
+      blurb: seed.blurb,
+      exploreUrl: seed.url,
+      hasProgram: seed.hasProgram,
+      askRevenue: seed.askRevenue,
+      sort: index,
+    })
+    .onConflictDoNothing();
+}
+
+/** One of a site's groups, led by the chairs named (by membership id). */
+export async function makeGroup(
+  siteId: string,
+  input: { programId?: string; internalName?: string; publicName?: string; chairIds?: string[]; linksTo?: "meeting" | "advisors"; sort?: number } = {},
+) {
+  const programId = input.programId ?? "ce";
+  // Tests empty the programs table: the group's own program is added if it is missing.
+  await seedProgram(programId);
+  const [group] = await platformDb()
+    .insert(schema.groups)
+    .values({
+      siteId,
+      programId,
+      internalName: input.internalName ?? "",
+      publicName: input.publicName ?? "",
+      linksTo: input.linksTo ?? (programId === "ta" ? "advisors" : "meeting"),
+      sort: input.sort ?? 0,
+    })
+    .returning();
+  for (const memberId of input.chairIds ?? []) {
+    await platformDb().insert(schema.groupChairs).values({ siteId, groupId: group.id, memberId, sort: input.sort ?? 0 });
+  }
+  return group;
+}
+
+/**
+ * A Trusted Advisor group with its verification, as the super admin
+ * leaves it. Returns the group. Defaults to "verified".
+ */
+export async function verifyTaGroup(
+  siteId: string,
+  input: { status?: "none" | "requested" | "verified"; internalName?: string; publicName?: string; chairIds?: string[] } = {},
+) {
+  const group = await makeGroup(siteId, { programId: "ta", internalName: input.internalName ?? "TA 01533", publicName: input.publicName, chairIds: input.chairIds });
+  await platformDb()
+    .insert(schema.groupVerifications)
+    .values({ groupId: group.id, siteId, status: input.status ?? "verified", requestedAt: new Date(), verifiedAt: input.status === "verified" || !input.status ? new Date() : null });
+  return group;
 }

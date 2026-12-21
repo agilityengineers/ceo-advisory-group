@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { groups } from "./chair-page";
 import { invitations, siteMembers, sites, users } from "./platform";
 
 /**
@@ -15,6 +16,8 @@ export const advisorPages = pgTable("advisor_pages", {
   siteId: uuid("site_id")
     .primaryKey()
     .references(() => sites.id, { onDelete: "cascade" }),
+  /** The Trusted Advisor group the page is for: its public name and its chairs are what visitors read. */
+  groupId: uuid("group_id").references(() => groups.id, { onDelete: "set null" }),
   draft: jsonb("draft").$type<Record<string, unknown>>().notNull(),
   published: jsonb("published").$type<Record<string, unknown>>(),
   publishedAt: timestamp("published_at", { withTimezone: true }),

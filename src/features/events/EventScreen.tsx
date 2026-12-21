@@ -394,6 +394,7 @@ export function EventScreen(props: Props) {
                       <span>
                         <span className="es-check-name">{group.name}</span>
                         {group.type ? <span className="es-check-note"> · {group.type}</span> : null}
+                        {group.internalName && group.internalName !== group.name ? <span className="es-check-note"> · {group.internalName}</span> : null}
                       </span>
                     </label>
                   );

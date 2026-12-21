@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { advisorSignInHref, hostsOf } from "@/features/advisors/public";
+import { STARTING_HEADLINE } from "@/features/advisors/rules";
 import { loadArea, loadPublicPage } from "@/features/advisors/store";
 import { TrustedAdvisorsPage } from "@/features/advisors/TrustedAdvisorsPage";
 import { frontPageMetadata } from "@/features/front-page/metadata";
@@ -31,7 +32,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const found = await find(host, one(query.key, 100), one(query.profession, 80));
   if (!found) return { title: "Not found" };
   const base = await frontPageMetadata(found.site, "Trusted Advisors");
-  const description = found.page.doc.headline || base.description || undefined;
+  // The page's own headline, as drawn: never a chair's bio, which may be a chair who does not lead this group.
+  const description = found.page.doc.headline || STARTING_HEADLINE;
   return {
     ...base,
     description,
@@ -49,5 +51,5 @@ export default async function SiteTrustedAdvisorsPage({ params, searchParams }: 
   if (!found) notFound();
   const { site, page } = found;
   const [{ view }, area] = await Promise.all([loadFrontPageView(site, "published", PUBLIC_LINKS, { articles: false }), loadArea(site.id)]);
-  return <TrustedAdvisorsPage view={view} page={page} hosts={hostsOf(view)} signInHref={advisorSignInHref(site.slug)} area={area} />;
+  return <TrustedAdvisorsPage view={view} page={page} hosts={hostsOf(view, page.group)} signInHref={advisorSignInHref(site.slug)} area={area} />;
 }

@@ -99,7 +99,11 @@ async function setUpOf(email: string): Promise<{ status: string; steps: string[]
 /** The groups one chair leads, in order. */
 async function groupsOf(email: string): Promise<string[]> {
   const { rows } = await e2eDb().query(
-    `select g.name from groups g join site_members m on m.id = g.member_id join users u on u.id = m.user_id where u.email = $1 order by g.sort`,
+    `select g.internal_name as name from groups g
+       join group_chairs c on c.group_id = g.id
+       join site_members m on m.id = c.member_id
+       join users u on u.id = m.user_id
+     where u.email = $1 order by c.sort, g.sort`,
     [email],
   );
   return rows.map((row) => row.name as string);
@@ -247,6 +251,8 @@ test.describe("a new chair, from first sign-in to a published site", () => {
       "Another type",
     ]);
     await first.getByLabel("Group name").fill("Kappa Chief Executives");
+    // The page address and the pages visitors read take the name visitors see.
+    await first.getByLabel("Name visitors see").fill("Kappa Chief Executives");
     await first.getByLabel("Type", { exact: true }).selectOption({ label: "Chief Executive" });
     await first.getByLabel("Who this group is for and when it meets").fill("Chief executives of companies with $5M or more in revenue.");
     await expect(first.getByLabel("Type name")).toHaveCount(0);
@@ -490,7 +496,8 @@ test.describe("a new chair, from first sign-in to a published site", () => {
 
     expect((await guest.goto(at("kappa", "/chair/kira-newchair")))?.status()).toBe(200);
     await expect(guest.getByRole("heading", { level: 1 })).toHaveText("Kira Newchair");
-    await expect(guest.locator(".chp-group h3")).toHaveText(["Kappa Chief Executives", "Kappa Peer Circle"]);
+    // Visitors read each group by its type until it has a public name: never the Vistage name.
+    await expect(guest.locator(".chp-group h3")).toHaveText(["Kappa Chief Executives", "Peer circle group"]);
     await expect(guest.locator(".chp-group-type")).toHaveText(["Chief Executive", "Peer circle"]);
 
     expect((await guest.goto(at("kappa", `/meetings/${MEETING_PAGE}`)))?.status()).toBe(200);
@@ -532,7 +539,7 @@ test.describe("a new chair, from first sign-in to a published site", () => {
     await open(page, "/dashboard/kappa/chair-page");
     const groups = await page
       .locator(".cp-groups tbody tr")
-      .evaluateAll((rows) => rows.map((row) => [...row.querySelectorAll("th, td")].slice(0, 3).map((cell) => cell.textContent?.trim())));
+      .evaluateAll((rows) => rows.map((row) => [...row.querySelectorAll("th, td")].slice(0, 3).map((cell) => (cell.querySelector(".row-title") ?? cell).textContent?.trim())));
     expect(groups).toEqual([
       ["Kappa Chief Executives", "Chief Executive", "Next meeting page"],
       ["Kappa Peer Circle", "Peer circle", "Next meeting page"],
@@ -761,42 +768,42 @@ test.describe("a co-chair invited from Team & access", () => {
     expect(await setUpOf("levi@e2e.test")).toEqual({ status: "in_progress", steps: [] });
     expect(await setUpOf("lumi@e2e.test")).toEqual({ status: "in_progress", steps: ["about", "groups", "logistics", "website"] });
 
+    // A co-chair who joins later leads every group the site already has: the chair's group is on his list too.
     await open(page, started("lambda", "groups"));
     await expect(page.locator("section.gs-item")).toHaveCount(1);
-    await expect(groupCard(page, 0).getByLabel("Group name")).toHaveValue("");
-    await expect(page.getByRole("main")).not.toContainText("Lambda Chief Executives");
+    await expect(groupCard(page, 0).getByLabel("Group name")).toHaveValue("Lambda Chief Executives");
+    expect(await groupsOf("levi@e2e.test")).toEqual(["Lambda Chief Executives"]);
 
     // What the site shares is as the chair left it: the time zone and the template.
     await open(page, started("lambda", "logistics"));
     await expect(page.getByLabel("Your time zone")).toHaveValue("America/Denver");
-    // He has no group yet, so he is asked for one next meeting, of a type he chooses: the chair's own page does not stand in his way.
-    await expect(page.getByLabel("Meeting type")).toHaveValue("ce");
-    await expect(page.getByLabel("Next meeting date", { exact: true })).toHaveValue("");
-    await expect(page.getByText("is already drafted")).toHaveCount(0);
+    // The chair already drafted that group's next meeting page: he is shown it, not asked again.
+    await expect(page.getByText(`A meeting page for ${printed(MEETING_DATE)} is already drafted.`)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open that meeting page, for Lambda Chief Executives" })).toBeVisible();
     await expectAccessible(page);
     await open(page, started("lambda", "website"));
     await expect(page.getByRole("group", { name: "Front page design" }).getByRole("radio", { name: "Midnight" })).toBeChecked();
   });
 
-  test("his groups are his own, and the chair's set-up is where she left it", async ({ page }) => {
+  test("a group he adds is the site's, led by both of them, and the chair's set-up is where she left it", async ({ page }) => {
     await signInToSetUp(page, "levi@e2e.test", "lambda");
     await page.getByLabel("First name").fill("Levi");
     await page.getByLabel("Last name").fill("Cochair");
     await saveAndContinue(page, "lambda", "groups");
-    await groupCard(page, 0).getByLabel("Group name").fill("Lambda Key Executives");
-    await groupCard(page, 0).getByLabel("Type", { exact: true }).selectOption({ label: "Key Executive" });
+    await page.getByRole("button", { name: "Add another group" }).click();
+    await groupCard(page, 1).getByLabel("Group name").fill("Lambda Key Executives");
+    await groupCard(page, 1).getByLabel("Type", { exact: true }).selectOption({ label: "Key Executive" });
     await saveAndContinue(page, "lambda", "logistics");
-    // His group is asked for its own next meeting; the chair's is not his to date.
     await expect(page.getByLabel("Next meeting date for Lambda Key Executives")).toHaveValue("");
-    await expect(page.getByLabel("Next meeting date for Lambda Chief Executives")).toHaveCount(0);
 
-    expect(await groupsOf("levi@e2e.test")).toEqual(["Lambda Key Executives"]);
-    expect(await groupsOf("lumi@e2e.test")).toEqual(["Lambda Chief Executives"]);
+    // A new group starts led by every chair of the site.
+    expect(await groupsOf("levi@e2e.test")).toEqual(["Lambda Chief Executives", "Lambda Key Executives"]);
+    expect(await groupsOf("lumi@e2e.test")).toEqual(["Lambda Chief Executives", "Lambda Key Executives"]);
     expect(await setUpOf("levi@e2e.test")).toEqual({ status: "in_progress", steps: ["about", "groups"] });
 
     await signInToSetUp(page, "lumi@e2e.test", "lambda");
     await expectStep(page, "Review and publish", 4);
-    await expect(summary(page, "Your groups").locator("dd")).toHaveText(["Lambda Chief Executives, Chief Executive"]);
+    await expect(summary(page, "Your groups").locator("dd")).toHaveText(["Lambda Chief Executives, Chief Executive", "Lambda Key Executives, Key Executive"]);
     await expect(summary(page, "About you")).toContainText("Lumi Chair");
   });
 });

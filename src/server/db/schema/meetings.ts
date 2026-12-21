@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { check, index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { sites, users } from "./platform";
+import { groups } from "./chair-page";
 import { programs } from "./programs";
 
 /**
@@ -26,6 +27,8 @@ export const meetingPages = pgTable(
     programId: text("program_id")
       .notNull()
       .references(() => programs.id, { onDelete: "restrict" }),
+    /** The group the meeting is for. Its chairs are the ones the page names. */
+    groupId: uuid("group_id").references(() => groups.id, { onDelete: "set null" }),
     /** The page name in `/meetings/<slug>`. */
     slug: text("slug").notNull(),
     /**

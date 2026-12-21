@@ -73,7 +73,6 @@ export async function createChairSite(input: NewChairSite): Promise<{ site: Site
         .returning();
       const site = created[0];
       await tx.insert(schema.siteEmailSettings).values({ siteId: site.id });
-      await tx.insert(schema.taVerifications).values({ siteId: site.id });
       const invitation = await createInvitation(
         {
           siteId: site.id,

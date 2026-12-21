@@ -55,22 +55,36 @@ async function setToggle(page: Page, name: string, on: boolean) {
   await expect(control).toHaveAttribute("aria-checked", String(on));
 }
 
-async function addGroup(page: Page, group: { name: string; type: string; typeName?: string; about?: string; linksTo?: string }) {
+async function addGroup(
+  page: Page,
+  group: { name: string; publicName?: string; type: string; typeName?: string; about?: string; linksTo?: string; ledBy?: string[] },
+) {
   await page.getByRole("button", { name: "Add a group" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "Add a group" })).toBeVisible();
-  await dialog.getByLabel("Group name").fill(group.name);
+  await dialog.getByLabel("Vistage group name or number").fill(group.name);
+  if (group.publicName) await dialog.getByLabel("Name visitors see").fill(group.publicName);
   await dialog.getByLabel("Type", { exact: true }).selectOption({ label: group.type });
   if (group.typeName) await dialog.getByLabel("Type name").fill(group.typeName);
   if (group.about) await dialog.getByLabel("Who this group is for and when it meets").fill(group.about);
   if (group.linksTo) await dialog.getByLabel("Links to").selectOption({ label: group.linksTo });
+  if (group.ledBy) {
+    // Every chair starts ticked: untick the ones who do not lead this group.
+    for (const box of await dialog.getByRole("group", { name: "Led by" }).getByRole("checkbox").all()) {
+      const label = (await box.evaluate((input) => input.closest("label")?.textContent ?? "")).trim();
+      if (group.ledBy.some((name) => label.startsWith(name))) await box.check();
+      else await box.uncheck();
+    }
+  }
   await dialog.getByRole("button", { name: "Add group" }).click();
   await expect(dialog).toBeHidden();
 }
 
 const groupRows = (page: Page) => page.locator(".cp-groups tbody tr");
 const rowTexts = async (page: Page) =>
-  groupRows(page).evaluateAll((rows) => rows.map((row) => [...row.querySelectorAll("th, td")].slice(0, 3).map((cell) => cell.textContent?.trim())));
+  groupRows(page).evaluateAll((rows) =>
+    rows.map((row) => [...row.querySelectorAll("th, td")].slice(0, 3).map((cell) => (cell.querySelector(".row-title") ?? cell).textContent?.trim())),
+  );
 
 /** The chair names on the front page that are links, with where each goes and how it opens. */
 const nameLinks = (page: Page, within: string) =>
@@ -226,9 +240,18 @@ test("a chair builds their page, saves, and it is live at /chair/<page name>", a
 
   await expect(page.getByText("No groups yet. Add the groups you chair and they show on your page.")).toBeVisible();
   // The type follows the program: a Trusted Advisor group starts pointed at the Trusted Advisors page.
-  await addGroup(page, { name: "CEO Peer Group 42", type: "Chief Executive", about: "For chief executives. Meets the second Tuesday of each month." });
+  await addGroup(page, {
+    name: "CEO Peer Group 42",
+    publicName: "Atlanta CEO Peer Group",
+    type: "Chief Executive",
+    about: "For chief executives. Meets the second Tuesday of each month.",
+  });
   await addGroup(page, { name: "Advisors 7", type: "Trusted Advisor", about: "For leaders of professional service firms." });
   await addGroup(page, { name: "Women Who Lead", type: "Another type", typeName: "Leadership circle", about: "For women who run companies." });
+  // The dashboard names a group by its Vistage name; its form says what visitors see.
+  await page.getByRole("button", { name: "Edit Advisors 7" }).click();
+  await expect(page.getByRole("dialog").getByText('Left empty, pages say "our Trusted Advisor group".')).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   expect(await rowTexts(page)).toEqual([
     ["CEO Peer Group 42", "Chief Executive", "Next meeting page"],
     ["Advisors 7", "Trusted Advisor", "Trusted Advisors page"],
@@ -284,7 +307,10 @@ test("a chair builds their page, saves, and it is live at /chair/<page name>", a
 
   const cards = guest.locator(".chp-group");
   await expect(cards.locator(".chp-group-type")).toHaveText(["Chief Executive", "Trusted Advisor", "Leadership circle"]);
-  await expect(cards.locator("h3")).toHaveText(["CEO Peer Group 42", "Advisors 7", "Women Who Lead"]);
+  // Visitors read the public name, or the group's type until it has one: never the Vistage name.
+  await expect(cards.locator("h3")).toHaveText(["Atlanta CEO Peer Group", "Trusted Advisor group", "Leadership circle group"]);
+  const sent = await guest.content();
+  for (const internal of ["CEO Peer Group 42", "Advisors 7", "Women Who Lead"]) expect(sent).not.toContain(internal);
   await expect(cards.nth(0).locator("p")).toHaveText("For chief executives. Meets the second Tuesday of each month.");
   // Meeting pages and the Trusted Advisors page are not built yet, so no card links anywhere.
   await expect(cards.locator("a")).toHaveCount(0);
@@ -457,8 +483,12 @@ test("groups are added, edited and removed", async ({ page, browser }) => {
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 
-  // A group needs a name before it can be added.
+  // A new group is led by every chair of the site, and needs at least one before it can be added.
   await page.getByRole("button", { name: "Add a group" }).click();
+  const ledBy = dialog.getByRole("group", { name: "Led by" }).getByRole("checkbox");
+  await expect(ledBy.first()).toBeChecked();
+  await expect(dialog.getByRole("button", { name: "Add group" })).toBeEnabled();
+  for (const box of await ledBy.all()) await box.uncheck();
   await expect(dialog.getByRole("button", { name: "Add group" })).toBeDisabled();
   await dialog.getByRole("button", { name: "Cancel" }).click();
 
@@ -472,7 +502,7 @@ test("groups are added, edited and removed", async ({ page, browser }) => {
   // Visitors still see the three groups until Save.
   const guest = await visitor(browser);
   await guest.goto(at("echo", "/chair/erin-chair"));
-  await expect(guest.locator(".chp-group h3")).toHaveText(["CEO Peer Group 42", "Advisors 7", "Women Who Lead"]);
+  await expect(guest.locator(".chp-group h3")).toHaveText(["Atlanta CEO Peer Group", "Trusted Advisor group", "Leadership circle group"]);
 
   await save(page);
   expect(await rowTexts(page)).toEqual([
@@ -480,7 +510,8 @@ test("groups are added, edited and removed", async ({ page, browser }) => {
     ["Advisors 7", "Trusted Advisor", "Trusted Advisors page"],
   ]);
   await guest.reload();
-  await expect(guest.locator(".chp-group h3")).toHaveText(["CEO Group 4200", "Advisors 7"]);
+  // The public name stays the chair's choice; the Vistage name changed only on the dashboard.
+  await expect(guest.locator(".chp-group h3")).toHaveText(["Atlanta CEO Peer Group", "Trusted Advisor group"]);
   await expect(guest.locator(".chp-group-type")).toHaveText(["Small Business", "Trusted Advisor"]);
 
   // With every group removed, the section goes too.
@@ -564,7 +595,12 @@ test("co-chairs each have their own page, and neither can take the other's page 
   await expect(page.getByRole("button", { name: "Preview page" })).toBeDisabled();
   // Eli came without a Vistage link, so its button starts off.
   await expect(toggle(page, "Also link to my Vistage page")).not.toBeChecked();
-  await expect(groupRows(page)).toHaveCount(0);
+  // A co-chair who joins later leads every group the site already has: Erin can untick them on a group.
+  await page.getByRole("button", { name: "Edit CEO Peer Group 42" }).first().click();
+  const ledBy = page.getByRole("dialog").getByRole("group", { name: "Led by" });
+  await expect(ledBy.getByRole("checkbox", { name: /Erin Chair/ })).toBeChecked();
+  await expect(ledBy.getByRole("checkbox", { name: /Eli Cochair/ })).toBeChecked();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
 
   // Erin's page name is taken.
   await page.getByLabel("Page name").fill("erin-chair");
@@ -574,7 +610,7 @@ test("co-chairs each have their own page, and neither can take the other's page 
 
   await page.getByLabel("Page name").fill("eli");
   await page.getByLabel("City and state").fill("Macon, GA");
-  await addGroup(page, { name: "Key Leaders 9", type: "Another type", typeName: "Key Executive" });
+  await addGroup(page, { name: "Key Leaders 9", type: "Another type", typeName: "Key Executive", ledBy: ["Eli Cochair"] });
   await save(page);
   await expect(page.getByRole("link", { name: "Preview page" })).toHaveAttribute("href", at("echo", "/chair/eli"));
 
@@ -584,14 +620,16 @@ test("co-chairs each have their own page, and neither can take the other's page 
   await expect(guest.getByRole("heading", { level: 1 })).toHaveText("Eli Cochair");
   await expect(guest.locator(".chp-eyebrow")).toHaveText("Vistage Chair · Macon, GA");
   await expect(guest.locator(".chp-tagline")).toHaveText("I work with second-generation owners.");
-  await expect(guest.locator(".chp-group h3")).toHaveText(["Key Leaders 9"]);
+  // Eli's page lists every group Eli leads, by the names visitors see: the shared ones, and the one Eli leads alone, last.
+  await expect(guest.locator(".chp-group h3").last()).toHaveText("Key Executive group");
   await expect(guest.locator(".chp-phone")).toHaveAttribute("href", "tel:+15550105000");
   // No photo, no story, no video, no quote: those parts are simply not there.
   expect(await guest.locator("[data-section]").evaluateAll((all) => all.map((s) => (s as HTMLElement).dataset.section))).toEqual(["hero", "groups", "next"]);
   await expect(guest.locator(".chp-photo")).toHaveCount(0);
   await guest.goto(at("echo", "/chair/erin-chair"));
   await expect(guest.getByRole("heading", { level: 1 })).toHaveText("Erin Chair");
-  await expect(guest.locator(".chp-group h3")).toHaveText(["CEO Peer Group 42", "Advisors 7", "Women Who Lead"]);
+  // Erin does not lead Eli's own group, so her page leaves it out.
+  await expect(guest.locator(".chp-group h3")).toHaveText(["Chief Executive group", "Trusted Advisor group", "Leadership circle group"]);
 
   // On the front page each name leads to that chair's own page.
   await guest.goto(at("echo"));

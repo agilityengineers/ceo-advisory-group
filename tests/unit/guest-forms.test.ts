@@ -13,7 +13,7 @@ import { loadIndustries } from "@/server/industries";
 import { fakeWorld, resetFakeWorld } from "@/server/services/fake-world";
 import { findSiteBySlug, forgetSiteCache } from "@/server/tenancy/sites";
 import { todayIn } from "@/features/time/zones";
-import { makeMember, makeSite, makeUser, resetDatabase, switchOn } from "./helpers";
+import { makeMember, makeSite, makeUser, resetDatabase, switchOn, verifyTaGroup } from "./helpers";
 
 /**
  * Each meeting type's own guest form: the fields the super admin sets as
@@ -175,7 +175,7 @@ describe("guest forms by meeting type", () => {
     await publishNew(type("ta"));
     // The draft list is the chair's until they publish the page.
     expect((await loadPublicMeeting(site, "guest-day"))!.choices.professions).toEqual(["Accounting and tax", "Business law", "Banking and lending", "HR and benefits", "Marketing", "Insurance and risk"]);
-    await changePage({ siteId: site.id, actorUserId: chair.user.id, change: { field: "groupName", value: "Atlanta Trusted Advisors" } });
+    await verifyTaGroup(site.id, { publicName: "Atlanta Trusted Advisors" });
     await publishPage({ siteId: site.id, actorUserId: chair.user.id });
     expect((await loadPublicMeeting(site, "guest-day"))!.choices.professions).toEqual(["Business law", "Wealth planning"]);
   });

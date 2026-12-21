@@ -82,10 +82,35 @@ outline of every design file.
   is the one place that knows: `nextMeetingPages` gives the next published
   meeting of a group's program, and Trusted Advisors fills in
   `trustedAdvisorsPage`.
-- The groups a chair leads are rows in `groups` (one per group, owned by a
-  chair's membership). A meeting page belongs to a program, and a group
-  finds its next meeting through its own program; the Trusted Advisors
-  page attaches to these rows rather than keeping its own list.
+- A group is the site's own record (`groups`), led by the chairs and
+  co-chairs ticked on it (`group_chairs`); a new group, and a chair who
+  joins later, start with every chair ticked. Its store is
+  `src/features/groups/`. Its internal name is Vistage's name or number
+  ("TA 01533"): private, for the dashboard and the super admin only. A
+  group reaches a visitor, a public action's answer, an advisor or a
+  co-host only through `toPublicGroup` (`public.ts`), which leaves the
+  internal name out; with no public name, pages use `groupPublicName`'s
+  generic wording ("our Trusted Advisor group"). Never print a group by
+  any other field.
+- A page that belongs to a group names that group's chairs, with
+  `groupChairsOf` over `view.everyChair`. Where a page keeps its own
+  list of who gets its requests (a meeting page's "Send requests to"),
+  that list starts with the group's chairs and the assistants who get
+  the board's email (`startingRecipients`); elsewhere (introductions,
+  landing pages) requests go to the group's chairs (`chairMemberIds`).
+  The site-wide Single chair / Co-chairs setting is for the front page
+  hero and closing band only.
+- A meeting page belongs to a group (`groupId`, kept in both copies like
+  the rest of the page); a page saved before it had one belongs to the
+  first group of its type. The Trusted Advisors page belongs to a
+  Trusted Advisor group (`advisor_pages.group_id`, `choosePageGroup`),
+  and verification is per group (`group_verifications`): the page's
+  switch unlocks once one of the site's groups is verified.
+- Public wording a chair saves (Trusted Advisors, meeting and landing
+  pages, page addresses, a group's public name and description) is
+  refused when it names a group by its internal name
+  (`internalNameErrors`). `npm run groups:report` lists what a site still
+  shows that does.
 
 - Group meeting pages follow the front page: Save writes the draft,
   Publish page copies it over the published copy, visitors read only the
@@ -377,6 +402,7 @@ outline of every design file.
 | Insta Newsletter | The two products ask a chair the same set-up questions in the same order and are meant to share one set of answers, so nobody types them twice. Built here: the questions, and the translation of the answers into the newsletter's own keys. Not built: passing the answers between the products, which needs an addition to Insta Newsletter. Make no change in the Insta Newsletter repository until asked |
 | Assistants | The chair chooses, per assistant, which screens the assistant can use. Group meeting pages and Guests & leads are on by default. Any screen can be granted, including Profile & integrations and Team & access. Keys stay hidden from assistants. Only a chair, co-chair or the super admin can change what an assistant may use |
 | Co-chair profiles | Each chair and co-chair has their own profile; domain, email and integrations are shared by the site |
+| Groups | Each group is a record of the site: type, Vistage name or number (private), the name visitors see, city and state, the chairs who lead it, and Trusted Advisor verification. A new group is led by every chair; a chair unticks anyone who does not lead it. A chair or co-chair who joins later leads every group. While Co-chairs is off, only a chair can lead a group. Groups are edited in "Groups you chair" on the Chair page screen; the Trusted Advisors screen edits its group's public name. With three or more chairs, a page names them all and shows the first two photos. Existing sites were moved over with one group per type in use, every chair ticked, and no public name. Assistants still get every request they are ticked for, whatever the group |
 | Removing a chair | Only the super admin can remove a chair or co-chair. Chairs can remove assistants and Trusted Advisors |
 | Not a fit | People leave the board after the set number of days and stay in the records (hidden, not deleted) |
 | Speaker codes | Five wrong tries lock the link for 15 minutes. A code stops working 30 days after the speaker's last attached meeting or event, or when the chair changes it. Codes are stored hashed |

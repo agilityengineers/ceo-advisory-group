@@ -58,6 +58,8 @@ import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/r
  */
 export const EVERY_PAGE = {
   speakerCode: "zulu-code-1",
+  /** Zulu's groups' Vistage numbers: no page a visitor can open may print them, in its text, its source or its tags. */
+  privateNumbers: ["08812", "01533"],
   joinToken: "every-page-join-token-000000000000000000001",
   feedbackToken: "every-page-feedback-token-0000000000000001",
   unsubscribeToken: "every-page-unsubscribe-token-00000000000001",
@@ -131,7 +133,6 @@ export async function seedEveryPageWorld(pool: Pool) {
   const site = async (slug: string, name: string) => {
     const { id } = await one<{ id: string }>(`insert into sites (slug, name) values ($1, $2) returning id`, [slug, name]);
     await pool.query(`insert into site_email_settings (site_id) values ($1)`, [id]);
-    await pool.query(`insert into ta_verifications (site_id) values ($1)`, [id]);
     return id;
   };
   const member = async (siteId: string, email: string, first: string, last: string, role: string, profile = true) => {
@@ -184,12 +185,25 @@ export async function seedEveryPageWorld(pool: Pool) {
     [zulu, zed.memberId, JSON.stringify(["Ran a distribution company", "Vistage Chair since 2015"])],
   );
   await pool.query(`insert into chair_pages (site_id, member_id, mode, slug) values ($1, $2, 'own', 'zia')`, [zulu, zia.memberId]);
-  await pool.query(
-    `insert into groups (site_id, member_id, name, program_id, description, links_to, sort) values
-       ($1, $2, 'Zulu Chief Executives', 'ce', 'Chief executives of companies over $5M.', 'meeting', 0),
-       ($1, $2, 'Zulu Advisors', 'ta', 'Professional service leaders.', 'advisors', 1)`,
-    [zulu, zed.memberId],
+  // Zulu's groups: the Chief Executive group led by both chairs, the Trusted Advisor group by Zed alone.
+  // Each has a Vistage number that must never reach a visitor (`EVERY_PAGE.privateNumbers`).
+  const zuluCe = await one<{ id: string }>(
+    `insert into groups (site_id, internal_name, public_name, program_id, description, links_to, sort) values
+       ($1, 'CE 08812', 'Zulu Chief Executives', 'ce', 'Chief executives of companies over $5M.', 'meeting', 0) returning id`,
+    [zulu],
   );
+  const zuluTa = await one<{ id: string }>(
+    `insert into groups (site_id, internal_name, public_name, program_id, description, links_to, sort) values
+       ($1, 'TA 01533', 'Zulu Trusted Advisors', 'ta', 'Professional service leaders.', 'advisors', 1) returning id`,
+    [zulu],
+  );
+  await pool.query(`insert into group_chairs (site_id, group_id, member_id, sort) values ($1, $2, $3, 0), ($1, $2, $4, 0), ($1, $5, $3, 1)`, [
+    zulu,
+    zuluCe.id,
+    zed.memberId,
+    zia.memberId,
+    zuluTa.id,
+  ]);
 
   // Meeting pages: one coming up, one that has taken place, one never published.
   const meeting = (slug: string, date: string) => ({
@@ -297,11 +311,10 @@ export async function seedEveryPageWorld(pool: Pool) {
 
   // Trusted Advisors: verified, on, published, with one advisor invited.
   await pool.query(
-    `update ta_verifications set status = 'verified', group_name = 'Zulu Trusted Advisors', requested_at = now(), verified_at = now(), how_verified = 'Confirmed with Vistage' where site_id = $1`,
-    [zulu],
+    `insert into group_verifications (group_id, site_id, status, requested_at, verified_at, how_verified) values ($1, $2, 'verified', now(), now(), 'Confirmed with Vistage')`,
+    [zuluTa.id, zulu],
   );
   const taPage = {
-    groupName: "Zulu Trusted Advisors",
     headline: "",
     intro: "",
     professions: ["Accounting and tax", "Business law"],
@@ -311,10 +324,11 @@ export async function seedEveryPageWorld(pool: Pool) {
     brands: { vistage: true, own: true },
     disclaimer: "Trusted Advisors are independent professionals and are responsible for their own services.",
   };
-  await pool.query(`insert into advisor_pages (site_id, draft, published, published_at, members_key) values ($1, $2, $2, now(), $3)`, [
+  await pool.query(`insert into advisor_pages (site_id, group_id, draft, published, published_at, members_key) values ($1, $4, $2, $2, now(), $3)`, [
     zulu,
     JSON.stringify(taPage),
     EVERY_PAGE.advisorsKey,
+    zuluTa.id,
   ]);
   const invitation = await one<{ id: string }>(`insert into invitations (site_id, email, role, name, meta) values ($1, 'abe@e2e.test', 'advisor', 'Abe Abbott', $2) returning id`, [
     zulu,
@@ -470,7 +484,6 @@ export async function seedEveryPageWorld(pool: Pool) {
   /* ---------------------------------------------------------------- main: the platform's own site */
   const main = (await one<{ id: string }>(`insert into sites (slug, name, kind) values ('main', 'CEO Advisory Group', 'main') returning id`)).id;
   await pool.query(`insert into site_email_settings (site_id) values ($1)`, [main]);
-  await pool.query(`insert into ta_verifications (site_id) values ($1)`, [main]);
   for (const feature of FEATURES.filter((candidate) => candidate.startsWith !== "always_on" && !MAIN_SITE_FEATURES.includes(candidate.key))) {
     await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, $2, false)`, [main, feature.key]);
   }
@@ -516,11 +529,14 @@ export async function seedEveryPageWorld(pool: Pool) {
  */
 async function seedSetUp(pool: Pool, siteId: string, memberId: string) {
   const one = async <T = string>(sql: string, values: unknown[] = []) => (await pool.query(sql, values)).rows[0] as T;
-  const group = (name: string, programId: string | null, customType: string | null, sort: number) =>
-    one<{ id: string }>(
-      `insert into groups (site_id, member_id, name, program_id, custom_type, description, links_to, sort) values ($1, $2, $3, $4, $5, $6, 'meeting', $7) returning id`,
-      [siteId, memberId, name, programId, customType, "Leaders of growing companies. Second Tuesday of each month.", sort],
+  const group = async (name: string, programId: string | null, customType: string | null, sort: number) => {
+    const made = await one<{ id: string }>(
+      `insert into groups (site_id, internal_name, program_id, custom_type, description, links_to, sort) values ($1, $2, $3, $4, $5, 'meeting', $6) returning id`,
+      [siteId, name, programId, customType, "Leaders of growing companies. Second Tuesday of each month.", sort],
     );
+    await pool.query(`insert into group_chairs (site_id, group_id, member_id, sort) values ($1, $2, $3, $4)`, [siteId, made.id, memberId, sort]);
+    return made;
+  };
   // None of them is a Chief Executive group, the type a chair with no group is first offered:
   // a co-chair who has just begun is then asked for a first meeting of his own.
   const smallBusiness = await group("Xray Small Business", "sb", null, 0);

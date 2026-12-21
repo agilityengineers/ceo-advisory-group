@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useEffect, useId, useMemo, useRef, useState } from "react";
+import { groupDashboardName, genericGroupName } from "@/features/groups/rules";
 import type { ChairOption } from "@/features/settings/queries";
 import { Choices } from "@/ui/Choices";
 import { saveChairPageAction, type ChairPageState } from "./actions";
@@ -32,7 +33,10 @@ const Plus = () => (
 );
 
 /** A group as the screen holds it. `key` tells rows apart before a new group has an id. */
-type GroupDraft = Omit<GroupView, "id"> & { id?: string; key: string };
+type GroupDraft = Pick<
+  GroupView,
+  "internalName" | "publicName" | "city" | "state" | "programId" | "customType" | "type" | "description" | "linksTo" | "chairMemberIds"
+> & { id?: string; key: string };
 
 type Values = {
   mode: Mode;
@@ -71,7 +75,20 @@ function startValues(page: ChairPageSetup): Values {
     story: page.story,
     approach: page.approach,
     experience,
-    groups: page.groups.map((group) => ({ ...group, key: group.id })),
+    groups: page.groups.map((group) => ({
+      id: group.id,
+      key: group.id,
+      internalName: group.internalName,
+      publicName: group.publicName,
+      city: group.city,
+      state: group.state,
+      programId: group.programId,
+      customType: group.customType,
+      type: group.type,
+      description: group.description,
+      linksTo: group.linksTo,
+      chairMemberIds: group.chairMemberIds,
+    })),
     slug: page.slug,
     showVideo: page.showVideo,
     videoLink: page.videoLink,
@@ -98,6 +115,8 @@ type Props = {
   programs: ProgramOption[];
   /** The chair has a meeting page "See my next meeting" can lead to. */
   hasNextMeeting: boolean;
+  /** The Co-chairs feature: while it is off, only a chair can be ticked to lead a group. */
+  coChairsOn: boolean;
 };
 
 /**
@@ -157,7 +176,11 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
         memberId: page.memberId,
         groups: values.groups.map((group) => ({
           id: group.id,
-          name: group.name,
+          internalName: group.internalName,
+          publicName: group.publicName,
+          city: group.city,
+          state: group.state,
+          chairIds: group.chairMemberIds,
           programId: group.programId,
           customType: group.customType,
           description: group.description,
@@ -237,17 +260,25 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
   const groupErrors = Object.entries(errors).filter(([key]) => key === "groups" || key.startsWith("groups."));
   const experienceErrors = Object.entries(errors).filter(([key]) => key === "experience" || key.startsWith("experience."));
 
+  // "Led by" offers the site's chairs, and its co-chairs while Co-chairs is on.
+  const leaders = props.chairs.filter((chair) => props.coChairsOn || chair.role === "chair");
+
   function openGroup(index: number | null) {
     const draft: GroupDraft =
       index === null
         ? {
             key: `new-${(newKeys.current += 1)}`,
-            name: "",
+            internalName: "",
+            publicName: "",
+            city: "",
+            state: "",
             programId: props.programs[0]?.id ?? null,
             customType: "",
             type: props.programs[0]?.short ?? "",
             description: "",
-            linksTo: "meeting",
+            linksTo: props.programs[0]?.id === "ta" ? "advisors" : "meeting",
+            // A new group is led by every chair of the site; untick anyone who does not lead it.
+            chairMemberIds: leaders.map((chair) => chair.memberId),
           }
         : { ...values!.groups[index] };
     setEditing({ index, draft });
@@ -257,7 +288,10 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
     if (!editing) return;
     const draft = {
       ...editing.draft,
-      name: editing.draft.name.trim(),
+      internalName: editing.draft.internalName.trim(),
+      publicName: editing.draft.publicName.trim(),
+      city: editing.draft.city.trim(),
+      state: editing.draft.state.trim(),
       customType: editing.draft.customType.trim(),
       description: editing.draft.description.trim(),
     };
@@ -268,6 +302,8 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
     set("groups", next);
     dialog.current?.close();
   }
+
+  const groupReady = (draft: GroupDraft) => (draft.programId !== null || draft.customType.trim() !== "") && draft.chairMemberIds.length > 0;
 
   const vistageField = (id: string, label: string) => (
     <div>
@@ -544,7 +580,8 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
                       {values.groups.map((group, index) => (
                         <tr key={group.key}>
                           <th scope="row">
-                            <div className="row-title">{group.name}</div>
+                            {/* As drawn: one line. What visitors see and who leads the group are in its Edit form. */}
+                            <div className="row-title">{groupDashboardName(group)}</div>
                           </th>
                           <td>
                             <div className="cell-text">{group.type}</div>
@@ -554,7 +591,7 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
                           </td>
                           <td>
                             <div className="cp-row-actions">
-                              <button type="button" className="iconbtn" aria-label={`Edit ${group.name}`} onClick={() => openGroup(index)}>
+                              <button type="button" className="iconbtn" aria-label={`Edit ${groupDashboardName(group)}`} onClick={() => openGroup(index)}>
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                                   <path d="M4 20h4l10-10-4-4L4 16zM13 7l4 4" />
                                 </svg>
@@ -562,7 +599,7 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
                               <button
                                 type="button"
                                 className="iconbtn"
-                                aria-label={`Remove ${group.name}`}
+                                aria-label={`Remove ${groupDashboardName(group)}`}
                                 onClick={() => set("groups", values.groups.filter((_, at) => at !== index))}
                               >
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -748,30 +785,17 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
             noValidate
             onSubmit={(event) => {
               event.preventDefault();
-              if (!editing.draft.name.trim() || (!editing.draft.programId && !editing.draft.customType.trim())) return;
+              if (!groupReady(editing.draft)) return;
               keepGroup();
             }}
           >
             <h2 className="h2" id={dialogTitle}>
               {editing.index === null ? "Add a group" : "Edit group"}
             </h2>
-            <p className="help">The group shows on your chair page once you save.</p>
+            <p className="help">
+              The group shows on your chair page once you save. A group belongs to the site: a change here is a change for every chair who leads it.
+            </p>
             <div className="form-grid" style={{ marginTop: 18 }}>
-              <div className="wide">
-                <label className="lbl" htmlFor={`${dialogTitle}-name`}>
-                  Group name
-                </label>
-                <input
-                  id={`${dialogTitle}-name`}
-                  className="field"
-                  type="text"
-                  required
-                  maxLength={120}
-                  autoComplete="off"
-                  value={editing.draft.name}
-                  onChange={(event) => setEditing({ ...editing, draft: { ...editing.draft, name: event.target.value } })}
-                />
-              </div>
               <div>
                 <label className="lbl" htmlFor={`${dialogTitle}-type`}>
                   Type
@@ -830,6 +854,72 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
                 </div>
               ) : null}
               <div className="wide">
+                <label className="lbl" htmlFor={`${dialogTitle}-internal`}>
+                  Vistage group name or number
+                </label>
+                <input
+                  id={`${dialogTitle}-internal`}
+                  className="field"
+                  type="text"
+                  maxLength={120}
+                  autoComplete="off"
+                  placeholder="For example: TA 01533"
+                  aria-describedby={`${dialogTitle}-internal-help`}
+                  value={editing.draft.internalName}
+                  onChange={(event) => setEditing({ ...editing, draft: { ...editing.draft, internalName: event.target.value } })}
+                />
+                <p className="help" id={`${dialogTitle}-internal-help`}>
+                  Private. It shows only on your dashboard, never on a page visitors see.
+                </p>
+              </div>
+              <div className="wide">
+                <label className="lbl" htmlFor={`${dialogTitle}-public`}>
+                  Name visitors see
+                </label>
+                <input
+                  id={`${dialogTitle}-public`}
+                  className="field"
+                  type="text"
+                  maxLength={120}
+                  autoComplete="off"
+                  placeholder="For example: Alpharetta Trusted Advisors"
+                  aria-describedby={`${dialogTitle}-public-help`}
+                  value={editing.draft.publicName}
+                  onChange={(event) => setEditing({ ...editing, draft: { ...editing.draft, publicName: event.target.value } })}
+                />
+                <p className="help" id={`${dialogTitle}-public-help`}>
+                  Left empty, pages say &quot;{genericGroupName(editing.draft.programId ? (props.programs.find((program) => program.id === editing.draft.programId)?.short ?? "") : editing.draft.customType)}&quot;.
+                </p>
+              </div>
+              <div>
+                <label className="lbl" htmlFor={`${dialogTitle}-city`}>
+                  City
+                </label>
+                <input
+                  id={`${dialogTitle}-city`}
+                  className="field"
+                  type="text"
+                  maxLength={80}
+                  autoComplete="off"
+                  value={editing.draft.city}
+                  onChange={(event) => setEditing({ ...editing, draft: { ...editing.draft, city: event.target.value } })}
+                />
+              </div>
+              <div>
+                <label className="lbl" htmlFor={`${dialogTitle}-state`}>
+                  State
+                </label>
+                <input
+                  id={`${dialogTitle}-state`}
+                  className="field"
+                  type="text"
+                  maxLength={40}
+                  autoComplete="off"
+                  value={editing.draft.state}
+                  onChange={(event) => setEditing({ ...editing, draft: { ...editing.draft, state: event.target.value } })}
+                />
+              </div>
+              <div className="wide">
                 <label className="lbl" htmlFor={`${dialogTitle}-about`}>
                   Who this group is for and when it meets
                 </label>
@@ -843,6 +933,32 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
                   onChange={(event) => setEditing({ ...editing, draft: { ...editing.draft, description: event.target.value } })}
                 />
               </div>
+              <fieldset className="wide cp-fieldset">
+                <legend className="lbl">Led by</legend>
+                {leaders.map((chair) => (
+                  <label className="cp-check" key={chair.memberId}>
+                    <input
+                      type="checkbox"
+                      checked={editing.draft.chairMemberIds.includes(chair.memberId)}
+                      onChange={(event) =>
+                        setEditing({
+                          ...editing,
+                          draft: {
+                            ...editing.draft,
+                            chairMemberIds: event.target.checked
+                              ? [...editing.draft.chairMemberIds, chair.memberId]
+                              : editing.draft.chairMemberIds.filter((memberId) => memberId !== chair.memberId),
+                          },
+                        })
+                      }
+                    />{" "}
+                    <span>
+                      <span className="cp-check-name">{chair.name}</span> · {chair.role === "co_chair" ? "Co-chair" : "Chair"}
+                    </span>
+                  </label>
+                ))}
+                <p className="help">Pages for this group name only the chairs ticked here, and send its requests only to them.</p>
+              </fieldset>
             </div>
             <div className="sheet-actions">
               <button type="button" className="btn" onClick={() => dialog.current?.close()}>
@@ -851,7 +967,7 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
               <button
                 type="submit"
                 className="btn btn-primary"
-                disabled={!editing.draft.name.trim() || (!editing.draft.programId && !editing.draft.customType.trim())}
+                disabled={!groupReady(editing.draft)}
               >
                 {editing.index === null ? "Add group" : "Keep changes"}
               </button>

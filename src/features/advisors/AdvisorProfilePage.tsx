@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { industriesText } from "@/features/industries/rules";
 import { VideoCard } from "@/features/front-page/templates/VideoCard";
+import type { PublicGroup } from "@/features/groups/public";
 import type { FrontPageView } from "@/features/front-page/view";
 import { IntroForm } from "./IntroForm";
 import { AdvisorsFooter, AdvisorsHeader, advisorVars, Arrow, Disclaimer, FileIcon, groupKind, Icon, LinkIcon, Names, namesText, Padlock, VistageLogo, type Host } from "./PublicParts";
@@ -69,6 +70,8 @@ export function AdvisorProfilePage(props: {
   view: FrontPageView;
   page: PageDoc;
   advisor: PublicAdvisor;
+  /** The page's group as visitors may see it. */
+  group: PublicGroup | null;
   hosts: Host[];
   /** The visitor's private link key, carried on to the page's other links. */
   memberKey: string | null;
@@ -77,7 +80,8 @@ export function AdvisorProfilePage(props: {
 }) {
   const { view, page, advisor, hosts } = props;
   const first = advisor.firstName || advisor.name;
-  const group = page.groupName || view.siteName;
+  // Only the group's public name reaches this page, never its Vistage name or number.
+  const group = props.group?.named ? props.group.name : null;
   const introOn = page.sections.intro;
   const direct = advisor.contact.kind === "shown" ? advisor.contact : null;
   const masked = advisor.contact.kind === "private" ? advisor.contact.rows : null;
@@ -109,7 +113,15 @@ export function AdvisorProfilePage(props: {
               <div className="ta-member-of">
                 {page.brands.vistage ? <VistageLogo small /> : null}
                 <div className="ta-member-text">
-                  Member of <strong>{group}</strong>, a {groupKind(page)} chaired by <Names hosts={hosts} word="and" />
+                  {group ? (
+                    <>
+                      Member of <strong>{group}</strong>, a {groupKind(page)} chaired by <Names hosts={hosts} word="and" />
+                    </>
+                  ) : (
+                    <>
+                      Member of our {groupKind(page)}, chaired by <Names hosts={hosts} word="and" />
+                    </>
+                  )}
                   {page.brands.own ? `, ${view.siteName}` : ""}.
                 </div>
               </div>

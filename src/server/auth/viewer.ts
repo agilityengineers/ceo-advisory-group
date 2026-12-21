@@ -95,6 +95,16 @@ async function claimWaitingInvitations(tx: SiteTx, userId: string, email: string
         .values({ siteId: invitation.siteId, memberId: member[0].id, ...starter })
         .onConflictDoNothing();
     }
+    // A new chair or co-chair leads every group the site has; the chair can untick them on a group.
+    if (isChairRole(invitation.role)) {
+      const groups = await tx.select({ id: schema.groups.id, sort: schema.groups.sort }).from(schema.groups).where(eq(schema.groups.siteId, invitation.siteId));
+      for (const group of groups) {
+        await tx
+          .insert(schema.groupChairs)
+          .values({ siteId: invitation.siteId, groupId: group.id, memberId: member[0].id, sort: group.sort })
+          .onConflictDoNothing();
+      }
+    }
     // An invitation that asked for the guided set-up starts it now: the chair is sent to Get started.
     if (isChairRole(invitation.role) && invitation.meta[ONBOARDING_META] === true) {
       await tx.insert(schema.chairOnboarding).values({ siteId: invitation.siteId, memberId: member[0].id }).onConflictDoNothing();

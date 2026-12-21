@@ -30,6 +30,7 @@ The build brief holds the rules the screens cannot show.
 | 17 | Get started: a guided first set-up for a new chair, asked in the same order as Insta Newsletter's own set-up | Done. There is no drawing for it: it is built from the dashboard's shared parts. The answers can be said in Insta Newsletter's words; passing them between the two products is the next step (see "Working with Insta Newsletter") |
 | 18 | Guest forms by meeting type: each type's own starting fields, kept by the super admin; a Trusted Advisor form that asks for a firm, a profession and the industries served; and one industry list for meeting forms, landing pages and Trusted Advisor profiles | Done. There is no drawing for it: the new fields and the super admin's two sections are built from the shared parts. Trusted Advisor pages made before this keep the fields they had |
 | 19 | Slack alerts: a second, optional way to hear about somebody new on Guests & leads, switched on per site by the super admin | Done. Tested with stand-ins only. Connect Slack on Slack's own screen needs the platform's Slack app (see "Slack alerts"); until then chairs paste a webhook address |
+| 20 | Groups as the site's own records: each with its chairs, a private Vistage name or number, the name visitors see and its own Trusted Advisor verification. Pages name, and send requests to, only their group's chairs | Done. After deploying, run `npm run groups:report` and give each group its public name |
 
 ## How it is put together
 

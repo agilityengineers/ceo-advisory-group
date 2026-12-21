@@ -1,6 +1,7 @@
 import "server-only";
 import { advisorPanel, type AuthPanel } from "@/features/auth/AuthFrame";
 import { publicOrigin } from "@/features/front-page/metadata";
+import { groupChairsOf } from "@/features/groups/public";
 import { loadChairs } from "@/features/settings/queries";
 import { getSiteFeatures } from "@/server/features";
 import { findSiteBySlug } from "@/server/tenancy/sites";
@@ -20,9 +21,10 @@ export async function advisorPanelFor(slug: string | undefined): Promise<AuthPan
   if (!site || site.status !== "active" || !(await getSiteFeatures(site.id)).isOn("trusted_advisors")) return advisorPanel(null);
   const [facts, chairs] = await Promise.all([signInFacts(site.id), loadChairs(site.id)]);
   return advisorPanel({
-    groupName: facts.groupName,
+    // The group's public name only; empty until the chair gives one.
+    groupName: facts.group?.named ? facts.group.name : "",
     chairNames: joinNames(
-      chairs.map((chair) => chair.name),
+      groupChairsOf(chairs, facts.group).map((chair) => chair.name),
       "and",
     ),
     vistage: facts.vistage,

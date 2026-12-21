@@ -19,7 +19,6 @@ async function main() {
     if (found[0]) return found[0];
     const [site] = await db.insert(schema.sites).values({ slug, name }).returning();
     await db.insert(schema.siteEmailSettings).values({ siteId: site.id });
-    await db.insert(schema.taVerifications).values({ siteId: site.id });
     await db
       .insert(schema.invitations)
       .values({ siteId: site.id, email: chair.email, name: chair.name, role: "chair" });
@@ -33,10 +32,14 @@ async function main() {
   await add("lakeshore", "Lakeshore Leaders", { name: "Sample Chair Three", email: "chair-three@example.com" });
 
   // The second site has asked to have its Trusted Advisor group verified.
-  await db
-    .update(schema.taVerifications)
-    .set({ status: "requested", groupName: "Northside Trusted Advisors", requestedAt: new Date() })
-    .where(eq(schema.taVerifications.siteId, second.id));
+  const asked = await db.select({ id: schema.groups.id }).from(schema.groups).where(eq(schema.groups.siteId, second.id)).limit(1);
+  if (!asked[0]) {
+    const [group] = await db
+      .insert(schema.groups)
+      .values({ siteId: second.id, internalName: "TA 09999", publicName: "Northside Trusted Advisors", programId: "ta", linksTo: "advisors" })
+      .returning();
+    await db.insert(schema.groupVerifications).values({ groupId: group.id, siteId: second.id, status: "requested", requestedAt: new Date() });
+  }
 
   await closeDb();
   console.log("Sample sites added: northside, lakeshore.");

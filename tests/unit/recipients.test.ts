@@ -17,7 +17,7 @@ import { ensureReferenceData } from "@/server/bootstrap";
 import { platformDb, schema } from "@/server/db/client";
 import { fakeWorld, resetFakeWorld } from "@/server/services/fake-world";
 import { findSiteBySlug, forgetSiteCache } from "@/server/tenancy/sites";
-import { makeMember, makeSite, makeUser, resetDatabase, switchOn } from "./helpers";
+import { makeGroup, makeMember, makeSite, makeUser, resetDatabase, switchOn } from "./helpers";
 
 /**
  * Who gets a meeting page's or an event's requests: the page's own list.
@@ -344,7 +344,7 @@ describe("who gets a page's requests", () => {
       expect(await offered()).not.toContain(later);
 
       // Once he leads a Trusted Advisor group, only that program's page is his.
-      await platformDb().insert(schema.groups).values({ siteId: w.site.id, memberId: laird.id, name: "Alpharetta advisors", programId: "ta" });
+      await makeGroup(w.site.id, { programId: "ta", internalName: "TA 01533", chairIds: [laird.id] });
       expect(await offered()).toEqual([taPage]);
     });
 

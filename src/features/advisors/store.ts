@@ -3,6 +3,9 @@ import { randomBytes } from "node:crypto";
 import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { findVideo, keepVideoPicture, UNREADABLE_VIDEO, type FoundVideo } from "@/features/front-page/video-lookup";
 import { parseVideoInput, watchUrl } from "@/features/front-page/videos";
+import { groupPlace, toPublicGroup, type PublicGroup } from "@/features/groups/public";
+import { groupDashboardName } from "@/features/groups/rules";
+import { internalNameErrors, siteChairMembers, siteGroup, siteGroups, type GroupRecord } from "@/features/groups/store";
 import { recordAudit } from "@/server/audit";
 import { schema, siteDb, type SiteTx } from "@/server/db/client";
 import { publicFilePath, saveUpload, UploadError, type FileRecord } from "@/server/files";
@@ -63,6 +66,8 @@ type PageRow = typeof schema.advisorPages.$inferSelect;
 type AdvisorRow = typeof schema.advisors.$inferSelect;
 
 const GONE = "That advisor is no longer on your page.";
+/** The Trusted Advisor program: the kind of group a Trusted Advisors page is for. */
+const TA_PROGRAM = "ta";
 const NOT_SAVED = "Nothing was saved yet. Check the fields marked below.";
 
 /** A long random value for the members' private link. */
@@ -72,19 +77,41 @@ export function newKey(): string {
 
 /* ------------------------------------------------------------------ the page */
 
-/**
- * The site's page row, made the first time it is needed. The group's
- * name starts as the one the chair gave when they asked to be verified.
- */
+/** The site's page row, made the first time it is needed, for the site's Trusted Advisor group. */
 export async function ensurePage(tx: SiteTx, siteId: string): Promise<PageRow> {
   const found = (await tx.select().from(schema.advisorPages).limit(1))[0];
   if (found) return found;
-  const asked = (await tx.select({ groupName: schema.taVerifications.groupName }).from(schema.taVerifications).limit(1))[0];
+  const group = choosePageGroup(await taGroups(tx), null);
   await tx
     .insert(schema.advisorPages)
-    .values({ siteId, draft: startingPage(asked?.groupName ?? ""), membersKey: newKey() })
+    .values({ siteId, groupId: group?.id ?? null, draft: startingPage(), membersKey: newKey() })
     .onConflictDoNothing();
   return (await tx.select().from(schema.advisorPages).limit(1))[0];
+}
+
+/* ------------------------------------------------------------------ the page's group */
+
+/** The site's Trusted Advisor groups, in the site's order. */
+export async function taGroups(tx: SiteTx): Promise<GroupRecord[]> {
+  return (await siteGroups(tx)).filter((group) => group.programId === TA_PROGRAM);
+}
+
+/**
+ * The group the page is for: the one the chair chose, else the site's
+ * first verified Trusted Advisor group, else its first one.
+ */
+export function choosePageGroup(groups: GroupRecord[], chosenId: string | null): GroupRecord | null {
+  return (
+    groups.find((group) => group.id === chosenId) ??
+    groups.find((group) => group.verification?.status === "verified") ??
+    groups[0] ??
+    null
+  );
+}
+
+/** The page's group, as the chair's screen and the public pages read it. */
+async function pageGroup(tx: SiteTx, page: Pick<PageRow, "groupId"> | null): Promise<GroupRecord | null> {
+  return choosePageGroup(await taGroups(tx), page?.groupId ?? null);
 }
 
 export type AdvisorListItem = {
@@ -98,10 +125,25 @@ export type AdvisorListItem = {
   status: AdvisorStatus;
 };
 
-export type Verification = { status: "none" | "requested" | "verified"; groupName: string; requestedAt: Date | null; verifiedAt: Date | null };
+export type Verification = {
+  status: "none" | "requested" | "verified";
+  /** The group asked about: its id, or null before the site has a Trusted Advisor group. */
+  groupId: string | null;
+  /** Private: Vistage's name or number for the group, for the chair's own screen. */
+  internalName: string;
+  /** What visitors read for the group, or empty for the generic wording. */
+  publicName: string;
+  requestedAt: Date | null;
+  verifiedAt: Date | null;
+};
+
+/** One of the site's Trusted Advisor groups, for the chair's choice of which group the page is for. */
+export type TaGroupChoice = { id: string; name: string; verified: boolean };
 
 export type AdvisorsSetup = {
   verification: Verification;
+  /** The site's Trusted Advisor groups: more than one, and the chair chooses which the page is for. */
+  groups: TaGroupChoice[];
   draft: PageDoc;
   isPublished: boolean;
   /** The draft differs from what visitors see. */
@@ -116,25 +158,29 @@ function listLine(doc: AdvisorDoc): string {
   return [titleAndFirm(doc), doc.profession].filter(Boolean).join(" · ");
 }
 
-async function readVerification(tx: SiteTx): Promise<Verification> {
-  const row = (await tx.select().from(schema.taVerifications).limit(1))[0];
+async function readVerification(tx: SiteTx, group: GroupRecord | null): Promise<Verification> {
   return {
-    status: row?.status ?? "none",
-    groupName: row?.groupName ?? "",
-    requestedAt: row?.requestedAt ?? null,
-    verifiedAt: row?.verifiedAt ?? null,
+    status: group?.verification?.status ?? "none",
+    groupId: group?.id ?? null,
+    internalName: group?.internalName ?? "",
+    publicName: group?.publicName ?? "",
+    requestedAt: group?.verification?.requestedAt ?? null,
+    verifiedAt: group?.verification?.verifiedAt ?? null,
   };
 }
 
 /** Everything the chair's Trusted Advisors screen shows. */
 export async function loadSetup(siteId: string): Promise<AdvisorsSetup> {
   return siteDb(siteId, async (tx) => {
-    const verification = await readVerification(tx);
-    const page = verification.status === "verified" ? await ensurePage(tx, siteId) : ((await tx.select().from(schema.advisorPages).limit(1))[0] ?? null);
+    const groups = await taGroups(tx);
+    const anyVerified = groups.some((group) => group.verification?.status === "verified");
+    const page = anyVerified ? await ensurePage(tx, siteId) : ((await tx.select().from(schema.advisorPages).limit(1))[0] ?? null);
+    const verification = await readVerification(tx, choosePageGroup(groups, page?.groupId ?? null));
     const rows = await tx.select().from(schema.advisors).orderBy(asc(schema.advisors.sort), asc(schema.advisors.createdAt));
-    const draft = page ? readPage(page.draft) : startingPage(verification.groupName);
+    const draft = page ? readPage(page.draft) : startingPage();
     return {
       verification,
+      groups: groups.map((group) => ({ id: group.id, name: groupDashboardName(group), verified: group.verification?.status === "verified" })),
       draft,
       isPublished: Boolean(page?.published),
       hasChanges: !page?.published || !samePage(draft, readPage(page.published)),
@@ -157,37 +203,65 @@ export async function loadSetup(siteId: string): Promise<AdvisorsSetup> {
   });
 }
 
-/** "Ask to be verified": the group's name, and the request, for the super admin to see. */
-export async function askToBeVerified(input: { siteId: string; groupName: string; actorUserId: string }): Promise<void> {
-  await siteDb(input.siteId, async (tx) => {
-    const current = await readVerification(tx);
-    if (current.status === "verified") throw new AdvisorError("Your Trusted Advisor group is already verified.");
+/**
+ * "Ask to be verified" for the page's Trusted Advisor group. A site with
+ * no such group yet gets one, led by every chair, with the Vistage name or
+ * number the chair gave. Returns the group asked about.
+ */
+export async function askToBeVerified(input: { siteId: string; internalName: string; actorUserId: string }): Promise<GroupRecord> {
+  return siteDb(input.siteId, async (tx) => {
+    const page = (await tx.select().from(schema.advisorPages).limit(1))[0] ?? null;
+    let group = await pageGroup(tx, page);
+    if (group?.verification?.status === "verified") throw new AdvisorError("Your Trusted Advisor group is already verified.");
     const now = new Date();
+    if (!group) {
+      const made = await tx
+        .insert(schema.groups)
+        .values({ siteId: input.siteId, internalName: input.internalName, programId: TA_PROGRAM, linksTo: "advisors", sort: 1000 })
+        .returning({ id: schema.groups.id });
+      for (const chair of await siteChairMembers(tx)) {
+        await tx.insert(schema.groupChairs).values({ siteId: input.siteId, groupId: made[0].id, memberId: chair.memberId, sort: 1000 }).onConflictDoNothing();
+      }
+      group = await siteGroup(tx, made[0].id);
+      if (!group) throw new AdvisorError("Something went wrong. Nothing was sent.");
+    } else if (input.internalName && input.internalName !== group.internalName) {
+      await tx.update(schema.groups).set({ internalName: input.internalName, updatedAt: now }).where(eq(schema.groups.id, group.id));
+    }
     await tx
-      .insert(schema.taVerifications)
-      .values({ siteId: input.siteId, groupName: input.groupName, status: "requested", requestedAt: now, requestedByUserId: input.actorUserId })
+      .insert(schema.groupVerifications)
+      .values({ groupId: group.id, siteId: input.siteId, status: "requested", requestedAt: now, requestedByUserId: input.actorUserId })
       .onConflictDoUpdate({
-        target: schema.taVerifications.siteId,
-        set: { groupName: input.groupName, status: "requested", requestedAt: now, requestedByUserId: input.actorUserId },
+        target: schema.groupVerifications.groupId,
+        set: { status: "requested", requestedAt: now, requestedByUserId: input.actorUserId },
       });
     await recordAudit(
-      { siteId: input.siteId, actorUserId: input.actorUserId, action: "trusted_advisors.verification_requested", targetType: "site", targetId: input.siteId, metadata: { groupName: input.groupName } },
+      {
+        siteId: input.siteId,
+        actorUserId: input.actorUserId,
+        action: "trusted_advisors.verification_requested",
+        targetType: "group",
+        targetId: group.id,
+        metadata: { internalName: input.internalName || group.internalName },
+      },
       tx,
     );
+    return { ...group, internalName: input.internalName || group.internalName };
   });
 }
 
 /**
  * "Ask to be verified", with the email to the super admin. It is the
- * platform's own message, so it goes from the platform's address.
+ * platform's own message, so it goes from the platform's address. The
+ * super admin checks the group with Vistage, so the email names it by
+ * its Vistage name or number.
  */
 export async function requestVerification(input: {
   site: Pick<SiteRecord, "id" | "slug" | "name">;
   viewer: { userId: string; name: string; email: string };
-  groupName: string;
+  internalName: string;
 }): Promise<string[]> {
-  const { site, viewer, groupName } = input;
-  await askToBeVerified({ siteId: site.id, groupName, actorUserId: viewer.userId });
+  const { site, viewer } = input;
+  const group = await askToBeVerified({ siteId: site.id, internalName: input.internalName, actorUserId: viewer.userId });
   const address = await primaryAddress(site);
   const recipients = superAdminEmails();
   for (const to of recipients) {
@@ -202,7 +276,7 @@ export async function requestVerification(input: {
         "",
         `Site: ${site.name} (${address})`,
         `Asked by: ${viewer.name} (${viewer.email})`,
-        `Trusted Advisor group: ${groupName}`,
+        `Trusted Advisor group: ${group.internalName || "no Vistage name or number given"}`,
         "",
         "Confirm with Vistage that this group is assigned to them, then mark it verified on All chair sites.",
       ].join("\n"),
@@ -211,10 +285,42 @@ export async function requestVerification(input: {
   return recipients;
 }
 
+/** Which of the site's Trusted Advisor groups the page is for. Live at once, like the advisors. */
+export async function choosePageGroupFor(input: { siteId: string; groupId: string; actorUserId: string }): Promise<void> {
+  await siteDb(input.siteId, async (tx) => {
+    const group = (await taGroups(tx)).find((candidate) => candidate.id === input.groupId);
+    if (!group) throw new AdvisorError("Choose one of your Trusted Advisor groups.");
+    await ensurePage(tx, input.siteId);
+    await tx.update(schema.advisorPages).set({ groupId: group.id, updatedAt: new Date() }).where(eq(schema.advisorPages.siteId, input.siteId));
+    await recordAudit({ siteId: input.siteId, actorUserId: input.actorUserId, action: "trusted_advisors.group_chosen", targetType: "group", targetId: group.id }, tx);
+  });
+}
+
+/**
+ * The page's group's public name, from the Trusted Advisors screen. It is
+ * the group's own field, so it is live at once wherever the group shows,
+ * as on the Chair page screen.
+ */
+export async function savePageGroupName(input: { siteId: string; publicName: string; actorUserId: string }): Promise<void> {
+  await siteDb(input.siteId, async (tx) => {
+    const group = await pageGroup(tx, (await tx.select().from(schema.advisorPages).limit(1))[0] ?? null);
+    if (!group) throw new AdvisorError("Ask to be verified first.");
+    const errors = await internalNameErrors(tx, { publicName: input.publicName });
+    if (errors.publicName) throw new AdvisorError(errors.publicName, errors);
+    await tx.update(schema.groups).set({ publicName: input.publicName, updatedAt: new Date() }).where(eq(schema.groups.id, group.id));
+    await recordAudit({ siteId: input.siteId, actorUserId: input.actorUserId, action: "group.public_name_saved", targetType: "group", targetId: group.id }, tx);
+  });
+}
+
 /** One control on the screen: saved into the draft. Visitors see it once the chair publishes. */
 export async function changePage(input: { siteId: string; change: PageChange; actorUserId: string }): Promise<PageDoc> {
   return siteDb(input.siteId, async (tx) => {
     const row = await ensurePage(tx, input.siteId);
+    // Wording visitors will read never names a group by its Vistage name or number.
+    if ("value" in input.change && typeof input.change.value === "string") {
+      const errors = await internalNameErrors(tx, { [input.change.field]: input.change.value });
+      if (errors[input.change.field]) throw new AdvisorError(errors[input.change.field], errors);
+    }
     const draft = applyPageChange(readPage(row.draft), input.change);
     await tx.update(schema.advisorPages).set({ draft, updatedAt: new Date() }).where(eq(schema.advisorPages.siteId, input.siteId));
     return draft;
@@ -227,6 +333,7 @@ export async function publishPage(input: { siteId: string; actorUserId: string }
     const row = await ensurePage(tx, input.siteId);
     const draft = readPage(row.draft);
     const errors = publishProblems(draft);
+    if (!(await pageGroup(tx, row))) errors.group = "Ask to be verified first: the page is for your Trusted Advisor group.";
     if (Object.keys(errors).length > 0) throw new AdvisorError("Not published yet. Check the fields marked below.", errors);
     const now = new Date();
     await tx
@@ -558,6 +665,8 @@ export type PublicCard = {
 
 export type PublicPage = {
   doc: PageDoc;
+  /** The Trusted Advisor group the page is for, as visitors may see it: no internal name. */
+  group: PublicGroup | null;
   /** The visitor came with the right private link. */
   member: boolean;
   key: string | null;
@@ -641,7 +750,13 @@ async function pageRow(tx: SiteTx): Promise<PageRow | null> {
   return (await tx.select().from(schema.advisorPages).limit(1))[0] ?? null;
 }
 
-function buildPage(page: PageRow, which: Which, rows: AdvisorRow[], options: { key?: string | null; profession?: string | null; preview?: boolean }): PublicPage | null {
+function buildPage(
+  page: PageRow,
+  which: Which,
+  rows: AdvisorRow[],
+  group: GroupRecord | null,
+  options: { key?: string | null; profession?: string | null; preview?: boolean },
+): PublicPage | null {
   const raw = which === "published" ? page.published : page.draft;
   if (!raw) return null;
   const doc = readPage(raw);
@@ -656,6 +771,7 @@ function buildPage(page: PageRow, which: Which, rows: AdvisorRow[], options: { k
   const all = rows.map((row) => readProfile(row.profile));
   return {
     doc,
+    group: group ? toPublicGroup(group) : null,
     member,
     key,
     locked,
@@ -678,7 +794,7 @@ export async function loadPublicPage(site: Pick<SiteRecord, "id">, options: { ke
   return siteDb(site.id, async (tx) => {
     const page = await pageRow(tx);
     if (!page?.published) return null;
-    return buildPage(page, "published", await allAdvisors(tx), options);
+    return buildPage(page, "published", await allAdvisors(tx), await pageGroup(tx, page), options);
   });
 }
 
@@ -686,7 +802,7 @@ export async function loadPublicPage(site: Pick<SiteRecord, "id">, options: { ke
 export async function loadPreviewPage(site: Pick<SiteRecord, "id">, options: { profession?: string | null } = {}): Promise<PublicPage | null> {
   return siteDb(site.id, async (tx) => {
     const page = await ensurePage(tx, site.id);
-    return buildPage(page, "draft", await allAdvisors(tx), { ...options, preview: true });
+    return buildPage(page, "draft", await allAdvisors(tx), await pageGroup(tx, page), { ...options, preview: true });
   });
 }
 
@@ -699,7 +815,7 @@ export async function loadPublicAdvisor(
   site: Pick<SiteRecord, "id">,
   slug: string,
   options: { key?: string | null } = {},
-): Promise<{ page: PageDoc; advisor: PublicAdvisor; member: boolean; key: string | null; choices: PublicPage["choices"] } | null> {
+): Promise<{ page: PageDoc; group: PublicGroup | null; advisor: PublicAdvisor; member: boolean; key: string | null; choices: PublicPage["choices"] } | null> {
   if (!/^[a-z0-9]([a-z0-9-]{0,58}[a-z0-9])?$/.test(slug)) return null;
   return siteDb(site.id, async (tx) => {
     const page = await pageRow(tx);
@@ -710,7 +826,15 @@ export async function loadPublicAdvisor(
     if (!row || !advisorVisible({ pageMembersOnly: doc.membersOnly, advisorMembersOnly: row.membersOnly, member })) return null;
     const key = member ? (options.key ?? null) : null;
     const profile = readProfile(row.profile);
-    return { page: doc, advisor: toPublicAdvisor(row, profile, { key }), member, key, choices: [{ slug: row.slug, label: profile.name }] };
+    const group = await pageGroup(tx, page);
+    return {
+      page: doc,
+      group: group ? toPublicGroup(group) : null,
+      advisor: toPublicAdvisor(row, profile, { key }),
+      member,
+      key,
+      choices: [{ slug: row.slug, label: profile.name }],
+    };
   });
 }
 
@@ -719,14 +843,23 @@ export async function loadPublicAdvisor(
  * waits, else what is live. The page's wording is the published copy,
  * or the draft before the page has ever been published.
  */
-export async function loadPreviewAdvisor(site: Pick<SiteRecord, "id">, id: string): Promise<{ page: PageDoc; advisor: PublicAdvisor; hasPending: boolean } | null> {
+export async function loadPreviewAdvisor(
+  site: Pick<SiteRecord, "id">,
+  id: string,
+): Promise<{ page: PageDoc; group: PublicGroup | null; advisor: PublicAdvisor; hasPending: boolean } | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   return siteDb(site.id, async (tx) => {
     const page = await ensurePage(tx, site.id);
     const row = (await tx.select().from(schema.advisors).where(eq(schema.advisors.id, id)).limit(1))[0];
     if (!row) return null;
     const doc = readProfile(row.pending ?? row.profile);
-    return { page: readPage(page.published ?? page.draft), advisor: toPublicAdvisor(row, doc, { key: null, preview: true }), hasPending: row.pending !== null };
+    const group = await pageGroup(tx, page);
+    return {
+      page: readPage(page.published ?? page.draft),
+      group: group ? toPublicGroup(group) : null,
+      advisor: toPublicAdvisor(row, doc, { key: null, preview: true }),
+      hasPending: row.pending !== null,
+    };
   });
 }
 
@@ -775,26 +908,42 @@ export async function takenSlugs(tx: SiteTx, exceptId: string | null = null): Pr
 
 export { UploadError };
 
-/** "[your area]" on the page: the city the site's first chair gave on their profile, if any. */
+/**
+ * "[your area]" on the page: the city and state the page's group gives,
+ * else the city the site's first chair gave on their profile, if any.
+ */
 export async function loadArea(siteId: string): Promise<string> {
-  const rows = await siteDb(siteId, (tx) =>
-    tx
+  return siteDb(siteId, async (tx) => {
+    const group = await pageGroup(tx, await pageRow(tx));
+    const place = group ? groupPlace(group) : "";
+    if (place) return place;
+    const rows = await tx
       .select({ city: schema.chairProfiles.cityState })
       .from(schema.chairProfiles)
       .innerJoin(schema.siteMembers, eq(schema.siteMembers.id, schema.chairProfiles.memberId))
       .where(and(eq(schema.siteMembers.status, "active"), inArray(schema.siteMembers.role, ["chair", "co_chair"])))
-      .orderBy(asc(schema.siteMembers.role), asc(schema.siteMembers.createdAt)),
-  );
-  return rows.map((row) => (row.city ?? "").trim()).find(Boolean) ?? "";
+      .orderBy(asc(schema.siteMembers.role), asc(schema.siteMembers.createdAt));
+    return rows.map((row) => (row.city ?? "").trim()).find(Boolean) ?? "";
+  });
 }
 
-/** What the advisor sign-in names when the link came from a site's page: the group and whether Vistage is named. */
-export async function signInFacts(siteId: string): Promise<{ groupName: string; vistage: boolean; published: boolean }> {
+/**
+ * What the advisor sign-in names when the link came from a site's page:
+ * the group as visitors know it, its chairs, and whether Vistage is named.
+ */
+export async function signInFacts(siteId: string): Promise<{ group: PublicGroup | null; vistage: boolean; published: boolean }> {
   return siteDb(siteId, async (tx) => {
     const page = await pageRow(tx);
     const doc = readPage(page?.published ?? page?.draft ?? {});
-    return { groupName: doc.groupName, vistage: doc.brands.vistage, published: Boolean(page?.published) };
+    const group = await pageGroup(tx, page);
+    return { group: group ? toPublicGroup(group) : null, vistage: doc.brands.vistage, published: Boolean(page?.published) };
   });
+}
+
+/** The page's group as visitors may see it, for the advisor's own screen and the emails to advisors. */
+export async function publicPageGroup(tx: SiteTx): Promise<PublicGroup | null> {
+  const group = await pageGroup(tx, await pageRow(tx));
+  return group ? toPublicGroup(group) : null;
 }
 
 /**

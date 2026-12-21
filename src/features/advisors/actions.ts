@@ -21,6 +21,8 @@ import {
   publishPage,
   removeAdvisor,
   requestVerification,
+  savePageGroupName,
+  choosePageGroupFor,
   saveAdvisorByChair,
   setAdvisorMembersOnly,
   setContactShown,
@@ -57,21 +59,48 @@ function refresh(context: SiteContext) {
   revalidatePath(`/dashboard/${context.site.slug}/trusted-advisors`, "layout");
 }
 
-/** "Ask to be verified". Emails the super admin, as the platform's own message. */
-export async function askVerifiedAction(slug: string, groupName: string): Promise<AdvisorsState> {
+/**
+ * "Ask to be verified". Emails the super admin, as the platform's own
+ * message, with the group's Vistage name or number to check.
+ */
+export async function askVerifiedAction(slug: string, internalName: string): Promise<AdvisorsState> {
   try {
     const context = await assertSiteContext(SLUG.parse(slug));
     if (!context.holds("advisors.manage")) throw new NotAllowedError();
     if (context.features.taVerified) return { ok: false, message: "Your Trusted Advisor group is already verified." };
     const parsed = line(120)
-      .pipe(z.string().min(1, "Enter the name of your Trusted Advisor group."))
-      .safeParse(groupName);
-    if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message, errors: { groupName: parsed.error.issues[0].message } };
+      .pipe(z.string().min(1, "Enter your Trusted Advisor group's Vistage name or number."))
+      .safeParse(internalName);
+    if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message, errors: { internalName: parsed.error.issues[0].message } };
     // Each ask emails the platform admin, so one address may ask only so often.
     if (!(await allowPublicForm({ siteId: context.site.id, form: "ta_verify", address: visitorAddress(await headers()) }))) return { ok: false, message: TOO_MANY };
-    await requestVerification({ site: context.site, viewer: context.viewer, groupName: parsed.data });
+    await requestVerification({ site: context.site, viewer: context.viewer, internalName: parsed.data });
     refresh(context);
     return { ok: true, message: "Sent. The platform admin will confirm your group with Vistage, then the page opens here." };
+  } catch (error) {
+    return refused(error);
+  }
+}
+
+/** "Group name visitors see": the page's group's public name, live at once like the group itself. */
+export async function saveGroupNameAction(slug: string, publicName: string): Promise<AdvisorsState> {
+  try {
+    const context = await manager(slug);
+    await savePageGroupName({ siteId: context.site.id, publicName: line(120).parse(publicName), actorUserId: context.viewer.userId });
+    refresh(context);
+    return { ok: true };
+  } catch (error) {
+    return refused(error);
+  }
+}
+
+/** "Which group this page is for", when the site has more than one Trusted Advisor group. */
+export async function choosePageGroupAction(slug: string, groupId: string): Promise<AdvisorsState> {
+  try {
+    const context = await manager(slug);
+    await choosePageGroupFor({ siteId: context.site.id, groupId: ID.parse(groupId), actorUserId: context.viewer.userId });
+    refresh(context);
+    return { ok: true };
   } catch (error) {
     return refused(error);
   }

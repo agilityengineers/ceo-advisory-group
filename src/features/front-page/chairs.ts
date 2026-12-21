@@ -11,6 +11,8 @@ import type { ChairPageRef } from "@/features/chair-page/links";
 export type PublicChair = {
   /** Their membership on the site, for pages that pick chairs one by one. */
   memberId?: string;
+  /** A co-chair is left off every page while the Co-chairs feature is off. */
+  role?: "chair" | "co_chair";
   name: string;
   title: string;
   phone: string;
@@ -90,6 +92,7 @@ export async function loadPublicChairs(siteId: string): Promise<PublicChair[]> {
     const rows = await tx
       .select({
         memberId: schema.siteMembers.id,
+        role: schema.siteMembers.role,
         profile: schema.chairProfiles,
         photo: schema.files,
         userFirst: schema.users.firstName,
@@ -106,8 +109,9 @@ export async function loadPublicChairs(siteId: string): Promise<PublicChair[]> {
       .orderBy(asc(schema.siteMembers.role), asc(schema.siteMembers.createdAt));
 
     const chairs = rows
-      .map(({ memberId, profile, photo, userFirst, userLast, pageMode, pageSlug }) => ({
+      .map(({ memberId, role, profile, photo, userFirst, userLast, pageMode, pageSlug }) => ({
         memberId,
+        role: role === "co_chair" ? ("co_chair" as const) : ("chair" as const),
         name:
           [profile?.firstName, profile?.lastName].filter(Boolean).join(" ").trim() ||
           [userFirst, userLast].filter(Boolean).join(" ").trim(),

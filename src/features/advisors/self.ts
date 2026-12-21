@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { siteOrigin } from "@/features/front-page/metadata";
+import { groupChairsOf, toPublicGroup, type PublicGroup } from "@/features/groups/public";
 import { recordAudit } from "@/server/audit";
 import type { AdvisorAccess } from "@/server/auth/advisor-access";
 import { advisorDb, schema, siteDb, type SiteTx } from "@/server/db/client";
@@ -22,7 +23,7 @@ import {
   type PageDoc,
   type ProfileInput,
 } from "./rules";
-import { AdvisorError, buildProfile, lookUpVideo, toPublicAdvisor, uploaded, videoLinkOf, type PublicAdvisor, type Uploaded } from "./store";
+import { AdvisorError, buildProfile, lookUpVideo, publicPageGroup, toPublicAdvisor, uploaded, videoLinkOf, type PublicAdvisor, type Uploaded } from "./store";
 import { logError } from "@/server/log";
 
 /**
@@ -35,13 +36,34 @@ import { logError } from "@/server/log";
 export type PageFacts = {
   /** The page as visitors see it, or its draft before it is first published. */
   page: PageDoc;
-  groupName: string;
+  /** The group the page is for, as visitors know it: no internal name. */
+  group: PublicGroup | null;
   professions: string[];
   vistage: boolean;
   advisorsChoose: boolean;
   reviewChanges: boolean;
   isPublished: boolean;
 };
+
+type GroupRow = { group_id: string; public_name: string; group_type: string; city: string; state: string; chair_ids: string[] | null };
+
+/** The page's group, through the one function the advisor's door may call for it. */
+async function pageGroup(tx: SiteTx): Promise<PublicGroup | null> {
+  const result = await tx.execute(sql`select * from app_advisor_page_group()`);
+  const row = (result.rows[0] ?? null) as GroupRow | null;
+  if (!row) return null;
+  return toPublicGroup({
+    id: row.group_id,
+    publicName: row.public_name ?? "",
+    type: row.group_type ?? "",
+    programId: "ta",
+    city: row.city ?? "",
+    state: row.state ?? "",
+    description: "",
+    linksTo: "advisors",
+    chairMemberIds: (row.chair_ids ?? []).map(String),
+  });
+}
 
 type FactsRow = { page: unknown; professions: unknown; advisors_choose: boolean | null; review_changes: boolean | null; is_published: boolean | null };
 
@@ -51,7 +73,7 @@ async function facts(tx: SiteTx): Promise<PageFacts> {
   const page = readPage(row?.page ?? {});
   return {
     page,
-    groupName: page.groupName,
+    group: await pageGroup(tx),
     professions: professionsFrom(Array.isArray(row?.professions) ? (row.professions as unknown[]).map(String) : []),
     vistage: page.brands.vistage,
     advisorsChoose: row?.advisors_choose ?? true,
@@ -60,9 +82,11 @@ async function facts(tx: SiteTx): Promise<PageFacts> {
   };
 }
 
-async function chairNames(tx: SiteTx): Promise<string[]> {
-  const result = await tx.execute(sql`select chair_name from app_event_site_chairs()`);
-  return (result.rows as { chair_name: string }[]).map((row) => row.chair_name);
+/** The names of the chairs who lead the page's group (every chair, when it has none who has signed in). */
+async function chairNames(tx: SiteTx, group: PublicGroup | null): Promise<string[]> {
+  const result = await tx.execute(sql`select chair_member_id, chair_name from app_event_site_chairs()`);
+  const chairs = (result.rows as { chair_member_id: string; chair_name: string }[]).map((row) => ({ memberId: String(row.chair_member_id), name: row.chair_name }));
+  return groupChairsOf(chairs, group).map((chair) => chair.name);
 }
 
 function door<T>(access: Pick<AdvisorAccess, "site" | "advisorId" | "viewer">, fn: (tx: SiteTx) => Promise<T>): Promise<T> {
@@ -108,7 +132,10 @@ export function visitorRows(doc: AdvisorDoc, shown: boolean): VisitorRow[] {
 }
 
 export async function loadSelf(access: AdvisorAccess): Promise<SelfView> {
-  const { row, pageFacts, names } = await door(access, async (tx) => ({ row: await ownRow(tx), pageFacts: await facts(tx), names: await chairNames(tx) }));
+  const { row, pageFacts, names } = await door(access, async (tx) => {
+    const pageFacts = await facts(tx);
+    return { row: await ownRow(tx), pageFacts, names: await chairNames(tx, pageFacts.group) };
+  });
   const live = readProfile(row.profile);
   const working = row.pending ? readProfile(row.pending) : live;
   const address = `${await primaryAddress(access.site)}/trusted-advisors/${row.slug}`;
@@ -200,13 +227,15 @@ export async function uploadSelfFile(access: AdvisorAccess, kind: "photo" | "res
  */
 async function tellChairs(access: AdvisorAccess, advisorName: string) {
   try {
-    const chairs = await siteDb(access.site.id, (tx) =>
-      tx
-        .select({ email: schema.users.email })
+    // The chairs who lead the page's group; every chair when none of them has signed in.
+    const chairs = await siteDb(access.site.id, async (tx) => {
+      const everyone = await tx
+        .select({ memberId: schema.siteMembers.id, email: schema.users.email })
         .from(schema.siteMembers)
         .innerJoin(schema.users, eq(schema.users.id, schema.siteMembers.userId))
-        .where(and(eq(schema.siteMembers.status, "active"), inArray(schema.siteMembers.role, ["chair", "co_chair"]))),
-    );
+        .where(and(eq(schema.siteMembers.status, "active"), inArray(schema.siteMembers.role, ["chair", "co_chair"])));
+      return groupChairsOf(everyone, await publicPageGroup(tx));
+    });
     const link = `${siteOrigin(appHosts()[0] ?? "")}/dashboard/${access.site.slug}/trusted-advisors/${access.advisorId}`;
     for (const chair of chairs) {
       await sendSiteEmail({
@@ -229,10 +258,10 @@ async function tellChairs(access: AdvisorAccess, advisorName: string) {
 }
 
 /** "Preview my page": the profile as visitors would see it, with what waits for the chair, through the advisor's own door. */
-export async function loadSelfPreview(access: AdvisorAccess): Promise<{ page: PageDoc; advisor: PublicAdvisor; hasPending: boolean }> {
+export async function loadSelfPreview(access: AdvisorAccess): Promise<{ page: PageDoc; group: PublicGroup | null; advisor: PublicAdvisor; hasPending: boolean }> {
   return door(access, async (tx) => {
     const row = await ownRow(tx);
-    const { page } = await facts(tx);
-    return { page, advisor: toPublicAdvisor(row, readProfile(row.pending ?? row.profile), { key: null, preview: true }), hasPending: row.pending !== null };
+    const { page, group } = await facts(tx);
+    return { page, group, advisor: toPublicAdvisor(row, readProfile(row.pending ?? row.profile), { key: null, preview: true }), hasPending: row.pending !== null };
   });
 }

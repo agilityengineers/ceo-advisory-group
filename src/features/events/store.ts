@@ -1,4 +1,6 @@
 import "server-only";
+import { genericGroupTitle } from "@/features/groups/rules";
+import { siteGroups as groupRecords } from "@/features/groups/store";
 import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { previousAfterPublish } from "@/features/addresses/rules";
 import { recordAudit } from "@/server/audit";
@@ -73,7 +75,13 @@ function isUniqueViolation(error: unknown, constraint: string): boolean {
 /* ------------------------------------------------------------------ what the editor offers */
 
 export type ChairChoice = { memberId: string; name: string; role: "chair" | "co_chair" };
-export type GroupChoice = { id: string; name: string; type: string };
+/**
+ * One of the site's groups, as an event names it: its public name, or
+ * "Chief Executive group" until it has one. `internalName` is filled in
+ * only for the site's own team, on the editor (never for a co-host or a
+ * visitor).
+ */
+export type GroupChoice = { id: string; name: string; type: string; internalName?: string };
 export type SpeakerChoice = { id: string; slug: string; name: string; role: string; photoUrl: string | null; talks: { id: string; title: string; summary: string }[] };
 
 const str = (value: unknown): string => (typeof value === "string" ? value : "");
@@ -88,10 +96,14 @@ export async function siteChairs(tx: SiteTx): Promise<ChairChoice[]> {
   }));
 }
 
-/** The groups the site's chairs lead, by name and type. */
+/** The site's groups, by the name visitors read and type. The function never returns an internal name. */
 export async function siteGroups(tx: SiteTx): Promise<GroupChoice[]> {
   const result = await tx.execute(sql`select group_id, group_name, group_type from app_event_site_groups()`);
-  return result.rows.map((row) => ({ id: str(row.group_id), name: str(row.group_name), type: str(row.group_type) }));
+  return result.rows.map((row) => ({
+    id: str(row.group_id),
+    name: str(row.group_name).trim() || genericGroupTitle(str(row.group_type)),
+    type: str(row.group_type),
+  }));
 }
 
 /** The site's published speaker pages, with only what visitors can see anyway. */
@@ -140,12 +152,15 @@ async function siteAssistants(tx: SiteTx, door: EventDoor): Promise<AssistantCho
 }
 
 export async function loadEditorChoices(door: EventDoor): Promise<EditorChoices> {
-  return door.run(async (tx) => ({
-    chairs: await siteChairs(tx),
-    groups: await siteGroups(tx),
-    speakers: await speakerPages(tx),
-    assistants: await siteAssistants(tx, door),
-  }));
+  return door.run(async (tx) => {
+    const groups = await siteGroups(tx);
+    // The site's own team may see a group's Vistage name or number beside it; a co-host from another group may not.
+    if (door.eventId === null) {
+      const internal = new Map((await groupRecords(tx)).map((group) => [group.id, group.internalName]));
+      for (const group of groups) group.internalName = internal.get(group.id) ?? "";
+    }
+    return { chairs: await siteChairs(tx), groups, speakers: await speakerPages(tx), assistants: await siteAssistants(tx, door) };
+  });
 }
 
 /* ------------------------------------------------------------------ the Events screen */

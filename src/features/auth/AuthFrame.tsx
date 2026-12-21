@@ -25,7 +25,11 @@ export const CHAIR_PANEL: AuthPanel = {
   ],
 };
 
-/** The Trusted Advisor sign-in panel, with the group and its chairs when the link named the site. */
+/**
+ * The Trusted Advisor sign-in panel, with the group and its chairs when
+ * the link named the site. `groupName` is the group's public name, or
+ * empty: never its Vistage name or number.
+ */
 export function advisorPanel(input: { groupName: string; chairNames: string; vistage: boolean; brandName: string; brandHref?: string } | null): AuthPanel {
   const kind = !input || input.vistage ? "Vistage Trusted Advisor group" : "Trusted Advisor group";
   return {
@@ -33,10 +37,11 @@ export function advisorPanel(input: { groupName: string; chairNames: string; vis
     brandHref: input?.brandHref,
     vistage: input ? input.vistage : true,
     heading: "Your Trusted Advisor profile",
-    lead:
-      input && input.groupName
+    lead: !input
+      ? `For members of a ${kind}.`
+      : input.groupName
         ? `For members of ${input.groupName}, the ${kind} chaired by ${input.chairNames || "your chair"}.`
-        : `For members of a ${kind}.`,
+        : `For members of the ${kind} chaired by ${input.chairNames || "your chair"}.`,
     points: [
       "Keep your profile, services and photo up to date.",
       "Choose whether your contact details show on your page.",

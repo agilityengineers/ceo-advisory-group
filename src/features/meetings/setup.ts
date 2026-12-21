@@ -5,7 +5,7 @@ import type { SiteContext } from "@/server/auth/guards";
 import { loadProgramPdfs } from "@/server/program-pdfs";
 import { primaryAddress } from "@/server/tenancy/sites";
 import { loadRecipientChoices } from "@/features/recipients/team";
-import { loadPrograms, loadSiteGroups, takenPageNames } from "./store";
+import { loadPrograms, loadMeetingGroups, takenPageNames } from "./store";
 
 /** What the new and edit screens both need, whichever page they show. */
 export async function loadSetupParts(context: SiteContext, pageId: string | null) {
@@ -17,7 +17,7 @@ export async function loadSetupParts(context: SiteContext, pageId: string | null
     loadProgramPdfs(site.id),
     primaryAddress(site),
     publicOrigin(site),
-    loadSiteGroups(site.id),
+    loadMeetingGroups(site.id),
   ]);
   return {
     slug: site.slug,

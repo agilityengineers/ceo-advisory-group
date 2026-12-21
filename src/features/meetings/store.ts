@@ -1,5 +1,8 @@
 import "server-only";
 import { and, asc, desc, eq, ne } from "drizzle-orm";
+import { toPublicGroup, type PublicGroup } from "@/features/groups/public";
+import { groupDashboardName } from "@/features/groups/rules";
+import { firstGroupOf, internalNameErrors, siteGroup, siteGroups } from "@/features/groups/store";
 import { previousAfterPublish } from "@/features/addresses/rules";
 import { siteProfessions } from "@/features/advisors/store";
 import { confirmedSeats, seatsLeft } from "@/features/leads/store";
@@ -129,14 +132,21 @@ export async function loadMeeting(siteId: string, id: string): Promise<MeetingSe
   };
 }
 
-/** The groups the site's chairs lead, in their order, for the page name a new page is given. */
-export async function loadSiteGroups(siteId: string): Promise<GroupChoice[]> {
-  return siteDb(siteId, (tx) =>
-    tx
-      .select({ name: schema.groups.name, programId: schema.groups.programId, memberId: schema.groups.memberId })
-      .from(schema.groups)
-      .orderBy(asc(schema.groups.sort), asc(schema.groups.createdAt)),
-  );
+/**
+ * The site's groups, in their order, as the set-up screen needs them:
+ * the public name for a page's suggested name (never the Vistage name or
+ * number), the dashboard's own label for the Group choice, and who leads
+ * each.
+ */
+export async function loadMeetingGroups(siteId: string): Promise<GroupChoice[]> {
+  const groups = await siteDb(siteId, (tx) => siteGroups(tx));
+  return groups.map((group) => ({
+    id: group.id,
+    name: group.publicName,
+    label: groupDashboardName(group),
+    programId: group.programId,
+    chairMemberIds: group.chairMemberIds,
+  }));
 }
 
 /** Every page name in use on the site, as an address, in a draft or as an old address, leaving one page out. */
@@ -189,14 +199,32 @@ async function tidy(tx: SiteTx, siteId: string, values: MeetingInput): Promise<{
   const program = (await tx.select().from(schema.programs).where(eq(schema.programs.id, values.programId)).limit(1))[0];
   if (!program) throw new MeetingError("Choose a meeting type.", { programId: "Choose a meeting type." });
   const allowed = await recipientIds(tx, siteId);
+  // A meeting belongs to one of the site's groups of its type: the one chosen, else the first.
+  const groups = (await siteGroups(tx)).filter((group) => group.programId === program.id);
+  const group = groups.find((candidate) => candidate.id === values.groupId) ?? groups[0] ?? null;
   const doc = readDoc({
     ...values,
+    groupId: group?.id ?? "",
     agenda: values.agenda.filter((item) => item.text),
     sendTo: values.sendTo.filter((id) => allowed.has(id)),
     // "About the program" is not used for custom events.
     sections: { ...values.sections, program: values.sections.program && program.hasProgram },
   });
   return { doc, program };
+}
+
+/** A group's internal name in the page's public wording is refused, field by field. */
+async function privateNameProblems(tx: SiteTx, doc: MeetingDoc): Promise<Record<string, string>> {
+  const fields: Record<string, string> = {
+    headline: doc.headline,
+    lead: doc.lead,
+    who: doc.who,
+    format: doc.format,
+    where: doc.where,
+    slug: doc.slug,
+  };
+  doc.agenda.forEach((item, index) => (fields[`agenda.${index}`] = item.text));
+  return internalNameErrors(tx, fields);
 }
 
 /**
@@ -209,7 +237,7 @@ export async function saveMeeting(input: { siteId: string; id: string | null; va
   try {
     return await siteDb(siteId, async (tx) => {
       const { doc } = await tidy(tx, siteId, input.values);
-      const errors = draftProblems(doc);
+      const errors = { ...(await privateNameProblems(tx, doc)), ...draftProblems(doc) };
       const taken = errors.slug ? null : await slugProblem(tx, doc.slug, input.id);
       if (taken) errors.slug = taken;
       if (Object.keys(errors).length > 0) throw new MeetingError(NOT_SAVED, errors);
@@ -218,7 +246,7 @@ export async function saveMeeting(input: { siteId: string; id: string | null; va
       if (!input.id) {
         const [made] = await tx
           .insert(schema.meetingPages)
-          .values({ siteId, programId: doc.programId, slug: doc.slug, status: "draft", draft: doc, createdByUserId: actorUserId })
+          .values({ siteId, programId: doc.programId, groupId: doc.groupId || null, slug: doc.slug, status: "draft", draft: doc, createdByUserId: actorUserId })
           .returning({ id: schema.meetingPages.id });
         await recordAudit({ siteId, actorUserId, action: "meeting.created", targetType: "meeting_page", targetId: made.id, metadata: { slug: doc.slug } }, tx);
         return made.id;
@@ -229,7 +257,7 @@ export async function saveMeeting(input: { siteId: string; id: string | null; va
       const unseen = existing.status === "draft";
       await tx
         .update(schema.meetingPages)
-        .set({ draft: doc, updatedAt: now, ...(unseen ? { slug: doc.slug, programId: doc.programId } : {}) })
+        .set({ draft: doc, updatedAt: now, ...(unseen ? { slug: doc.slug, programId: doc.programId, groupId: doc.groupId || null } : {}) })
         .where(eq(schema.meetingPages.id, existing.id));
       return existing.id;
     });
@@ -252,7 +280,7 @@ export async function publishMeeting(input: { siteId: string; id: string; actorU
       const existing = (await tx.select().from(schema.meetingPages).where(eq(schema.meetingPages.id, id)).limit(1).for("update"))[0];
       if (!existing) throw new MeetingError("That meeting page no longer exists.");
       const doc = { ...readDoc(existing.draft), slugTyped: true };
-      const errors = publishProblems(doc);
+      const errors = { ...(await privateNameProblems(tx, doc)), ...publishProblems(doc) };
       const taken = errors.slug ? null : await slugProblem(tx, doc.slug, id);
       if (taken) errors.slug = taken;
       // Somebody on the list may have left the team since the draft was saved.
@@ -273,6 +301,7 @@ export async function publishMeeting(input: { siteId: string; id: string; actorU
           slug: doc.slug,
           previousSlugs: previousAfterPublish(existing.previousSlugs, live, doc.slug),
           programId: doc.programId,
+          groupId: doc.groupId || null,
           publishedAt: now,
           publishedByUserId: actorUserId,
           updatedAt: now,
@@ -311,7 +340,10 @@ export async function unpublishMeeting(input: { siteId: string; id: string; acto
     // A page nobody can see answers at its draft's page name again.
     const drafted = readDoc(updated[0].draft);
     if (drafted.slug && !(await takenNames(tx, input.id)).has(drafted.slug)) {
-      await tx.update(schema.meetingPages).set({ slug: drafted.slug, programId: drafted.programId }).where(eq(schema.meetingPages.id, input.id));
+      await tx
+        .update(schema.meetingPages)
+        .set({ slug: drafted.slug, programId: drafted.programId, groupId: drafted.groupId || null })
+        .where(eq(schema.meetingPages.id, input.id));
     }
     await recordAudit({ siteId: input.siteId, actorUserId: input.actorUserId, action: "meeting.unpublished", targetType: "meeting_page", targetId: input.id }, tx);
   });
@@ -356,6 +388,8 @@ export type PublicMeeting = {
   isPast: boolean;
   /** The chairs the form says requests go to: the ones on "Send requests to", never an assistant. */
   requestsGoTo: string[];
+  /** The group the meeting is for, as visitors may see it: its chairs are the ones the page names. */
+  group: PublicGroup | null;
 };
 
 const toProgram = (row: typeof schema.programs.$inferSelect): Program => ({
@@ -386,6 +420,8 @@ async function toPublic(tx: SiteTx, page: Row, which: "published" | "draft", tim
   const taken = (await confirmedSeats(tx, [page.id])).get(page.id) ?? 0;
   const type = toProgram(program);
   const fields = formFields(doc, type);
+  // A page saved before it had a group belongs to the first group of its type.
+  const group = (await siteGroup(tx, doc.groupId)) ?? firstGroupOf(await siteGroups(tx), doc.programId);
   return {
     id: page.id,
     slug: which === "published" ? page.slug : doc.slug,
@@ -400,6 +436,7 @@ async function toPublic(tx: SiteTx, page: Row, which: "published" | "draft", tim
     seatsLeft: doc.guestSeats === null ? null : seatsLeft(doc.guestSeats, taken),
     isPast: isPast(doc.date, timeZone, now),
     requestsGoTo: await namedRecipients(tx, doc.sendTo),
+    group: group ? toPublicGroup(group) : null,
   };
 }
 
@@ -432,7 +469,7 @@ export async function loadMeetingPreview(site: { id: string; timeZone: string },
 
 /* ------------------------------------------------------------------ the next meeting */
 
-export type UpcomingMeeting = { id: string; slug: string; programId: string; date: string; startTime: string };
+export type UpcomingMeeting = { id: string; slug: string; programId: string; groupId: string; date: string; startTime: string };
 
 /** The site's published meetings that have not happened yet, soonest first. */
 export async function upcomingMeetings(site: { id: string; timeZone: string }, now: Date = new Date()): Promise<UpcomingMeeting[]> {
@@ -441,7 +478,7 @@ export async function upcomingMeetings(site: { id: string; timeZone: string }, n
   return rows
     .map((row) => {
       const doc = readDoc(row.published);
-      return { id: row.id, slug: row.slug, programId: doc.programId, date: doc.date, startTime: doc.startTime };
+      return { id: row.id, slug: row.slug, programId: doc.programId, groupId: doc.groupId, date: doc.date, startTime: doc.startTime };
     })
     .filter((meeting) => meeting.date && meeting.date >= today)
     .sort((a, b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`));

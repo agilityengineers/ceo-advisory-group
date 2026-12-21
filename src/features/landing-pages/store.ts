@@ -1,4 +1,6 @@
 import "server-only";
+import { groupChairsOf, type PublicGroup } from "@/features/groups/public";
+import { internalNameErrors, loadPublicGroupFor } from "@/features/groups/store";
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { previousAfterPublish } from "@/features/addresses/rules";
 import { findFeed } from "@/features/front-page/articles";
@@ -306,8 +308,14 @@ type About = Pick<LandingDoc, "industry" | "area" | "revenue" | "employees" | "a
  * pages state them now.
  */
 async function promptFacts(site: SiteRecord, about: About, program: ProgramRow, promoted: Promoted | null, exceptId: string | null): Promise<PromptFacts> {
-  const [{ view }, knownTowns] = await Promise.all([loadFrontPageView(site, "published", PUBLIC_LINKS, { articles: false }), publishedTowns(site.id, exceptId)]);
-  const cities = [...new Set(view.chairs.map((chair) => (chair.city ?? "").trim()).filter(Boolean))];
+  const [{ view }, knownTowns, group] = await Promise.all([
+    loadFrontPageView(site, "published", PUBLIC_LINKS, { articles: false }),
+    publishedTowns(site.id, exceptId),
+    loadPublicGroupFor(site.id, { programId: program.id, groupId: promoted?.meeting.group?.id }),
+  ]);
+  // The chairs who lead the page's group: the ones the page can show.
+  const chairs = groupChairsOf(view.everyChair, group);
+  const cities = [...new Set(chairs.map((chair) => (chair.city ?? "").trim()).filter(Boolean))];
   return {
     industry: about.industry,
     area: about.area,
@@ -319,7 +327,7 @@ async function promptFacts(site: SiteRecord, about: About, program: ProgramRow, 
       : null,
     angle: about.angle,
     program: { name: program.name, who: program.who, format: program.format },
-    chairFirstNames: view.chairs.map((chair) => firstName(chair.name)).filter(Boolean).join(" or "),
+    chairFirstNames: chairs.map((chair) => firstName(chair.name)).filter(Boolean).join(" or "),
     siteName: site.name,
     chairCity: cities.join(" and "),
     knownTowns,
@@ -509,6 +517,26 @@ const MEETING_CHANGED =
  * the one the page promotes, the save is refused rather than put wording
  * read against one meeting beside another.
  */
+/** The page's wording, field by field, checked for a group's Vistage name or number. */
+async function privateNameProblems(tx: SiteTx, doc: LandingDoc): Promise<Record<string, string>> {
+  const { copy } = doc;
+  const fields: Record<string, string> = {
+    slug: doc.slug,
+    audience: copy.audience,
+    areaName: copy.areaName,
+    headline: copy.headline,
+    intro: copy.intro,
+    areaIntro: copy.areaIntro,
+    seoTitle: copy.seoTitle,
+    seoDescription: copy.seoDescription,
+    meetingNote: copy.meetingNote,
+    towns: copy.towns.join(", "),
+  };
+  copy.challenges.forEach((item, index) => (fields[`challenges.${index}`] = Object.values(item).join("\n")));
+  copy.faqs.forEach((item, index) => (fields[`faqs.${index}`] = Object.values(item).join("\n")));
+  return internalNameErrors(tx, fields);
+}
+
 export async function saveLandingPage(input: { siteId: string; id: string; values: EditInput; actorUserId: string; promotes?: NoteFor | null }): Promise<void> {
   try {
     await siteDb(input.siteId, async (tx) => {
@@ -521,7 +549,7 @@ export async function saveLandingPage(input: { siteId: string; id: string; value
       const ties = edited.copy.meetingNote !== "" && (edited.copy.meetingNote !== before.copy.meetingNote || keep) && promotes !== null;
       if (ties && seenMeeting !== undefined && !noteIsCurrent(seenMeeting, promotes)) throw new LandingError(MEETING_CHANGED);
       const doc: LandingDoc = { ...edited, noteFor: noteForAfterEdit(before, edited, promotes, keep) };
-      const errors = draftProblems(doc);
+      const errors = { ...(await privateNameProblems(tx, doc)), ...draftProblems(doc) };
       const taken = errors.slug ? null : await slugProblem(tx, doc.slug, input.id);
       if (taken) errors.slug = taken;
       if (Object.keys(errors).length > 0) throw new LandingError(NOT_SAVED, errors);
@@ -633,7 +661,7 @@ export async function publishLandingPage(input: { siteId: string; id: string; ac
     return await siteDb(input.siteId, async (tx) => {
       const existing = await lockedRow(tx, input.id);
       const doc = readDoc(existing.draft);
-      const errors = publishProblems(doc);
+      const errors = { ...(await privateNameProblems(tx, doc)), ...publishProblems(doc) };
       const taken = errors.slug ? null : await slugProblem(tx, doc.slug, input.id);
       if (taken) errors.slug = taken;
       if (Object.keys(errors).length > 0) throw new LandingError("Not published yet. Check the fields marked below.", errors);
@@ -830,4 +858,22 @@ export async function landingInterviewSource(siteId: string, slug: string): Prom
       .returning({ published: schema.landingPages.published }),
   );
   return updated[0] ? readDoc(updated[0].published).industry || null : null;
+}
+
+/**
+ * The group behind a published landing page, as visitors may see it: the
+ * site's first group of the page's type. A CEO interview asked for from
+ * the page goes to that group's chairs.
+ */
+export async function landingGroup(siteId: string, slug: string): Promise<PublicGroup | null> {
+  if (!SLUG.test(slug)) return null;
+  const rows = await siteDb(siteId, (tx) =>
+    tx
+      .select({ published: schema.landingPages.published })
+      .from(schema.landingPages)
+      .where(and(eq(schema.landingPages.slug, slug), eq(schema.landingPages.status, "published")))
+      .limit(1),
+  );
+  if (!rows[0]) return null;
+  return loadPublicGroupFor(siteId, { programId: readDoc(rows[0].published).programId });
 }

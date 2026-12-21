@@ -43,7 +43,11 @@ async function chairsOf(tx: SiteTx): Promise<OfferChair[]> {
     .innerJoin(schema.users, eq(schema.users.id, schema.siteMembers.userId))
     .leftJoin(schema.chairProfiles, eq(schema.chairProfiles.memberId, schema.siteMembers.id))
     .where(and(eq(schema.siteMembers.status, "active"), inArray(schema.siteMembers.role, ["chair", "co_chair"])));
-  const groups = await tx.select({ memberId: schema.groups.memberId, programId: schema.groups.programId }).from(schema.groups);
+  // The groups each chair leads: a group is the site's, and its chairs are the ones ticked on it.
+  const groups = await tx
+    .select({ memberId: schema.groupChairs.memberId, programId: schema.groups.programId })
+    .from(schema.groupChairs)
+    .innerJoin(schema.groups, eq(schema.groups.id, schema.groupChairs.groupId));
   return rows.map((row) => ({
     memberId: row.memberId,
     name:

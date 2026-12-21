@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { groupSchema, MAX_GROUPS, type LinkTarget } from "@/features/groups/rules";
 
 /**
  * The chair page's rules: what a page holds, what the Chair page screen
@@ -30,8 +31,7 @@ export const MAIN_BUTTON_LABEL: Record<MainButton, string> = {
   meeting: "See my next meeting",
 };
 
-export const LINK_TARGETS = ["meeting", "advisors"] as const;
-export type LinkTarget = (typeof LINK_TARGETS)[number];
+export { LINK_TARGETS, MAX_GROUPS, groupSchema, type GroupInput, type LinkTarget } from "@/features/groups/rules";
 /** As listed under "Links to" in the groups table. */
 export const LINKS_TO_LABEL: Record<LinkTarget, string> = {
   meeting: "Next meeting page",
@@ -44,7 +44,6 @@ export const GROUP_LINK_LABEL: Record<LinkTarget, string> = {
 };
 
 export const MAX_EXPERIENCE = 12;
-export const MAX_GROUPS = 12;
 export const PAGE_NAME_MAX = 60;
 
 /* ------------------------------------------------------------------ page name */
@@ -140,17 +139,6 @@ export const typedLink = z
 
 const uuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
 
-export const groupSchema = z.object({
-  /** Set for a group that is already stored. */
-  id: uuid.optional(),
-  name: line(120).pipe(z.string().min(1, "Give the group a name.")),
-  /** One of the Vistage programs, or null for a type the chair typed. */
-  programId: z.union([z.string().regex(/^[a-z0-9_]{1,20}$/), z.null()]),
-  customType: line(60),
-  description: line(300),
-  linksTo: z.enum(LINK_TARGETS),
-});
-export type GroupInput = z.infer<typeof groupSchema>;
 
 /** Everything the Chair page screen sends when "Save" is pressed. */
 export const chairPageSchema = z.object({

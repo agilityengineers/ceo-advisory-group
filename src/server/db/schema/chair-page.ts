@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { siteMembers, sites, users } from "./platform";
 import { programs } from "./programs";
 
@@ -64,9 +64,16 @@ export const chairPages = pgTable(
 );
 
 /**
- * The groups a chair leads, as listed on their chair page. A group's type
- * is one of the Vistage programs, or a label the chair typed. Group
- * meeting pages and the Trusted Advisors page attach to these later.
+ * A group the site runs: one of its Vistage groups, led by one or more of
+ * the site's chairs and co-chairs (`group_chairs`).
+ *
+ * `internal_name` is Vistage's own name or number for the group, such as
+ * "TA 01533". It is private: it shows on the dashboard and the super
+ * admin's screens only, and never reaches a visitor. `public_name` is
+ * what visitors read; while it is empty, public pages say "our Trusted
+ * Advisor group" and the like (`groupPublicName`).
+ *
+ * Meeting pages and the Trusted Advisors page point at their group.
  */
 export const groups = pgTable(
   "groups",
@@ -75,11 +82,12 @@ export const groups = pgTable(
     siteId: uuid("site_id")
       .notNull()
       .references(() => sites.id, { onDelete: "cascade" }),
-    /** The chair or co-chair who leads the group. */
-    memberId: uuid("member_id")
-      .notNull()
-      .references(() => siteMembers.id, { onDelete: "cascade" }),
-    name: text("name").notNull(),
+    /** Private: Vistage's name or number for the group. */
+    internalName: text("internal_name").notNull().default(""),
+    /** What visitors read. Empty means "use the generic wording". */
+    publicName: text("public_name").notNull().default(""),
+    city: text("city").notNull().default(""),
+    state: text("state").notNull().default(""),
     programId: text("program_id").references(() => programs.id, { onDelete: "restrict" }),
     /** The type as the chair wrote it, when it is not one of the programs. */
     customType: text("custom_type"),
@@ -92,8 +100,58 @@ export const groups = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    index("groups_site_member_idx").on(t.siteId, t.memberId, t.sort),
+    index("groups_site_idx").on(t.siteId, t.sort),
     check("groups_links_to_valid", sql`${t.linksTo} in ('meeting','advisors')`),
     check("groups_one_type", sql`(${t.programId} is not null) <> (${t.customType} is not null)`),
+  ],
+);
+
+/**
+ * Who leads a group: one row per chair or co-chair ticked under "Led by".
+ * Pages that belong to the group name these chairs and send requests to
+ * them. `sort` is the group's place in that chair's own list.
+ */
+export const groupChairs = pgTable(
+  "group_chairs",
+  {
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => siteMembers.id, { onDelete: "cascade" }),
+    sort: integer("sort").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.groupId, t.memberId] }), index("group_chairs_member_idx").on(t.siteId, t.memberId, t.sort)],
+);
+
+/**
+ * Trusted Advisor verification, one per Trusted Advisor group. The
+ * Trusted Advisors switch stays locked until the super admin has marked
+ * one of the site's groups verified.
+ */
+export const groupVerifications = pgTable(
+  "group_verifications",
+  {
+    groupId: uuid("group_id")
+      .primaryKey()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    status: text("status").$type<"none" | "requested" | "verified">().notNull().default("none"),
+    requestedAt: timestamp("requested_at", { withTimezone: true }),
+    requestedByUserId: uuid("requested_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    verifiedByUserId: uuid("verified_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    howVerified: text("how_verified"),
+  },
+  (t) => [
+    index("group_verifications_site_idx").on(t.siteId),
+    check("group_verifications_status_valid", sql`${t.status} in ('none','requested','verified')`),
   ],
 );

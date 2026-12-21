@@ -1,7 +1,7 @@
 import type { FrontPageView } from "@/features/front-page/view";
 import { IntroForm } from "./IntroForm";
 import { AdvisorsFooter, AdvisorsHeader, advisorVars, Arrow, Disclaimer, groupKind, Names, namesText, Padlock, VistageLogo, type Host } from "./PublicParts";
-import { introNote, pagePath, STARTING_HEADLINE } from "./rules";
+import { groupWords, introNote, pagePath, STARTING_HEADLINE } from "./rules";
 import type { PublicPage } from "./store";
 
 /* eslint-disable @next/next/no-img-element */
@@ -31,8 +31,9 @@ export function TrustedAdvisorsPage(props: {
   const { view, page, hosts } = props;
   const { doc } = page;
   const key = page.key;
-  const group = doc.groupName || view.siteName;
   const kind = groupKind(doc);
+  // Only the group's public name reaches this page, never its Vistage name or number.
+  const words = groupWords(page.group, kind);
   const introOn = doc.sections.intro;
   const here = (profession?: string | null) => (props.preview ? "#advisors" : `${pagePath({ key, profession })}#advisors`);
   const midnight = view.template === "midnight";
@@ -45,9 +46,7 @@ export function TrustedAdvisorsPage(props: {
           <AdvisorsHeader view={view} page={doc} pageHref={props.preview ? "#main" : pagePath({ key })} introHref={introOn ? "#intro" : null} />
           <div className="ta-g2 ta-hero-grid">
             <div className="ta-min">
-              <div className="ta-pill">
-                {group} · {kind}
-              </div>
+              <div className="ta-pill">{words.pill}</div>
               <h1 className="ta-h1" id="main">
                 Trusted Advisors
               </h1>
@@ -56,7 +55,7 @@ export function TrustedAdvisorsPage(props: {
                 <p className="ta-lead">{doc.intro}</p>
               ) : (
                 <p className="ta-lead">
-                  Every advisor here is a member of {group}, the {kind} chaired by <Names hosts={hosts} word="and" />. They work with CEOs and business owners every
+                  Every advisor here is a member of {words.memberOf} chaired by <Names hosts={hosts} word="and" />. They work with CEOs and business owners every
                   day, and they are a resource for members of our Chief Executive, Small Business and Key Executive groups.
                 </p>
               )}

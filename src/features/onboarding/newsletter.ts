@@ -132,6 +132,11 @@ export type ChairSetup = {
   groups: {
     /** The group's id on this platform. */
     id: string;
+    /**
+     * The group as Insta Newsletter names it: Vistage's own name or number
+     * ("CE 4417"), the group's internal name here. Insta Newsletter is the
+     * chair's own tool, not a page visitors see.
+     */
     name: string;
     /** One of ce, sb, ta, ke, al, el or vi, or null for a type the chair typed. */
     programId: string | null;
