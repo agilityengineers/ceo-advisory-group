@@ -97,6 +97,13 @@ export const siteMembers = pgTable(
      * everyone else, and for an assistant it means "the usual two screens".
      */
     capabilities: text("capabilities").array(),
+    /**
+     * An assistant the super admin trusts with everything a chair does on
+     * the site: every screen, now and later, keys and other assistants'
+     * access. Still an assistant: never in a group, never on a public page.
+     * Only the super admin turns it on or off. False for everyone else.
+     */
+    fullAccess: boolean("full_access").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     /**
      * When they took the role they hold now: when they accepted an

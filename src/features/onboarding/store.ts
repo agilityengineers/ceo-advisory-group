@@ -620,6 +620,11 @@ export async function saveWebsiteStep(input: {
           // "Also link to my Vistage page" stays as the chair set it on Chair page. A link given for the first time shows; one taken away cannot.
           showVistageLink: values.vistageUrl ? (setup.vistageUrl ? setup.showVistageLink : true) : false,
           mainButton: setup.mainButton,
+          // What fills the space beside the story stays as the chair set it on Chair page.
+          aboutMedia: setup.aboutMedia,
+          aboutPictureAlt: setup.aboutPictureAlt,
+          design: setup.design,
+          photoShape: setup.photoShape,
         },
       });
     } catch (error) {

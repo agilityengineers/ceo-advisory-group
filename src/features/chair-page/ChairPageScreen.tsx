@@ -4,9 +4,13 @@ import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useEffect, useId, useMemo, useRef, useState } from "react";
 import { groupDashboardName, genericGroupName } from "@/features/groups/rules";
 import type { ChairOption } from "@/features/settings/queries";
+import { DesignPicker } from "@/features/designs/DesignPicker";
+import { designOptions, type DesignChoice } from "@/features/designs/registry";
 import { Choices } from "@/ui/Choices";
 import { saveChairPageAction, type ChairPageState } from "./actions";
 import {
+  ABOUT_MEDIA,
+  ABOUT_MEDIA_LABEL,
   LINK_TARGETS,
   LINKS_TO_LABEL,
   MAIN_BUTTON_LABEL,
@@ -15,9 +19,13 @@ import {
   MAX_GROUPS,
   MODE_INFO,
   MODES,
+  PHOTO_SHAPE_LABEL,
+  PHOTO_SHAPES,
+  type AboutMedia,
   type LinkTarget,
   type MainButton,
   type Mode,
+  type PhotoShape,
 } from "./rules";
 import type { ChairPageSetup, GroupView, ProgramOption } from "./store";
 import "./chair-page-setup.css";
@@ -58,6 +66,10 @@ type Values = {
   quoteCompany: string;
   showVistageLink: boolean;
   mainButton: MainButton;
+  aboutMedia: AboutMedia;
+  aboutPictureAlt: string;
+  design: DesignChoice;
+  photoShape: PhotoShape;
 };
 
 /** The three lines the drawing starts Experience with. */
@@ -99,6 +111,10 @@ function startValues(page: ChairPageSetup): Values {
     quoteCompany: page.quoteCompany,
     showVistageLink: page.showVistageLink,
     mainButton: page.mainButton,
+    aboutMedia: page.aboutMedia,
+    aboutPictureAlt: page.aboutPictureAlt,
+    design: page.design,
+    photoShape: page.photoShape,
   };
 }
 
@@ -117,6 +133,8 @@ type Props = {
   hasNextMeeting: boolean;
   /** The Co-chairs feature: while it is off, only a chair can be ticked to lead a group. */
   coChairsOn: boolean;
+  /** The front page's published design, which "Same as my front page" follows. */
+  frontTemplate: string;
 };
 
 /**
@@ -139,17 +157,23 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
   const [values, setValues] = useState<Values | null>(initial);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [pictureFile, setPictureFile] = useState<File | null>(null);
+  const [picturePreview, setPicturePreview] = useState<string | null>(null);
+  const pictureInput = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState<{ index: number | null; draft: GroupDraft } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const newKeys = useRef(0);
   const dialogTitle = useId();
 
-  const dirty = photoFile !== null || JSON.stringify(values) !== JSON.stringify(initial);
+  const dirty = photoFile !== null || pictureFile !== null || JSON.stringify(values) !== JSON.stringify(initial);
 
   useEffect(() => () => {
     if (photoPreview) URL.revokeObjectURL(photoPreview);
   }, [photoPreview]);
+  useEffect(() => () => {
+    if (picturePreview) URL.revokeObjectURL(picturePreview);
+  }, [picturePreview]);
 
   // Nothing here is kept until Save, so leaving with changes asks first.
   useEffect(() => {
@@ -189,6 +213,7 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
       }),
     );
     if (photoFile) data.set("photo", photoFile);
+    if (pictureFile && values.aboutMedia === "picture") data.set("aboutPicture", pictureFile);
     props.save(data);
   }
 
@@ -251,6 +276,7 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
 
   const live = page.saved && page.mode === "own";
   const photo = photoPreview ?? page.photoUrl;
+  const picture = picturePreview ?? page.aboutPictureUrl;
   const errorLine = (key: string, id: string) =>
     errors[key] ? (
       <p className="form-error" id={id}>
@@ -455,6 +481,24 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
                     {errors.photo ?? (photoFile ? "Save to keep this photo." : "")}
                   </p>
                 </div>
+                {/* Not in the drawing: the owner's addition. How the photo shows at the top of the chair page. */}
+                <div className="cp-wide">
+                  <div className="lbl" id="cp-shape-label">
+                    Photo shape on your page
+                  </div>
+                  <Choices
+                    labelledBy="cp-shape-label"
+                    name="photoShape"
+                    className="cp-choices cp-shapes"
+                    value={values.photoShape}
+                    onChange={(next) => set("photoShape", next)}
+                    options={PHOTO_SHAPES.map((value) => ({
+                      value,
+                      title: PHOTO_SHAPE_LABEL[value],
+                      note: value === "square" ? "A framed photo beside your name." : "A round photo, the largest on your site.",
+                    }))}
+                  />
+                </div>
                 <div className="cp-wide">
                   <label className="lbl" htmlFor="cp-line">
                     One line under your name
@@ -487,6 +531,7 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
                     aria-describedby={errors.story ? "cp-story-error" : undefined}
                   />
                   {errorLine("story", "cp-story-error")}
+                  <p className="help">Shown under &quot;About {values.name.split(" ")[0] || "you"}&quot;. Leave a blank line between paragraphs.</p>
                 </div>
                 <div className="cp-wide">
                   <label className="lbl" htmlFor="cp-work">
@@ -504,6 +549,9 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
                     aria-describedby={errors.approach ? "cp-work-error" : undefined}
                   />
                   {errorLine("approach", "cp-work-error")}
+                  <p className="help">
+                    Shown once, under &quot;How I run my group&quot;. Put your monthly meeting and one-to-ones here rather than in your story.
+                  </p>
                 </div>
               </div>
             </section>
@@ -541,6 +589,89 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
                   </button>
                 </div>
               </div>
+            </section>
+
+            {/* Not in the drawing: the owner's addition. "Picture or video": the space beside the story, under Experience. */}
+            <section className="card" aria-labelledby="bs-h">
+              <h2 className="h2" id="bs-h">
+                Picture or video
+              </h2>
+              <p className="help">The space beside your story, under Experience. Choose what fills it.</p>
+              <div style={{ marginTop: 12 }}>
+                <Choices
+                  labelledBy="bs-h"
+                  name="aboutMedia"
+                  className="cp-choices"
+                  value={values.aboutMedia}
+                  onChange={(next) => set("aboutMedia", next)}
+                  options={ABOUT_MEDIA.map((value) => ({ value, title: ABOUT_MEDIA_LABEL[value].title, note: ABOUT_MEDIA_LABEL[value].note }))}
+                />
+              </div>
+              {errorLine("aboutMedia", "bs-media-error")}
+              {values.aboutMedia === "picture" ? (
+                <div className="cp-fields">
+                  <div className="cp-wide">
+                    <div className="lbl" id="bs-picture-label">
+                      Picture
+                    </div>
+                    <div className="cp-photo-row">
+                      <div className="cp-picture">
+                        {picture ? <img src={picture} alt="" /> : <div className="cp-photo-empty">Picture</div>}
+                      </div>
+                      <input
+                        ref={pictureInput}
+                        type="file"
+                        hidden
+                        accept="image/jpeg,image/png,image/webp"
+                        aria-labelledby="bs-picture-label"
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          if (!file) return;
+                          setPictureFile(file);
+                          setPicturePreview(URL.createObjectURL(file));
+                        }}
+                      />
+                      <button type="button" className="btn" aria-describedby="bs-picture-help" onClick={() => pictureInput.current?.click()}>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M12 16V4M6 9l6-6 6 6M4 20h16" />
+                        </svg>{" "}
+                        {picture ? "Change the picture" : "Upload a picture"}
+                      </button>
+                      <span className="cp-photo-help" id="bs-picture-help">
+                        A JPG, PNG or WebP image. A wide or tall photo both work: it is cropped to fit.
+                      </span>
+                    </div>
+                    <p role="status" className={errors.aboutPicture ? "form-error" : pictureFile ? "help" : "sr-only"}>
+                      {errors.aboutPicture ?? (pictureFile ? "Save to keep this picture." : "")}
+                    </p>
+                  </div>
+                  <div className="cp-wide">
+                    <label className="lbl" htmlFor="bs-alt">
+                      What the picture shows
+                    </label>
+                    <input
+                      id="bs-alt"
+                      className="field"
+                      type="text"
+                      autoComplete="off"
+                      placeholder="For example: Members of my group at our monthly meeting"
+                      value={values.aboutPictureAlt}
+                      onChange={(event) => set("aboutPictureAlt", event.target.value)}
+                      aria-invalid={errors.aboutPictureAlt ? true : undefined}
+                      aria-describedby={errors.aboutPictureAlt ? "bs-alt-error" : "bs-alt-help"}
+                    />
+                    {errorLine("aboutPictureAlt", "bs-alt-error")}
+                    {errors.aboutPictureAlt ? null : (
+                      <p className="help" id="bs-alt-help">
+                        Read aloud to people who cannot see the picture.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ) : null}
+              {values.aboutMedia === "video" && !values.showVideo ? (
+                <p className="help">Switch on Video under Page options and paste its link. It then shows here instead of further down.</p>
+              ) : null}
             </section>
 
             <section className="card" aria-labelledby="gp-h">
@@ -746,6 +877,21 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
                 </div>
               ) : null}
               {values.showVistageLink ? <div className="cp-option-fields">{vistageField("op-vurl", "Your Vistage page")}</div> : null}
+            </section>
+
+            {/* Not in the drawing: the owner's addition. The page's own design, from the design registry. */}
+            <section className="card" aria-labelledby="dz-h">
+              <h2 className="h2" id="dz-h">
+                Page design
+              </h2>
+              <p className="help">How your chair page looks. It is live as soon as you save.</p>
+              <DesignPicker
+                legend="Chair page design"
+                name="design"
+                value={values.design}
+                onChange={(next) => set("design", next as DesignChoice)}
+                options={designOptions(props.frontTemplate)}
+              />
             </section>
 
             <section className="card" aria-labelledby="ct-h">

@@ -1,3 +1,4 @@
+import { designLabel } from "@/features/designs/registry";
 import { z } from "zod";
 import { STANDARD_PRIVACY_POLICY, STANDARD_TERMS_OF_SERVICE } from "./legal-defaults";
 
@@ -12,11 +13,11 @@ import { STANDARD_PRIVACY_POLICY, STANDARD_TERMS_OF_SERVICE } from "./legal-defa
 export const TEMPLATES = ["classic", "modern", "midnight"] as const;
 export type Template = (typeof TEMPLATES)[number];
 
-/** As named on the Template card. */
+/** As named on the Template card: the design registry's names. */
 export const TEMPLATE_LABEL: Record<Template, string> = {
-  classic: "Classic (original)",
-  modern: "Modern",
-  midnight: "Midnight",
+  classic: designLabel("classic"),
+  modern: designLabel("modern"),
+  midnight: designLabel("midnight"),
 };
 
 /** The sections a chair can switch and reorder. "Header and hero" is always first and always on. */

@@ -8,7 +8,9 @@ import {
   pageNameProblem,
   quoteAttribution,
   splitName,
+  storyRepeats,
   suggestPageName,
+  trimmedStory,
   type ChairPageInput,
 } from "@/features/chair-page/rules";
 import { ChairPageError, loadChairPageSetup, loadPrograms, loadPublicChairPage, saveChairPage } from "@/features/chair-page/store";
@@ -93,8 +95,8 @@ async function addPrograms() {
 async function world() {
   const site = await makeSite("alpha");
   const chair = await makeMember(site.id, "chair", "ann@platform.test");
-  const save = (changes: Partial<Record<keyof ChairPageInput, unknown>> = {}, photo?: File) =>
-    saveChairPage({ siteId: site.id, values: input(chair.member.id, changes), photo, actorUserId: chair.user.id, coChairsOn: true });
+  const save = (changes: Partial<Record<keyof ChairPageInput, unknown>> = {}, photo?: File, aboutPicture?: File) =>
+    saveChairPage({ siteId: site.id, values: input(chair.member.id, changes), photo, aboutPicture, actorUserId: chair.user.id, coChairsOn: true });
   return { site, chair, save };
 }
 
@@ -174,6 +176,15 @@ describe("chair page rules", () => {
     expect(refused({ groups: Array.from({ length: 13 }, () => group) })).toBe(true);
     expect(refused({ groups: [{ ...group, chairIds: ["not-a-chair"] }] })).toBe(true);
     expect(refused({ groups: [{ ...group, linksTo: "https://elsewhere.example" }] })).toBe(true);
+  });
+
+  it("finds a story that repeats how the group runs, and suggests it without those sentences", () => {
+    const laird =
+      "I grew up in Atlanta. I became a Vistage Chair in 2023. Each month I lead confidential conversations among CEOs. Between meetings, I meet one-on-one with each member and hold them to their commitments, because accountability turns advice into results.";
+    expect(storyRepeats(laird)).toEqual(["the monthly meetings", "one-to-ones", "accountability"]);
+    expect(trimmedStory(laird)).toBe("I grew up in Atlanta. I became a Vistage Chair in 2023.");
+    expect(trimmedStory("First paragraph.\n\nWe meet monthly.\n\nLast one.")).toBe("First paragraph.\n\nLast one.");
+    expect(storyRepeats("I ran a manufacturing company for fifteen years.")).toEqual([]);
   });
 
   it("prints a quote's name, title and company, leaving out what was not given", () => {
@@ -674,6 +685,51 @@ describe("chair pages", () => {
     await save({ showVideo: true, videoLink: "" });
     expect((await loadPublicChairPage(site.id, "ann-lee"))?.video).toBeNull();
     expect((await loadChairPageSetup(site.id, chair.member.id))?.videoLink).toBe("");
+  });
+
+  it("shows the chair's photo square until the chair chooses round, and accepts nothing else", async () => {
+    const { site, chair, save } = await world();
+    await save();
+    expect((await loadPublicChairPage(site.id, "ann-lee"))?.photoShape).toBe("square");
+    await save({ photoShape: "round" });
+    expect((await loadPublicChairPage(site.id, "ann-lee"))?.photoShape).toBe("round");
+    expect((await loadChairPageSetup(site.id, chair.member.id))?.photoShape).toBe("round");
+    expect(() => input(chair.member.id, { photoShape: "oval" })).toThrow();
+  });
+
+  it("fills the space beside the story with a picture, or with the page's own video shown once", async () => {
+    const { site, chair, save } = await world();
+    expect((await loadPublicChairPage(site.id, "ann-lee")) ?? { aside: null }).toMatchObject({ aside: null });
+
+    // A picture needs the picture and a few words about it.
+    expect(await refusal(save({ aboutMedia: "picture" }))).toEqual({
+      aboutPicture: "Choose a picture, or choose Nothing.",
+      aboutPictureAlt: "Say in a few words what the picture shows, for people who cannot see it.",
+    });
+    expect(await refusal(save({ aboutMedia: "picture", aboutPictureAlt: "My group" }, undefined, new File([Buffer.from("<svg/>")], "x.png", { type: "image/png" })))).toMatchObject({
+      aboutPicture: expect.stringMatching(/does not look like/),
+    });
+    await save({ aboutMedia: "picture", aboutPictureAlt: " Members of my group at our monthly meeting " }, undefined, png("group.png"));
+    let page = await loadPublicChairPage(site.id, "ann-lee");
+    expect(page?.aside).toMatchObject({ kind: "picture", alt: "Members of my group at our monthly meeting", url: expect.stringMatching(/^\/files\/[0-9a-f-]{36}\/group\.png$/) });
+    // Saved again without a new file: the picture stays.
+    await save({ aboutMedia: "picture", aboutPictureAlt: "My group", tagline: "New line" });
+    expect((await loadChairPageSetup(site.id, chair.member.id))?.aboutPictureUrl).toBe((page?.aside as { url: string }).url);
+
+    // The video moves up beside the story and is not shown again further down.
+    expect(await refusal(save({ aboutMedia: "video" }))).toEqual({
+      aboutMedia: "Switch on Video under Page options and paste its link, or choose another option.",
+    });
+    await save({ aboutMedia: "video", showVideo: true, videoLink: "https://youtu.be/chairVIDEO1" });
+    page = await loadPublicChairPage(site.id, "ann-lee");
+    expect(page?.aside).toMatchObject({ kind: "video", video: { provider: "youtube", videoId: "chairVIDEO1" } });
+    expect(page?.video).toBeNull();
+
+    // Nothing: the video goes back to its own section.
+    await save({ aboutMedia: "none", showVideo: true, videoLink: "https://youtu.be/chairVIDEO1" });
+    page = await loadPublicChairPage(site.id, "ann-lee");
+    expect(page?.aside).toBeNull();
+    expect(page?.video).toMatchObject({ videoId: "chairVIDEO1" });
   });
 
   it("shows the member's quote, the Vistage button and the experience lines only when there is something to show", async () => {

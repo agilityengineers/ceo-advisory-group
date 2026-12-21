@@ -1,0 +1,1 @@
+ALTER TABLE "chair_pages" ADD COLUMN "design" text DEFAULT 'site' NOT NULL;

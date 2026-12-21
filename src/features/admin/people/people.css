@@ -13,3 +13,34 @@
   flex-direction: column;
   gap: 4px;
 }
+
+/* A co-chair's or an assistant's role, and an assistant's Full access. */
+.pp-member {
+  margin: 4px 0 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+}
+.pp-member-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.pp-role {
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid #c5d2db;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+}
+.pp-role:focus-visible {
+  outline: 3px solid #0a679e;
+  outline-offset: 2px;
+}

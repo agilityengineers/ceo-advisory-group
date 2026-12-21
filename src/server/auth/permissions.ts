@@ -75,7 +75,10 @@ export function roleCan(role: SiteRole, capability: Capability): boolean {
 export function capabilitiesFor(
   role: SiteRole,
   grants: readonly string[] | null | undefined,
+  fullAccess = false,
 ): readonly Capability[] {
+  // Full access is every screen a chair has, so a screen added later is included too.
+  if (role === "assistant" && fullAccess) return CHAIR_CAN;
   if (role !== "assistant" || !grants) return ROLE_CAN[role];
   return ASSISTANT_GRANTABLE.filter((capability) => grants.includes(capability));
 }
@@ -84,8 +87,9 @@ export function memberCan(
   role: SiteRole,
   grants: readonly string[] | null | undefined,
   capability: Capability,
+  fullAccess = false,
 ): boolean {
-  return capabilitiesFor(role, grants).includes(capability);
+  return capabilitiesFor(role, grants, fullAccess).includes(capability);
 }
 
 /** Tidies a list of screens before it is stored for an assistant. */

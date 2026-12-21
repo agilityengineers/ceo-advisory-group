@@ -3,7 +3,15 @@ import { AssistantAccess, type AssistantAccessRow } from "@/features/team/Assist
 import { InviteForm } from "@/features/team/InviteForm";
 import { PeopleTable, type PersonRow } from "@/features/team/PeopleTable";
 import { loadTeam } from "@/features/team/queries";
-import { canChangeAccess, canInvite, canRemove, describeAccess, roleChoices, type TeamActor } from "@/features/team/rules";
+import {
+  canChangeAccess,
+  canGrantFullAccess,
+  canInvite,
+  canRemove,
+  describeAccess,
+  roleChoices,
+  type TeamActor,
+} from "@/features/team/rules";
 import "@/features/team/team.css";
 import { requireSiteAccess } from "@/server/auth/guards";
 import {
@@ -41,6 +49,7 @@ export default async function TeamPage(props: { params: Promise<{ site: string }
   const actor: TeamActor = {
     isSuperAdmin: context.viewer.isSuperAdmin,
     isChair: context.isChair,
+    fullAccess: context.fullAccess,
     memberId: context.memberId,
   };
 
@@ -54,7 +63,7 @@ export default async function TeamPage(props: { params: Promise<{ site: string }
     role: person.role,
     roleLabel: ROLE_LABEL[person.role],
     roleChoices: roleChoices(actor, person, coChairsOn).map((role) => ({ value: role, label: ROLE_LABEL[role] })),
-    canManage: describeAccess(person.role, person.grants),
+    canManage: describeAccess(person.role, person.grants, person.fullAccess),
     status: person.status,
     isViewer: person.kind === "member" && person.id === context.memberId,
     canRemove: canRemove(actor, person),
@@ -79,6 +88,8 @@ export default async function TeamPage(props: { params: Promise<{ site: string }
         label: CAPABILITY_SCREEN[capability] ?? capability,
         on: person.capabilities.includes(capability),
       })),
+      fullAccess: person.fullAccess,
+      mayGrantFullAccess: canGrantFullAccess(actor, person),
     }));
 
   const inviteRoles = (["co_chair", "assistant"] as const)
@@ -106,14 +117,15 @@ export default async function TeamPage(props: { params: Promise<{ site: string }
             <InviteForm slug={site.slug} roles={inviteRoles} />
           </section>
 
-          {context.isChair ? (
+          {context.actsAsChair ? (
             <section className="card" aria-labelledby="ac-h">
               <h2 className="h2" id="ac-h">
                 What each assistant can use
               </h2>
               <p className="help">
                 Choose the screens each assistant can open. Group meeting pages and Guests &amp; leads are on to
-                start with. Keys stay hidden from assistants, and an assistant cannot change anyone&apos;s access.
+                start with. Keys stay hidden from assistants, and an assistant cannot change anyone&apos;s access, unless the
+                super admin has given them Full access.
               </p>
               {assistants.length > 0 ? (
                 <AssistantAccess slug={site.slug} assistants={assistants} />

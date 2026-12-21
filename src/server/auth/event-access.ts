@@ -64,7 +64,7 @@ export async function resolveEventAccess(viewer: Viewer, siteSlug: string, event
   const base = { viewer, site, features, eventId };
   if (viewer.isSuperAdmin || viewer.memberships.some((membership) => membership.siteId === site.id)) {
     const context = makeSiteContext(viewer, site, features);
-    if (context?.can("events.edit")) return { ...base, kind: "member", isChair: context.isChair, hostId: null, context };
+    if (context?.can("events.edit")) return { ...base, kind: "member", isChair: context.actsAsChair, hostId: null, context };
   }
   const hostId = await acceptedGrant(viewer, site.id, eventId);
   return hostId ? { ...base, kind: "cohost", isChair: false, hostId, context: null } : null;

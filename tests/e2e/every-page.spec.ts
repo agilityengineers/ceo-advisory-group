@@ -296,7 +296,8 @@ const VISITS: Visit[] = [
   { route: "site:/", state: "Classic, with its one row of member videos", as: "visitor", url: at("yankee"), keep: CLASSIC_AS_DRAWN },
   { route: "site:/", state: "Classic, with one custom section of each kind and two rows of member videos", as: "visitor", url: at("whiskey"), keep: CLASSIC_AS_DRAWN },
   { route: "site:/", state: "Midnight, with one custom section of each kind and two rows of member videos", as: "visitor", url: at("xray") },
-  { route: "site:/chair/[slug]", state: "a full chair page", as: "visitor", url: at("zulu", "/chair/zed-chair") },
+  { route: "site:/chair/[slug]", state: "a full chair page, in its own Classic design, with a picture beside the story", as: "visitor", url: at("zulu", "/chair/zed-chair") },
+  { route: "site:/chair/[slug]", state: "on Midnight, with a round photo and the chair's video beside the story", as: "visitor", url: at("xray", "/chair/xia-cochair") },
   { route: "site:/chair/[slug]", state: "a chair page with little on it", as: "visitor", url: at("zulu", "/chair/zia") },
   { route: "site:/contact", state: "the site's own", as: "visitor", url: at("zulu", "/contact") },
   { route: "site:/terms", state: "the site's own", as: "visitor", url: at("zulu", "/terms") },
@@ -329,7 +330,7 @@ const VISITS: Visit[] = [
   { route: "site:/trusted-advisors", state: "one advisor", as: "visitor", url: at("zulu", "/trusted-advisors") },
   { route: "site:/trusted-advisors/[slug]", state: "an advisor's profile", as: "visitor", url: at("zulu", "/trusted-advisors/abe-abbott") },
   { route: "site:/for/[slug]", state: "a published landing page: the co-chairs together, a speaker, two rows of its own videos, and articles at the bottom", as: "visitor", url: at("zulu", "/for/manufacturing-north-atlanta") },
-  { route: "site:/for/[slug]", state: "the co-chairs side by side, the co-chair first", as: "visitor", url: at("zulu", "/for/construction-north-atlanta") },
+  { route: "site:/for/[slug]", state: "the co-chairs side by side, the co-chair first, in its own Classic design", as: "visitor", url: at("zulu", "/for/construction-north-atlanta") },
   { route: "site:/admin", state: "Login on a chair's site: sent on to sign in on the app's own address", as: "visitor", url: at("zulu", "/admin") },
   { route: "site:/[...path]", state: "an address that does not exist", as: "visitor", url: at("zulu", "/no-such-page"), status: 404 },
 

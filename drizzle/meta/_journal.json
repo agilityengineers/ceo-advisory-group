@@ -281,6 +281,34 @@
       "when": 1797819432866,
       "tag": "0039_step18_groups_tidy",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797885821324,
+      "tag": "0040_full_access_assistants",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797886064776,
+      "tag": "0041_chair_page_about_media",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797886357155,
+      "tag": "0042_page_design_choice",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797894529605,
+      "tag": "0043_chair_photo_shape",
+      "breakpoints": true
     }
   ]
 }

@@ -19,6 +19,8 @@ export type Membership = {
   role: SiteRole;
   /** An assistant's own list of screens. Null means the role's usual ones. */
   capabilities: string[] | null;
+  /** An assistant the super admin gave Full access: everything a chair does on this site. */
+  fullAccess?: boolean;
 };
 
 /** The signed-in person as the platform knows them. Safe to pass to pages. */
@@ -185,6 +187,7 @@ async function loadMemberships(userId: string): Promise<Membership[]> {
       siteName: schema.sites.name,
       role: schema.siteMembers.role,
       capabilities: schema.siteMembers.capabilities,
+      fullAccess: schema.siteMembers.fullAccess,
     })
     .from(schema.siteMembers)
     .innerJoin(schema.sites, eq(schema.sites.id, schema.siteMembers.siteId))

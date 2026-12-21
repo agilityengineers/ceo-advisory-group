@@ -648,7 +648,7 @@
   color: #fff;
 }
 /* On Midnight the brand colour is almost the card's own, so the button takes the link colour to stand out. */
-.lpg[data-template="midnight"] a.lpg-about-button {
+.lpg[data-tone="dark"] a.lpg-about-button {
   background: var(--lpg-link);
   color: #06131f;
 }
@@ -947,6 +947,51 @@
 }
 .lpg .lpg-foot a {
   color: #fff;
+}
+
+/* ---------- Classic: the original site's look (the owner's addition) ----------
+ * Colours come from the design registry. These rules add what colours
+ * cannot: the shadow dividers between white sections, square corners,
+ * framed videos and the gold gradient button, with dark words on it.
+ */
+
+.lpg[data-design="classic"] a.lpg-btn-accent {
+  background: linear-gradient(#ffcc56 0%, #ffb400 100%);
+  color: #10202d;
+  border-radius: 10px;
+}
+.lpg[data-design="classic"] .lpg-bar {
+  display: none;
+}
+.lpg[data-design="classic"] .lpg-h2 {
+  margin-top: 0;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+/* The soft shadow the original site draws at the top of each white section. */
+.lpg[data-design="classic"] .lpg-light {
+  background-image: url(/front-page/divider-top.png);
+  background-repeat: no-repeat;
+  background-position: 50% 0;
+  background-size: min(1123px, 100%) auto;
+}
+.lpg[data-design="classic"] .lpg-card,
+.lpg[data-design="classic"] .lpg-box,
+.lpg[data-design="classic"] .lpg-chair,
+.lpg[data-design="classic"] .lpg-post {
+  border: 1px solid #eaeaea;
+  border-radius: 2px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
+}
+.lpg[data-design="classic"] .lpg-box-bar {
+  background: #ffb400;
+}
+.lpg[data-design="classic"] .lpg-video {
+  border: 10px solid #383839;
+  border-radius: 2px;
+}
+.lpg[data-design="classic"] .lpg-foot {
+  border-top: 1px solid #fff;
 }
 
 @media (max-width: 980px) {

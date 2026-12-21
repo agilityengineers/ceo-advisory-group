@@ -1,13 +1,29 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { loadTeam } from "@/features/team/queries";
-import { canChangeAccess, canInvite, canRemove, describeAccess, roleChoices, type TeamActor } from "@/features/team/rules";
-import { changeRole, invitePerson, removePerson, setAssistantAccess, TeamError, type TeamContext } from "@/features/team/team";
+import {
+  canChangeAccess,
+  canGrantFullAccess,
+  canInvite,
+  canRemove,
+  describeAccess,
+  roleChoices,
+  type TeamActor,
+} from "@/features/team/rules";
+import {
+  changeRole,
+  invitePerson,
+  removePerson,
+  setAssistantAccess,
+  setFullAccess,
+  TeamError,
+  type TeamContext,
+} from "@/features/team/team";
 import { capabilitiesFor } from "@/server/auth/permissions";
 import { claimInvitations } from "@/server/auth/viewer";
 import { platformDb, schema } from "@/server/db/client";
 import { resetFakeWorld } from "@/server/services/fake-world";
-import { makeMember, makeSite, makeUser, resetDatabase } from "./helpers";
+import { makeGroup, makeMember, makeSite, makeUser, resetDatabase } from "./helpers";
 
 const superAdmin: TeamActor = { isSuperAdmin: true, isChair: true, memberId: null };
 const chair: TeamActor = { isSuperAdmin: false, isChair: true, memberId: "chair-1" };
@@ -73,7 +89,25 @@ describe("Team & access rules", () => {
     expect(canChangeAccess(chair, member("co_chair"))).toBe(false);
   });
 
+  it("lets only the super admin give an assistant Full access, and only once they have signed in", () => {
+    expect(canGrantFullAccess(superAdmin, member("assistant"))).toBe(true);
+    expect(canGrantFullAccess(chair, member("assistant"))).toBe(false);
+    expect(canGrantFullAccess({ ...assistant, fullAccess: true }, member("assistant", "assistant-2"))).toBe(false);
+    expect(canGrantFullAccess(superAdmin, invited("assistant"))).toBe(false);
+    expect(canGrantFullAccess(superAdmin, member("co_chair"))).toBe(false);
+  });
+
+  it("lets an assistant with Full access change what other assistants can use, but not their own or a chair's role", () => {
+    const full: TeamActor = { ...assistant, fullAccess: true };
+    expect(canChangeAccess(full, member("assistant", "assistant-2"))).toBe(true);
+    expect(canChangeAccess(full, member("assistant", "assistant-1"))).toBe(false);
+    expect(roleChoices(full, member("assistant", "assistant-2"), true)).toEqual([]);
+    expect(canInvite(full, "co_chair", true)).toBe(false);
+    expect(canRemove(full, member("co_chair"))).toBe(false);
+  });
+
   it("words the Can manage column as drawn, and names extra screens", () => {
+    expect(describeAccess("assistant", null, true)).toBe("Everything, on behalf of the chairs");
     expect(describeAccess("chair", null)).toBe("Everything");
     expect(describeAccess("co_chair", null)).toBe("Everything, the same as the chair");
     expect(describeAccess("assistant", null)).toBe("Group meeting pages and guest requests");
@@ -219,6 +253,34 @@ describe("Team & access on the server", () => {
     expect(await memberRow(w.amy.member.id)).toMatchObject({ role: "co_chair", capabilities: null });
     await expect(changeRole(w.asChair(false), "member", w.john.member.id, "co_chair")).rejects.toThrow(TeamError);
     await expect(changeRole(w.asOwner(), "member", w.jane.member.id, "assistant")).rejects.toThrow(TeamError);
+  });
+
+  it("takes a co-chair made an assistant off every group they led", async () => {
+    const w = await world();
+    const group = await makeGroup(w.site.id, { chairIds: [w.jane.member.id, w.john.member.id] });
+    await changeRole(w.asOwner(), "member", w.john.member.id, "assistant");
+    const leaders = await platformDb().select().from(schema.groupChairs).where(eq(schema.groupChairs.groupId, group.id));
+    expect(leaders.map((row) => row.memberId)).toEqual([w.jane.member.id]);
+  });
+
+  it("gives Full access from the super admin only, and lists it on Team & access", async () => {
+    const w = await world();
+    await expect(setFullAccess(w.asChair(), w.amy.member.id, true)).rejects.toThrow("Only the super admin can give an assistant full access.");
+    await expect(setFullAccess(w.asOwner(), w.john.member.id, true)).rejects.toThrow(TeamError);
+    expect((await memberRow(w.amy.member.id)).fullAccess).toBe(false);
+
+    await setFullAccess(w.asOwner(), w.amy.member.id, true);
+    expect((await memberRow(w.amy.member.id)).fullAccess).toBe(true);
+    const amy = (await loadTeam(w.site.id)).find((p) => p.email === "amy@platform.test")!;
+    expect(amy.fullAccess).toBe(true);
+    expect(amy.capabilities).toEqual(capabilitiesFor("chair", null));
+    const log = await platformDb().select().from(schema.auditLog);
+    expect(log.at(-1)).toMatchObject({ action: "team.full_access_changed", metadata: { email: "amy@platform.test", enabled: true } });
+
+    // A new role starts fresh: made a co-chair and back, Full access does not come back by itself.
+    await changeRole(w.asOwner(), "member", w.amy.member.id, "co_chair");
+    await changeRole(w.asOwner(), "member", w.amy.member.id, "assistant");
+    expect((await memberRow(w.amy.member.id)).fullAccess).toBe(false);
   });
 
   it("gives an assistant the screens their chair switches on, one at a time", async () => {

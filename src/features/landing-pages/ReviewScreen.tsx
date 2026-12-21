@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { AddressNotes, addressWarningId } from "@/features/addresses/AddressNotes";
+import { DesignPicker } from "@/features/designs/DesignPicker";
+import { designOptions, type DesignChoice } from "@/features/designs/registry";
 import { draftMeetingNoteAction, publishLandingAction, removeLandingAction, saveLandingAction, unpublishLandingAction, type LandingState } from "./actions";
 import { industriesText } from "@/features/industries/rules";
 import type { PromotedInfo } from "./meeting";
@@ -79,6 +81,8 @@ type Props = {
   chairs: SiteChair[];
   /** How many feeds the site's front page reads. */
   frontFeeds: number;
+  /** The front page's published design, which "Same as my front page" follows. */
+  frontTemplate: string;
   /** The site's Videos list, for "Member videos". */
   videos: VideoChoice[];
   /** Front page settings, when the viewer may open them. */
@@ -90,7 +94,7 @@ export type SiteChair = { memberId?: string; name: string; title: string; photoU
 
 /** What the review screen sends: the parts a chair may change here, and the meeting it was showing. */
 function editValues(doc: LandingDoc, keepNote: boolean, seenMeeting: PromotedInfo["stamp"] | null) {
-  return { slug: doc.slug, meeting: doc.meeting, sections: doc.sections, memberVideos: doc.memberVideos, copy: doc.copy, keepNote, seenMeeting, chairs: doc.chairs, articles: doc.articles };
+  return { slug: doc.slug, meeting: doc.meeting, sections: doc.sections, memberVideos: doc.memberVideos, copy: doc.copy, keepNote, seenMeeting, chairs: doc.chairs, articles: doc.articles, design: doc.design };
 }
 
 /**
@@ -954,6 +958,21 @@ export function ReviewScreen(props: Props) {
                 ) : null}
               </div>
             ) : null}
+          </section>
+
+          {/* SECTION: the page's design. Not in the drawing: the owner's addition, from the design registry. */}
+          <section className="card" aria-labelledby="r-dz-h" data-card="design">
+            <h2 className="h2" id="r-dz-h">
+              Page design
+            </h2>
+            <p className="help">How this page looks. Visitors see a change once you publish.</p>
+            <DesignPicker
+              legend="Landing page design"
+              name="design"
+              value={doc.design}
+              onChange={(next) => setDoc((current) => ({ ...current, design: next as DesignChoice }))}
+              options={designOptions(props.frontTemplate)}
+            />
           </section>
 
           {/* SECTION: visits and interview clicks */}

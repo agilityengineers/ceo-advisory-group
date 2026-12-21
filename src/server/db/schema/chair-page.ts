@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { files } from "./files";
 import { siteMembers, sites, users } from "./platform";
 import { programs } from "./programs";
 
@@ -50,6 +51,24 @@ export const chairPages = pgTable(
     quoteCompany: text("quote_company"),
     showVistageLink: boolean("show_vistage_link").notNull().default(false),
     mainButton: text("main_button").$type<"interview" | "meeting">().notNull().default("interview"),
+    /**
+     * What fills the space beside the chair's story, under Experience:
+     * nothing, a picture the chair uploads, or the page's own video moved
+     * up from its section further down (shown once). The owner's addition.
+     */
+    aboutMedia: text("about_media").$type<"none" | "picture" | "video">().notNull().default("none"),
+    aboutPictureFileId: uuid("about_picture_file_id").references(() => files.id, { onDelete: "set null" }),
+    /** What the picture shows, for people who cannot see it. */
+    aboutPictureAlt: text("about_picture_alt"),
+    /**
+     * The page's own design: "site" follows the front page, or a key from
+     * the design registry (src/features/designs/registry.ts). Not checked
+     * here, so a design added later needs no database change; one that is
+     * no longer offered reads as "site".
+     */
+    design: text("design").notNull().default("site"),
+    /** The chair's photo at the top of the page: a framed square, or a round photo. The owner's addition. */
+    photoShape: text("photo_shape").$type<"square" | "round">().notNull().default("square"),
     updatedByUserId: uuid("updated_by_user_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -60,6 +79,8 @@ export const chairPages = pgTable(
     check("chair_pages_mode_valid", sql`${t.mode} in ('own','vistage')`),
     check("chair_pages_slug_format", sql`${t.slug} ~ '^[a-z0-9]([a-z0-9-]{0,58}[a-z0-9])?$'`),
     check("chair_pages_main_button_valid", sql`${t.mainButton} in ('interview','meeting')`),
+    check("chair_pages_about_media_valid", sql`${t.aboutMedia} in ('none','picture','video')`),
+    check("chair_pages_photo_shape_valid", sql`${t.photoShape} in ('square','round')`),
   ],
 );
 

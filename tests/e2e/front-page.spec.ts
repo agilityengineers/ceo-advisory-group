@@ -1413,9 +1413,10 @@ test.describe("matches the design", () => {
       { name: "video link", design: "#videos tbody td:nth-child(3) div", built: ".fp-videos tbody td:nth-child(3) div", props: ["fontSize", "color", "wordBreak"] },
       { name: "shown in", design: "#videos tbody select", built: ".fp-select", props: ["minHeight", "paddingLeft", "borderTopColor", "borderTopLeftRadius", "fontSize", "color", "backgroundColor"] },
       { name: "remove button", design: "#videos .iconbtn", built: "#videos .iconbtn", props: ["width", "height", "color", "borderTopLeftRadius"] },
-      { name: "template choices", design: "#templates fieldset", built: ".fp-templates", props: ["marginTop", "rowGap", "borderTopWidth", "paddingLeft"] },
-      { name: "template, chosen", design: "#templates label:nth-of-type(2)", built: ".fp-template:nth-of-type(2)", props: ["borderTopColor", "borderTopWidth", "borderTopLeftRadius", "fontSize", "fontWeight", "color", "paddingLeft", "paddingTop", "columnGap", "height", "width"] },
-      { name: "template, not chosen", design: "#templates label:nth-of-type(1)", built: ".fp-template:nth-of-type(1)", props: ["borderTopColor", "borderTopWidth", "height", "width"] },
+      // Each design shows a small snapshot above its name (the owner's addition), so a choice's size and spacing are its own; its border and radio are as drawn.
+      { name: "template choices", design: "#templates fieldset", built: ".fp-templates", props: ["marginTop", "borderTopWidth", "paddingLeft"] },
+      { name: "template, chosen", design: "#templates label:nth-of-type(2)", built: ".fp-template:nth-of-type(2)", props: ["borderTopColor", "borderTopWidth", "borderTopLeftRadius", "color"] },
+      { name: "template, not chosen", design: "#templates label:nth-of-type(1)", built: ".fp-template:nth-of-type(1)", props: ["borderTopColor", "borderTopWidth"] },
       { name: "template radio", design: "#templates input", built: ".fp-template input", props: ["width", "height"] },
       { name: "chairs choice", design: '[aria-label="Chairs"]', built: '[aria-label="Chairs"]', props: ["borderTopColor", "borderTopLeftRadius", "width", "height"] },
       { name: "profiles link", design: '#templates a[href="#chairs"]', built: ".fp-arrow-link", props: ["fontSize", "fontWeight", "color", "minHeight", "marginTop", "columnGap", "textDecorationLine"] },

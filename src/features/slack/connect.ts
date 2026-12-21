@@ -29,7 +29,7 @@ export function slackConnectCookieOptions(production: boolean) {
 /** Only a chair, a co-chair or the super admin connects a service, and only while its switch is on. */
 async function mayConnect(slug: string): Promise<SiteContext> {
   const context = await assertSiteAccess(slug, "site.settings");
-  if (!context.isChair) throw new NotAllowedError("Only a chair can connect a service.");
+  if (!context.actsAsChair) throw new NotAllowedError("Only a chair can connect a service.");
   if (!context.features.isOn(SLACK_SWITCH)) throw new NotAllowedError("Slack is not switched on for your site.");
   return context;
 }

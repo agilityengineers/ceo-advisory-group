@@ -29,7 +29,7 @@ function friendly(error: unknown): string {
 
 async function assertMayManageSlack(slug: string): Promise<SiteContext> {
   const context = await assertSiteAccess(slugSchema.parse(slug), "site.settings");
-  if (!context.isChair) throw new NotAllowedError("Only a chair can connect or disconnect a service.");
+  if (!context.actsAsChair) throw new NotAllowedError("Only a chair can connect or disconnect a service.");
   if (!context.features.isOn(SLACK_SWITCH)) throw new NotAllowedError("Slack is not switched on for your site.");
   return context;
 }

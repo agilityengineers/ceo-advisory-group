@@ -1,0 +1,84 @@
+/* The design picker: a small picture of each design above its name. Built from the dashboard's shared colours. */
+
+.dz-picker {
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.dz-picker legend {
+  padding: 0;
+  margin-bottom: 10px;
+}
+.dz-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 12px;
+}
+.dz-option {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+  color: var(--ink);
+}
+.dz-option:has(input:checked) {
+  border: 2px solid var(--link);
+  padding: 7px 7px 11px;
+}
+.dz-option:has(input:focus-visible) {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
+}
+.dz-snap {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 8 / 9;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--line-soft, #eef3f6);
+}
+/* In a narrow column the three front page designs still sit side by side. */
+.dz-compact .dz-options {
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+}
+.dz-compact .dz-option {
+  padding: 6px 6px 10px;
+}
+.dz-compact .dz-option:has(input:checked) {
+  padding: 5px 5px 9px;
+}
+.dz-compact .dz-name {
+  font-size: 14px;
+  align-items: flex-start;
+}
+.dz-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 2px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.dz-name input {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 3px;
+}
+.dz-note {
+  padding: 0 2px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--mute);
+}

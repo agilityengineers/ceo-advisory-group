@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { viewAsAction, type ViewAsState } from "./actions";
-import type { PersonRow } from "./store";
+import { useActionState, useState, useTransition } from "react";
+import { Switch } from "@/ui/Switch";
+import { changeMemberRoleAction, setMemberFullAccessAction, viewAsAction, type ViewAsState } from "./actions";
+import type { PersonAccess, PersonRow } from "./store";
 import "./people.css";
 
 const idle: ViewAsState = { ok: true };
@@ -25,6 +26,7 @@ function Person({ person }: { person: PersonRow }) {
               <li key={`${item.role}:${item.site}`}>
                 <span className="cell-strong">{item.role}</span>
                 <span className="cell-text">, {item.site}</span>
+                {item.member ? <MemberControls called={called} item={item} member={item.member} /> : null}
               </li>
             ))}
           </ul>
@@ -42,6 +44,52 @@ function Person({ person }: { person: PersonRow }) {
         </form>
       </td>
     </tr>
+  );
+}
+
+/**
+ * A co-chair's or an assistant's role on one site, and an assistant's Full
+ * access. Only the super admin sees this screen, and the server checks again.
+ */
+function MemberControls(props: { called: string; item: PersonAccess; member: NonNullable<PersonAccess["member"]> }) {
+  const { called, item, member } = props;
+  const [pending, startTransition] = useTransition();
+  const [message, setMessage] = useState<string | null>(null);
+  return (
+    <div className="pp-member">
+      <label className="pp-member-item">
+        <span className="sr-only">Role for {called} on {item.site}</span>
+        <select
+          className="pp-role"
+          value={member.role}
+          disabled={pending}
+          onChange={(event) => {
+            const next = event.target.value;
+            setMessage(null);
+            startTransition(async () => {
+              const result = await changeMemberRoleAction(member.siteSlug, member.memberId, next);
+              if (!result.ok) setMessage(result.message);
+            });
+          }}
+        >
+          <option value="co_chair">Co-chair</option>
+          <option value="assistant">Assistant</option>
+        </select>
+      </label>
+      {member.role === "assistant" ? (
+        <span className="pp-member-item">
+          <span aria-hidden="true">Full access</span>
+          <Switch
+            label={`Full access for ${called} on ${item.site}`}
+            checked={member.fullAccess}
+            onChange={(next) => setMemberFullAccessAction(member.siteSlug, member.memberId, next)}
+          />
+        </span>
+      ) : null}
+      <div role="alert" className={message ? "form-error" : "sr-only"}>
+        {message ?? ""}
+      </div>
+    </div>
   );
 }
 

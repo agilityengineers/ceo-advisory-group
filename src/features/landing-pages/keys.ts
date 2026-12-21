@@ -13,9 +13,9 @@ import { PROVIDER_INFO, PROVIDERS, type Provider } from "./rules";
  * A key is tested against its service before it is saved, stored
  * encrypted for this site only, and never shown again: the screens are
  * told "connected" or "not connected" and nothing more, not even the last
- * four characters. Only a chair, a co-chair or the super admin may
- * connect or remove one, whatever screens an assistant has been given,
- * and every connect and remove is recorded.
+ * four characters. Only a chair, a co-chair, the super admin or an
+ * assistant with Full access may connect or remove one, whatever screens
+ * another assistant has been given, and every connect and remove is recorded.
  */
 
 export class LandingKeyError extends Error {
@@ -26,11 +26,11 @@ export class LandingKeyError extends Error {
 }
 
 /** Who is asking, as far as keys are concerned. */
-export type KeyActor = Pick<SiteContext, "site" | "viewer" | "isChair" | "can">;
+export type KeyActor = Pick<SiteContext, "site" | "viewer" | "actsAsChair" | "can">;
 
 function mayManageKeys(context: KeyActor) {
   if (!context.can("landing_pages.edit")) throw new LandingKeyError("Landing pages are not switched on for your site.");
-  if (!context.isChair) throw new LandingKeyError("Only a chair can connect or remove a key.");
+  if (!context.actsAsChair) throw new LandingKeyError("Only a chair can connect or remove a key.");
 }
 
 /** Which services the site has a key for. Holds no key. */

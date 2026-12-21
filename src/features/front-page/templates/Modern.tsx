@@ -3,6 +3,7 @@ import { ChairNameLink, ChairNames } from "@/features/chair-page/ChairNameLink";
 import { telHref } from "../chairs";
 import { articleDate } from "../feed-parser";
 import type { FrontPageView, ViewChair } from "../view";
+import { LIGHT_BLUE, MIDNIGHT } from "@/features/designs/registry";
 import { roboto } from "@/ui/fonts";
 import { CustomSectionBlock } from "./CustomSectionBlock";
 import { VideoCard } from "./VideoCard";
@@ -34,56 +35,9 @@ import "./modern.css";
  * not the individual values.
  */
 
-type Theme = {
-  brand: string;
-  heroTint: string;
-  bandTint: string;
-  page: string;
-  alt: string;
-  card: string;
-  line: string;
-  ink: string;
-  body: string;
-  mute: string;
-  link: string;
-  foot: string;
-  footText: string;
-};
-
-const CLASSIC_BLUE: Theme = {
-  brand: "#003f5e",
-  heroTint: "linear-gradient(100deg,rgba(0,40,62,.93) 0%,rgba(0,63,94,.80) 55%,rgba(0,63,94,.58) 100%)",
-  bandTint: "rgba(0,63,94,.84)",
-  page: "#ffffff",
-  alt: "#f1f5f8",
-  card: "#ffffff",
-  line: "#dde6ec",
-  ink: "#12283a",
-  body: "#3b4d5c",
-  mute: "#5a6a77",
-  link: "#0a679e",
-  foot: "#022a40",
-  footText: "#b9cad5",
-};
-
-const MIDNIGHT: Theme = {
-  brand: "#0b2740",
-  heroTint: "linear-gradient(100deg,rgba(4,14,25,.95) 0%,rgba(8,28,47,.84) 55%,rgba(8,28,47,.64) 100%)",
-  bandTint: "rgba(6,20,34,.88)",
-  page: "#0a1a29",
-  alt: "#0e2235",
-  card: "#132d45",
-  line: "rgba(255,255,255,.14)",
-  ink: "#f3f8fc",
-  body: "#cbd8e3",
-  mute: "#a5b6c4",
-  link: "#84c9f5",
-  foot: "#050f19",
-  footText: "#a2b4c2",
-};
-
+// The colour sets live with the page designs, so every page that wears them reads one list.
 export const PRESETS = {
-  modern: { theme: CLASSIC_BLUE, radius: 14, hero: "split" },
+  modern: { theme: LIGHT_BLUE, radius: 14, hero: "split" },
   midnight: { theme: MIDNIGHT, radius: 6, hero: "centered" },
 } as const;
 

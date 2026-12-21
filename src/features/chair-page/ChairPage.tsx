@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { telHref } from "@/features/front-page/chairs";
 import { roboto } from "@/ui/fonts";
-import { PRESETS } from "@/features/front-page/templates/Modern";
+import { pageDesign } from "@/features/designs/registry";
 import { VideoCard } from "@/features/front-page/templates/VideoCard";
 import { footerLine } from "@/features/front-page/templates/wording";
 import type { FrontPageView } from "@/features/front-page/view";
@@ -26,9 +26,9 @@ const Check = () => (
   </svg>
 );
 
-/** The hero's tint is drawn a little deeper here than on the front page. */
-const HERO_TINT = {
-  light: "linear-gradient(100deg,rgba(0,40,62,.95) 0%,rgba(0,63,94,.88) 55%,rgba(0,63,94,.74) 100%)",
+/** The hero's tint is drawn a little deeper here than on the front page. Classic keeps its own flat tint over the photo. */
+const HERO_TINT: Record<string, string> = {
+  modern: "linear-gradient(100deg,rgba(0,40,62,.95) 0%,rgba(0,63,94,.88) 55%,rgba(0,63,94,.74) 100%)",
   midnight: "linear-gradient(100deg,rgba(4,14,25,.96) 0%,rgba(8,28,47,.9) 55%,rgba(8,28,47,.78) 100%)",
 };
 
@@ -37,9 +37,12 @@ export type GroupCard = PublicGroup & { link: { href: string; label: string } | 
 /**
  * A chair's own page. Design file: ChairPage.dc.html.
  *
- * It wears the site's logo, footer and colours: the drawing's blue for
- * Classic and Modern sites, the dark set for Midnight. Sections with
- * nothing in them are left out.
+ * It wears the site's logo and footer, and the design the chair chose for
+ * this page, or the front page's when they chose "Same as my front page":
+ * the drawing's blue for Modern, the dark set for Midnight, and the
+ * original site's photo bands and frames for Classic (the owner's
+ * addition, under `data-design="classic"` in chair-page.css). Sections
+ * with nothing in them are left out.
  */
 export function ChairPage(props: {
   /** The site's published front page settings: logo, template, footer and links. */
@@ -49,10 +52,12 @@ export function ChairPage(props: {
   main: MainButtonView;
 }) {
   const { view, page, groups, main } = props;
-  const midnight = view.template === "midnight";
-  const t = (midnight ? PRESETS.midnight : PRESETS.modern).theme;
+  const design = pageDesign(page.design, view.template);
+  const dark = design.tone === "dark";
+  const t = design.theme;
   const vars = {
-    "--chp-tint": midnight ? HERO_TINT.midnight : HERO_TINT.light,
+    "--chp-tint": HERO_TINT[design.key] ?? t.heroTint,
+    "--chp-band-tint": t.bandTint,
     "--chp-page": t.page,
     "--chp-alt": t.alt,
     "--chp-card": t.card,
@@ -63,18 +68,22 @@ export function ChairPage(props: {
     "--chp-foot": t.foot,
     "--chp-foot-text": t.footText,
     // On a light section the outline is the link colour; on the dark set, the accent.
-    "--chp-focus-light": midnight ? "#ffb400" : t.link,
+    "--chp-focus-light": dark ? "#ffb400" : t.link,
   } as CSSProperties;
 
   const tel = telHref(page.phone);
-  const story = [...paragraphs(page.story), ...paragraphs(page.approach)];
-  const hasAbout = story.length > 0 || page.experience.length > 0;
+  // The chair's own story, then how they run their group, each shown once and only when written.
+  const bio = paragraphs(page.story);
+  const run = paragraphs(page.approach);
+  const hasText = bio.length > 0 || run.length > 0;
+  const hasSide = page.experience.length > 0 || page.aside !== null;
+  const hasAbout = hasText || hasSide;
   const attribution = page.quote ? quoteAttribution(page.quote) : "";
   // "Book a CEO interview" in the header always books: it brings the closing section into view when that is where the booking button is.
   const headerHref = main.label === MAIN_BUTTON_LABEL.interview ? main.top : view.links.interview;
 
   return (
-    <div className={`chp ${roboto.variable}`} style={vars} data-template={view.template}>
+    <div className={`chp ${roboto.variable}`} style={vars} data-template={view.template} data-design={design.key} data-tone={design.tone}>
       <main id="main">
         {/* SECTION: header + chair hero */}
         <section className="chp-band" data-section="hero">
@@ -121,7 +130,7 @@ export function ChairPage(props: {
                 </div>
               </div>
               {page.photoUrl ? (
-                <div className="chp-photo-col">
+                <div className="chp-photo-col" data-shape={page.photoShape}>
                   <div className="chp-photo">
                     <img src={page.photoUrl} alt={page.name} />
                   </div>
@@ -131,33 +140,62 @@ export function ChairPage(props: {
           </div>
         </section>
 
-        {/* SECTION: about the chair */}
+        {/* SECTION: about the chair. The chair's story, "How I run my group" once, and beside them Experience and an optional picture or video. */}
         {hasAbout ? (
           <section className="chp-sec chp-light" data-section="about">
             <div className="chp-wrap chp-wrap-about">
               <div className="chp-bar" />
               <h2 className="chp-h2">About {page.firstName}</h2>
-              <div className={story.length > 0 && page.experience.length > 0 ? "chp-g2 chp-about" : "chp-g2 chp-about chp-one"}>
-                {story.length > 0 ? (
+              <div className={hasText && hasSide ? "chp-g2 chp-about" : "chp-g2 chp-about chp-one"}>
+                {hasText ? (
                   <div className="chp-min chp-story">
-                    {story.map((paragraph, index) => (
-                      <p key={index}>{paragraph}</p>
-                    ))}
+                    {bio.length > 0 ? (
+                      <div className="chp-bio">
+                        {bio.map((paragraph, index) => (
+                          <p key={index}>{paragraph}</p>
+                        ))}
+                      </div>
+                    ) : null}
+                    {run.length > 0 ? (
+                      <div className="chp-run">
+                        <h3>How I run my group</h3>
+                        {run.map((paragraph, index) => (
+                          <p key={index}>{paragraph}</p>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
-                {page.experience.length > 0 ? (
-                  <div className="chp-experience">
-                    <h3>Experience</h3>
-                    <ul>
-                      {page.experience.map((line, index) => (
-                        <li key={index}>
-                          <span className="chp-check">
-                            <Check />
-                          </span>
-                          <span>{line}</span>
-                        </li>
-                      ))}
-                    </ul>
+                {hasSide ? (
+                  <div className="chp-side">
+                    {page.experience.length > 0 ? (
+                      <div className="chp-experience">
+                        <h3>Experience</h3>
+                        <ul>
+                          {page.experience.map((line, index) => (
+                            <li key={index}>
+                              <span className="chp-check">
+                                <Check />
+                              </span>
+                              <span>{line}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+                    {page.aside?.kind === "picture" ? (
+                      <figure className="chp-aside chp-aside-picture">
+                        <img src={page.aside.url} alt={page.aside.alt} />
+                      </figure>
+                    ) : null}
+                    {page.aside?.kind === "video" ? (
+                      // The whole video, at its own shape, in the middle of whatever room is left.
+                      <div className="chp-aside chp-aside-video">
+                        <div className="chp-aside-frame">
+                          <VideoCard video={page.aside.video} accentPlay />
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
               </div>

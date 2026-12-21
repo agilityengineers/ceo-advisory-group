@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DESIGN_CHOICES, SAME_AS_FRONT_PAGE } from "@/features/designs/registry";
 import { groupSchema, MAX_GROUPS, type LinkTarget } from "@/features/groups/rules";
 
 /**
@@ -42,6 +43,24 @@ export const GROUP_LINK_LABEL: Record<LinkTarget, string> = {
   meeting: "See the next meeting",
   advisors: "Meet the Trusted Advisors",
 };
+
+/**
+ * What fills the space beside the chair's story, under Experience. The
+ * owner's addition: "video" moves the page's own video up from its section
+ * further down, so it is shown once.
+ */
+export const ABOUT_MEDIA = ["none", "picture", "video"] as const;
+export type AboutMedia = (typeof ABOUT_MEDIA)[number];
+export const ABOUT_MEDIA_LABEL: Record<AboutMedia, { title: string; note: string }> = {
+  none: { title: "Nothing", note: "Your story and Experience only." },
+  picture: { title: "A picture", note: "It fills the space and is cropped to fit, from the middle." },
+  video: { title: "My video", note: "Your video from Page options shows here, whole, instead of further down the page." },
+};
+
+/** The chair's photo at the top of their page. The owner's addition. */
+export const PHOTO_SHAPES = ["square", "round"] as const;
+export type PhotoShape = (typeof PHOTO_SHAPES)[number];
+export const PHOTO_SHAPE_LABEL: Record<PhotoShape, string> = { square: "Square", round: "Round" };
 
 export const MAX_EXPERIENCE = 12;
 export const PAGE_NAME_MAX = 60;
@@ -162,11 +181,16 @@ export const chairPageSchema = z.object({
   quoteCompany: line(120),
   showVistageLink: z.boolean(),
   mainButton: z.enum(MAIN_BUTTONS),
+  aboutMedia: z.enum(ABOUT_MEDIA).default("none"),
+  aboutPictureAlt: line(200).default(""),
+  /** The page's own design, or "site" to follow the front page (src/features/designs/registry.ts). */
+  design: z.enum(DESIGN_CHOICES).default(SAME_AS_FRONT_PAGE),
+  photoShape: z.enum(PHOTO_SHAPES).default("square"),
 });
 export type ChairPageInput = z.infer<typeof chairPageSchema>;
 
 /** The field names the screen marks when something is refused. */
-export type ChairPageField = keyof ChairPageInput | "photo" | `groups.${number}`;
+export type ChairPageField = keyof ChairPageInput | "photo" | "aboutPicture" | `groups.${number}`;
 
 /* ------------------------------------------------------------------ what the pages show */
 
@@ -181,4 +205,40 @@ export function paragraphs(text: string): string[] {
     .split(/\n\s*\n/)
     .map((paragraph) => paragraph.trim())
     .filter(Boolean);
+}
+
+/* ------------------------------------------------------------------ a story that repeats "How I run my group" */
+
+/**
+ * What "How I run my group" is for, and the words that give it away when
+ * a chair's own story says it too. Only `npm run chair-pages:report` asks:
+ * nothing rewrites a chair's words.
+ */
+const GROUP_TOPICS = [
+  { topic: "the monthly meetings", pattern: /\b(monthly|every month|each month|once a month)\b/i },
+  { topic: "one-to-ones", pattern: /\b(one[- ]?(to|on)[- ]?one|1[-:]1|1-on-1)\b/i },
+  { topic: "accountability", pattern: /\b(accountab\w*|hold (them|members|you|each member) to)\b/i },
+] as const;
+
+/** The group topics a chair's story already covers, in a fixed order. Empty when it covers none. */
+export function storyRepeats(story: string): string[] {
+  return GROUP_TOPICS.filter(({ pattern }) => pattern.test(story)).map(({ topic }) => topic);
+}
+
+/**
+ * The story with the sentences that cover those topics taken out, for the
+ * owner to suggest to the chair. Paragraphs stay as the chair wrote them;
+ * a paragraph left empty goes. A suggestion only: it is never saved.
+ */
+export function trimmedStory(story: string): string {
+  return paragraphs(story)
+    .map((paragraph) =>
+      paragraph
+        .split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/)
+        .filter((sentence) => !GROUP_TOPICS.some(({ pattern }) => pattern.test(sentence)))
+        .join(" ")
+        .trim(),
+    )
+    .filter(Boolean)
+    .join("\n\n");
 }
