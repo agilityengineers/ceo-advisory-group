@@ -195,12 +195,17 @@ const VISITS: Visit[] = [
   } },
   { route: "app:/dashboard/[site]/get-started", state: "an assistant: not found", as: "zack", url: "/dashboard/zulu/get-started", status: 404 },
   { route: "app:/dashboard/[site]/get-started", state: "switched off: not found", as: "wes", url: "/dashboard/whiskey/get-started", status: 404 },
-  { route: "app:/dashboard/[site]/profile", state: "filled", as: "zed", url: "/dashboard/zulu/profile" },
+  { route: "app:/dashboard/[site]/profile", state: "filled, with Slack connected and its last post failed", as: "zed", url: "/dashboard/zulu/profile" },
   { route: "app:/dashboard/[site]/profile", state: "with mistakes", as: "zed", url: "/dashboard/zulu/profile", then: async (page) => {
     await page.waitForLoadState("networkidle");
     await page.getByLabel("Booking link").fill("not a link");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Enter the full link, such as https://example.com/you.")).toBeVisible();
+  } },
+  { route: "app:/dashboard/[site]/profile", state: "Slack switched on, not connected, pasting a webhook address", as: "wes", url: "/dashboard/whiskey/profile", then: async (page) => {
+    await page.waitForLoadState("networkidle");
+    await page.locator('[data-integration="slack"]').getByRole("button", { name: "Paste a webhook address" }).click();
+    await expect(page.getByLabel("Slack webhook address")).toBeVisible();
   } },
   { route: "app:/dashboard/[site]/team", state: "a chair, a co-chair and an assistant", as: "zed", url: "/dashboard/zulu/team" },
   { route: "app:/dashboard/[site]/front-page", state: "a Modern page with co-chairs, six member videos and videos kept for landing pages", as: "zed", url: "/dashboard/zulu/front-page" },
@@ -231,7 +236,8 @@ const VISITS: Visit[] = [
   { route: "app:/dashboard/[site]/meetings/[id]", state: "a published page", as: "zed", url: async () => `/dashboard/zulu/meetings/${await idOf("meeting_pages", "zulu", "zulu-coming")}` },
   { route: "app:/dashboard/[site]/meetings/[id]", state: "a Trusted Advisor page: a firm, a profession and the industries served", as: "zed", url: async () => `/dashboard/zulu/meetings/${await idOf("meeting_pages", "zulu", "zulu-advisors")}` },
   { route: "app:/dashboard/[site]/leads", state: "empty", as: "yara", url: "/dashboard/yankee/leads" },
-  { route: "app:/dashboard/[site]/leads", state: "with people on it", as: "zed", url: "/dashboard/zulu/leads" },
+  { route: "app:/dashboard/[site]/leads", state: "with people on it, and Also post to Slack", as: "zed", url: "/dashboard/zulu/leads" },
+  { route: "app:/dashboard/[site]/leads", state: "Also post to Slack, with Slack not connected yet", as: "wes", url: "/dashboard/whiskey/leads" },
   { route: "app:/dashboard/[site]/leads", state: "a Trusted Advisor guest open: profession and industries served", as: "zed", url: "/dashboard/zulu/leads", then: async (page) => {
     await page.waitForLoadState("networkidle");
     await page.getByRole("link", { name: "Open Tara Advisor" }).click();

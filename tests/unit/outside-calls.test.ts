@@ -15,6 +15,7 @@ const FIXED_SERVICES: Record<string, RegExp> = {
   "src/server/services/outside-fetch.ts": /./,
   "src/server/services/chair-services.ts": /^https:\/\/api\.(sendgrid|cloudflare)\.com\//,
   "src/server/services/ai-writers.ts": /^https:\/\/api\.openai\.com\//,
+  "src/server/services/slack.ts": /^https:\/\/(slack\.com\/api|hooks\.slack\.com\/services)\//,
 };
 
 function walk(dir: string, found: string[] = []): string[] {

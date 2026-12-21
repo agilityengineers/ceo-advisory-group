@@ -51,6 +51,14 @@ const schema = z.object({
   CLOUDFLARE_CNAME_TARGET: z.string().optional(),
 
   /**
+   * The platform's own Slack app, for "Connect Slack" (OAuth with the
+   * incoming-webhook scope). Unset means chairs paste a webhook address
+   * instead. The app's Redirect URL is https://<first APP_HOSTS>/integrations/slack/callback.
+   */
+  SLACK_CLIENT_ID: z.string().optional(),
+  SLACK_CLIENT_SECRET: z.string().optional(),
+
+  /**
    * "fake" swaps SendGrid and Cloudflare for stand-ins that never leave the
    * machine, for automated tests. Refused in production.
    */

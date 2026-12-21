@@ -140,7 +140,7 @@ export function findFeature(key: string): FeatureDef | undefined {
   return FEATURES.find((f) => f.key === key) ?? MAIN_SITE_SWITCHES.find((f) => f.key === key);
 }
 
-/** The three integrations the platform launches with. All start off. */
+/** The integrations the platform offers. All start off. */
 export const LAUNCH_INTEGRATIONS = [
   {
     key: "sendgrid",
@@ -168,6 +168,21 @@ export const LAUNCH_INTEGRATIONS = [
     availability: "available",
     isAddon: false,
     sort: 20,
+  },
+  // Not in the drawings: the owner's addition, a second way to hear about somebody new.
+  {
+    key: "slack",
+    name: "Slack",
+    switchName: "Connect Slack",
+    switchDescription:
+      "Integration. The chair can connect a Slack channel that is told when someone new arrives on Guests & leads.",
+    chairDescription: "Posts new people on your Guests & leads board to a Slack channel.",
+    credentialLabel: "Slack webhook address",
+    credentialHelp:
+      "In Slack, add an incoming webhook for the channel you want, then paste its address here. It starts with https://hooks.slack.com/.",
+    availability: "available",
+    isAddon: false,
+    sort: 25,
   },
   {
     key: "call_flow_tracker",

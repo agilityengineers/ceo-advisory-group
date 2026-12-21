@@ -103,7 +103,7 @@ export default async function globalSetup() {
         groups, chair_pages, public_form_hits, lead_events, leads, lead_board_settings, lead_stages,
         meeting_pages, speaker_attachments, speakers, speaker_access_tries, speaker_list_settings,
         event_signups, event_hosts, events, advisors, advisor_pages, landing_pages, landing_ai_keys, landing_page_deletions,
-        add_on_asks, add_ons, outreach_messages, outreach_tokens, outreach_chairs, outreach_settings, platform_form_hits, impersonations, chair_onboarding, recipient_answers, sites
+        add_on_asks, add_ons, outreach_messages, outreach_tokens, outreach_chairs, outreach_settings, platform_form_hits, impersonations, chair_onboarding, recipient_answers, site_slack, sites
       restart identity cascade
     `);
     // The meeting types, exactly as the platform seeds them.
@@ -133,6 +133,7 @@ export default async function globalSetup() {
       insert into integrations (key, name, switch_name, switch_description, chair_description, credential_label, credential_help, availability, is_addon, sort) values
         ('sendgrid', 'SendGrid', 'Connect SendGrid', 'Integration. The chair can connect their own SendGrid account and send email from their own domain.', 'Sends your email from your own domain.', 'SendGrid API key', 'Create a key in your own SendGrid account and paste it here.', 'available', false, 10),
         ('cloudflare', 'Cloudflare', 'Connect Cloudflare', 'Integration. The chair can connect their own Cloudflare account so their domain records are added for them.', 'Adds the records your domain needs, so you do not have to.', 'Cloudflare API token', 'Create a token in your own Cloudflare account that covers your domain and paste it here.', 'available', false, 20),
+        ('slack', 'Slack', 'Connect Slack', 'Integration. The chair can connect a Slack channel that is told when someone new arrives on Guests & leads.', 'Posts new people on your Guests & leads board to a Slack channel.', 'Slack webhook address', 'In Slack, add an incoming webhook for the channel you want, then paste its address here. It starts with https://hooks.slack.com/.', 'available', false, 25),
         ('call_flow_tracker', 'Call Flow Tracker', 'Connect Call Flow Tracker', 'Add-on integration. The chair can connect a Call Flow Tracker account to their site.', 'Add-on. Tracks the phone calls your site brings in.', null, null, 'coming_soon', true, 30)
     `);
     // The add-ons the platform starts with, exactly as it seeds them.
@@ -591,6 +592,46 @@ export default async function globalSetup() {
 
     const omega = await site("omega", "Omega CEO Group");
     await inviteToSetUp(omega, "opal@e2e.test", "chair", "Opal Chair");
+
+    // slack.spec.ts's own site, as in the Slack acceptance check: Clarence the chair, Laird his
+    // co-chair and Abeera their assistant, and a January 19 meeting page that sends its requests to all three.
+    const alpharetta = await site("alpharetta", "Alpharetta CEO Group");
+    await frontPage(alpharetta, { ...defaultSettings(), template: "modern" });
+    const alpharettaMember = async (email: string, first: string, last: string, role: string) => {
+      const user = (await pool.query(`insert into users (email, first_name, last_name) values ($1, $2, $3) returning id`, [email, first, last])).rows[0].id as string;
+      const member = (await pool.query(`insert into site_members (site_id, user_id, role) values ($1, $2, $3) returning id`, [alpharetta, user, role])).rows[0].id as string;
+      if (role !== "assistant") {
+        await pool.query(`insert into chair_profiles (site_id, member_id, first_name, last_name, title) values ($1, $2, $3, $4, 'Vistage Chair')`, [alpharetta, member, first, last]);
+      }
+      return member;
+    };
+    const clarenceChair = await alpharettaMember("clarence@e2e.test", "Clarence", "Chair", "chair");
+    const lairdCochair = await alpharettaMember("laird@e2e.test", "Laird", "Cochair", "co_chair");
+    const abeeraAssistant = await alpharettaMember("abeera@e2e.test", "Abeera", "Assistant", "assistant");
+    const today = new Date().toISOString().slice(0, 10);
+    const january19 = `${Number(today.slice(0, 4)) + (today.slice(5) < "01-19" ? 0 : 1)}-01-19`;
+    const january = {
+      programId: "ce",
+      slug: "january-19",
+      headline: "Leading through a slow year",
+      lead: "Spend a morning with a confidential group of CEOs.",
+      who: "",
+      format: "",
+      date: january19,
+      startTime: "08:00",
+      endTime: "12:00",
+      attend: "in_person",
+      where: "Alpharetta Conference Center, 100 Main St",
+      guestSeats: 6,
+      sections: { location: false, about: true, agenda: false, speaker: false, program: true, chair: true },
+      agenda: [],
+      sendTo: [clarenceChair, lairdCochair, abeeraAssistant],
+      ask: { phone: true, company: true, title: true, employees: true, revenue: true, message: true },
+    };
+    await pool.query(
+      `insert into meeting_pages (site_id, program_id, slug, status, draft, published, published_at) values ($1, 'ce', 'january-19', 'published', $2, $2, now())`,
+      [alpharetta, JSON.stringify(january)],
+    );
 
     // quebec: two co-chairs and a published landing page (landing-world.ts).
     await seedLandingWorld(pool);

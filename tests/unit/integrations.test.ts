@@ -33,6 +33,7 @@ describe("integrations", () => {
     expect(await view(site.id)).toMatchObject([
       { key: "sendgrid", name: "SendGrid", state: "not_available", lastFour: null },
       { key: "cloudflare", name: "Cloudflare", state: "not_available", lastFour: null },
+      { key: "slack", name: "Slack", state: "not_available", lastFour: null },
       { key: "call_flow_tracker", name: "Call Flow Tracker", state: "not_available", isAddon: true },
     ]);
   });
@@ -62,7 +63,7 @@ describe("integrations", () => {
     await expect(connect("cloudflare", "cf-nozone-token-0000")).rejects.toThrow("cannot see any of your domains");
     await expect(connect("sendgrid", "")).rejects.toThrow(IntegrationError);
     expect(await platformDb().select().from(schema.siteIntegrations)).toEqual([]);
-    expect((await view(site.id)).map((i) => i.state)).toEqual(["not_connected", "not_connected", "not_available"]);
+    expect((await view(site.id)).map((i) => i.state)).toEqual(["not_connected", "not_connected", "not_available", "not_available"]);
 
     await connect("sendgrid", SENDGRID_KEY);
     expect((await view(site.id))[0]).toMatchObject({ state: "connected", lastFour: "7Q4z" });
@@ -146,7 +147,7 @@ describe("integrations", () => {
     const site = await makeSite();
     const { user } = await makeMember(site.id, "chair");
     await switchOn(site.id, integrationFeatureKey("call_flow_tracker"));
-    expect((await view(site.id))[2]).toMatchObject({ key: "call_flow_tracker", state: "coming_soon" });
+    expect((await view(site.id))[3]).toMatchObject({ key: "call_flow_tracker", state: "coming_soon" });
     await expect(
       connectIntegration({ siteId: site.id, integrationKey: "call_flow_tracker", secret: "any-key-at-all-1234", actorUserId: user.id }),
     ).rejects.toThrow("cannot be connected yet");

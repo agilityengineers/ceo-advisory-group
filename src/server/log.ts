@@ -10,6 +10,8 @@ const RULES: [RegExp, string][] = [
   // The values a failed query was sent, to the end of the message.
   [/\bparams:[\s\S]*$/i, "params: (left out)"],
   [/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "(an email address)"],
+  // A Slack webhook address is a key in itself.
+  [/https?:\/\/hooks\.slack(?:-gov)?\.com\/\S*/gi, "(a Slack webhook address)"],
   // Keys with a known prefix, then anything sent as a password or bearer token.
   [/\b(?:sk|pk|rk|SG|xox[abpr]|ghp|gho|github_pat|whsec)[-_.][A-Za-z0-9._-]{8,}/g, "(a key)"],
   [/\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{8,}/gi, "$1 (a key)"],
