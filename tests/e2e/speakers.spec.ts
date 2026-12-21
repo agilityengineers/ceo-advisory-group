@@ -1,7 +1,7 @@
 import path from "node:path";
 import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { E2E_ENV, E2E_PORT } from "../../playwright.config";
-import { acceptDialogs, answered, expectAccessible, expectNotFound, expectToMatchDesign, fakeServices, open, sidebarLinks, signIn, type DesignPart } from "./helpers";
+import { acceptDialogs, answered, e2eDb, expectAccessible, expectNotFound, expectToMatchDesign, fakeServices, open, sidebarLinks, signIn, type DesignPart } from "./helpers";
 
 /**
  * Speakers, end to end: the Speakers screen in the dashboard, the public
@@ -114,9 +114,19 @@ async function attach(page: Page, meetingDate: string | RegExp, talk: string) {
   await page.waitForLoadState("networkidle");
 }
 
-/** "Mar 12, 2026" for a date some days from now, as the Attach list prints it. */
-const shortDay = (days: number) =>
-  new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" }).format(new Date(`${new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)}T00:00:00Z`));
+/**
+ * "Mar 12, 2026": the date of one of india's meeting pages, as the Attach
+ * list prints it. Read from the page itself, not worked out again from
+ * today: the set-up made the page "21 days from now" when the run began,
+ * and a run that passes midnight would otherwise look for the next day.
+ */
+async function shortDay(slug: "ce-coming" | "ce-past"): Promise<string> {
+  const { rows } = await e2eDb().query(
+    `select m.published->>'date' as date from meeting_pages m join sites s on s.id = m.site_id where s.slug = 'india' and m.slug = $1`,
+    [slug],
+  );
+  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" }).format(new Date(`${rows[0].date}T00:00:00Z`));
+}
 
 /* ------------------------------------------------------------------ who may open it */
 
@@ -198,11 +208,12 @@ test("a chair adds a speaker with two talks, a photo and resources, attaches the
   // Not on the site before it is published.
   expect((await siteGet(page.request, "/speakers/sam-rivera")).status()).toBe(404);
 
-  await attach(page, shortDay(21), "Scaling without chaos");
+  const coming = await shortDay("ce-coming");
+  await attach(page, coming, "Scaling without chaos");
   const attached = page.locator('[aria-labelledby="at-h"] tbody tr');
   await expect(attached).toHaveCount(1);
   await expect(attached).toContainText("Chief Executive group meeting");
-  await expect(page.locator('[aria-labelledby="tk-h"] tbody tr').first()).toContainText(`Chief Executive group meeting · ${shortDay(21)}`);
+  await expect(page.locator('[aria-labelledby="tk-h"] tbody tr').first()).toContainText(`Chief Executive group meeting · ${coming}`);
   await expect(page.locator('[aria-labelledby="tk-h"] tbody tr').nth(1)).toContainText("Not used yet");
 
   await publish(page);
@@ -210,7 +221,7 @@ test("a chair adds a speaker with two talks, a photo and resources, attaches the
   const row = page.locator('[aria-labelledby="ys-h"] tbody tr').first();
   await expect(row).toContainText("Sam Rivera");
   await expect(row).toContainText("2 talks");
-  await expect(row).toContainText(`${shortDay(21)} · Chief Executive group meeting`);
+  await expect(row).toContainText(`${coming} · Chief Executive group meeting`);
   await expect(row.locator(".pill")).toHaveText("Published");
 });
 
@@ -342,7 +353,7 @@ test("a speaker's link locks after five wrong codes", async ({ page, browser }) 
   await page.getByLabel("Title and company").fill("Chief Executive, Lee Logistics");
   await addTalk(page, { title: "Running a family business", summary: "Keeping the family and the business healthy.", about: "", takeaways: [], bestFor: "Owners" });
   await saveDraft(page);
-  await attach(page, shortDay(-14), "Running a family business");
+  await attach(page, await shortDay("ce-past"), "Running a family business");
   await publish(page);
   await page.getByRole("switch", { name: "Let the speaker add to this page" }).click();
   await page.getByLabel("Access code").fill("dana-code-1");

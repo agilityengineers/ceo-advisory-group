@@ -363,8 +363,18 @@ test.describe("speakers at 390 pixels wide", () => {
 
     await page.goto(at("india", "/speakers"));
     await expect(page.getByRole("heading", { level: 1, name: "Speakers" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    // Past speakers wait behind their button: it fits the screen too, and opens them.
+    const past = page.getByRole("button", { name: "Check out our past speakers" });
+    if ((await past.count()) > 0) {
+      expect((await past.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expectWithinScreen(page, ".spk-past-toggle-wrap .spk-btn");
+      await past.click();
+      await expect(page.locator('[data-section="past"]')).toBeVisible();
+    }
     await expectNoSidewaysScroll(page);
     await expectWithinScreen(page, ".spk h1, .spk h2, .spk-person, .spk-closing .spk-btn, .spk-foot");
+    await expect(page.locator(".spk-person").first()).toBeVisible();
     const cards = await page.locator(".spk-person").evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().left)));
     expect(new Set(cards).size).toBe(1);
   });
