@@ -1,0 +1,2 @@
+ALTER TABLE "chair_pages" ADD COLUMN "photo_shape" text DEFAULT 'square' NOT NULL;--> statement-breakpoint
+ALTER TABLE "chair_pages" ADD CONSTRAINT "chair_pages_photo_shape_valid" CHECK ("chair_pages"."photo_shape" in ('square','round'));

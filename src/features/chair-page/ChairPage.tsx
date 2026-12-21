@@ -130,7 +130,7 @@ export function ChairPage(props: {
                 </div>
               </div>
               {page.photoUrl ? (
-                <div className="chp-photo-col">
+                <div className="chp-photo-col" data-shape={page.photoShape}>
                   <div className="chp-photo">
                     <img src={page.photoUrl} alt={page.name} />
                   </div>

@@ -687,6 +687,16 @@ describe("chair pages", () => {
     expect((await loadChairPageSetup(site.id, chair.member.id))?.videoLink).toBe("");
   });
 
+  it("shows the chair's photo square until the chair chooses round, and accepts nothing else", async () => {
+    const { site, chair, save } = await world();
+    await save();
+    expect((await loadPublicChairPage(site.id, "ann-lee"))?.photoShape).toBe("square");
+    await save({ photoShape: "round" });
+    expect((await loadPublicChairPage(site.id, "ann-lee"))?.photoShape).toBe("round");
+    expect((await loadChairPageSetup(site.id, chair.member.id))?.photoShape).toBe("round");
+    expect(() => input(chair.member.id, { photoShape: "oval" })).toThrow();
+  });
+
   it("fills the space beside the story with a picture, or with the page's own video shown once", async () => {
     const { site, chair, save } = await world();
     expect((await loadPublicChairPage(site.id, "ann-lee")) ?? { aside: null }).toMatchObject({ aside: null });

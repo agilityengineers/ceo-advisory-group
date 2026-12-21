@@ -21,6 +21,7 @@ import {
   type ChairPageInput,
   type MainButton,
   type Mode,
+  type PhotoShape,
 } from "./rules";
 
 /**
@@ -81,6 +82,7 @@ export type ChairPageSetup = {
   aboutPictureAlt: string;
   /** The page's own design, or "site" to follow the front page. */
   design: DesignChoice;
+  photoShape: PhotoShape;
 };
 
 const CHAIR_ROLES = ["chair", "co_chair"] as const;
@@ -177,6 +179,7 @@ export async function loadChairPageSetup(siteId: string, memberId: string): Prom
       aboutPictureUrl: await publicPictureUrl(tx, page?.aboutPictureFileId ?? null),
       aboutPictureAlt: page?.aboutPictureAlt ?? "",
       design: readDesignChoice(page?.design),
+      photoShape: page?.photoShape ?? "square",
     };
   });
 }
@@ -323,6 +326,7 @@ export async function saveChairPage(input: {
           aboutPictureFileId,
           aboutPictureAlt: empty(values.aboutPictureAlt),
           design: values.design,
+          photoShape: values.photoShape,
           updatedByUserId: actorUserId,
           updatedAt: now,
         };
@@ -448,6 +452,8 @@ export type PublicChairPage = {
   mainButton: MainButton;
   /** The page's own design, or "site" to follow the front page. */
   design: DesignChoice;
+  /** The chair's photo at the top: a framed square, or round. */
+  photoShape: PhotoShape;
 };
 
 /**
@@ -501,6 +507,7 @@ export async function loadPublicChairPage(siteId: string, slug: string): Promise
       vistageUrl: page.showVistageLink ? webLink(profile?.vistageUrl) : "",
       mainButton: page.mainButton,
       design: readDesignChoice(page.design),
+      photoShape: page.photoShape,
     };
   });
 }

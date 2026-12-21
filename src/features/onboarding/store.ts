@@ -624,6 +624,7 @@ export async function saveWebsiteStep(input: {
           aboutMedia: setup.aboutMedia,
           aboutPictureAlt: setup.aboutPictureAlt,
           design: setup.design,
+          photoShape: setup.photoShape,
         },
       });
     } catch (error) {

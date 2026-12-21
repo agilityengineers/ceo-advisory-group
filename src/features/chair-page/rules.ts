@@ -57,6 +57,11 @@ export const ABOUT_MEDIA_LABEL: Record<AboutMedia, { title: string; note: string
   video: { title: "My video", note: "Your video from Page options shows here, whole, instead of further down the page." },
 };
 
+/** The chair's photo at the top of their page. The owner's addition. */
+export const PHOTO_SHAPES = ["square", "round"] as const;
+export type PhotoShape = (typeof PHOTO_SHAPES)[number];
+export const PHOTO_SHAPE_LABEL: Record<PhotoShape, string> = { square: "Square", round: "Round" };
+
 export const MAX_EXPERIENCE = 12;
 export const PAGE_NAME_MAX = 60;
 
@@ -180,6 +185,7 @@ export const chairPageSchema = z.object({
   aboutPictureAlt: line(200).default(""),
   /** The page's own design, or "site" to follow the front page (src/features/designs/registry.ts). */
   design: z.enum(DESIGN_CHOICES).default(SAME_AS_FRONT_PAGE),
+  photoShape: z.enum(PHOTO_SHAPES).default("square"),
 });
 export type ChairPageInput = z.infer<typeof chairPageSchema>;
 

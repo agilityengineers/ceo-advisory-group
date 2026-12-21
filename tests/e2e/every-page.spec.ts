@@ -297,7 +297,7 @@ const VISITS: Visit[] = [
   { route: "site:/", state: "Classic, with one custom section of each kind and two rows of member videos", as: "visitor", url: at("whiskey"), keep: CLASSIC_AS_DRAWN },
   { route: "site:/", state: "Midnight, with one custom section of each kind and two rows of member videos", as: "visitor", url: at("xray") },
   { route: "site:/chair/[slug]", state: "a full chair page, in its own Classic design, with a picture beside the story", as: "visitor", url: at("zulu", "/chair/zed-chair") },
-  { route: "site:/chair/[slug]", state: "on Midnight, with the chair's video beside the story", as: "visitor", url: at("xray", "/chair/xia-cochair") },
+  { route: "site:/chair/[slug]", state: "on Midnight, with a round photo and the chair's video beside the story", as: "visitor", url: at("xray", "/chair/xia-cochair") },
   { route: "site:/chair/[slug]", state: "a chair page with little on it", as: "visitor", url: at("zulu", "/chair/zia") },
   { route: "site:/contact", state: "the site's own", as: "visitor", url: at("zulu", "/contact") },
   { route: "site:/terms", state: "the site's own", as: "visitor", url: at("zulu", "/terms") },

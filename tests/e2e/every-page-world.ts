@@ -73,6 +73,8 @@ export const EVERY_PAGE = {
   landingFeed: "https://articles.example.com/feed.xml",
   /** A picture anyone may see, and a speaker's file that only its own route may send. */
   publicFile: "00000000-0000-4000-8000-00000000f001",
+  /** Xia's photo on xray, shown round at the top of her chair page. */
+  xiaPhoto: "00000000-0000-4000-8000-00000000f003",
   privateFile: "00000000-0000-4000-8000-00000000f002",
 } as const;
 
@@ -182,12 +184,12 @@ export async function seedEveryPageWorld(pool: Pool) {
   await pool.query(
     // In its own Classic design on a Modern site, with a picture beside the story (the stored public file below).
     `insert into chair_pages (site_id, member_id, mode, slug, tagline, story, approach, experience, show_quote, quote_text, quote_name, quote_title, quote_company,
-                              about_media, about_picture_file_id, about_picture_alt, design)
+                              about_media, about_picture_file_id, about_picture_alt, design, photo_shape)
      values ($1, $2, 'own', 'zed-chair', 'Chair of two groups', 'Zed ran a distribution company for twenty years.',
              'Our group meets every month.
 
 Between meetings, I meet one-to-one with each member.', $3, true, 'Zed made our group what it is.', 'Pat Lee', 'CEO', 'Lee Logistics',
-             'picture', null, 'Members of the group at a monthly meeting', 'classic')`,
+             'picture', null, 'Members of the group at a monthly meeting', 'classic', 'square')`,
     [zulu, zed.memberId, JSON.stringify(["Ran a distribution company", "Vistage Chair since 2015"])],
   );
   await pool.query(`insert into chair_pages (site_id, member_id, mode, slug) values ($1, $2, 'own', 'zia')`, [zulu, zia.memberId]);
@@ -459,12 +461,23 @@ Between meetings, I meet one-to-one with each member.', $3, true, 'Zed made our 
   await seedSetUp(pool, xray, xena.memberId);
   // A co-chair who has finished: the screen then says so, and lists what is live.
   const xia = await member(xray, "xia@e2e.test", "Xia", "Cochair", "co_chair");
-  // On the Midnight site, with her video beside her story instead of in its own section.
+  // On the Midnight site, with a round photo, and her video beside her story instead of in its own section.
   await pool.query(
-    `insert into chair_pages (site_id, member_id, mode, slug, story, approach, show_video, video, about_media)
-     values ($1, $2, 'own', 'xia-cochair', 'Xia led a family business for ten years.', 'We meet once a month.', true, $3, 'video')`,
+    `insert into chair_pages (site_id, member_id, mode, slug, story, approach, show_video, video, about_media, photo_shape)
+     values ($1, $2, 'own', 'xia-cochair', 'Xia led a family business for ten years.', 'We meet once a month.', true, $3, 'video', 'round')`,
     [xray, xia.memberId, JSON.stringify({ provider: "youtube", videoId: "xiaVIDEO001", title: "Meet Xia", channel: "Xray CEO Group", thumbnail: "" })],
   );
+  {
+    const key = `${xray}/profile_photo/${EVERY_PAGE.xiaPhoto}/xia.png`;
+    const file = path.resolve(E2E_ENV.STORAGE_LOCAL_DIR, key);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, PNG);
+    await pool.query(
+      `insert into files (id, site_id, storage_key, filename, content_type, size_bytes, visibility, purpose) values ($1, $2, $3, 'xia.png', 'image/png', $4, 'public', 'profile_photo')`,
+      [EVERY_PAGE.xiaPhoto, xray, key, PNG.length],
+    );
+    await pool.query(`update chair_profiles set photo_file_id = $1 where member_id = $2`, [EVERY_PAGE.xiaPhoto, xia.memberId]);
+  }
   await pool.query(
     `insert into chair_onboarding (site_id, member_id, status, completed_steps, completed_at) values ($1, $2, 'completed', '{about,groups,logistics,website,review}', now())`,
     [xray, xia.memberId],

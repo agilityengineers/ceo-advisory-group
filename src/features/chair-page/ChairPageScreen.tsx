@@ -19,10 +19,13 @@ import {
   MAX_GROUPS,
   MODE_INFO,
   MODES,
+  PHOTO_SHAPE_LABEL,
+  PHOTO_SHAPES,
   type AboutMedia,
   type LinkTarget,
   type MainButton,
   type Mode,
+  type PhotoShape,
 } from "./rules";
 import type { ChairPageSetup, GroupView, ProgramOption } from "./store";
 import "./chair-page-setup.css";
@@ -66,6 +69,7 @@ type Values = {
   aboutMedia: AboutMedia;
   aboutPictureAlt: string;
   design: DesignChoice;
+  photoShape: PhotoShape;
 };
 
 /** The three lines the drawing starts Experience with. */
@@ -110,6 +114,7 @@ function startValues(page: ChairPageSetup): Values {
     aboutMedia: page.aboutMedia,
     aboutPictureAlt: page.aboutPictureAlt,
     design: page.design,
+    photoShape: page.photoShape,
   };
 }
 
@@ -475,6 +480,24 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
                   <p role="status" className={errors.photo ? "form-error" : photoFile ? "help" : "sr-only"}>
                     {errors.photo ?? (photoFile ? "Save to keep this photo." : "")}
                   </p>
+                </div>
+                {/* Not in the drawing: the owner's addition. How the photo shows at the top of the chair page. */}
+                <div className="cp-wide">
+                  <div className="lbl" id="cp-shape-label">
+                    Photo shape on your page
+                  </div>
+                  <Choices
+                    labelledBy="cp-shape-label"
+                    name="photoShape"
+                    className="cp-choices cp-shapes"
+                    value={values.photoShape}
+                    onChange={(next) => set("photoShape", next)}
+                    options={PHOTO_SHAPES.map((value) => ({
+                      value,
+                      title: PHOTO_SHAPE_LABEL[value],
+                      note: value === "square" ? "A framed photo beside your name." : "A round photo, the largest on your site.",
+                    }))}
+                  />
                 </div>
                 <div className="cp-wide">
                   <label className="lbl" htmlFor="cp-line">

@@ -89,6 +89,11 @@ outline of every design file.
   leaves the video section further down. Nothing rewrites a chair's words:
   `npm run chair-pages:report` lists stories that repeat the group's
   format (`storyRepeats`) with a suggested shorter one (`trimmedStory`).
+- A chair page's photo is square or round (`chair_pages.photo_shape`,
+  Square to start). The square is 280 pixels wide beside the name; the
+  round photo is 190 pixels, the largest round photo on the site, with a
+  gold ring (white on Classic), and on a phone it sits above the name at
+  120 pixels.
 - Wherever a page names a chair, print the name with `ChairNameLink`
   (`src/features/chair-page/ChairNameLink.tsx`), fed by `chairLink`
   (`links.ts`): the chair's own page, their Vistage page in a new tab, or
@@ -456,6 +461,7 @@ outline of every design file.
 | Landing pages and the meeting | A landing page considers the meeting it promotes. When that meeting has a speaker, the page shows the latest from the speaker's page; with no speaker it shows none and says nothing about one. A chair can change any of the page's wording after it is generated. The Next meeting section, the meeting wording and "Ask me a few questions first" are the owner's additions and are not in the drawings |
 | Page designs | Classic, Modern and Midnight are offered for the front page, the chair page and each landing page, each choice with a small snapshot of what it looks like, in Get started too. A page starts on "Same as my front page". Classic on the chair page and landing pages is a new look in the original site's style (photo bands, shadow dividers, framed pictures, gold buttons with dark words), approved from a mockup. Asked for by the owner to be as versatile as the chair wants and modular, so designs can be added or improved over time: one registry, one entry per design. Not built yet: a super admin screen to switch designs on or off; adding a design is still a change in the code. Not in the drawings |
 | Chair page About section | The chair's story under "About <first name>", and how they run their group once, under its own heading, so the monthly meetings and one-to-ones are not said twice. Lines are about 70 characters long. The space under Experience can hold a picture, cropped to fill it, or the chair's video, shown whole and once. Asked for by the owner after a chair's page repeated itself; not in the drawings. Stories that already say how the group runs are found by `npm run chair-pages:report`, which suggests a shorter story and changes nothing |
+| Chair page photo | Smaller and tighter than drawn: a square photo 280 pixels wide close beside the name, with less space above and below. A chair can choose a round photo instead, about half the square's size and larger than the round photos on the front page and landing pages; on a phone it sits above the name. Pages start square. Asked for by the owner and approved from mockups; not in the drawings |
 | Chairs on a landing page | Each chair shows in a round photo that leads to their own page. Two co-chairs show together, their photos overlapping, or side by side: the chair chooses, per page, along with which chairs show and who comes first ("Switch positions"). Asked for by the owner and approved from example pictures; not in the drawings. One chair keeps the card as drawn |
 | Articles on a landing page | An articles section at the bottom, off by default. The chair switches it on per page and chooses the front page's feed or another RSS feed address |
 | Whose AI key | Still the chair's own key, per site. A platform key was suggested and has not been decided |

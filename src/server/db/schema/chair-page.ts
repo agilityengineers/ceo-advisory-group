@@ -67,6 +67,8 @@ export const chairPages = pgTable(
      * no longer offered reads as "site".
      */
     design: text("design").notNull().default("site"),
+    /** The chair's photo at the top of the page: a framed square, or a round photo. The owner's addition. */
+    photoShape: text("photo_shape").$type<"square" | "round">().notNull().default("square"),
     updatedByUserId: uuid("updated_by_user_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -78,6 +80,7 @@ export const chairPages = pgTable(
     check("chair_pages_slug_format", sql`${t.slug} ~ '^[a-z0-9]([a-z0-9-]{0,58}[a-z0-9])?$'`),
     check("chair_pages_main_button_valid", sql`${t.mainButton} in ('interview','meeting')`),
     check("chair_pages_about_media_valid", sql`${t.aboutMedia} in ('none','picture','video')`),
+    check("chair_pages_photo_shape_valid", sql`${t.photoShape} in ('square','round')`),
   ],
 );
 
