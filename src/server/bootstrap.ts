@@ -33,6 +33,7 @@ export async function ensureReferenceData() {
         exploreUrl: program.url,
         hasProgram: program.hasProgram,
         askRevenue: program.askRevenue,
+        guestForm: program.guestForm,
         sort: index,
       })
       .onConflictDoNothing();

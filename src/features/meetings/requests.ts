@@ -20,13 +20,28 @@ export type GuestFormState = {
   status: "idle" | "error" | "sent";
   message?: string;
   errors?: Record<string, string>;
-  /** What was typed, so nothing is lost when something needs fixing. */
-  values?: Record<string, string>;
+  /** What was typed, so nothing is lost when something needs fixing. Industries are every box that was ticked. */
+  values?: Record<string, string | string[]>;
   /** When the request was taken. It makes "Send another request" a fresh address each time. */
   sentAt?: number;
 };
 
-const FIELDS = ["name", "email", "phone", "company", "title", "employees", "revenue", "message"] as const;
+const FIELDS = [
+  "name",
+  "email",
+  "phone",
+  "company",
+  "title",
+  "employees",
+  "revenue",
+  "profession",
+  "professionOther",
+  "industryOther",
+  "industryOtherText",
+  "idealClient",
+  "referredBy",
+  "message",
+] as const;
 const CLOSED = "This meeting is no longer taking guest requests.";
 const SOMETHING_WRONG = "Something went wrong and your request was not sent. Please try again.";
 
@@ -39,7 +54,11 @@ export async function submitGuestRequest(host: string, address: string, formData
     const value = formData.get(name);
     return typeof value === "string" ? value.slice(0, 4000) : "";
   };
-  const values = Object.fromEntries([...FIELDS, "consent"].map((field) => [field, typed(field)]));
+  const values: Record<string, string | string[]> = Object.fromEntries([...FIELDS, "consent"].map((field) => [field, typed(field)]));
+  values.industries = formData
+    .getAll("industries")
+    .slice(0, 100)
+    .flatMap((value) => (typeof value === "string" ? [value.slice(0, 200)] : []));
   const refused = (message: string, errors?: Record<string, string>): GuestFormState => ({ status: "error", message, errors, values });
 
   try {
@@ -53,7 +72,7 @@ export async function submitGuestRequest(host: string, address: string, formData
     // A robot gets the same answer as a person and learns nothing.
     if (honeypotTripped(formData)) return { status: "sent", sentAt: Date.now() };
 
-    const parsed = guestRequestSchema(meeting.fields).safeParse(values);
+    const parsed = guestRequestSchema(meeting.fields, meeting.choices).safeParse(values);
     if (!parsed.success) return refused("Your request was not sent yet. Check the fields marked below.", fieldErrors(parsed.error));
     const request = parsed.data;
 
@@ -73,6 +92,11 @@ export async function submitGuestRequest(host: string, address: string, formData
       employees: request.employees,
       revenue: request.revenue,
       message: request.message,
+      profession: request.profession,
+      industries: request.industries,
+      idealClient: request.idealClient,
+      referredBy: request.referredBy,
+      firm: meeting.fields.firm,
       programId: program.id,
       meetingPageId: meeting.id,
       consent: true,
@@ -89,10 +113,15 @@ export async function submitGuestRequest(host: string, address: string, formData
       employees: request.employees,
       revenue: request.revenue,
       message: request.message,
+      profession: request.profession,
+      industries: request.industries,
+      idealClient: request.idealClient,
+      referredBy: request.referredBy,
+      firm: meeting.fields.firm,
       sourceLabel: lead.sourceLabel,
       askedFor: "a guest seat",
       meeting: [doc.headline, formatDay(doc.date)].filter(Boolean).join(", "),
-      chairMemberIds: doc.sendTo,
+      sendTo: doc.sendTo,
     });
     return { status: "sent", sentAt: Date.now() };
   } catch (error) {

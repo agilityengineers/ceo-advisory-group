@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { pageNameProblem, suggestPageName } from "@/features/chair-page/rules";
+import { internalNameProblem, publicPageName, suggestAddress } from "@/features/addresses/rules";
+import { pageNameProblem } from "@/features/chair-page/rules";
 import { block, emailAddress, line, phoneNumber, uuid } from "@/features/leads/rules";
 import { ATTEND_LABEL, ATTENDS, type Attend } from "@/features/meetings/rules";
 import { formatClock, formatDay, isClock, isDate, zonedInstant } from "@/features/time/zones";
@@ -101,6 +102,11 @@ export type Signup = {
 /** One event, as a draft or as published. */
 export type EventDoc = {
   slug: string;
+  /**
+   * The chair chose the page name: typed it, or published the event. Until
+   * then it follows the event's name and start date (`suggestSlug`).
+   */
+  slugTyped: boolean;
   name: string;
   description: string;
   /** YYYY-MM-DD. The end date is the start date for a one-day event. */
@@ -121,6 +127,11 @@ export type EventDoc = {
    * shown and sent sign-ups for as long as they have access.
    */
   hostMemberIds: string[];
+  /**
+   * Assistants who also get each sign-up email, by membership id. They are
+   * never shown on the page: assistants do not appear on the site.
+   */
+  alsoSendTo: string[];
   signup: Signup;
   sections: Record<SectionId, boolean>;
   recap: string;
@@ -134,10 +145,15 @@ export function newItemId(): string {
   return Array.from(bytes, (byte) => (byte % 36).toString(36)).join("");
 }
 
-/** A new event, as drawn: every audience and section ticked, seats limited with a waitlist, the site's chairs as hosts. */
-export function startingDoc(chairMemberIds: string[]): EventDoc {
+/**
+ * A new event, as drawn: every audience and section ticked, seats limited
+ * with a waitlist, the site's chairs as hosts, and the assistants who get
+ * the board's new-person email told about sign-ups too.
+ */
+export function startingDoc(chairMemberIds: string[], assistantMemberIds: string[] = []): EventDoc {
   return {
     slug: "",
+    slugTyped: false,
     name: "",
     description: "",
     startDate: "",
@@ -153,6 +169,7 @@ export function startingDoc(chairMemberIds: string[]): EventDoc {
     ],
     partners: [],
     hostMemberIds: [...chairMemberIds],
+    alsoSendTo: [...assistantMemberIds],
     signup: { mode: "instant", limitSeats: true, seats: null, waitlist: true },
     sections: { schedule: true, speakers: true, partners: true, recap: true },
     recap: "",
@@ -228,6 +245,8 @@ export function readDoc(raw: unknown): EventDoc {
   });
   return {
     slug: text(doc.slug, 60),
+    // An event saved before the name was followed has a name somebody chose.
+    slugTyped: flag(doc.slugTyped, true),
     name: text(doc.name, 200),
     description: text(doc.description, 600),
     startDate: isDate(startDate) ? startDate : "",
@@ -255,6 +274,7 @@ export function readDoc(raw: unknown): EventDoc {
     }),
     partners,
     hostMemberIds: ids(doc.hostMemberIds, 10),
+    alsoSendTo: ids(doc.alsoSendTo, 10),
     signup: {
       mode: SIGNUP_MODES.find((mode) => mode === signup.mode) ?? "instant",
       limitSeats: flag(signup.limitSeats, true),
@@ -457,6 +477,7 @@ export const eventSchema = z.object({
     .string()
     .max(200)
     .transform((value) => value.trim().toLowerCase()),
+  slugTyped: z.boolean().default(true),
   name: line(200),
   description: block(600),
   startDate: date,
@@ -498,6 +519,7 @@ export const eventSchema = z.object({
     )
     .max(MAX_PARTNERS, `An event can list ${MAX_PARTNERS} partners.`),
   hostMemberIds: z.array(uuid).max(10),
+  alsoSendTo: z.array(uuid).max(10),
   signup: z.object({
     mode: z.enum(SIGNUP_MODES),
     limitSeats: z.boolean(),
@@ -536,6 +558,8 @@ export function draftProblems(doc: EventDoc): Record<string, string> {
   if (!doc.name) errors.name = "Enter the event's name.";
   const slug = pageNameProblem(doc.slug);
   if (slug) errors.slug = doc.slug ? slug : "Enter a short event name for the address, such as leadership-summit.";
+  const internal = internalNameProblem(doc.slug);
+  if (!slug && internal) errors.slug = internal;
   if (doc.startDate && doc.endDate && doc.endDate < doc.startDate) errors.endDate = "The end date cannot be before the start date.";
   else if (doc.startDate && doc.endDate && dayNumber(doc.endDate) - dayNumber(doc.startDate) + 1 > MAX_DAYS) {
     errors.endDate = `An event can run for ${MAX_DAYS} days or fewer.`;
@@ -547,9 +571,13 @@ export function draftProblems(doc: EventDoc): Record<string, string> {
   return errors;
 }
 
+/** What stops an event that would send its sign-ups to nobody from being published. */
+export const NOBODY_GETS_SIGNUPS = "Nobody would get this event's sign-ups. Tick at least one host, or an assistant under Also send sign-ups to.";
+
 /** What must also be right before visitors can see the event. */
 export function publishProblems(doc: EventDoc): Record<string, string> {
   const errors = draftProblems(doc);
+  if (doc.hostMemberIds.length === 0 && doc.alsoSendTo.length === 0) errors.hosts = NOBODY_GETS_SIGNUPS;
   if (!doc.startDate) errors.startDate = "Choose the event's start date. An event page always shows its date.";
   if (!doc.where) errors.where = "Enter the venue address or Zoom link. An event page always shows where it is.";
   if (doc.signup.limitSeats && doc.signup.seats === null) errors["signup.seats"] = "Enter the number of seats, or switch Limit seats off.";
@@ -559,9 +587,14 @@ export function publishProblems(doc: EventDoc): Record<string, string> {
   return errors;
 }
 
-/** A page name from the event's name: "Leadership Summit" becomes "leadership-summit". */
-export function suggestSlug(name: string): string {
-  return suggestPageName(name) || "event";
+/**
+ * A page name from the event's name and the month and year it starts:
+ * "Leadership Summit" in March 2027 becomes "leadership-summit-march-2027".
+ * A name that already says its year is used as it is. An internal Vistage
+ * group name or number in the name is left out.
+ */
+export function suggestSlug(name: string, startDate = ""): string {
+  return publicPageName(name) ? suggestAddress(name, startDate) : "event";
 }
 
 export function eventPath(slug: string): string {

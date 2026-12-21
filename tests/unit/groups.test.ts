@@ -187,7 +187,7 @@ describe("the owner's acceptance check", () => {
     const values = meetingSchema.parse({ ...startingDoc(CE, [w.clarence.member.id]), slug: "ce-7120-guest-day", headline: "Guest day at CE 7120" });
     const error = await saveMeeting({ siteId: w.site.id, id: null, values, actorUserId: w.clarence.user.id }).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(MeetingError);
-    expect((error as MeetingError).errors).toMatchObject({ headline: expect.stringMatching(/private/), slug: expect.stringMatching(/private/) });
+    expect((error as MeetingError).errors).toMatchObject({ headline: expect.stringMatching(/private/), slug: expect.stringMatching(/internal Vistage group name or number/) });
   });
 
   it("ticks a chair or co-chair who joins later on every group, which the chair can untick", async () => {

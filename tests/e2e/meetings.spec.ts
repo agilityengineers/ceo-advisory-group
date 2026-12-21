@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { E2E_PORT } from "../../playwright.config";
-import { answered, e2eDb, expectAccessible, expectNotFound, expectToMatchDesign, fakeServices, open, sidebarLinks, signIn, type DesignPart } from "./helpers";
+import { E2E_ENV, E2E_PORT } from "../../playwright.config";
+import { answered, e2eDb, expectAccessible, expectNotFound, expectToMatchDesign, fakeServices, monthSlug, open, sidebarLinks, signIn, type DesignPart } from "./helpers";
 
 /**
  * Group meeting pages, end to end: the list and the new/edit form in the
@@ -78,8 +78,8 @@ async function switchFeature(browser: Browser, name: string, site: string, on: b
 /**
  * The foxtrot page the guest request tests send to. Run in order, the tests
  * before them make it through the screen; run on its own, a test makes it
- * here, as those tests leave it: Fay alone under "Send requests to", and
- * every question asked.
+ * here, as those tests leave it: Fay and the assistant Flo under "Send
+ * requests to", and every question asked.
  */
 async function ensureGuestDay(browser: Browser) {
   const db = e2eDb();
@@ -89,11 +89,15 @@ async function ensureGuestDay(browser: Browser) {
   const someone = await (await browser.newContext()).newPage();
   for (const email of ["fay@e2e.test", "finn@e2e.test", "flo@e2e.test"]) await signIn(someone, email);
   await someone.context().close();
-  const fay = (
-    await db.query(
-      `select m.id, m.site_id from site_members m join users u on u.id = m.user_id join sites s on s.id = m.site_id where s.slug = 'foxtrot' and u.email = 'fay@e2e.test'`,
-    )
-  ).rows[0] as { id: string; site_id: string };
+  const member = async (email: string) =>
+    (
+      await db.query(
+        `select m.id, m.site_id from site_members m join users u on u.id = m.user_id join sites s on s.id = m.site_id where s.slug = 'foxtrot' and u.email = $1`,
+        [email],
+      )
+    ).rows[0] as { id: string; site_id: string };
+  const fay = await member("fay@e2e.test");
+  const flo = await member("flo@e2e.test");
   const doc = {
     programId: "ce",
     slug: "ce-guest-day",
@@ -109,7 +113,7 @@ async function ensureGuestDay(browser: Browser) {
     guestSeats: 4,
     sections: { location: true, about: true, agenda: true, speaker: true, program: true, chair: true },
     agenda: [],
-    sendTo: [fay.id],
+    sendTo: [fay.id, flo.id],
     ask: { phone: true, company: true, title: true, employees: true, revenue: true, message: true },
   };
   await db.query(`insert into meeting_pages (site_id, program_id, slug, status, draft, published, published_at) values ($1, 'ce', 'ce-guest-day', 'published', $2, $2, now())`, [
@@ -278,11 +282,19 @@ test("the new page form holds everything drawn, in every state", async ({ page }
   await type(page, "Trusted Advisor").click();
   await expect(page.getByLabel("Who it is for")).toHaveValue("Owners I have met in person.");
   await expect(page.getByLabel("How the group works", { exact: true })).toHaveValue("Members meet for 12 half-day peer advisory meetings a year.");
-  // Annual revenue is ticked, but this program does not ask for it.
-  await expect(page.getByText("Annual revenue is asked only on Chief Executive and Small Business pages, so it is left off this one.")).toBeVisible();
+  // The guest form follows the type: a Trusted Advisor page asks for a firm and a profession, not size.
+  const asked = page.getByRole("group", { name: "Ask guests for" });
+  await expect(asked.getByLabel("Firm", { exact: true })).toBeChecked();
+  await expect(asked.getByLabel("Profession", { exact: true })).toBeChecked();
+  await expect(asked.getByLabel("Number of employees")).not.toBeChecked();
+  await expect(asked.getByLabel("Annual revenue")).not.toBeChecked();
+  await expect(page.getByText("Profession offers the professions on your Trusted Advisors page, and Other.")).toBeVisible();
 
   // A custom event: no program content, and About the program is not used.
   await type(page, "Custom event").click();
+  // Its form is the drawn one: annual revenue is ticked, but a custom event does not ask for it.
+  await expect(asked.getByLabel("Annual revenue")).toBeChecked();
+  await expect(page.getByText("Annual revenue is not asked on custom events, so it is left off this one.")).toBeVisible();
   await expect(added).toContainText(
     "A custom event starts with the meeting details, agenda and guest request form only. No program content, Explore link or PDF is added. Write your own description on the page.",
   );
@@ -295,14 +307,34 @@ test("the new page form holds everything drawn, in every state", async ({ page }
   await type(page, "Chief Executive").click();
   await expect(section(page, "About the program")).toHaveAttribute("aria-checked", "true");
 
-  // Guest requests: both chairs ticked; name and email always asked.
+  // Guest requests: both chairs ticked, and the assistant who gets the board's new-person email (named, as on the
+  // board, by her email until she has a name); name and email always asked.
   const sendTo = page.getByRole("group", { name: "Send requests to" });
-  await expect(sendTo.locator("label")).toHaveText(["Fay Chair · Chair", "Finn Cochair · Co-chair"]);
-  await expect(sendTo.getByRole("checkbox")).toHaveCount(2);
+  await expect(sendTo.locator("label")).toHaveText(["Fay Chair · Chair", "Finn Cochair · Co-chair", "flo@e2e.test · Assistant"]);
+  await expect(sendTo.getByRole("checkbox")).toHaveCount(3);
   for (const box of await sendTo.getByRole("checkbox").all()) await expect(box).toBeChecked();
+  // The screen says what the form will tell guests: the chairs ticked, never the assistant.
+  await expect(
+    page.getByText("The form tells guests their request goes to Fay Chair and Finn Cochair. flo@e2e.test gets the email too, and is not named on the page."),
+  ).toBeVisible();
   await expect(page.getByText("Everyone checked gets the email and can RSVP the guest. Add or remove people in Team & access.")).toBeVisible();
   const ask = page.getByRole("group", { name: "Ask guests for" });
-  await expect(ask.locator("label")).toHaveText(["Full name", "Email", "Mobile phone", "Company", "Title", "Number of employees", "Annual revenue", "A short message"]);
+  // As drawn, with the fields added since before the message. Those start off on a Chief Executive page.
+  await expect(ask.locator("label")).toHaveText([
+    "Full name",
+    "Email",
+    "Mobile phone",
+    "Company",
+    "Title",
+    "Number of employees",
+    "Annual revenue",
+    "Profession",
+    "Industries served",
+    "Their ideal client",
+    "Who referred them",
+    "A short message",
+  ]);
+  for (const name of ["Profession", "Industries served", "Their ideal client", "Who referred them"]) await expect(ask.getByLabel(name)).not.toBeChecked();
   await expect(ask.getByLabel("Full name")).toBeDisabled();
   await expect(ask.getByLabel("Email")).toBeDisabled();
   await expect(ask.getByLabel("Mobile phone")).toBeEnabled();
@@ -463,7 +495,11 @@ test("changes reach visitors only when the page is published again", async ({ pa
   await page.getByRole("group", { name: "Send requests to" }).getByLabel(/Finn Cochair/).uncheck();
   await page.getByRole("group", { name: "Ask guests for" }).getByLabel("Title").uncheck();
   await page.locator("#u-slug").fill("ce-guest-day");
-  await expect(page.getByText("Visitors keep using foxtrot.localhost/meetings/spring-guest-day until you publish.")).toBeVisible();
+  await expect(
+    page.getByText(
+      "Links you have already shared to foxtrot.localhost/meetings/spring-guest-day will change when you publish. Visitors who use the old address are sent to the new one.",
+    ),
+  ).toBeVisible();
   await saveDraft(page);
   await expect(state(page)).toContainText("You have changes visitors cannot see yet. Publish the page to show them.");
 
@@ -480,12 +516,23 @@ test("changes reach visitors only when the page is published again", async ({ pa
   await publish(page);
   await expect(state(page).getByRole("link")).toHaveAttribute("href", at("foxtrot", "/meetings/ce-guest-day"));
 
-  // Now the venue shows, the form no longer asks for a title, and the old address is gone.
+  // Now the venue shows, the form no longer asks for a title, and the old address leads to the new one.
   await guest.goto(at("foxtrot", "/meetings/ce-guest-day"));
   await expect(guest.locator('[data-fact="location"] .mtg-fact-value')).toHaveText("100 Peachtree St, Atlanta, GA");
   await expect(guest.getByLabel("Title")).toHaveCount(0);
   await expect(guest.getByLabel("Company")).toBeVisible();
-  expect((await guest.goto(at("foxtrot", "/meetings/spring-guest-day")))?.status()).toBe(404);
+  // Finn was unticked under "Send requests to", so the form no longer names him.
+  await expect(guest.locator(".mtg-form-intro")).toHaveText("Tell us a little about you. Your request goes to Fay Chair, who will confirm your seat.");
+  // Asked for through the Cloudflare Worker, as a chair's own domain is.
+  const moved = await guest.request.get(`http://localhost:${E2E_PORT}/meetings/spring-guest-day?from=email`, {
+    headers: { "x-site-host": "foxtrot.localhost", "x-edge-secret": E2E_ENV.EDGE_SHARED_SECRET },
+    maxRedirects: 0,
+  });
+  expect(moved.status()).toBe(301);
+  expect(moved.headers().location).toBe("https://foxtrot.localhost/meetings/ce-guest-day?from=email");
+  await guest.goto(at("foxtrot", "/meetings/spring-guest-day"));
+  await expect(guest).toHaveURL(at("foxtrot", "/meetings/ce-guest-day"));
+  await expect(guest.getByLabel("Company")).toBeVisible();
   await guest.context().close();
 
   // Title is asked again for the tests that follow.
@@ -580,7 +627,7 @@ test("a custom event has no program content, and one chair hosts it", async ({ p
   await page.getByLabel("How guests attend").selectOption("Zoom");
   await page.getByLabel("Venue address or Zoom link").fill("https://zoom.us/j/1234567890");
   await setSection(page, "Location", true);
-  await expect(page.locator("#u-slug")).toHaveValue(`custom-event-${dateIn(14)}`);
+  await expect(page.locator("#u-slug")).toHaveValue(`custom-event-${monthSlug(dateIn(14))}`);
   await page.locator("#u-slug").fill("leadership-breakfast");
   await publish(page);
   await expect(page).toHaveURL(/\/dashboard\/hotel\/meetings\/[0-9a-f-]{36}$/);
@@ -610,6 +657,142 @@ test("a custom event has no program content, and one chair hosts it", async ({ p
   await guest.context().close();
 });
 
+test("a new page's address follows its group, type and month until the chair types one, and never names a group internally", async ({ page }) => {
+  await signIn(page, "hal@e2e.test");
+  const db = e2eDb();
+  const when = dateIn(45);
+
+  // Trusted Advisor first, saved as a draft with the address it was given.
+  await open(page, "/dashboard/hotel/meetings/new");
+  await type(page, "Trusted Advisor").click();
+  await page.getByLabel("Date").fill(when);
+  await expect(page.locator("#u-slug")).toHaveValue(`trusted-advisor-${monthSlug(when)}`);
+  await saveDraft(page);
+  await expect(page).toHaveURL(/\/dashboard\/hotel\/meetings\/[0-9a-f-]{36}$/);
+
+  // Back on the page later, the chair switches to Chief Executive: the address follows.
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await type(page, "Chief Executive").click();
+  await expect(page.locator("#u-slug")).toHaveValue(`chief-executive-${monthSlug(when)}`);
+  await saveDraft(page);
+  const id = page.url().split("/").pop()!;
+  expect((await db.query(`select slug, draft->>'programId' as type from meeting_pages where id = $1`, [id])).rows).toEqual([
+    { slug: `chief-executive-${monthSlug(when)}`, type: "ce" },
+  ]);
+
+  // A group of the type gives the page its public name.
+  const hal = (
+    await db.query(`select m.id, m.site_id from site_members m join users u on u.id = m.user_id join sites s on s.id = m.site_id where s.slug = 'hotel' and u.email = 'hal@e2e.test'`)
+  ).rows[0];
+  // Its Vistage number is the group's private name; the page name takes only the name visitors see.
+  const group = (
+    await db.query(`insert into groups (site_id, internal_name, public_name, program_id, sort) values ($1, 'CE 4321', 'Hotel CEO Peer Group', 'ce', 0) returning id`, [hal.site_id])
+  ).rows[0].id as string;
+  await db.query(`insert into group_chairs (site_id, group_id, member_id) values ($1, $2, $3)`, [hal.site_id, group, hal.id]);
+  try {
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("Date").fill(dateIn(46));
+    // The group's internal number is left out.
+    await expect(page.locator("#u-slug")).toHaveValue(`hotel-ceo-peer-group-${monthSlug(dateIn(46))}`);
+
+    // Typed by the chair: it stays, whatever else changes. An internal group name is pointed out and refused.
+    await page.locator("#u-slug").fill("ce-4321-guest-day");
+    await expect(page.locator("#u-slug-warning")).toHaveText(
+      'Leave out "ce-4321". It looks like an internal Vistage group name or number, and everyone who sees the link can read it.',
+    );
+    await expect(page.locator("#u-slug")).toHaveAttribute("aria-describedby", "u-slug-warning");
+    await type(page, "Small Business").click();
+    await expect(page.locator("#u-slug")).toHaveValue("ce-4321-guest-day");
+    await answered(page, () => page.getByRole("button", { name: "Save draft" }).click());
+    await expect(page.locator("#u-slug-error")).toContainText("internal Vistage group name or number");
+    await expect(page.locator("#u-slug-warning")).toHaveCount(0);
+  } finally {
+    await db.query(`delete from groups where id = $1`, [group]);
+    await db.query(`delete from meeting_pages where id = $1`, [id]);
+  }
+});
+
+test("a Trusted Advisor page asks for a firm, a profession and the industries served, and the board and email show them", async ({ page, browser, request }) => {
+  await signIn(page, "hal@e2e.test");
+  await open(page, "/dashboard/hotel/meetings/new");
+  await type(page, "Trusted Advisor").click();
+  // The Trusted Advisor form, as the super admin set it: no size, a firm, a profession and the industries served.
+  const ask = page.getByRole("group", { name: "Ask guests for" });
+  await expect(ask.getByLabel("Number of employees")).not.toBeChecked();
+  await expect(ask.getByLabel("Annual revenue")).not.toBeChecked();
+  for (const name of ["Firm", "Title or role", "Profession", "Industries served", "Their ideal client", "Who referred them", "A short message"]) {
+    await expect(ask.getByLabel(name, { exact: true })).toBeChecked();
+  }
+  await page.getByLabel("Date").fill(dateIn(16));
+  await page.locator("#u-slug").fill("advisors-day");
+  await expectAccessible(page);
+  await publish(page);
+
+  const guest = await visitor(browser, { address: "203.0.113.31" });
+  await guest.goto(at("hotel", "/meetings/advisors-day"));
+  await guest.waitForLoadState("networkidle");
+  await expect(guest.getByLabel("Number of employees")).toHaveCount(0);
+  await expect(guest.getByLabel("Annual revenue")).toHaveCount(0);
+  await expect(guest.getByLabel("Company")).toHaveCount(0);
+  const industries = guest.getByRole("group", { name: "Industries you serve" });
+  await expect(industries.getByRole("checkbox")).toHaveCount(18);
+  // "Other" opens its own box.
+  await expect(guest.getByLabel("Your profession")).toBeHidden();
+  await guest.getByRole("button", { name: "Request my seat" }).click();
+  await expect(guest.getByText("Enter your firm.")).toBeVisible();
+  await expect(guest.getByText("Choose your profession.", { exact: true })).toBeVisible();
+  await expect(guest.getByText("Choose at least one industry you serve.")).toBeVisible();
+  await expectAccessible(guest);
+
+  await guest.getByLabel("Full name").fill("Tara Advisor");
+  await guest.getByLabel("Email").fill("tara@ledger.example");
+  await guest.getByLabel("Mobile phone").fill("(404) 555-0123");
+  await guest.getByLabel("Firm").fill("Ledger and Co");
+  await guest.getByLabel("Title or role").fill("Managing partner");
+  await guest.getByLabel("Profession", { exact: true }).selectOption({ label: "Other" });
+  await expect(guest.getByLabel("Your profession")).toBeVisible();
+  await guest.getByLabel("Your profession").fill("Wealth planning");
+  await industries.getByLabel("Manufacturing").check();
+  await industries.getByLabel("Construction").check();
+  await guest.getByLabel("Your ideal client").fill("Family-owned manufacturers");
+  await guest.getByLabel("Who referred you").fill("Sam Member");
+  await guest.getByLabel("I agree to be contacted about this meeting.").check();
+  await expectAccessible(guest);
+  const before = (await fakeServices(request)).sent.length;
+  await guest.getByRole("button", { name: "Request my seat" }).click();
+  await expect(guest.getByRole("heading", { level: 2, name: "Request received" })).toBeVisible();
+  await guest.context().close();
+
+  const [mail] = (await fakeServices(request)).sent.slice(before);
+  expect(mail.subject).toBe("New guest request: Tara Advisor");
+  expect(mail.text).toContain("Firm: Ledger and Co");
+  expect(mail.text).toContain("Profession: Wealth planning");
+  expect(mail.text).toContain("Industries served: Construction and Manufacturing");
+  expect(mail.text).toContain("Referred by: Sam Member");
+
+  await open(page, "/dashboard/hotel/leads");
+  const card = page.locator(".gl-card").filter({ hasText: "Tara Advisor" });
+  await expect(card.locator(".gl-company")).toHaveText("Ledger and Co");
+  await expect(card.locator(".gl-size")).toHaveText(["Wealth planning", "Serves Construction and Manufacturing"]);
+  await page.getByLabel("Profession", { exact: true }).selectOption("Wealth planning");
+  await expect(page.locator(".gl-card")).toHaveCount(1);
+  await card.getByRole("link", { name: "Open Tara Advisor" }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.locator(".gl-facts").first().locator("dt")).toHaveText([
+    "Email",
+    "Mobile phone",
+    "Firm",
+    "Title or role",
+    "Profession",
+    "Industries served",
+    "Their ideal client",
+    "Who referred them",
+  ]);
+  await expectAccessible(page);
+});
+
 /* ------------------------------------------------------------------ the guest request */
 
 test("a visitor asks for a seat: the request lands on the board and the chairs named on the page are emailed", async ({ page, browser, request }) => {
@@ -635,14 +818,14 @@ test("a visitor asks for a seat: the request lands on the board and the chairs n
   await fillRequest(guest, "Greta Guest", "greta@example.com");
   await guest.getByRole("button", { name: "Request my seat" }).click();
   await expect(guest.getByRole("heading", { level: 2, name: "Request received" })).toBeVisible();
-  await expect(guest.locator(".mtg-thanks p")).toHaveText("Thank you. Fay Chair or Finn Cochair will be in touch to set up a short conversation before the meeting.");
+  // Finn is not ticked on this page, so the form does not name him.
+  await expect(guest.locator(".mtg-thanks p")).toHaveText("Thank you. Fay Chair will be in touch to set up a short conversation before the meeting.");
   await expectAccessible(guest);
   await guest.getByRole("link", { name: "Send another request" }).click();
   await expect(guest.getByRole("heading", { level: 2, name: "Request a guest seat" })).toBeVisible();
   await expect(guest.getByLabel("Full name")).toHaveValue("");
 
-  // Only Fay is ticked under "Send requests to" on this page, so Finn gets nothing. The assistant is
-  // told because she is ticked on the board, under "Email when someone new arrives".
+  // Fay and the assistant Flo are ticked under "Send requests to" on this page, so Finn gets nothing.
   const sent = (await fakeServices(request)).sent.slice(before);
   expect(sent.map((mail) => [mail.to, mail.from, mail.subject]).sort()).toEqual([
     ["fay@e2e.test", "noreply@localhost", "New guest request: Greta Guest"],

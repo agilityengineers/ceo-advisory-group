@@ -500,3 +500,32 @@
 .dash .as-edit a.iconbtn:hover {
   color: var(--ink);
 }
+
+/* "Industries you serve": from the platform's industry list. */
+.ap-industries {
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.ap-industry-boxes {
+  margin-top: 4px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 2px 14px;
+}
+.ap-industry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  font-size: 14px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.ap-industry input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: 0 0 auto;
+}

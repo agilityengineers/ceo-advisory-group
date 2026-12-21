@@ -3,6 +3,7 @@
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { ASK_FIELDS, guestFormSchema } from "@/features/meetings/rules";
 import { recordAudit } from "@/server/audit";
 import { assertSuperAdmin, NotAllowedError } from "@/server/auth/guards";
 import { ChairSiteError, createChairSite, freshChairInviteLink, sendChairInviteEmail } from "@/server/chair-sites";
@@ -23,6 +24,7 @@ import {
 } from "@/ui/dashboard-prefs";
 import type { SwitchResult } from "@/ui/Switch";
 import { logError } from "@/server/log";
+import { saveGuestForm, saveIndustries } from "./guest-forms";
 
 /**
  * Super admin actions. Each one proves the caller is the super admin
@@ -432,6 +434,38 @@ export async function refreshAdminDomainAction(siteId: string): Promise<{ ok: bo
     revalidatePath(`/dashboard/${site.slug}/profile`, "layout");
     return { ok: true, message: "Domain status refreshed." };
   } catch (error) {
+    return { ok: false, message: friendly(error) };
+  }
+}
+
+/** "Guest form fields": the fields new meeting pages of one type start with. */
+export async function setGuestFormAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  try {
+    const viewer = await assertSuperAdmin();
+    const programId = z.string().regex(/^[a-z0-9_]{1,20}$/).parse(formData.get("programId"));
+    const ticked = new Set(formData.getAll("ask").filter((value): value is string => typeof value === "string"));
+    const form = guestFormSchema.parse({
+      ask: Object.fromEntries(ASK_FIELDS.map((field) => [field, ticked.has(field)])),
+      firm: formData.get("firm") === "yes",
+    });
+    if (!(await saveGuestForm({ programId, form, actorUserId: viewer.userId }))) return { ok: false, message: "That meeting type does not exist." };
+    revalidatePath(PAGE);
+    return { ok: true, message: "Saved. New pages of this type start with these fields." };
+  } catch (error) {
+    return { ok: false, message: friendly(error) };
+  }
+}
+
+/** "Industries": the one list meeting forms, landing pages and Trusted Advisor profiles offer. */
+export async function setIndustriesAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  try {
+    const viewer = await assertSuperAdmin();
+    const typed = z.string().max(10_000, "That list is too long.").parse(formData.get("industries") ?? "");
+    const names = await saveIndustries({ typed, actorUserId: viewer.userId });
+    revalidatePath(PAGE);
+    return { ok: true, message: names.length === 1 ? "Saved. 1 industry." : `Saved. ${names.length} industries.` };
+  } catch (error) {
+    if (error instanceof z.ZodError) return { ok: false, message: error.issues[0]?.message ?? "Check the list and try again." };
     return { ok: false, message: friendly(error) };
   }
 }

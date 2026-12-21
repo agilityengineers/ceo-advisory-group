@@ -76,7 +76,7 @@ async function claimWaitingInvitations(tx: SiteTx, userId: string, email: string
       .values({ siteId: invitation.siteId, userId, role: invitation.role, capabilities })
       .onConflictDoUpdate({
         target: [schema.siteMembers.siteId, schema.siteMembers.userId],
-        set: { role: invitation.role, status: "active", removedAt: null, capabilities },
+        set: { role: invitation.role, status: "active", removedAt: null, capabilities, roleSince: new Date() },
       })
       .returning({ id: schema.siteMembers.id });
     // A Trusted Advisor's profile waits for them under their invitation.

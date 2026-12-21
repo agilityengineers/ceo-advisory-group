@@ -1,3 +1,4 @@
+import { monthAndYear } from "@/features/addresses/rules";
 import { readFileSync } from "node:fs";
 import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -171,7 +172,8 @@ async function named(site: Site, person: Person, firstName: string, lastName: st
 const labels = (nav: ReturnType<typeof buildNav>) => nav.flatMap((part) => part.links.map((link) => link.label));
 
 /** One group as "Your groups" sends it. */
-const group = (name: string, changes: Record<string, unknown> = {}) => ({ internalName: name, programId: "ce", customType: "", description: "", linksTo: "meeting", ...changes });
+// The name a chair types for a group here is both what the dashboard calls it and what visitors read.
+const group = (name: string, changes: Record<string, unknown> = {}) => ({ internalName: name, publicName: name, programId: "ce", customType: "", description: "", linksTo: "meeting", ...changes });
 const groupsInput = (list: Record<string, unknown>[]) => groupsSchema.parse({ groups: list }).groups;
 
 /** What "When and where you meet" sends, with only what a test cares about changed. */
@@ -250,6 +252,9 @@ async function world(slug = "alpha") {
       saveWebsiteStep({ editor: { siteId: site.id, userId: chair.user.id, coChairsOn: true, landingPagesOn: false }, memberId: chair.member.id, values: website(changes), chairPage }),
   };
 }
+
+/** A date as a page name made by Get started ends: "january-2027". */
+const month = (date: string) => monthAndYear(date).replace(" ", "-");
 
 beforeEach(async () => {
   await resetDatabase();
@@ -1176,15 +1181,15 @@ describe("When and where you meet", () => {
 
     const pages = await listMeetings(site.id);
     expect(pages.map((page) => [page.type, page.date, page.slug, page.status])).toEqual([
-      ["Chief Executive", first, `chief-executive-${first}`, "draft"],
-      ["Key Executive", second, `key-executive-${second}`, "draft"],
+      ["Chief Executive", first, `atlanta-ceo-peer-group-${month(first)}`, "draft"],
+      ["Key Executive", second, `key-leaders-${month(second)}`, "draft"],
     ]);
     const page = (await loadMeeting(site.id, pages[0].id))!;
     // The page a chair would get from "New meeting page", with the date, the usual times and the usual place filled in.
     // The page belongs to the group it was asked for, and its requests go to that group's chairs.
     expect(page.draft).toEqual({
       ...startingDoc(CE, [chair.member.id, coChair.member.id], ceos.id),
-      slug: `chief-executive-${first}`,
+      slug: `atlanta-ceo-peer-group-${month(first)}`,
       date: first,
       startTime: "08:00",
       endTime: "16:00",
@@ -1223,7 +1228,7 @@ describe("When and where you meet", () => {
     expect(await saveLogistics({ meetings: [dated(ceos.id, date)] })).toEqual({ made: 0 });
     // A line left empty the second time takes nothing away either.
     expect(await saveLogistics({ meetings: [dated(ceos.id, "")] })).toEqual({ made: 0 });
-    expect((await listMeetings(site.id)).map((listed) => [listed.id, listed.date, listed.slug])).toEqual([[page.id, date, `chief-executive-${date}`]]);
+    expect((await listMeetings(site.id)).map((listed) => [listed.id, listed.date, listed.slug])).toEqual([[page.id, date, `atlanta-ceo-peer-group-${month(date)}`]]);
     expect((await state()).answers.meetings).toEqual(made);
     expect(await record("meeting.created")).toHaveLength(1);
   });
@@ -1237,9 +1242,9 @@ describe("When and where you meet", () => {
 
     expect(await saveLogistics({ meetings: [dated(ceos.id, moved)] })).toEqual({ made: 0 });
     expect((await listMeetings(site.id)).map((listed) => [listed.id, listed.date, listed.slug, listed.status])).toEqual([
-      [page.id, moved, `chief-executive-${moved}`, "draft"],
+      [page.id, moved, `atlanta-ceo-peer-group-${month(moved)}`, "draft"],
     ]);
-    expect((await loadMeeting(site.id, page.id))!.draft).toMatchObject({ date: moved, slug: `chief-executive-${moved}` });
+    expect((await loadMeeting(site.id, page.id))!.draft).toMatchObject({ date: moved, slug: `atlanta-ceo-peer-group-${month(moved)}` });
     expect((await state()).answers.meetings).toEqual({ [ceos.id]: { pageId: page.id, date: moved } });
   });
 
@@ -1252,7 +1257,8 @@ describe("When and where you meet", () => {
 
     // On Group meeting pages the chair gives the first page a name of their own, and publishes the second.
     const draft = (await loadMeeting(site.id, renamed.id))!.draft;
-    await saveMeeting({ siteId: site.id, id: renamed.id, values: meetingSchema.parse({ ...draft, slug: "spring-guest-day" }), actorUserId: chair.user.id });
+    // Typed on the screen, a page name is marked as the chair's.
+    await saveMeeting({ siteId: site.id, id: renamed.id, values: meetingSchema.parse({ ...draft, slug: "spring-guest-day", slugTyped: true }), actorUserId: chair.user.id });
     await publishMeeting({ siteId: site.id, id: live.id, actorUserId: chair.user.id });
 
     expect(await saveLogistics({ meetings: [dated(ceos.id, moved), dated(leaders.id, later)] })).toEqual({ made: 0 });
@@ -1261,9 +1267,9 @@ describe("When and where you meet", () => {
     // It is moved on Group meeting pages, where the change is published.
     expect(await loadMeeting(site.id, live.id)).toMatchObject({
       status: "published",
-      liveSlug: `key-executive-${second}`,
+      liveSlug: `key-leaders-${month(second)}`,
       hasChanges: false,
-      draft: { date: second, slug: `key-executive-${second}` },
+      draft: { date: second, slug: `key-leaders-${month(second)}` },
     });
     expect(await listMeetings(site.id)).toHaveLength(2);
   });
@@ -1273,9 +1279,9 @@ describe("When and where you meet", () => {
     const [ceos] = await saveGroups([group("Atlanta CEO Peer Group")]);
     await saveLogistics({ meetings: [dated(ceos.id, day(21))] });
     const [page] = await listMeetings(site.id);
-    const own = `chief-executive-${day(21)}-guest-day`;
+    const own = `${page.slug}-guest-day`;
     const draft = (await loadMeeting(site.id, page.id))!.draft;
-    await saveMeeting({ siteId: site.id, id: page.id, values: meetingSchema.parse({ ...draft, slug: own }), actorUserId: chair.user.id });
+    await saveMeeting({ siteId: site.id, id: page.id, values: meetingSchema.parse({ ...draft, slug: own, slugTyped: true }), actorUserId: chair.user.id });
 
     await saveLogistics({ meetings: [dated(ceos.id, day(28))] });
     expect(await loadMeeting(site.id, page.id)).toMatchObject({ draft: { date: day(28), slug: own } });
@@ -1327,8 +1333,8 @@ describe("When and where you meet", () => {
     const other = day(28);
     expect(await saveLogistics({ meetings: [dated(morning.id, date), dated(afternoon.id, other)] })).toEqual({ made: 1 });
     expect((await listMeetings(site.id)).map((page) => [page.date, page.slug])).toEqual([
-      [date, `chief-executive-${date}`],
-      [other, `chief-executive-${other}`],
+      [date, `ceo-group-one-${month(date)}`],
+      [other, `ceo-group-two-${month(other)}`],
     ]);
   });
 
@@ -1339,7 +1345,7 @@ describe("When and where you meet", () => {
     expect(await saveLogistics({ meetings: [dated(founders.id, date)] })).toEqual({ made: 1 });
 
     const [page] = await listMeetings(site.id);
-    expect(page).toMatchObject({ type: "Custom event", date, slug: `custom-event-${date}`, status: "draft" });
+    expect(page).toMatchObject({ type: "Custom event", date, slug: `founders-forum-${month(date)}`, status: "draft" });
     expect((await loadMeeting(site.id, page.id))!.draft).toMatchObject({ programId: "custom", headline: "Join us at our next event", lead: "", who: "", format: "" });
   });
 
@@ -1350,11 +1356,11 @@ describe("When and where you meet", () => {
 
     expect(await saveLogistics({ meetings: [dated("first", date, "sb")] })).toEqual({ made: 1 });
     const [page] = await listMeetings(site.id);
-    expect(page).toMatchObject({ type: "Small Business", date, slug: `small-business-${date}`, status: "draft" });
+    expect(page).toMatchObject({ type: "Small Business", date, slug: `small-business-${month(date)}`, status: "draft" });
     expect((await state()).answers.meetings).toEqual({ first: { pageId: page.id, date } });
     // Once the page exists its type is settled, and the line says which it is.
     expect((await view()).meetingRows).toEqual([
-      { ref: "first", group: "", type: "Small Business", programId: "sb", date, page: { id: page.id, status: "draft", slug: `small-business-${date}`, liveDate: "" }, elsewhere: null },
+      { ref: "first", group: "", type: "Small Business", programId: "sb", date, page: { id: page.id, status: "draft", slug: `small-business-${month(date)}`, liveDate: "" }, elsewhere: null },
     ]);
     // Choosing another type on the line now changes nothing: the page keeps the type it was made with.
     expect(await saveLogistics({ meetings: [dated("first", day(22), "ke")] })).toEqual({ made: 0 });
@@ -1364,7 +1370,7 @@ describe("When and where you meet", () => {
     // Once they have a group, meetings are asked for by group: the single line is no longer read.
     const [ceos] = await saveGroups([group("Atlanta CEO Peer Group")]);
     expect(await saveLogistics({ meetings: [dated("first", day(49), "ke")] })).toEqual({ made: 0 });
-    expect((await listMeetings(site.id)).map((listed) => [listed.id, listed.date, listed.slug])).toEqual([[page.id, date, `small-business-${date}`]]);
+    expect((await listMeetings(site.id)).map((listed) => [listed.id, listed.date, listed.slug])).toEqual([[page.id, date, `small-business-${month(date)}`]]);
     expect((await view()).meetingRows.map((row) => row.ref)).toEqual([ceos.id]);
   });
 
@@ -1478,7 +1484,7 @@ describe("When and where you meet", () => {
 
     // A changed date moves that same page, and it is kept under the group from then on.
     expect(await saveLogistics({ meetings: [dated(leaders.id, day(28))] })).toEqual({ made: 0 });
-    expect((await listMeetings(site.id)).map((listed) => [listed.id, listed.date, listed.slug])).toEqual([[page.id, day(28), `key-executive-${day(28)}`]]);
+    expect((await listMeetings(site.id)).map((listed) => [listed.id, listed.date, listed.slug])).toEqual([[page.id, day(28), `key-leaders-${month(day(28))}`]]);
     expect((await state()).answers.meetings).toEqual({ [leaders.id]: { pageId: page.id, date: day(28) } });
   });
 
@@ -1755,7 +1761,7 @@ describe("what the Get started screen is given", () => {
     });
 
     expect((await view()).meetingRows).toEqual([
-      { ref: ceos.id, group: "Atlanta CEO Peer Group", type: "Chief Executive", programId: "ce", date: moved, page: { id: made.id, status: "draft", slug: `chief-executive-${first}`, liveDate: "" }, elsewhere: null },
+      { ref: ceos.id, group: "Atlanta CEO Peer Group", type: "Chief Executive", programId: "ce", date: moved, page: { id: made.id, status: "draft", slug: `atlanta-ceo-peer-group-${month(first)}`, liveDate: "" }, elsewhere: null },
       { ref: leaders.id, group: "Key Leaders", type: "Key Executive", programId: "ke", date: "", page: null, elsewhere: { id: other, date: theirs, status: "draft" } },
       { ref: small.id, group: "Small Business Circle", type: "Small Business", programId: "sb", date: "", page: null, elsewhere: null },
     ]);
@@ -1807,8 +1813,8 @@ describe("Review and publish", () => {
     expect(await loadPublishPlan(await context(), await view())).toEqual({
       frontPage: "yours",
       meetings: [
-        { id: pages[0], type: "Chief Executive", date: dates[0], day: formatDay(dates[0]), slug: `/meetings/chief-executive-${dates[0]}`, problem: null },
-        { id: pages[1], type: "Key Executive", date: dates[1], day: formatDay(dates[1]), slug: `/meetings/key-executive-${dates[1]}`, problem: LOCATION },
+        { id: pages[0], type: "Chief Executive", date: dates[0], day: formatDay(dates[0]), slug: `/meetings/atlanta-ceo-peer-group-${month(dates[0])}`, problem: null },
+        { id: pages[1], type: "Key Executive", date: dates[1], day: formatDay(dates[1]), slug: `/meetings/key-leaders-${month(dates[1])}`, problem: LOCATION },
       ],
     });
 
@@ -1876,7 +1882,7 @@ describe("Review and publish", () => {
     });
 
     expect(await loadFrontPage(site.id)).toMatchObject({ hasChanges: false, published: { template: "modern", footer: { businessLine: "Alpha CEO Group LLC" } } });
-    expect(await loadMeeting(site.id, pages[0])).toMatchObject({ status: "published", liveSlug: `chief-executive-${dates[0]}`, hasChanges: false });
+    expect(await loadMeeting(site.id, pages[0])).toMatchObject({ status: "published", liveSlug: `atlanta-ceo-peer-group-${month(dates[0])}`, hasChanges: false });
     expect(await loadMeeting(site.id, pages[1])).toMatchObject({ status: "draft" });
     expect(await record("front_page.published")).toMatchObject([{ siteId: site.id, actorUserId: chair.user.id }]);
     expect(await record("meeting.published")).toMatchObject([{ targetId: pages[0], actorUserId: chair.user.id }]);
@@ -2579,8 +2585,8 @@ describe("Get started actions", () => {
     expect(await setUpOf(chair)).toMatchObject({ status: "completed", completedSteps: ALL_STEPS });
     expect(await loadFrontPage(site.id)).toMatchObject({ hasChanges: false, published: { template: "modern" } });
     expect((await listMeetings(site.id)).map((page) => [page.type, page.date, page.status])).toEqual([["Chief Executive", date, "published"]]);
-    // Visitors never read the group's Vistage name: with no public name yet, the page says its type.
-    expect(await loadPublicChairPage(site.id, "ann-lee")).toMatchObject({ name: "Ann Lee", groups: [{ title: "Chief Executive group", name: "our Chief Executive group" }] });
+    // Visitors read the group's public name.
+    expect(await loadPublicChairPage(site.id, "ann-lee")).toMatchObject({ name: "Ann Lee", groups: [{ title: "Atlanta CEO Peer Group" }] });
     expect((await findSiteBySlug("alpha"))!.timeZone).toBe("America/Chicago");
     expect(await landingPath(await context())).toBe("/dashboard/alpha/front-page");
     expect(await onboardingStanding(await context())).toEqual({ open: false, sendThere: false });

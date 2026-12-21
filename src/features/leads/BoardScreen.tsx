@@ -35,6 +35,7 @@ import {
   type Source,
 } from "./rules";
 import type { Board, Card, Person, StageView } from "./store";
+import { industriesText, servesLine } from "@/features/industries/rules";
 import "./leads.css";
 
 const Dots = () => (
@@ -98,6 +99,7 @@ export function BoardScreen(props: Props) {
   const [find, setFind] = useState("");
   const [source, setSource] = useState<"" | Source>("");
   const [group, setGroup] = useState("");
+  const [profession, setProfession] = useState("");
   const [drag, setDrag] = useState<Drag | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [person, setPerson] = useState<Person | null>(props.openPerson);
@@ -236,10 +238,11 @@ export function BoardScreen(props: Props) {
       (card) =>
         (!words || card.name.toLowerCase().includes(words) || card.company.toLowerCase().includes(words) || card.place.toLowerCase().includes(words)) &&
         (!source || card.source === source) &&
-        (!group || card.programId === group),
+        (!group || card.programId === group) &&
+        (!profession || card.profession.toLowerCase() === profession.toLowerCase()),
     );
-  }, [board.cards, find, source, group]);
-  const filtering = Boolean(find.trim() || source || group);
+  }, [board.cards, find, source, group, profession]);
+  const filtering = Boolean(find.trim() || source || group || profession);
 
   /* ---------------------------------------------------------------- the person view */
 
@@ -333,6 +336,22 @@ export function BoardScreen(props: Props) {
             ))}
           </select>
         </div>
+        {/* Shown once somebody on the board has a profession, as Trusted Advisor guests do. */}
+        {board.professions.length > 0 || profession ? (
+          <div style={{ flex: "0 1 220px" }}>
+            <label className="lbl" htmlFor="gl-prof">
+              Profession
+            </label>
+            <select id="gl-prof" className="field" value={profession} onChange={(event) => setProfession(event.target.value)}>
+              <option value="">Every profession</option>
+              {board.professions.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
       </div>
 
       <div role={notice && !notice.ok ? "alert" : "status"} className={notice ? (notice.ok ? "notice gl-notice" : "notice notice-error gl-notice") : "sr-only"}>
@@ -379,6 +398,8 @@ export function BoardScreen(props: Props) {
                       <div className="gl-name">{card.name}</div>
                       {card.company ? <div className="gl-company">{card.company}</div> : null}
                       <div className="gl-source">{card.sourceLabel}</div>
+                      {card.profession ? <div className="gl-size">{card.profession}</div> : null}
+                      {card.industries.length > 0 ? <div className="gl-size">{servesLine(card.industries)}</div> : null}
                       {size ? <div className="gl-size">{size}</div> : null}
                       {card.place ? <div className="gl-size">{card.place}</div> : null}
                       {card.leavesInDays !== null ? <div className="gl-leaving">{leavingNote(card.leavesInDays)}</div> : null}
@@ -914,8 +935,12 @@ function PersonSheet(props: {
   const facts: [string, React.ReactNode][] = [];
   if (person.email) facts.push(["Email", <a key="e" href={`mailto:${person.email}`}>{person.email}</a>]);
   if (person.phone) facts.push(["Mobile phone", <a key="p" href={`tel:${person.phone.replace(/[^0-9+]/g, "")}`}>{person.phone}</a>]);
-  if (person.company) facts.push(["Company", person.company]);
-  if (person.title) facts.push(["Title", person.title]);
+  if (person.company) facts.push([person.firm ? "Firm" : "Company", person.company]);
+  if (person.title) facts.push([person.firm ? "Title or role" : "Title", person.title]);
+  if (person.profession) facts.push(["Profession", person.profession]);
+  if (person.industries.length > 0) facts.push(["Industries served", industriesText(person.industries)]);
+  if (person.idealClient) facts.push(["Their ideal client", person.idealClient]);
+  if (person.referredBy) facts.push(["Who referred them", person.referredBy]);
   if (person.city) facts.push(["City", person.city]);
   if (person.state) facts.push(["State", stateName(person.state)]);
   if (person.employees) facts.push(["Number of employees", person.employees]);
@@ -936,7 +961,7 @@ function PersonSheet(props: {
               {person.name}
             </h2>
             <p className="help" style={{ marginTop: 2 }}>
-              {[person.title, person.company].filter(Boolean).join(", ") || size || "No company given"}
+              {[person.title, person.company].filter(Boolean).join(", ") || person.profession || size || (person.firm ? "No firm given" : "No company given")}
             </p>
           </div>
           <button type="button" className="iconbtn" aria-label="Close" onClick={() => dialog.current?.close()}>

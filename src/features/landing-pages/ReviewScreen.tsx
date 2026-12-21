@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import { AddressNotes, addressWarningId } from "@/features/addresses/AddressNotes";
 import { draftMeetingNoteAction, publishLandingAction, removeLandingAction, saveLandingAction, unpublishLandingAction, type LandingState } from "./actions";
+import { industriesText } from "@/features/industries/rules";
 import type { PromotedInfo } from "./meeting";
 import {
   ARTICLE_SOURCE_LABEL,
@@ -14,6 +16,7 @@ import {
   chairKey,
   EDIT_LIMITS,
   initials,
+  isAdvisorGroup,
   MEETING_MODE_LABEL,
   MEETING_MODES,
   noteForAfterEdit,
@@ -201,7 +204,13 @@ export function ReviewScreen(props: Props) {
   }
 
   function remove() {
-    if (!window.confirm("Remove this landing page? It cannot be brought back. The people who asked for an interview from it stay on your board.")) return;
+    if (
+      !window.confirm(
+        `Delete this landing page? It cannot be brought back. Visitors who open its old link will be sent to ${props.address}. The people who asked for an interview from it stay on your board.`,
+      )
+    ) {
+      return;
+    }
     setWorking("remove");
     start(async () => {
       const result = await removeLandingAction(props.slug, props.id);
@@ -307,9 +316,26 @@ export function ReviewScreen(props: Props) {
                   <span className="lp-slug-prefix" aria-hidden="true">
                     {props.address}/for/
                   </span>
-                  <input id="r-slug" className="field" type="text" maxLength={60} value={doc.slug} onChange={(event) => setDoc({ ...doc, slug: event.target.value })} {...invalid("slug")} />
+                  <input
+                    id="r-slug"
+                    className="field"
+                    type="text"
+                    maxLength={60}
+                    value={doc.slug}
+                    onChange={(event) => setDoc({ ...doc, slug: event.target.value })}
+                    {...invalid("slug")}
+                    aria-describedby={errors.slug ? "r-slug-error" : addressWarningId({ id: "r-slug-warning", slug: doc.slug, marked: false })}
+                  />
                 </div>
                 {errorLine("slug")}
+                <AddressNotes
+                  id="r-slug-warning"
+                  slug={doc.slug}
+                  liveSlug={status === "published" ? liveSlug : ""}
+                  address={props.address}
+                  folder="for"
+                  marked={Boolean(errors.slug)}
+                />
               </div>
             </div>
           </section>
@@ -604,10 +630,21 @@ export function ReviewScreen(props: Props) {
               <dd>{props.groupType}</dd>
               <dt>Local area</dt>
               <dd>{doc.area}</dd>
-              <dt>Company revenue</dt>
-              <dd>{doc.revenue}</dd>
-              <dt>Employees</dt>
-              <dd>{doc.employees}</dd>
+              {isAdvisorGroup(doc.programId) ? (
+                <>
+                  <dt>Profession</dt>
+                  <dd>{doc.profession || "Any profession"}</dd>
+                  <dt>Industries served</dt>
+                  <dd>{doc.industriesServed.length > 0 ? industriesText(doc.industriesServed) : "Any"}</dd>
+                </>
+              ) : (
+                <>
+                  <dt>Company revenue</dt>
+                  <dd>{doc.revenue}</dd>
+                  <dt>Employees</dt>
+                  <dd>{doc.employees}</dd>
+                </>
+              )}
               {doc.angle ? (
                 <>
                   <dt>Angle</dt>
@@ -946,7 +983,7 @@ export function ReviewScreen(props: Props) {
             <h2 className="h2" id="r-end-h">
               Take down or remove
             </h2>
-            <p className="help">Taking a page down keeps its draft. Removing it deletes the page.</p>
+            <p className="help">Taking a page down keeps its draft. Removing it deletes the page and sends visitors who open its old link to {props.address}.</p>
             <div className="lp-danger">
               {status === "published" ? (
                 <button type="button" className="btn" disabled={busy} onClick={takeDown}>

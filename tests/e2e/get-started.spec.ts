@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { E2E_PORT } from "../../playwright.config";
-import { answered, e2eDb, expectAccessible, expectNotFound, open, ready, sidebarLinks, signIn } from "./helpers";
+import { answered, e2eDb, expectAccessible, expectNotFound, monthSlug, open, ready, sidebarLinks, signIn } from "./helpers";
 
 /**
  * Get started: a new chair's guided first set-up, end to end. A chair who
@@ -140,7 +140,8 @@ test.describe("a new chair, from first sign-in to a published site", () => {
   test.describe.configure({ mode: "serial" });
 
   const MEETING_DATE = dateIn(28);
-  const MEETING_PAGE = `chief-executive-${MEETING_DATE}`;
+  // Named after the group the page is for, and its month.
+  const MEETING_PAGE = `kappa-chief-executives-${monthSlug(MEETING_DATE)}`;
   const about = {
     "First name": "Kira",
     "Last name": "Newchair",
@@ -377,7 +378,7 @@ test.describe("a new chair, from first sign-in to a published site", () => {
       await ready(page);
       await page.getByLabel("Next meeting date for Kappa Chief Executives").fill(date);
       await saveAndContinue(page, "kappa", "website");
-      expect(await meetingPagesOf("kappa")).toEqual([{ slug: `chief-executive-${date}`, status: "draft" }]);
+      expect(await meetingPagesOf("kappa")).toEqual([{ slug: `kappa-chief-executives-${monthSlug(date)}`, status: "draft" }]);
     }
   });
 
@@ -606,7 +607,8 @@ test.describe("a chair who skips", () => {
   test.describe.configure({ mode: "serial" });
 
   const MEETING_DATE = dateIn(35);
-  const MEETING_PAGE = `small-business-${MEETING_DATE}`;
+  // A chair with no group yet: named after the meeting type, and its month.
+  const MEETING_PAGE = `small-business-${monthSlug(MEETING_DATE)}`;
 
   test("Skip this step moves on and ticks nothing, and finishing waits for the chair's name", async ({ page }) => {
     await signInToSetUp(page, "tara@e2e.test", "tango");

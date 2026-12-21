@@ -4,6 +4,7 @@ import { siteOrigin } from "@/features/front-page/metadata";
 import { schema, siteDb } from "@/server/db/client";
 import { appHosts, superAdminEmails } from "@/server/env";
 import { sendEmail } from "@/server/services/email";
+import { industriesText } from "@/features/industries/rules";
 import { KIND_LABEL, placeLine, sizeLine, type Kind } from "./rules";
 import { loadBoardTeam } from "./store";
 import { logError } from "@/server/log";
@@ -21,22 +22,35 @@ import { logError } from "@/server/log";
  *
  * On the platform's own site, which has no chair, that is the super admin
  * (the SUPER_ADMIN_EMAILS addresses), who gets in touch with the person.
- * On a chair's site:
+ * On a chair's site the board's own list ("Email when someone new
+ * arrives") decides, with two exceptions:
  *
- * The board's own list ("Email when someone new arrives") decides, with
- * one exception: a group meeting page names the chairs who get its
- * requests ("Send requests to"), and for a request from that page those
- * chairs replace the chairs ticked on the board. Assistants always follow
- * the board's list, and only while they can use the board.
+ * - A group meeting page or an event has its own list (`sendTo`): its
+ *   chairs, and the assistants ticked on it. For a request from that page
+ *   the page's list replaces the board's, for chairs and assistants alike.
+ *   An assistant on it is told only while they can use the board.
+ * - A speaker page names the chairs who get its requests
+ *   (`chairMemberIds`). Those chairs replace the chairs ticked on the
+ *   board; assistants follow the board's list.
+ *
+ * When nobody on a page's list is still on the team, the board's list
+ * decides, so a request is never sent to nobody.
  */
-export async function newLeadRecipients(siteId: string, options: { chairMemberIds?: string[] | null } = {}): Promise<string[]> {
+export async function newLeadRecipients(siteId: string, options: { chairMemberIds?: string[] | null; sendTo?: string[] | null } = {}): Promise<string[]> {
   return siteDb(siteId, async (tx) => {
     const team = await loadBoardTeam(tx, siteId);
     const chairs = team.filter((member) => member.role !== "assistant");
-    const named = options.chairMemberIds ? chairs.filter((chair) => options.chairMemberIds!.includes(chair.memberId)) : [];
-    const chosenChairs = named.length > 0 ? named : chairs.filter((chair) => chair.notify);
     const assistants = team.filter((member) => member.role === "assistant" && member.notify);
-    const emails = [...chosenChairs, ...assistants].map((member) => member.email);
+    const board = [...chairs.filter((chair) => chair.notify), ...assistants];
+    let chosen: typeof team;
+    if (options.sendTo) {
+      const listed = team.filter((member) => options.sendTo!.includes(member.memberId) && (member.role !== "assistant" || member.canUseBoard));
+      chosen = listed.length > 0 ? listed : board;
+    } else {
+      const named = options.chairMemberIds ? chairs.filter((chair) => options.chairMemberIds!.includes(chair.memberId)) : [];
+      chosen = named.length > 0 ? [...named, ...assistants] : board;
+    }
+    const emails = chosen.map((member) => member.email);
 
     // The platform's own site has no chair: its requests go to the super admin, who chooses one.
     const site = await tx.select({ kind: schema.sites.kind }).from(schema.sites).limit(1);
@@ -69,13 +83,22 @@ export type NewLeadNotice = {
   city?: string | null;
   state?: string | null;
   message?: string | null;
+  /** A professional service leader's answers. */
+  profession?: string | null;
+  industries?: readonly string[] | null;
+  idealClient?: string | null;
+  referredBy?: string | null;
+  /** The form called the company a firm. */
+  firm?: boolean;
   sourceLabel: string;
   /** What they asked for, in a few words: "a guest seat", "a 15-minute call". */
   askedFor: string;
   /** The meeting a guest asked about, as "Headline, Thursday, March 12, 2026". */
   meeting?: string | null;
-  /** The chairs a group meeting page sends its requests to. */
+  /** The chairs a speaker page sends its requests to. Assistants follow the board's list. */
   chairMemberIds?: string[] | null;
+  /** A group meeting page's or an event's own list: everyone it sends its requests to. */
+  sendTo?: string[] | null;
 };
 
 const SUBJECT: Record<Kind, string> = {
@@ -92,7 +115,7 @@ const SUBJECT: Record<Kind, string> = {
  */
 export async function notifyNewLead(notice: NewLeadNotice): Promise<string[]> {
   try {
-    const recipients = await newLeadRecipients(notice.site.id, { chairMemberIds: notice.chairMemberIds });
+    const recipients = await newLeadRecipients(notice.site.id, { chairMemberIds: notice.chairMemberIds, sendTo: notice.sendTo });
     const link = `${siteOrigin(appHosts()[0] ?? "")}/dashboard/${notice.site.slug}/leads?person=${notice.leadId}`;
     const lines = [
       `${notice.name} asked for ${notice.askedFor}.`,
@@ -100,8 +123,12 @@ export async function notifyNewLead(notice: NewLeadNotice): Promise<string[]> {
       `Name: ${notice.name}`,
       notice.email ? `Email: ${notice.email}` : "",
       notice.phone ? `Mobile phone: ${notice.phone}` : "",
-      notice.company ? `Company: ${notice.company}` : "",
-      notice.title ? `Title: ${notice.title}` : "",
+      notice.company ? `${notice.firm ? "Firm" : "Company"}: ${notice.company}` : "",
+      notice.title ? `${notice.firm ? "Title or role" : "Title"}: ${notice.title}` : "",
+      notice.profession ? `Profession: ${notice.profession}` : "",
+      notice.industries?.length ? `Industries served: ${industriesText(notice.industries)}` : "",
+      notice.idealClient ? `Ideal client: ${notice.idealClient}` : "",
+      notice.referredBy ? `Referred by: ${notice.referredBy}` : "",
       sizeLine(notice.employees, notice.revenue) ? `Size: ${sizeLine(notice.employees, notice.revenue)}` : "",
       placeLine(notice.city, notice.state) ? `City and state: ${placeLine(notice.city, notice.state)}` : "",
       notice.meeting ? `Meeting: ${notice.meeting}` : "",

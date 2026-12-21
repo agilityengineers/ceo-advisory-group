@@ -3,19 +3,24 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
+import { AddressNotes, addressWarningId } from "@/features/addresses/AddressNotes";
 import { freePageName } from "@/features/chair-page/rules";
+import { goesToLine, RECIPIENT_ROLE, type RecipientChoice } from "@/features/recipients/rules";
 import { publishMeetingAction, replaceProgramPdfAction, restoreProgramPdfAction, saveMeetingAction, type MeetingState } from "./actions";
 import {
-  ASK_LIST,
+  askList,
   ATTEND_LABEL,
   ATTENDS,
   CUSTOM_HINTS,
+  groupNameFor,
+  startingRecipients,
   MAX_AGENDA,
   SECTIONS,
   suggestSlug,
   wordingFor,
   type AskField,
   type Attend,
+  type GroupChoice,
   type MeetingDoc,
   type Program,
   type SectionId,
@@ -39,11 +44,6 @@ const Eye = () => (
   </svg>
 );
 
-export type ChairChoice = { memberId: string; name: string; role: "chair" | "co_chair" };
-
-/** One of the site's groups, for "Group" under the meeting type. Named as the dashboard names it. */
-export type GroupChoice = { id: string; programId: string | null; name: string; chairMemberIds: string[] };
-
 export type PdfRow = {
   programId: string;
   programName: string;
@@ -65,20 +65,19 @@ type Props = {
   hasChanges: boolean;
   doc: MeetingDoc;
   programs: Program[];
-  chairs: ChairChoice[];
-  groups: GroupChoice[];
+  /** Who "Send requests to" offers: the chairs, then assistants who can use Guests & leads. */
+  recipients: RecipientChoice[];
   /** Page names other meeting pages on this site already use. */
   takenSlugs: string[];
+  /** The site's groups: a page belongs to one, its name follows the group's public name, and its requests start with the group's chairs. */
+  groups: GroupChoice[];
   pdfs: PdfRow[];
   /** "Eastern Time": the zone the times are written in. */
   timeZoneLabel: string;
   /** The viewer can open Team & access, so its name is a link. */
   canOpenTeam: boolean;
-  /** A new page: its page name follows the type and date until the chair types one. */
-  suggestName?: boolean;
 };
 
-const ROLE: Record<ChairChoice["role"], string> = { chair: "Chair", co_chair: "Co-chair" };
 
 /**
  * Dashboard, new or edited group meeting page. Design file: MeetingSetup.dc.html.
@@ -95,7 +94,6 @@ export function MeetingScreen(props: Props) {
   const [status, setStatus] = useState(props.status);
   const [liveSlug, setLiveSlug] = useState(props.liveSlug);
   const [unpublished, setUnpublished] = useState(props.hasChanges);
-  const [slugTyped, setSlugTyped] = useState(!props.suggestName);
   const [state, setState] = useState<MeetingState>({ ok: true });
   const [busy, startBusy] = useTransition();
   const [working, setWorking] = useState<"save" | "preview" | "publish" | null>(null);
@@ -115,33 +113,48 @@ export function MeetingScreen(props: Props) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty, busy]);
 
-  const set = <K extends keyof MeetingDoc>(name: K, value: MeetingDoc[K]) => setDoc((current) => ({ ...current, [name]: value }));
+  /**
+   * Until the chair types a page name, it follows the group the page is
+   * for (found from its type and who gets its requests), the type and the
+   * date: "ceo-peer-group-january-2027".
+   */
+  const named = (next: MeetingDoc): MeetingDoc => {
+    if (next.slugTyped) return next;
+    const type = programs.find((candidate) => candidate.id === next.programId) ?? programs[0];
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(next.date) ? next.date : "";
+    return { ...next, slug: freePageName(suggestSlug(type, date, groupNameFor(props.groups, next)), taken) };
+  };
+  const change = (make: (current: MeetingDoc) => MeetingDoc) => setDoc((current) => named(make(current)));
+  const set = <K extends keyof MeetingDoc>(name: K, value: MeetingDoc[K]) => change((current) => ({ ...current, [name]: value }));
 
-  /** A page's group, and "Send requests to" following it while the chair has not chosen others. */
+  /** A page's group, and "Send requests to" following it while the chair has not ticked others. */
   function withGroup(current: MeetingDoc, group: GroupChoice | null): Pick<MeetingDoc, "groupId" | "sendTo"> {
-    const before = props.groups.find((candidate) => candidate.id === current.groupId);
-    const followed = !before || JSON.stringify([...current.sendTo].sort()) === JSON.stringify([...before.chairMemberIds].sort());
-    const leaders = group?.chairMemberIds.filter((memberId) => props.chairs.some((chair) => chair.memberId === memberId)) ?? [];
-    return { groupId: group?.id ?? "", sendTo: followed && leaders.length > 0 ? leaders : current.sendTo };
+    const before = props.groups.find((candidate) => candidate.id === current.groupId) ?? null;
+    const same = (a: string[], b: string[]) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+    const followed = same(current.sendTo, startingRecipients(props.recipients, before));
+    return { groupId: group?.id ?? "", sendTo: followed ? startingRecipients(props.recipients, group) : current.sendTo };
   }
 
   function pickType(next: Program) {
-    setDoc((current) => {
+    change((current) => {
       const before = wordingFor(programs.find((candidate) => candidate.id === current.programId) ?? next);
       const after = wordingFor(next);
       // Wording the chair has not changed follows the type; wording they wrote is kept.
       const follow = <K extends keyof typeof after>(key: K) => (current[key] === before[key] || current[key] === "" ? after[key] : current[key]);
       // The page moves to the first group of its new type, and its requests to that group's chairs.
       const group = props.groups.find((candidate) => candidate.programId === next.id) ?? null;
+      const was = programs.find((candidate) => candidate.id === current.programId)?.guestForm.ask;
+      // The guest form follows the type too, unless the chair has ticked it their own way.
+      const ask = !was || JSON.stringify(current.ask) === JSON.stringify(was) ? { ...next.guestForm.ask } : current.ask;
       return {
         ...current,
         ...withGroup(current, group),
         programId: next.id,
+        ask,
         headline: follow("headline"),
         lead: follow("lead"),
         who: follow("who"),
         format: follow("format"),
-        slug: slugTyped ? current.slug : freePageName(suggestSlug(next, current.date), taken),
       };
     });
   }
@@ -156,7 +169,6 @@ export function MeetingScreen(props: Props) {
       if (result.id) {
         // Saved, even when it could not be published yet.
         setSaved(sending);
-        setSlugTyped(true);
         if (id === null) {
           setId(result.id);
           window.history.replaceState(null, "", `/dashboard/${props.slug}/meetings/${result.id}`);
@@ -165,6 +177,10 @@ export function MeetingScreen(props: Props) {
       }
       if (!result.ok) return;
       if (kind === "publish" && result.publishedSlug) {
+        // Once published, the page name is the chair's: it no longer follows the type or the date.
+        const chosen = { ...sending, slugTyped: true };
+        setSaved(chosen);
+        setDoc((current) => (current === sending ? chosen : { ...current, slugTyped: true }));
         setStatus("published");
         setLiveSlug(result.publishedSlug);
         setUnpublished(false);
@@ -263,12 +279,12 @@ export function MeetingScreen(props: Props) {
                   value={doc.groupId}
                   onChange={(event) => {
                     const group = sameType.find((candidate) => candidate.id === event.target.value) ?? null;
-                    setDoc((current) => ({ ...current, ...withGroup(current, group) }));
+                    change((current) => ({ ...current, ...withGroup(current, group) }));
                   }}
                 >
                   {sameType.map((group) => (
                     <option key={group.id} value={group.id}>
-                      {group.name}
+                      {group.label}
                     </option>
                   ))}
                 </select>
@@ -309,14 +325,7 @@ export function MeetingScreen(props: Props) {
                   className="field"
                   type="date"
                   value={doc.date}
-                  onChange={(event) => {
-                    const date = event.target.value;
-                    setDoc((current) => ({
-                      ...current,
-                      date,
-                      slug: slugTyped ? current.slug : freePageName(suggestSlug(program, /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : ""), taken),
-                    }));
-                  }}
+                  onChange={(event) => set("date", event.target.value)}
                   {...invalid("date", "m-date-error")}
                 />
                 {errorLine("date", "m-date-error")}
@@ -574,23 +583,28 @@ export function MeetingScreen(props: Props) {
             <p className="help">Each request is saved to your guest list and emailed to you, so you can RSVP the guest for the meeting.</p>
             <fieldset className="ms-fieldset" style={{ marginTop: 14 }} aria-describedby={errors.sendTo ? "m-send-error" : undefined}>
               <legend className="lbl">Send requests to</legend>
-              {props.chairs.map((chair) => (
-                <label className="ms-check" key={chair.memberId}>
+              {props.recipients.map((person) => (
+                <label className="ms-check" key={person.memberId}>
                   <input
                     type="checkbox"
-                    checked={doc.sendTo.includes(chair.memberId)}
+                    checked={doc.sendTo.includes(person.memberId)}
                     onChange={(event) =>
-                      set("sendTo", event.target.checked ? [...doc.sendTo, chair.memberId] : doc.sendTo.filter((memberId) => memberId !== chair.memberId))
+                      set("sendTo", event.target.checked ? [...doc.sendTo, person.memberId] : doc.sendTo.filter((memberId) => memberId !== person.memberId))
                     }
                   />{" "}
                   <span>
-                    <span className="ms-check-name">{chair.name}</span> · {ROLE[chair.role]}
+                    <span className="ms-check-name">{person.name}</span> · {RECIPIENT_ROLE[person.role]}
                   </span>
                 </label>
               ))}
-              {props.chairs.length === 0 ? <p className="help">The chair has not signed in yet. Requests go to them once they have.</p> : null}
+              {props.recipients.length === 0 ? <p className="help">The chair has not signed in yet. You can publish this page once they have.</p> : null}
             </fieldset>
             {errorLine("sendTo", "m-send-error")}
+            {goesToLine(props.recipients, doc.sendTo) ? (
+              <p className="help" aria-live="polite">
+                {goesToLine(props.recipients, doc.sendTo)}
+              </p>
+            ) : null}
             <p className="help">
               Everyone checked gets the email and can RSVP the guest. Add or remove people in{" "}
               {props.canOpenTeam ? <Link href={`/dashboard/${props.slug}/team`}>Team &amp; access</Link> : "Team & access"}.
@@ -598,7 +612,7 @@ export function MeetingScreen(props: Props) {
             <fieldset className="ms-fieldset" style={{ marginTop: 16 }}>
               <legend className="lbl">Ask guests for</legend>
               <div className="ms-ask">
-                {ASK_LIST.map((item) => {
+                {askList(program.guestForm.firm).map((item) => {
                   const always = item.id === "name" || item.id === "email";
                   return (
                     <label className="ms-check ms-check-small" key={item.id}>
@@ -615,7 +629,10 @@ export function MeetingScreen(props: Props) {
               </div>
             </fieldset>
             {doc.ask.revenue && !program.askRevenue ? (
-              <p className="help">Annual revenue is asked only on Chief Executive and Small Business pages, so it is left off this one.</p>
+              <p className="help">Annual revenue is not asked on {program.hasProgram ? `${program.short} pages` : "custom events"}, so it is left off this one.</p>
+            ) : null}
+            {doc.ask.profession ? (
+              <p className="help">Profession offers the professions on your Trusted Advisors page, and Other.</p>
             ) : null}
           </section>
 
@@ -638,15 +655,21 @@ export function MeetingScreen(props: Props) {
               maxLength={60}
               value={doc.slug}
               onChange={(event) => {
-                setSlugTyped(true);
-                set("slug", event.target.value.toLowerCase());
+                const slug = event.target.value.toLowerCase();
+                setDoc((current) => ({ ...current, slug, slugTyped: true }));
               }}
               {...invalid("slug", "u-slug-error")}
+              aria-describedby={errors.slug ? "u-slug-error" : addressWarningId({ id: "u-slug-warning", slug: doc.slug, marked: false })}
             />
             {errorLine("slug", "u-slug-error")}
-            {status === "published" && doc.slug !== liveSlug ? (
-              <p className="help">Visitors keep using {props.address}/meetings/{liveSlug} until you publish.</p>
-            ) : null}
+            <AddressNotes
+              id="u-slug-warning"
+              slug={doc.slug}
+              liveSlug={status === "published" ? liveSlug : ""}
+              address={props.address}
+              folder="meetings"
+              marked={Boolean(errors.slug)}
+            />
           </section>
 
           <ProgramPdfs slug={props.slug} rows={props.pdfs} />

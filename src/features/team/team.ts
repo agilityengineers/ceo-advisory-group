@@ -218,7 +218,7 @@ export async function changeRole(
       // A new role starts from that role's usual access.
       await tx
         .update(schema.siteMembers)
-        .set({ role: next.data, capabilities: null })
+        .set({ role: next.data, capabilities: null, roleSince: new Date() })
         .where(eq(schema.siteMembers.id, target.id));
     } else {
       // The screens chosen for an assistant go with the old role. A co-chair starts with Get started, as one invited as a co-chair would.

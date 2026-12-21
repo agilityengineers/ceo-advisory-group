@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_PORT } from "../../playwright.config";
-import { expectAccessible, expectNoSidewaysScroll, expectWithinScreen, open, signIn } from "./helpers";
+import { expectAccessible, expectNoSidewaysScroll, expectWithinScreen, monthSlug, open, signIn } from "./helpers";
 
 /** A chair site's public address in this test world. */
 const at = (slug: string, pathname = "/") => `http://${slug}.localhost:${E2E_PORT}${pathname}`;
@@ -419,6 +419,8 @@ test.describe("events at 390 pixels wide", () => {
     await page.getByLabel("End time").fill("12:00");
     await page.getByLabel("Venue address or Zoom link").fill("Alpharetta Conference Center, 100 Main St");
     await page.getByLabel("Number of seats").fill("30");
+    // The address follows the name and the month it starts.
+    await expect(page.locator("#ua-slug")).toHaveValue(`phone-forum-${monthSlug(dateIn(45))}`);
     await page.getByRole("button", { name: "Add a session" }).click();
     const sheet = page.getByRole("dialog", { name: "Add a session" });
     await expectWithinScreen(page, "dialog[open] .field, dialog[open] .btn");
@@ -437,7 +439,7 @@ test.describe("events at 390 pixels wide", () => {
 
   test("the public event page folds to one column with nothing cut off, and its form can be sent", async ({ page }) => {
     await page.setExtraHTTPHeaders({ "x-forwarded-for": "203.0.113.95" });
-    await page.goto(at("juliet", "/events/phone-forum"));
+    await page.goto(at("juliet", `/events/phone-forum-${monthSlug(dateIn(45))}`));
     await expect(page.getByRole("heading", { level: 1, name: "Phone Forum" })).toBeVisible();
     await page.waitForLoadState("networkidle");
     await expectNoSidewaysScroll(page);

@@ -2,14 +2,17 @@ import "server-only";
 import { genericGroupTitle } from "@/features/groups/rules";
 import { siteGroups as groupRecords } from "@/features/groups/store";
 import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { previousAfterPublish } from "@/features/addresses/rules";
 import { recordAudit } from "@/server/audit";
 import { schema, siteDb, type SiteTx } from "@/server/db/client";
 import { publicFilePath, saveUpload, UploadError, type FileRecord } from "@/server/files";
+import { recipientChoices } from "@/features/recipients/team";
 import { siteDoor, type EventDoor } from "./door";
 import {
   DECISIONS,
   draftProblems,
   hasEnded,
+  NOBODY_GETS_SIGNUPS,
   placeFor,
   publishProblems,
   readDoc,
@@ -55,6 +58,7 @@ const SLUG = /^[a-z0-9]([a-z0-9-]{0,58}[a-z0-9])?$/;
 const NOT_SAVED = "Nothing was saved yet. Check the fields marked below.";
 const NOT_PUBLISHED = "Not published yet. Check the fields marked below.";
 const SLUG_TAKEN = "Another event on this site already uses that address. Choose another.";
+const SLUG_WAS_TAKEN = "Another event used that address before, and links to it still lead there. Choose another.";
 const GONE = "That event is no longer on this site.";
 const PARTNERS_OFF = "Partners are not switched on for your site, so they cannot be changed.";
 
@@ -124,12 +128,28 @@ export async function speakerPages(tx: SiteTx): Promise<SpeakerChoice[]> {
   });
 }
 
-async function slugTaken(tx: SiteTx, slug: string, exceptId: string | null): Promise<boolean> {
-  const result = await tx.execute(sql`select app_event_slug_taken(${slug}, ${exceptId}::uuid) as taken`);
-  return result.rows[0]?.taken === true;
+/** Why another event's use of an address keeps this one from it, or null when it is free. Read through a function a co-host may call too. */
+async function slugProblem(tx: SiteTx, slug: string, exceptId: string | null): Promise<string | null> {
+  const result = await tx.execute(sql`select app_event_slug_use(${slug}, ${exceptId}::uuid) as use`);
+  const use = result.rows[0]?.use;
+  return use === "used" ? SLUG_TAKEN : use === "old" ? SLUG_WAS_TAKEN : null;
 }
 
-export type EditorChoices = { chairs: ChairChoice[]; groups: GroupChoice[]; speakers: SpeakerChoice[] };
+/** An assistant the site's own people can tell about sign-ups. */
+export type AssistantChoice = { memberId: string; name: string; startsTicked: boolean };
+
+export type EditorChoices = { chairs: ChairChoice[]; groups: GroupChoice[]; speakers: SpeakerChoice[]; assistants: AssistantChoice[] };
+
+/**
+ * The site's assistants who can use Guests & leads. Only through the
+ * site's own door: a co-host from another group never sees the site's team.
+ */
+async function siteAssistants(tx: SiteTx, door: EventDoor): Promise<AssistantChoice[]> {
+  if (door.eventId) return [];
+  return (await recipientChoices(tx, door.siteId)).flatMap((person) =>
+    person.role === "assistant" ? [{ memberId: person.memberId, name: person.name, startsTicked: person.startsTicked }] : [],
+  );
+}
 
 export async function loadEditorChoices(door: EventDoor): Promise<EditorChoices> {
   return door.run(async (tx) => {
@@ -139,7 +159,7 @@ export async function loadEditorChoices(door: EventDoor): Promise<EditorChoices>
       const internal = new Map((await groupRecords(tx)).map((group) => [group.id, group.internalName]));
       for (const group of groups) group.internalName = internal.get(group.id) ?? "";
     }
-    return { chairs: await siteChairs(tx), groups, speakers: await speakerPages(tx) };
+    return { chairs: await siteChairs(tx), groups, speakers: await speakerPages(tx), assistants: await siteAssistants(tx, door) };
   });
 }
 
@@ -266,8 +286,10 @@ function pictureOf(files: Map<string, FileRecord>, photo: { fileId: string } | n
  * groups, speaker pages and pictures, and a partner speaker only while the
  * partner is listed. Partners cannot change while the feature is off.
  */
-async function tidy(tx: SiteTx, values: EventInput, before: EventDoc | null, partnersOn: boolean): Promise<EventDoc> {
+async function tidy(tx: SiteTx, door: EventDoor, values: EventInput, before: EventDoc | null, partnersOn: boolean): Promise<EventDoc> {
   const [chairs, groups, speakers] = await Promise.all([siteChairs(tx), siteGroups(tx), speakerPages(tx)]);
+  // A co-host cannot see the site's assistants, so the list stays as the site's own people left it.
+  const assistantIds = door.eventId ? null : new Set((await siteAssistants(tx, door)).map((person) => person.memberId));
   const chairIds = new Set(chairs.map((chair) => chair.memberId));
   const groupIds = new Set(groups.map((group) => group.id));
   const pages = new Map(speakers.map((speaker) => [speaker.id, speaker]));
@@ -303,6 +325,7 @@ async function tidy(tx: SiteTx, values: EventInput, before: EventDoc | null, par
     sessions: values.sessions.map((session): Session => ({ ...session, speaker: speaker(session.speaker as SessionSpeaker) })),
     partners: partners.map((partner) => ({ ...partner, logo: pictureOf(files, partner.logo, "partner_logo") })),
     hostMemberIds: values.hostMemberIds.filter((id) => chairIds.has(id)),
+    alsoSendTo: assistantIds ? values.alsoSendTo.filter((id) => assistantIds.has(id)) : (before?.alsoSendTo ?? []),
     sections: partnersOn ? values.sections : { ...values.sections, partners: before?.sections.partners ?? values.sections.partners },
     recapPhotos: values.recapPhotos.flatMap((photo) => pictureOf(files, photo, "event_photo") ?? []),
   });
@@ -349,9 +372,10 @@ export async function saveEvent(door: EventDoor, input: { id: string | null; val
       const existing = input.id ? (await tx.select().from(schema.events).where(eq(schema.events.id, input.id)).limit(1).for("update"))[0] : undefined;
       if (input.id && !existing) throw new EventError(GONE);
       const before = existing ? readDoc(existing.draft) : null;
-      const doc = await tidy(tx, input.values, before, input.partnersOn);
+      const doc = await tidy(tx, door, input.values, before, input.partnersOn);
       const errors = draftProblems(doc);
-      if (!errors.slug && (await slugTaken(tx, doc.slug, input.id))) errors.slug = SLUG_TAKEN;
+      const taken = errors.slug ? null : await slugProblem(tx, doc.slug, input.id);
+      if (taken) errors.slug = taken;
       if (Object.keys(errors).length > 0) throw new EventError(NOT_SAVED, errors);
 
       if (!existing) {
@@ -377,23 +401,53 @@ export async function saveEvent(door: EventDoor, input: { id: string | null; val
   }
 }
 
-/** "Publish event": makes the saved draft what visitors see. */
+/**
+ * "Publish event": makes the saved draft what visitors see. An event that
+ * moves to a new address keeps its old one, which leads to the new one.
+ * From now on the address is the chair's: it no longer follows the name
+ * or the date.
+ */
 export async function publishEvent(door: EventDoor, input: { id: string; actorUserId: string }): Promise<{ slug: string }> {
   try {
     return await door.run(async (tx) => {
       const existing = (await tx.select().from(schema.events).where(eq(schema.events.id, input.id)).limit(1).for("update"))[0];
       if (!existing) throw new EventError(GONE);
-      const doc = readDoc(existing.draft);
+      const doc = { ...readDoc(existing.draft), slugTyped: true };
       const errors = publishProblems(doc);
-      if (!errors.slug && (await slugTaken(tx, doc.slug, input.id))) errors.slug = SLUG_TAKEN;
+      const taken = errors.slug ? null : await slugProblem(tx, doc.slug, input.id);
+      if (taken) errors.slug = taken;
+      // Somebody on the lists may have left the team since the draft was saved. A co-host's door sees only the chairs.
+      if (!errors.hosts) {
+        const live = new Set([...(await siteChairs(tx)).map((chair) => chair.memberId), ...(await siteAssistants(tx, door)).map((person) => person.memberId)]);
+        const assistantsKept = door.eventId ? doc.alsoSendTo.length > 0 : false;
+        if (!assistantsKept && ![...doc.hostMemberIds, ...doc.alsoSendTo].some((memberId) => live.has(memberId))) errors.hosts = NOBODY_GETS_SIGNUPS;
+      }
       if (Object.keys(errors).length > 0) throw new EventError(NOT_PUBLISHED, errors);
       const now = new Date();
+      // The address visitors used until now: the last published copy's, whether or not the event is up today.
+      const live = existing.published ? readDoc(existing.published).slug || existing.slug : null;
       await tx
         .update(schema.events)
-        .set({ status: "published", published: doc, slug: doc.slug, publishedAt: now, publishedByUserId: input.actorUserId, updatedAt: now })
+        .set({
+          status: "published",
+          draft: doc,
+          published: doc,
+          slug: doc.slug,
+          previousSlugs: previousAfterPublish(existing.previousSlugs, live, doc.slug),
+          publishedAt: now,
+          publishedByUserId: input.actorUserId,
+          updatedAt: now,
+        })
         .where(eq(schema.events.id, input.id));
       await recordAudit(
-        { siteId: door.siteId, actorUserId: input.actorUserId, action: "event.published", targetType: "event", targetId: input.id, metadata: { slug: doc.slug } },
+        {
+          siteId: door.siteId,
+          actorUserId: input.actorUserId,
+          action: "event.published",
+          targetType: "event",
+          targetId: input.id,
+          metadata: { slug: doc.slug, ...(live && live !== doc.slug ? { movedFrom: live } : {}) },
+        },
         tx,
       );
       return { slug: doc.slug };
@@ -414,7 +468,7 @@ export async function unpublishEvent(input: { siteId: string; id: string; actorU
       .returning({ draft: schema.events.draft });
     if (updated.length === 0) return;
     const drafted = readDoc(updated[0].draft);
-    if (drafted.slug && !(await slugTaken(tx, drafted.slug, input.id))) {
+    if (drafted.slug && !(await slugProblem(tx, drafted.slug, input.id))) {
       await tx.update(schema.events).set({ slug: drafted.slug }).where(eq(schema.events.id, input.id));
     }
     await recordAudit({ siteId: input.siteId, actorUserId: input.actorUserId, action: "event.unpublished", targetType: "event", targetId: input.id }, tx);

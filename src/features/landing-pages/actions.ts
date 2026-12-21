@@ -191,7 +191,10 @@ export async function removeLandingAction(slug: string, id: string): Promise<Lan
     const context = await editor(slug);
     await removeLandingPage({ siteId: context.site.id, id: uuid.parse(id), actorUserId: context.viewer.userId });
     refresh(context);
-    return { ok: true, message: "Removed. The people who asked for an interview from it are still on your Guests & leads board." };
+    return {
+      ok: true,
+      message: "Deleted. Visitors who open its old link are sent to your main site. The people who asked for an interview from it are still on your Guests & leads board.",
+    };
   } catch (error) {
     return refused(error);
   }

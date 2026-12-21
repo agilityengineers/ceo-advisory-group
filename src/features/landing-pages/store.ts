@@ -2,13 +2,16 @@ import "server-only";
 import { groupChairsOf, type PublicGroup } from "@/features/groups/public";
 import { internalNameErrors, loadPublicGroupFor } from "@/features/groups/store";
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
+import { previousAfterPublish } from "@/features/addresses/rules";
 import { findFeed } from "@/features/front-page/articles";
 import { PLACEMENT_LABEL } from "@/features/front-page/settings";
 import { loadFrontPage } from "@/features/front-page/store";
 import { loadFrontPageView, PUBLIC_LINKS } from "@/features/front-page/view";
 import { upcomingMeetings } from "@/features/meetings/store";
 import { formatDay } from "@/features/time/zones";
+import { siteProfessions } from "@/features/advisors/store";
 import { recordAudit } from "@/server/audit";
+import { loadIndustries } from "@/server/industries";
 import type { SiteContext } from "@/server/auth/guards";
 import { schema, siteDb, type SiteTx } from "@/server/db/client";
 import { aiWriter, type AiWriteRequest } from "@/server/services/ai-writers";
@@ -46,6 +49,7 @@ import {
   publishProblems,
   readDoc,
   sameDoc,
+  isAdvisorGroup,
   sizeText,
   suggestSlug,
   type Answer,
@@ -81,6 +85,17 @@ type Row = typeof schema.landingPages.$inferSelect;
 type ProgramRow = typeof schema.programs.$inferSelect;
 
 /** The Vistage programs a page can be for: every group type, in the platform's order. */
+/**
+ * What the form offers for a Trusted Advisor page: the professions on the
+ * site's Trusted Advisors page, as the chair keeps them, and the
+ * platform's industry list. The industry list is offered for any page's
+ * industry too.
+ */
+export async function loadLandingChoices(siteId: string): Promise<{ professions: string[]; industries: string[] }> {
+  const [professions, industries] = await Promise.all([siteDb(siteId, (tx) => siteProfessions(tx, "draft")), loadIndustries()]);
+  return { professions, industries };
+}
+
 export async function loadGroupTypes(siteId: string): Promise<{ id: string; short: string; name: string }[]> {
   const rows = await siteDb(siteId, (tx) =>
     tx
@@ -204,19 +219,31 @@ export async function listLandingPages(siteId: string): Promise<LandingListItem[
 
 const INVALID = "The AI's draft did not pass our checks, so nothing was saved. Try again.";
 
-/** Every page name in use on the site, as an address or in a draft, leaving one page out. */
+/** Every page name in use on the site, as an address, in a draft or as an old address that still leads to its page, leaving one page out. */
 async function takenNames(tx: SiteTx, exceptId: string | null): Promise<Set<string>> {
+  return new Set((await namesInUse(tx, exceptId)).keys());
+}
+
+/** Each page name in use, and whether it is an old address that still leads to its page. */
+async function namesInUse(tx: SiteTx, exceptId: string | null): Promise<Map<string, "used" | "old">> {
   const rows = await tx
-    .select({ slug: schema.landingPages.slug, draft: schema.landingPages.draft })
+    .select({ slug: schema.landingPages.slug, draft: schema.landingPages.draft, previous: schema.landingPages.previousSlugs })
     .from(schema.landingPages)
     .where(exceptId ? ne(schema.landingPages.id, exceptId) : undefined);
-  const taken = new Set<string>();
+  const taken = new Map<string, "used" | "old">();
   for (const row of rows) {
-    taken.add(row.slug);
+    for (const old of row.previous) taken.set(old, "old");
+    taken.set(row.slug, "used");
     const drafted = readDoc(row.draft).slug;
-    if (drafted) taken.add(drafted);
+    if (drafted) taken.set(drafted, "used");
   }
   return taken;
+}
+
+/** Why a page name cannot be used, or null when it is free. */
+async function slugProblem(tx: SiteTx, slug: string, exceptId: string | null): Promise<string | null> {
+  const use = (await namesInUse(tx, exceptId)).get(slug);
+  return use === "old" ? SLUG_WAS_TAKEN : use ? SLUG_TAKEN : null;
 }
 
 /** Who is generating: the screen's own check has already been made; this makes it again. */
@@ -271,7 +298,7 @@ async function publishedTowns(siteId: string, exceptId: string | null): Promise<
 }
 
 /** What a page is about, as the chair set it. */
-type About = Pick<LandingDoc, "industry" | "area" | "revenue" | "employees" | "angle" | "answers">;
+type About = Pick<LandingDoc, "industry" | "area" | "revenue" | "employees" | "angle" | "answers"> & Partial<Pick<LandingDoc, "profession" | "industriesServed">>;
 
 /**
  * Everything the AI is told about a page. All of it is the site's own
@@ -294,6 +321,10 @@ async function promptFacts(site: SiteRecord, about: About, program: ProgramRow, 
     area: about.area,
     revenue: about.revenue,
     employees: about.employees,
+    // A Trusted Advisor page is set up by profession and industries served; other groups by company size.
+    advisor: isAdvisorGroup(program.id)
+      ? { profession: about.profession ?? "", industriesServed: about.industriesServed ?? [] }
+      : null,
     angle: about.angle,
     program: { name: program.name, who: program.who, format: program.format },
     chairFirstNames: chairs.map((chair) => firstName(chair.name)).filter(Boolean).join(" or "),
@@ -381,8 +412,9 @@ export async function generateLandingPage(context: GenerateActor, input: Generat
     industry: input.industry,
     programId: program.id,
     area: input.area,
-    revenue: input.revenue,
-    employees: input.employees,
+    ...(isAdvisorGroup(program.id)
+      ? { revenue: "Any size", employees: "Any size", profession: input.profession ?? "", industriesServed: input.industriesServed ?? [] }
+      : { revenue: input.revenue, employees: input.employees, profession: "", industriesServed: [] }),
     angle: input.angle,
     provider: input.provider,
     meeting,
@@ -451,6 +483,7 @@ export async function takenPageNames(siteId: string, exceptId: string | null): P
 }
 
 const SLUG_TAKEN = "Another landing page on this site already uses that page name. Choose another.";
+const SLUG_WAS_TAKEN = "Another landing page used that page name before, and links to it still lead there. Choose another.";
 const NOT_SAVED = "Nothing was saved yet. Check the fields marked below.";
 
 function isUniqueViolation(error: unknown): boolean {
@@ -517,7 +550,8 @@ export async function saveLandingPage(input: { siteId: string; id: string; value
       if (ties && seenMeeting !== undefined && !noteIsCurrent(seenMeeting, promotes)) throw new LandingError(MEETING_CHANGED);
       const doc: LandingDoc = { ...edited, noteFor: noteForAfterEdit(before, edited, promotes, keep) };
       const errors = { ...(await privateNameProblems(tx, doc)), ...draftProblems(doc) };
-      if (!errors.slug && (await takenNames(tx, input.id)).has(doc.slug)) errors.slug = SLUG_TAKEN;
+      const taken = errors.slug ? null : await slugProblem(tx, doc.slug, input.id);
+      if (taken) errors.slug = taken;
       if (Object.keys(errors).length > 0) throw new LandingError(NOT_SAVED, errors);
       // A page nobody can see yet takes its new page name at once.
       const unseen = existing.status === "draft";
@@ -621,22 +655,41 @@ export async function saveSearchText(input: { siteId: string; id: string; seoTit
   });
 }
 
-/** "Publish page": makes the saved draft what visitors see. */
+/** "Publish page": makes the saved draft what visitors see. A page that moves to a new page name keeps its old address, which leads to the new one. */
 export async function publishLandingPage(input: { siteId: string; id: string; actorUserId: string }): Promise<{ slug: string }> {
   try {
     return await siteDb(input.siteId, async (tx) => {
       const existing = await lockedRow(tx, input.id);
       const doc = readDoc(existing.draft);
       const errors = { ...(await privateNameProblems(tx, doc)), ...publishProblems(doc) };
-      if (!errors.slug && (await takenNames(tx, input.id)).has(doc.slug)) errors.slug = SLUG_TAKEN;
+      const taken = errors.slug ? null : await slugProblem(tx, doc.slug, input.id);
+      if (taken) errors.slug = taken;
       if (Object.keys(errors).length > 0) throw new LandingError("Not published yet. Check the fields marked below.", errors);
       const now = new Date();
+      // The address visitors used until now: the last published copy's, whether or not the page is up today.
+      const live = existing.published ? readDoc(existing.published).slug || existing.slug : null;
       await tx
         .update(schema.landingPages)
-        .set({ status: "published", published: doc, slug: doc.slug, publishedAt: now, publishedByUserId: input.actorUserId, updatedAt: now })
+        .set({
+          status: "published",
+          published: doc,
+          slug: doc.slug,
+          previousSlugs: previousAfterPublish(existing.previousSlugs, live, doc.slug),
+          publishedAt: now,
+          publishedByUserId: input.actorUserId,
+          updatedAt: now,
+        })
         .where(eq(schema.landingPages.id, input.id));
+      await tx.delete(schema.landingPageDeletions).where(eq(schema.landingPageDeletions.slug, doc.slug));
       await recordAudit(
-        { siteId: input.siteId, actorUserId: input.actorUserId, action: "landing.published", targetType: "landing_page", targetId: input.id, metadata: { slug: doc.slug } },
+        {
+          siteId: input.siteId,
+          actorUserId: input.actorUserId,
+          action: "landing.published",
+          targetType: "landing_page",
+          targetId: input.id,
+          metadata: { slug: doc.slug, ...(live && live !== doc.slug ? { movedFrom: live } : {}) },
+        },
         tx,
       );
       return { slug: doc.slug };
@@ -664,11 +717,30 @@ export async function unpublishLandingPage(input: { siteId: string; id: string; 
   });
 }
 
-/** Removes a page. The people who asked for an interview from it stay on the board. */
+/** Removes a page and records its deleted slug so old links redirect to the site's main address. The people who asked for an interview from it stay on the board. */
 export async function removeLandingPage(input: { siteId: string; id: string; actorUserId: string }): Promise<void> {
   await siteDb(input.siteId, async (tx) => {
-    const removed = await tx.delete(schema.landingPages).where(eq(schema.landingPages.id, input.id)).returning({ slug: schema.landingPages.slug });
+    const removed = await tx
+      .delete(schema.landingPages)
+      .where(eq(schema.landingPages.id, input.id))
+      .returning({ slug: schema.landingPages.slug, published: schema.landingPages.published, previous: schema.landingPages.previousSlugs });
     if (removed.length === 0) return;
+    // Its old addresses too: links to them led to the page until now.
+    const slugs = new Set<string>([removed[0].slug, ...removed[0].previous]);
+    if (removed[0].published) {
+      const publishedSlug = readDoc(removed[0].published).slug;
+      if (publishedSlug && SLUG.test(publishedSlug)) slugs.add(publishedSlug);
+    }
+    const now = new Date();
+    for (const slug of slugs) {
+      await tx
+        .insert(schema.landingPageDeletions)
+        .values({ siteId: input.siteId, slug, deletedByUserId: input.actorUserId, deletedAt: now })
+        .onConflictDoUpdate({
+          target: [schema.landingPageDeletions.siteId, schema.landingPageDeletions.slug],
+          set: { deletedByUserId: input.actorUserId, deletedAt: now },
+        });
+    }
     await recordAudit(
       { siteId: input.siteId, actorUserId: input.actorUserId, action: "landing.removed", targetType: "landing_page", targetId: input.id, metadata: { slug: removed[0].slug } },
       tx,
@@ -698,6 +770,29 @@ export async function loadPublicLanding(siteId: string, slug: string): Promise<P
   );
   const page = rows[0];
   return page ? { id: page.id, slug: page.slug, doc: readDoc(page.published) } : null;
+}
+
+/**
+ * True when a landing page at /for/<slug> was deleted on this site and
+ * no current landing page (draft or published) uses that slug.
+ */
+export async function isDeletedLandingSlug(siteId: string, slug: string): Promise<boolean> {
+  if (!SLUG.test(slug)) return false;
+  return siteDb(siteId, async (tx) => {
+    const [deleted, active] = await Promise.all([
+      tx
+        .select({ slug: schema.landingPageDeletions.slug })
+        .from(schema.landingPageDeletions)
+        .where(eq(schema.landingPageDeletions.slug, slug))
+        .limit(1),
+      tx
+        .select({ id: schema.landingPages.id })
+        .from(schema.landingPages)
+        .where(eq(schema.landingPages.slug, slug))
+        .limit(1),
+    ]);
+    return deleted.length > 0 && active.length === 0;
+  });
 }
 
 /**

@@ -100,7 +100,7 @@ export async function submitSignup(host: string, address: string, formData: Form
           : taken.place === "requested"
             ? `a seat at ${eventLine}, which waits for your approval`
             : `a seat at ${eventLine} and is on the waitlist`,
-      chairMemberIds: doc.hostMemberIds,
+      sendTo: [...doc.hostMemberIds, ...doc.alsoSendTo],
     });
     await notifyCoHosts({ site, eventId: taken.eventId, eventName: doc.name, person: request, status: taken.place });
     await emailAttendee({ site, to: request.email, name: request.name, status: taken.place, doc, slug: taken.slug });

@@ -27,6 +27,7 @@ import {
 import {
   countVisit,
   generateLandingPage,
+  isDeletedLandingSlug,
   LandingError,
   landingInterviewSource,
   listLandingPages,
@@ -506,10 +507,14 @@ describe("reviewing and publishing", () => {
 
     await unpublishLandingPage(actor);
     expect(await loadPublicLanding(site.id, "makers-north-atlanta")).toBeNull();
+    expect(await isDeletedLandingSlug(site.id, "makers-north-atlanta")).toBe(false);
     expect((await loadLandingPage(site.id, id))!.status).toBe("draft");
 
     await removeLandingPage(actor);
     expect(await loadLandingPage(site.id, id)).toBeNull();
+    expect(await isDeletedLandingSlug(site.id, "makers-north-atlanta")).toBe(true);
+    expect(await isDeletedLandingSlug(site.id, "never-existed")).toBe(false);
+    expect(await isDeletedLandingSlug(site.id, "Not A Valid Slug!")).toBe(false);
     expect((await platformDb().select().from(schema.auditLog)).map((entry) => entry.action)).toEqual([
       "landing.ai_key_connected",
       "landing.generated",
@@ -518,6 +523,18 @@ describe("reviewing and publishing", () => {
       "landing.unpublished",
       "landing.removed",
     ]);
+
+    // A new draft reusing the deleted slug does not redirect while unpublished, and publishing clears the tombstone.
+    const secondId = await generate();
+    const secondActor = { siteId: site.id, id: secondId, actorUserId: chair.user.id };
+    const secondDraft = (await loadLandingPage(site.id, secondId))!.draft;
+    await saveLandingPage({ ...secondActor, values: edit(secondDraft, { slug: "makers-north-atlanta" }) });
+    expect(await loadPublicLanding(site.id, "makers-north-atlanta")).toBeNull();
+    expect(await isDeletedLandingSlug(site.id, "makers-north-atlanta")).toBe(false);
+
+    await publishLandingPage(secondActor);
+    expect(await loadPublicLanding(site.id, "makers-north-atlanta")).not.toBeNull();
+    expect(await siteDb(site.id, (tx) => tx.select().from(schema.landingPageDeletions))).toEqual([]);
   });
 
   it("shows the videos chosen for the page, three or six a visit, once both the page and the Videos list are published", async () => {
@@ -759,5 +776,11 @@ describe("site isolation for landing pages", () => {
     expect(await loadPublicLanding(a.site.id, "manufacturing-north-atlanta")).toBeNull();
     expect(await landingInterviewSource(a.site.id, "manufacturing-north-atlanta")).toBeNull();
     expect((await loadLandingPage(b.site.id, bPage))!.interviewClicks).toBe(0);
+
+    // Deleting B's page records a tombstone for B only; A never sees or clears it.
+    await b.contextFor("chair").then((context) => removeLandingPage({ siteId: b.site.id, id: bPage, actorUserId: context.viewer.userId }));
+    expect(await isDeletedLandingSlug(b.site.id, "manufacturing-north-atlanta")).toBe(true);
+    expect(await isDeletedLandingSlug(a.site.id, "manufacturing-north-atlanta")).toBe(false);
+    expect(await siteDb(a.site.id, (tx) => tx.select().from(schema.landingPageDeletions))).toEqual([]);
   });
 });

@@ -827,6 +827,36 @@
 .spk-list-sec {
   padding: 68px 0 40px;
 }
+.spk-past-toggle-wrap {
+  margin-top: 32px;
+}
+.spk .spk-btn-subtle {
+  min-height: 44px;
+  padding: 10px 20px;
+  font-size: 15px;
+  font-weight: 600;
+  background: transparent;
+  border: 1.5px solid var(--spk-ink);
+  color: var(--spk-ink);
+  transition: background-color 0.15s ease;
+}
+.spk .spk-btn-subtle:hover {
+  background: rgba(18, 40, 58, 0.06);
+}
+.spk[data-template="midnight"] .spk-btn-subtle {
+  border-color: #ffffff;
+  color: #ffffff;
+}
+.spk[data-template="midnight"] .spk-btn-subtle:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.spk-past-chevron {
+  flex: 0 0 auto;
+  transition: transform 0.2s ease;
+}
+.spk-past-chevron-open {
+  transform: rotate(180deg);
+}
 .spk-list-past {
   padding: 40px 0 80px;
 }

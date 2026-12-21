@@ -1,7 +1,7 @@
 import "server-only";
 import { groupDashboardName } from "@/features/groups/rules";
 import { and, eq } from "drizzle-orm";
-import { freePageName, type ChairPageInput, type Mode } from "@/features/chair-page/rules";
+import { freePageName, suggestPageName, type ChairPageInput, type Mode } from "@/features/chair-page/rules";
 import {
   ChairPageError,
   loadChairGroups,
@@ -407,6 +407,15 @@ export async function saveGroupsStep(input: {
 
 /* ------------------------------------------------------------------ "When and where you meet" */
 
+/**
+ * A page this set-up named before page names followed the group: the type
+ * and the full date, "chief-executive-2026-03-12", or that with a number.
+ */
+function namedTheOldWay(slug: string, short: string, date: string): boolean {
+  const old = suggestPageName(date ? `${short} ${date}` : short);
+  return Boolean(old) && (slug === old || new RegExp(`^${old}-\\d+$`).test(slug));
+}
+
 /** A new meeting page for one date: the type's own wording, the usual times and place, every chair told. */
 function draftFor(program: Program, chairIds: string[], date: string, usual: UsualMeeting, slug: string, group: GroupView | null): MeetingDoc {
   // The meeting belongs to the group it was asked for, and its requests go to that group's chairs.
@@ -503,11 +512,11 @@ export async function saveLogisticsStep(input: {
         if (followed) {
           const drafted = await loadMeeting(site.id, followed.id);
           if (!drafted) continue;
-          // A page nobody can see yet keeps a page name that says its date. A name the chair chose is left alone.
+          // A page nobody can see yet keeps a page name that says its group and its month. A name the chair chose is left alone.
           const type = typeOf(drafted.draft.programId);
-          const suggested = type ? suggestSlug(type, drafted.draft.date) : "";
-          const namedForDate = Boolean(type) && (drafted.draft.slug === suggested || new RegExp(`^${suggested}-\\d+$`).test(drafted.draft.slug));
-          const slug = type && namedForDate ? freePageName(suggestSlug(type, row.date), new Set(await takenPageNames(site.id, followed.id))) : drafted.draft.slug;
+          const follows = Boolean(type) && (!drafted.draft.slugTyped || namedTheOldWay(drafted.draft.slug, type?.short ?? "", drafted.draft.date));
+          const slug =
+            type && follows ? freePageName(suggestSlug(type, row.date, group?.publicName), new Set(await takenPageNames(site.id, followed.id))) : drafted.draft.slug;
           await saveMeeting({ siteId: site.id, id: followed.id, values: { ...drafted.draft, date: row.date, slug }, actorUserId });
           made[row.ref] = { pageId: followed.id, date: row.date };
           continue;
@@ -519,7 +528,8 @@ export async function saveLogisticsStep(input: {
         }
         // Somebody already made this meeting's page: it is theirs to publish. A "Custom event" is nobody's but its own group's.
         if (program.id !== CUSTOM && (await meetingPagesOf(site.id)).some((page) => page.programId === program.id && page.date === row.date)) continue;
-        const slug = freePageName(suggestSlug(program, row.date), new Set(await takenPageNames(site.id, null)));
+        // The page's address follows the group's public name, never its Vistage name or number.
+        const slug = freePageName(suggestSlug(program, row.date, group?.publicName), new Set(await takenPageNames(site.id, null)));
         const pageId = await saveMeeting({ siteId: site.id, id: null, values: draftFor(program, chairIds, row.date, usual, slug, group && group.programId === program.id ? group : null), actorUserId });
         made[row.ref] = { pageId, date: row.date };
         created += 1;
