@@ -35,6 +35,8 @@ export type SlackArrival = {
   kind: Kind;
   name: string;
   company: string;
+  /** The form called the company a firm (a Trusted Advisor guest): the post does too. */
+  firm?: boolean;
   /** "Group meeting page · Leadership in a downturn, Tuesday, January 19, 2027". */
   cameFrom: string;
   /** The program, by its short name: "Chief Executive". Empty when there is none. */
@@ -62,7 +64,7 @@ export function slackArrivalMessage(arrival: SlackArrival): SlackMessage {
   const heading = `${ARRIVAL_HEADING[arrival.kind]}: ${arrival.name.replace(/\s+/g, " ").trim()}`;
   const lines: [string, string][] = [
     ["Name", arrival.name],
-    ["Company", arrival.company],
+    [arrival.firm ? "Firm" : "Company", arrival.company],
     ["Came from", arrival.cameFrom],
     ["Group", arrival.group],
   ].filter((line): line is [string, string] => Boolean(line[1].trim()));

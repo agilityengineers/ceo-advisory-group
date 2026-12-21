@@ -13,4 +13,5 @@ export * from "./advisors";
 export * from "./landing-pages";
 export * from "./outreach";
 export * from "./onboarding";
+export * from "./recipients";
 export * from "./slack";

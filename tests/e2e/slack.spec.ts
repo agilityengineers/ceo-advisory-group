@@ -5,7 +5,7 @@ import { acceptDialogs, answered, e2eDb, expectAccessible, expectNoSidewaysScrol
 /**
  * Slack alerts, end to end, on "alpharetta": Clarence the chair, Laird his
  * co-chair and Abeera their assistant, with a published January 19
- * meeting page whose requests go to both chairs. Slack starts switched
+ * meeting page that sends its requests to all three. Slack starts switched
  * off. Runs in order; each test builds on the one before.
  */
 test.describe.configure({ mode: "serial" });

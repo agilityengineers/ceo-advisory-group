@@ -165,7 +165,7 @@ test("the list has the screen's full width above the form, with the pages under 
   const table = page.getByRole("table", { name: "Your landing pages" });
   await expect(table.getByRole("columnheader")).toHaveText(["Page", "Audience", "Status", "Visits", "Interview clicks", "Open"]);
   expect(await list(page).locator(".ll-wrap").evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-  await expectWithinScreen(page, "#your-pages .lp-review, #your-pages .ll-copy");
+  await expectWithinScreen(page, "#your-pages .lp-review, #your-pages .ll-copy, #your-pages .ll-delete");
   await expectNoSidewaysScroll(page);
 
   // Group types in the platform's order, pages by name under each.
@@ -200,7 +200,8 @@ test("the list has the screen's full width above the form, with the pages under 
   // A draft's address is where it will be, not a link: nobody can open it yet.
   await expect(draft.locator(".lp-address")).toHaveText("romeo.localhost/for/healthcare-alpharetta");
   await expect(draft.locator(".lp-address a")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /^Review / })).toHaveCount(7);
+  await expect(page.getByRole("link", { name: /^Edit / })).toHaveCount(7);
+  await expect(page.getByRole("button", { name: /^Delete / })).toHaveCount(7);
   await expectAccessible(page);
 
   // "New landing page" leads down to the form.
@@ -208,8 +209,8 @@ test("the list has the screen's full width above the form, with the pages under 
   await expect(page).toHaveURL(/#generate$/);
   await expect(page.locator("#generate")).toBeInViewport();
 
-  // Review opens the page.
-  await row(page, "restaurants-buckhead").getByRole("link", { name: "Review Restaurant owners · Buckhead" }).click();
+  // Edit opens the page.
+  await row(page, "restaurants-buckhead").getByRole("link", { name: "Edit Restaurant owners · Buckhead" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Review landing page" })).toBeVisible();
   await expect(page.getByLabel("Page name")).toHaveValue("restaurants-buckhead");
 });
@@ -285,7 +286,8 @@ test("Copy link puts a published page's address on the clipboard, and a draft ha
   await open(page, LIST);
 
   await expect(page.getByRole("button", { name: /^Copy link: / })).toHaveCount(5);
-  await expect(row(page, "healthcare-alpharetta").getByRole("button")).toHaveCount(0);
+  await expect(row(page, "healthcare-alpharetta").getByRole("button", { name: /^Copy link/ })).toHaveCount(0);
+  await expect(row(page, "healthcare-alpharetta").getByRole("button", { name: "Delete Healthcare CEOs · Alpharetta" })).toBeVisible();
 
   const live = row(page, "manufacturing-north-atlanta");
   const button = live.locator(".ll-copy");
@@ -309,7 +311,7 @@ test("Copy link puts a published page's address on the clipboard, and a draft ha
   await expect(page.getByRole("status").filter({ hasText: "The link to Construction CEOs · North Atlanta was not copied. Select the address and copy it." })).toHaveCount(1);
 });
 
-test("the table is drawn only where its six columns have room, with Copy link and Review on one line", async ({ page }) => {
+test("the table is drawn only where its six columns have room, with Copy link, Edit and Delete on one line", async ({ page }) => {
   await signIn(page, CHAIR);
   // A laptop: still a table.
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -320,8 +322,14 @@ test("the table is drawn only where its six columns have room, with Copy link an
   await expect(live.locator(".ll-label").first()).toBeHidden();
   const sameLine = async () => {
     const copy = (await live.locator(".ll-copy").boundingBox())!;
-    const review = (await live.locator(".lp-review").boundingBox())!;
-    return Math.round(copy.y) === Math.round(review.y) && copy.x + copy.width <= review.x;
+    const edit = (await live.locator(".lp-review").boundingBox())!;
+    const del = (await live.locator(".ll-delete").boundingBox())!;
+    return (
+      Math.round(copy.y) === Math.round(edit.y) &&
+      Math.round(edit.y) === Math.round(del.y) &&
+      copy.x + copy.width <= edit.x &&
+      edit.x + edit.width <= del.x
+    );
   };
   expect(await sameLine()).toBe(true);
   expect(await list(page).locator(".ll-wrap").evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
@@ -379,6 +387,65 @@ test.describe("at 390 pixels wide", () => {
     await page.getByRole("link", { name: "New landing page" }).click();
     await expect(page.locator("#generate")).toBeInViewport();
   });
+});
+
+test("deleting a page from the list removes it and redirects its old URL to the chair's primary domain", async ({ page, browser }) => {
+  const deletedSlug = "construction-north-atlanta";
+  const atRomeo = (pathname = "/") => `http://romeo.localhost:${E2E_PORT}${pathname}`;
+  await signIn(page, CHAIR);
+  await open(page, LIST);
+
+  // Dismissing confirmation leaves the page in place.
+  page.once("dialog", (dialog) => {
+    expect(dialog.message()).toContain("romeo.localhost");
+    void dialog.dismiss();
+  });
+  await row(page, deletedSlug).getByRole("button", { name: "Delete Construction CEOs · North Atlanta" }).click();
+  await expect(row(page, deletedSlug)).toBeVisible();
+
+  // Confirming deletes the page, refreshes the list, and shows status feedback.
+  page.once("dialog", (dialog) => void dialog.accept());
+  await row(page, deletedSlug).getByRole("button", { name: "Delete Construction CEOs · North Atlanta" }).click();
+  await expect(list(page).getByRole("status").filter({ hasText: "Deleted. Visitors who open its old link are sent to your main site." })).toBeVisible();
+  await expect(row(page, deletedSlug)).toHaveCount(0);
+  await expect(summary(page)).toHaveText("6 pages: 4 published, 2 drafts.");
+
+  // Visiting the deleted slug redirects (307) to the starter domain when no custom domain is active.
+  const guest = await browser.newContext();
+  const visitorPage = await guest.newPage();
+  let redirectStatus: number | null = null;
+  let redirectLocation: string | null = null;
+  visitorPage.on("response", (response) => {
+    if (response.url() === atRomeo(`/for/${deletedSlug}`)) {
+      redirectStatus = response.status();
+      redirectLocation = response.headers()["location"] ?? null;
+    }
+  });
+  await visitorPage.goto(atRomeo(`/for/${deletedSlug}`));
+  expect(redirectStatus).toBe(307);
+  expect(redirectLocation).toBe(atRomeo("/"));
+  await expect(visitorPage).toHaveURL(atRomeo("/"));
+
+  // Unknown slugs and drafts still return 404.
+  expect((await visitorPage.goto(atRomeo("/for/never-existed-slug")))?.status()).toBe(404);
+  expect((await visitorPage.goto(atRomeo("/for/healthcare-alpharetta")))?.status()).toBe(404);
+
+  // When an active primary custom domain is configured, the deleted slug redirects there instead.
+  await e2eDb().query(
+    `insert into site_domains (site_id, hostname, status, is_primary, activated_at)
+     values ((select id from sites where slug = 'romeo'), 'romeo-custom.localhost', 'active', true, now())`,
+  );
+  try {
+    redirectStatus = null;
+    redirectLocation = null;
+    await visitorPage.goto(atRomeo(`/for/${deletedSlug}`));
+    expect(redirectStatus).toBe(307);
+    expect(redirectLocation).toBe(`http://romeo-custom.localhost:${E2E_PORT}/`);
+    await expect(visitorPage).toHaveURL(`http://romeo-custom.localhost:${E2E_PORT}/`);
+  } finally {
+    await e2eDb().query(`delete from site_domains where hostname = 'romeo-custom.localhost'`);
+    await guest.close();
+  }
 });
 
 test("with one page there is nothing to find or arrange, and with none the list says where to start", async ({ page }) => {

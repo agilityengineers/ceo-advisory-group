@@ -1,17 +1,25 @@
 import "server-only";
 import { and, asc, desc, eq, ne } from "drizzle-orm";
+import { previousAfterPublish } from "@/features/addresses/rules";
+import { siteProfessions } from "@/features/advisors/store";
 import { confirmedSeats, seatsLeft } from "@/features/leads/store";
+import { namedRecipients, recipientIds } from "@/features/recipients/team";
 import { isTimeZone, todayIn } from "@/features/time/zones";
 import { recordAudit } from "@/server/audit";
+import { loadIndustries } from "@/server/industries";
 import { schema, siteDb, type SiteTx } from "@/server/db/client";
 import { forgetSiteCache } from "@/server/tenancy/sites";
 import {
   draftProblems,
   formFields,
+  NOBODY_GETS_REQUESTS,
   publishProblems,
   readDoc,
+  readGuestForm,
   sameDoc,
   type FormFields,
+  type GroupChoice,
+  type GuestChoices,
   type MeetingDoc,
   type MeetingInput,
   type Program,
@@ -54,6 +62,7 @@ export async function loadPrograms(siteId: string): Promise<Program[]> {
     exploreUrl: row.exploreUrl,
     hasProgram: row.hasProgram,
     askRevenue: row.askRevenue,
+    guestForm: readGuestForm(row.guestForm),
   }));
 }
 
@@ -120,26 +129,45 @@ export async function loadMeeting(siteId: string, id: string): Promise<MeetingSe
   };
 }
 
-/** Every page name in use on the site, as an address or in a draft, leaving one page out. */
-export async function takenPageNames(siteId: string, exceptId: string | null): Promise<string[]> {
-  return siteDb(siteId, async (tx) => [...(await takenNames(tx, exceptId))]);
+/** The groups the site's chairs lead, in their order, for the page name a new page is given. */
+export async function loadSiteGroups(siteId: string): Promise<GroupChoice[]> {
+  return siteDb(siteId, (tx) =>
+    tx
+      .select({ name: schema.groups.name, programId: schema.groups.programId, memberId: schema.groups.memberId })
+      .from(schema.groups)
+      .orderBy(asc(schema.groups.sort), asc(schema.groups.createdAt)),
+  );
 }
 
-async function takenNames(tx: SiteTx, exceptId: string | null): Promise<Set<string>> {
+/** Every page name in use on the site, as an address, in a draft or as an old address, leaving one page out. */
+export async function takenPageNames(siteId: string, exceptId: string | null): Promise<string[]> {
+  return siteDb(siteId, async (tx) => [...(await takenNames(tx, exceptId)).keys()]);
+}
+
+/** Each page name in use, and whether it is an old address that still leads to its page. */
+async function takenNames(tx: SiteTx, exceptId: string | null): Promise<Map<string, "used" | "old">> {
   const rows = await tx
-    .select({ slug: schema.meetingPages.slug, draft: schema.meetingPages.draft })
+    .select({ slug: schema.meetingPages.slug, draft: schema.meetingPages.draft, previous: schema.meetingPages.previousSlugs })
     .from(schema.meetingPages)
     .where(exceptId ? ne(schema.meetingPages.id, exceptId) : undefined);
-  const taken = new Set<string>();
+  const taken = new Map<string, "used" | "old">();
   for (const row of rows) {
-    taken.add(row.slug);
+    for (const old of row.previous) taken.set(old, "old");
+    taken.set(row.slug, "used");
     const drafted = readDoc(row.draft).slug;
-    if (drafted) taken.add(drafted);
+    if (drafted) taken.set(drafted, "used");
   }
   return taken;
 }
 
 const SLUG_TAKEN = "Another meeting page on this site already uses that page name. Choose another.";
+const SLUG_WAS_TAKEN = "Another meeting page used that page name before, and links to it still lead there. Choose another.";
+
+/** Why a page name cannot be used, or null when it is free. */
+async function slugProblem(tx: SiteTx, slug: string, exceptId: string | null): Promise<string | null> {
+  const use = (await takenNames(tx, exceptId)).get(slug);
+  return use === "old" ? SLUG_WAS_TAKEN : use ? SLUG_TAKEN : null;
+}
 const NOT_SAVED = "Nothing was saved yet. Check the fields marked below.";
 
 function isUniqueViolation(error: unknown, constraint: string): boolean {
@@ -152,19 +180,19 @@ function isUniqueViolation(error: unknown, constraint: string): boolean {
   return false;
 }
 
-/** The checked page as it will be stored: only real chairs are sent requests, empty agenda lines are dropped. */
-async function tidy(tx: SiteTx, values: MeetingInput): Promise<{ doc: MeetingDoc; program: typeof schema.programs.$inferSelect }> {
+/**
+ * The checked page as it will be stored: requests go only to the site's
+ * chairs and to assistants who can use Guests & leads, and empty agenda
+ * lines are dropped.
+ */
+async function tidy(tx: SiteTx, siteId: string, values: MeetingInput): Promise<{ doc: MeetingDoc; program: typeof schema.programs.$inferSelect }> {
   const program = (await tx.select().from(schema.programs).where(eq(schema.programs.id, values.programId)).limit(1))[0];
   if (!program) throw new MeetingError("Choose a meeting type.", { programId: "Choose a meeting type." });
-  const chairs = await tx
-    .select({ id: schema.siteMembers.id, role: schema.siteMembers.role })
-    .from(schema.siteMembers)
-    .where(eq(schema.siteMembers.status, "active"));
-  const chairIds = new Set(chairs.filter((member) => member.role === "chair" || member.role === "co_chair").map((member) => member.id));
+  const allowed = await recipientIds(tx, siteId);
   const doc = readDoc({
     ...values,
     agenda: values.agenda.filter((item) => item.text),
-    sendTo: values.sendTo.filter((id) => chairIds.has(id)),
+    sendTo: values.sendTo.filter((id) => allowed.has(id)),
     // "About the program" is not used for custom events.
     sections: { ...values.sections, program: values.sections.program && program.hasProgram },
   });
@@ -180,9 +208,10 @@ export async function saveMeeting(input: { siteId: string; id: string | null; va
   const { siteId, actorUserId } = input;
   try {
     return await siteDb(siteId, async (tx) => {
-      const { doc } = await tidy(tx, input.values);
+      const { doc } = await tidy(tx, siteId, input.values);
       const errors = draftProblems(doc);
-      if (!errors.slug && (await takenNames(tx, input.id)).has(doc.slug)) errors.slug = SLUG_TAKEN;
+      const taken = errors.slug ? null : await slugProblem(tx, doc.slug, input.id);
+      if (taken) errors.slug = taken;
       if (Object.keys(errors).length > 0) throw new MeetingError(NOT_SAVED, errors);
 
       const now = new Date();
@@ -210,24 +239,39 @@ export async function saveMeeting(input: { siteId: string; id: string | null; va
   }
 }
 
-/** "Publish page": makes the saved draft what visitors see. */
+/**
+ * "Publish page": makes the saved draft what visitors see. A page that
+ * moves to a new page name keeps its old address, which leads to the new
+ * one. From now on the page name is the chair's: it no longer follows the
+ * type or the date.
+ */
 export async function publishMeeting(input: { siteId: string; id: string; actorUserId: string }): Promise<{ slug: string }> {
   const { siteId, id, actorUserId } = input;
   try {
     return await siteDb(siteId, async (tx) => {
       const existing = (await tx.select().from(schema.meetingPages).where(eq(schema.meetingPages.id, id)).limit(1).for("update"))[0];
       if (!existing) throw new MeetingError("That meeting page no longer exists.");
-      const doc = readDoc(existing.draft);
+      const doc = { ...readDoc(existing.draft), slugTyped: true };
       const errors = publishProblems(doc);
-      if (!errors.slug && (await takenNames(tx, id)).has(doc.slug)) errors.slug = SLUG_TAKEN;
+      const taken = errors.slug ? null : await slugProblem(tx, doc.slug, id);
+      if (taken) errors.slug = taken;
+      // Somebody on the list may have left the team since the draft was saved.
+      if (!errors.sendTo) {
+        const allowed = await recipientIds(tx, siteId);
+        if (!doc.sendTo.some((memberId) => allowed.has(memberId))) errors.sendTo = NOBODY_GETS_REQUESTS;
+      }
       if (Object.keys(errors).length > 0) throw new MeetingError("Not published yet. Check the fields marked below.", errors);
       const now = new Date();
+      // The address visitors used until now: the last published copy's, whether or not the page is up today.
+      const live = existing.published ? readDoc(existing.published).slug || existing.slug : null;
       await tx
         .update(schema.meetingPages)
         .set({
           status: "published",
+          draft: doc,
           published: doc,
           slug: doc.slug,
+          previousSlugs: previousAfterPublish(existing.previousSlugs, live, doc.slug),
           programId: doc.programId,
           publishedAt: now,
           publishedByUserId: actorUserId,
@@ -235,7 +279,14 @@ export async function publishMeeting(input: { siteId: string; id: string; actorU
         })
         .where(eq(schema.meetingPages.id, id));
       await recordAudit(
-        { siteId, actorUserId, action: "meeting.published", targetType: "meeting_page", targetId: id, metadata: { slug: doc.slug, date: doc.date } },
+        {
+          siteId,
+          actorUserId,
+          action: "meeting.published",
+          targetType: "meeting_page",
+          targetId: id,
+          metadata: { slug: doc.slug, date: doc.date, ...(live && live !== doc.slug ? { movedFrom: live } : {}) },
+        },
         tx,
       );
       return { slug: doc.slug };
@@ -297,10 +348,14 @@ export type PublicMeeting = {
   program: Program;
   /** The fields the guest request form asks for. */
   fields: FormFields;
+  /** The lists the form offers, for the fields it asks. */
+  choices: GuestChoices;
   /** Guest seats less confirmed guests, or null when the chair gave no number. */
   seatsLeft: number | null;
   /** The meeting's day is over: the page stays up, without its form. */
   isPast: boolean;
+  /** The chairs the form says requests go to: the ones on "Send requests to", never an assistant. */
+  requestsGoTo: string[];
 };
 
 const toProgram = (row: typeof schema.programs.$inferSelect): Program => ({
@@ -316,6 +371,7 @@ const toProgram = (row: typeof schema.programs.$inferSelect): Program => ({
   exploreUrl: row.exploreUrl,
   hasProgram: row.hasProgram,
   askRevenue: row.askRevenue,
+  guestForm: readGuestForm(row.guestForm),
 });
 
 /** True once the meeting's day is over in the site's time zone. A page with no date is never past. */
@@ -328,14 +384,22 @@ async function toPublic(tx: SiteTx, page: Row, which: "published" | "draft", tim
   const program = (await tx.select().from(schema.programs).where(eq(schema.programs.id, doc.programId)).limit(1))[0];
   if (!program) return null;
   const taken = (await confirmedSeats(tx, [page.id])).get(page.id) ?? 0;
+  const type = toProgram(program);
+  const fields = formFields(doc, type);
   return {
     id: page.id,
     slug: which === "published" ? page.slug : doc.slug,
     doc,
-    program: toProgram(program),
-    fields: formFields(doc, program),
+    program: type,
+    fields,
+    // Visitors are offered the professions the published Trusted Advisors page offers; the preview, the chair's own list.
+    choices: {
+      professions: fields.profession ? await siteProfessions(tx, which) : [],
+      industries: fields.industries ? await loadIndustries() : [],
+    },
     seatsLeft: doc.guestSeats === null ? null : seatsLeft(doc.guestSeats, taken),
     isPast: isPast(doc.date, timeZone, now),
+    requestsGoTo: await namedRecipients(tx, doc.sendTo),
   };
 }
 

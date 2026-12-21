@@ -262,6 +262,7 @@ export async function postNewLeadToSlack(input: { site: { id: string; slug: stri
         kind: person.kind,
         name: person.name,
         company: person.company,
+        firm: person.firm,
         cameFrom,
         group: person.group,
         link: `${siteOrigin(appHosts()[0] ?? "")}/dashboard/${site.slug}/leads?person=${person.id}`,

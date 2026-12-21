@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { EMPLOYEE_RANGES, REVENUE_RANGES } from "@/features/leads/rules";
 import { requestSeatAction } from "./public-actions";
 import type { GuestFormState } from "./requests";
-import type { FormFields } from "./rules";
+import { OTHER, type FormFields, type GuestChoices } from "./rules";
 
 const idle: GuestFormState = { status: "idle" };
 
@@ -25,6 +25,8 @@ type Props = {
   /** The page name, so the server knows which meeting this is. */
   meeting: string;
   fields: FormFields;
+  /** The site's professions and the platform's industries, for the fields that offer them. */
+  choices: GuestChoices;
   /** "Clarence Williams" or "Clarence Williams and Dana Lee". */
   goesTo: string;
   /** "Clarence Williams" or "Clarence Williams or Dana Lee". */
@@ -46,6 +48,11 @@ function Round(props: Props & { startAgain: () => void }) {
   const { fields } = props;
   const errors = state.errors ?? {};
   const values = state.values ?? {};
+  const typed = (name: string): string => {
+    const value = values[name];
+    return typeof value === "string" ? value : "";
+  };
+  const ticked = new Set(Array.isArray(values.industries) ? values.industries : []);
 
   if (state.status === "sent") {
     return (
@@ -91,7 +98,25 @@ function Round(props: Props & { startAgain: () => void }) {
         className="mtg-input"
         autoComplete={autoComplete}
         required
-        defaultValue={values[name] ?? ""}
+        defaultValue={typed(name)}
+        aria-invalid={errors[name] ? true : undefined}
+        aria-describedby={describe(name)}
+      />
+      {problem(name)}
+    </div>
+  );
+  const optional = (name: string, id: string, label: string, max: number) => (
+    <div>
+      <label className="mtg-label" htmlFor={id}>
+        {label} <span className="mtg-optional">(optional)</span>
+      </label>
+      <input
+        id={id}
+        name={name}
+        type="text"
+        className="mtg-input"
+        maxLength={max}
+        defaultValue={typed(name)}
         aria-invalid={errors[name] ? true : undefined}
         aria-describedby={describe(name)}
       />
@@ -108,7 +133,7 @@ function Round(props: Props & { startAgain: () => void }) {
         name={name}
         className="mtg-input"
         required
-        defaultValue={values[name] ?? ""}
+        defaultValue={typed(name)}
         aria-invalid={errors[name] ? true : undefined}
         aria-describedby={describe(name)}
       >
@@ -124,8 +149,84 @@ function Round(props: Props & { startAgain: () => void }) {
   );
 
   const phone = fields.phone ? input("phone", "g-phone", "Mobile phone", "tel", "tel") : null;
-  const company = fields.company ? input("company", "g-co", "Company", "text", "organization") : null;
-  const title = fields.title ? input("title", "g-title", "Title", "text", "organization-title") : null;
+  const company = fields.company ? input("company", "g-co", fields.firm ? "Firm" : "Company", "text", "organization") : null;
+  const title = fields.title ? input("title", "g-title", fields.firm ? "Title or role" : "Title", "text", "organization-title") : null;
+
+  // "Other" opens its own box. It is shown by the style sheet, so it works with scripts off too.
+  const profession = fields.profession ? (
+    <div className="mtg-pick">
+      <label className="mtg-label" htmlFor="g-prof">
+        Profession
+      </label>
+      <select
+        id="g-prof"
+        name="profession"
+        className="mtg-input"
+        required
+        defaultValue={typed("profession")}
+        aria-invalid={errors.profession ? true : undefined}
+        aria-describedby={describe("profession")}
+      >
+        <option value="">Choose your profession</option>
+        {props.choices.professions.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+        <option value={OTHER}>Other</option>
+      </select>
+      {problem("profession")}
+      <div className="mtg-other">
+        <label className="mtg-label" htmlFor="g-prof-other">
+          Your profession
+        </label>
+        <input
+          id="g-prof-other"
+          name="professionOther"
+          type="text"
+          className="mtg-input"
+          maxLength={60}
+          defaultValue={typed("professionOther")}
+          aria-invalid={errors.professionOther ? true : undefined}
+          aria-describedby={describe("professionOther")}
+        />
+        {problem("professionOther")}
+      </div>
+    </div>
+  ) : null;
+
+  const industries = fields.industries ? (
+    <fieldset className="mtg-pick mtg-fieldset" aria-describedby={describe("industries")}>
+      <legend className="mtg-label">Industries you serve</legend>
+      <div className="mtg-boxes">
+        {props.choices.industries.map((option, index) => (
+          <label className="mtg-box" key={option}>
+            <input type="checkbox" name="industries" value={option} id={`g-ind-${index}`} defaultChecked={ticked.has(option)} /> {option}
+          </label>
+        ))}
+        <label className="mtg-box">
+          <input type="checkbox" name="industryOther" value="yes" defaultChecked={typed("industryOther") === "yes"} /> Other
+        </label>
+      </div>
+      {problem("industries")}
+      <div className="mtg-other">
+        <label className="mtg-label" htmlFor="g-ind-other">
+          Other industries you serve
+        </label>
+        <input
+          id="g-ind-other"
+          name="industryOtherText"
+          type="text"
+          className="mtg-input"
+          maxLength={200}
+          defaultValue={typed("industryOtherText")}
+          aria-invalid={errors.industryOtherText ? true : undefined}
+          aria-describedby={describe("industryOtherText")}
+        />
+        {problem("industryOtherText")}
+      </div>
+    </fieldset>
+  ) : null;
 
   return (
     <>
@@ -156,6 +257,10 @@ function Round(props: Props & { startAgain: () => void }) {
             {fields.revenue ? range("revenue", "g-rev", "Annual revenue", REVENUE_RANGES) : null}
           </div>
         ) : null}
+        {profession}
+        {industries}
+        {fields.idealClient ? optional("idealClient", "g-ideal", "Your ideal client", 300) : null}
+        {fields.referredBy ? optional("referredBy", "g-ref", "Who referred you", 160) : null}
         {fields.message ? (
           <div>
             <label className="mtg-label" htmlFor="g-msg">
@@ -167,7 +272,7 @@ function Round(props: Props & { startAgain: () => void }) {
               rows={2}
               className="mtg-input"
               maxLength={2000}
-              defaultValue={values.message ?? ""}
+              defaultValue={typed("message")}
               aria-invalid={errors.message ? true : undefined}
               aria-describedby={describe("message")}
             />
@@ -180,7 +285,7 @@ function Round(props: Props & { startAgain: () => void }) {
         </div>
         <div>
           <label className="mtg-consent">
-            <input type="checkbox" name="consent" value="yes" required defaultChecked={values.consent === "yes"} aria-invalid={errors.consent ? true : undefined} aria-describedby={describe("consent")} /> I
+            <input type="checkbox" name="consent" value="yes" required defaultChecked={typed("consent") === "yes"} aria-invalid={errors.consent ? true : undefined} aria-describedby={describe("consent")} /> I
             agree to be contacted about this meeting.
           </label>
           {problem("consent")}

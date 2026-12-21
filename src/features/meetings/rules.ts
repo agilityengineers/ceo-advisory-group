@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { pageNameProblem, suggestPageName } from "@/features/chair-page/rules";
+import { internalNameProblem, suggestAddress } from "@/features/addresses/rules";
+import { pageNameProblem } from "@/features/chair-page/rules";
+import { PROFESSION_MAX } from "@/features/advisors/rules";
+import { cleanIndustry, MAX_CHOSEN_INDUSTRIES } from "@/features/industries/rules";
 import { block, emailAddress, EMPLOYEE_RANGES, line, phoneNumber, REVENUE_RANGES, uuid } from "@/features/leads/rules";
 import { formatClock, isClock, isDate } from "@/features/time/zones";
 
@@ -26,6 +29,8 @@ export type Program = {
   exploreUrl: string;
   hasProgram: boolean;
   askRevenue: boolean;
+  /** The guest form a new page of this type starts with, as the super admin set it. */
+  guestForm: GuestFormDefaults;
 };
 
 export const ATTENDS = ["in_person", "zoom", "both"] as const;
@@ -51,30 +56,92 @@ export const SECTIONS: { id: "details" | SectionId; name: string; desc: string }
 ];
 
 /** What a guest can be asked for besides their name and email, which are always asked. */
-export const ASK_FIELDS = ["phone", "company", "title", "employees", "revenue", "message"] as const;
+export const ASK_FIELDS = ["phone", "company", "title", "employees", "revenue", "profession", "industries", "idealClient", "referredBy", "message"] as const;
 export type AskField = (typeof ASK_FIELDS)[number];
 
-/** "Ask guests for", as drawn: the first two are always ticked. */
-export const ASK_LIST: { id: "name" | "email" | AskField; label: string }[] = [
-  { id: "name", label: "Full name" },
-  { id: "email", label: "Email" },
-  { id: "phone", label: "Mobile phone" },
-  { id: "company", label: "Company" },
-  { id: "title", label: "Title" },
-  { id: "employees", label: "Number of employees" },
-  { id: "revenue", label: "Annual revenue" },
-  { id: "message", label: "A short message" },
-];
+/**
+ * A meeting type's own guest form: the fields a new page starts with
+ * ticked, and whether the company is a firm ("Firm", "Title or role"),
+ * as it is for leaders of professional service firms. The super admin
+ * sets it per type; a chair still ticks fields on and off per page.
+ */
+export type GuestFormDefaults = { ask: Record<AskField, boolean>; firm: boolean };
+
+/** The six fields drawn, all ticked: the form every type had before types had their own. */
+export const DRAWN_ASK: Record<AskField, boolean> = {
+  phone: true,
+  company: true,
+  title: true,
+  employees: true,
+  revenue: true,
+  profession: false,
+  industries: false,
+  idealClient: false,
+  referredBy: false,
+  message: true,
+};
+
+/** Reads a type's stored guest form, whatever was stored. Anything missing is as drawn. */
+export function readGuestForm(raw: unknown): GuestFormDefaults {
+  const form = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const ask = (form.ask && typeof form.ask === "object" ? form.ask : {}) as Record<string, unknown>;
+  return {
+    ask: Object.fromEntries(ASK_FIELDS.map((field) => [field, typeof ask[field] === "boolean" ? ask[field] : DRAWN_ASK[field]])) as Record<AskField, boolean>,
+    firm: form.firm === true,
+  };
+}
+
+export const guestFormSchema = z.object({
+  ask: z.object(Object.fromEntries(ASK_FIELDS.map((field) => [field, z.boolean()])) as Record<AskField, z.ZodBoolean>),
+  firm: z.boolean(),
+});
+
+/** What the set-up screen calls each field, as drawn, with a firm's words where the type asks about one. */
+export function askLabels(firm: boolean): Record<"name" | "email" | AskField, string> {
+  return {
+    name: "Full name",
+    email: "Email",
+    phone: "Mobile phone",
+    company: firm ? "Firm" : "Company",
+    title: firm ? "Title or role" : "Title",
+    employees: "Number of employees",
+    revenue: "Annual revenue",
+    profession: "Profession",
+    industries: "Industries served",
+    idealClient: "Their ideal client",
+    referredBy: "Who referred them",
+    message: "A short message",
+  };
+}
+
+/** "Ask guests for", as drawn, with the fields added since: the first two are always ticked. */
+export function askList(firm: boolean): { id: "name" | "email" | AskField; label: string }[] {
+  const labels = askLabels(firm);
+  return (["name", "email", ...ASK_FIELDS] as const).map((id) => ({ id, label: labels[id] }));
+}
+
+/** The drawn list, with a company's words. */
+export const ASK_LIST = askList(false);
 
 export type AgendaItem = { time: string; text: string };
 
 export const MAX_AGENDA = 20;
 export const MAX_GUEST_SEATS = 500;
+/** The most people "Send requests to" can hold. */
+export const MAX_RECIPIENTS = 20;
+
+/** What stops a page with nobody on "Send requests to" from being published. */
+export const NOBODY_GETS_REQUESTS = "Nobody would get this page's guest requests. Tick at least one person under Send requests to.";
 
 /** One group meeting page, as a draft or as published. */
 export type MeetingDoc = {
   programId: string;
   slug: string;
+  /**
+   * The chair chose the page name: typed it, or published the page. Until
+   * then it follows the group, the type and the date (`suggestSlug`).
+   */
+  slugTyped: boolean;
   headline: string;
   lead: string;
   who: string;
@@ -90,7 +157,11 @@ export type MeetingDoc = {
   guestSeats: number | null;
   sections: Record<SectionId, boolean>;
   agenda: AgendaItem[];
-  /** The chairs who get each guest request, by membership id. */
+  /**
+   * "Send requests to": everyone emailed each guest request, by membership
+   * id. Chairs, co-chairs, and assistants who can use Guests & leads. The
+   * form names the chairs on it, never an assistant.
+   */
   sendTo: string[];
   ask: Record<AskField, boolean>;
 };
@@ -116,11 +187,12 @@ export function wordingFor(program: Program): Pick<MeetingDoc, "headline" | "lea
   return { headline: program.headline, lead: program.lead, who: program.who, format: program.format };
 }
 
-/** A new page for a meeting type: its wording filled in, every section but Location on, everyone told. */
-export function startingDoc(program: Program, chairMemberIds: string[]): MeetingDoc {
+/** A new page for a meeting type: its wording and guest form filled in, every section but Location on, and the people to send requests to ticked. */
+export function startingDoc(program: Program, recipientIds: string[]): MeetingDoc {
   return {
     programId: program.id,
     slug: "",
+    slugTyped: false,
     ...wordingFor(program),
     date: "",
     startTime: "",
@@ -130,8 +202,8 @@ export function startingDoc(program: Program, chairMemberIds: string[]): Meeting
     guestSeats: null,
     sections: { location: false, about: true, agenda: true, speaker: true, program: true, chair: true },
     agenda: STARTING_AGENDA.map((item) => ({ ...item })),
-    sendTo: [...chairMemberIds],
-    ask: { phone: true, company: true, title: true, employees: true, revenue: true, message: true },
+    sendTo: [...recipientIds],
+    ask: { ...program.guestForm.ask },
   };
 }
 
@@ -151,6 +223,8 @@ export function readDoc(raw: unknown): MeetingDoc {
   return {
     programId: text(doc.programId, 20) || "custom",
     slug: text(doc.slug, 60),
+    // A page saved before the name was followed has a name somebody chose.
+    slugTyped: flag(doc.slugTyped, true),
     headline: text(doc.headline, 200),
     lead: text(doc.lead, 600),
     who: text(doc.who, 400),
@@ -178,15 +252,9 @@ export function readDoc(raw: unknown): MeetingDoc {
         const label = text(row.text, 200);
         return label ? [{ time: isClock(time) ? time : "", text: label }] : [];
       }),
-    sendTo: (Array.isArray(doc.sendTo) ? doc.sendTo : []).filter((id): id is string => typeof id === "string").slice(0, 10),
-    ask: {
-      phone: flag(ask.phone, true),
-      company: flag(ask.company, true),
-      title: flag(ask.title, true),
-      employees: flag(ask.employees, true),
-      revenue: flag(ask.revenue, true),
-      message: flag(ask.message, true),
-    },
+    sendTo: (Array.isArray(doc.sendTo) ? doc.sendTo : []).filter((id): id is string => typeof id === "string").slice(0, MAX_RECIPIENTS),
+    // A page saved before a field existed keeps the form it had: the drawn fields on, the later ones off.
+    ask: Object.fromEntries(ASK_FIELDS.map((field) => [field, flag(ask[field], DRAWN_ASK[field])])) as Record<AskField, boolean>,
   };
 }
 
@@ -204,6 +272,7 @@ export const meetingSchema = z.object({
     .string()
     .max(200)
     .transform((value) => value.trim().toLowerCase()),
+  slugTyped: z.boolean().default(true),
   headline: line(200),
   lead: block(600),
   who: block(400),
@@ -230,15 +299,8 @@ export const meetingSchema = z.object({
     chair: z.boolean(),
   }),
   agenda: z.array(z.object({ time: clock, text: line(200) })).max(MAX_AGENDA, `An agenda can have ${MAX_AGENDA} lines.`),
-  sendTo: z.array(uuid).max(10),
-  ask: z.object({
-    phone: z.boolean(),
-    company: z.boolean(),
-    title: z.boolean(),
-    employees: z.boolean(),
-    revenue: z.boolean(),
-    message: z.boolean(),
-  }),
+  sendTo: z.array(uuid).max(MAX_RECIPIENTS),
+  ask: guestFormSchema.shape.ask,
 });
 export type MeetingInput = z.infer<typeof meetingSchema>;
 
@@ -248,6 +310,8 @@ export function draftProblems(doc: MeetingDoc): Record<string, string> {
   if (!doc.headline) errors.headline = "Enter a page headline.";
   const slug = pageNameProblem(doc.slug);
   if (slug) errors.slug = doc.slug ? slug : "Enter a short page name, such as march-guest-day.";
+  const internal = internalNameProblem(doc.slug);
+  if (!slug && internal) errors.slug = internal;
   if (doc.startTime && doc.endTime && doc.endTime <= doc.startTime) errors.endTime = "The end time must be after the start time.";
   return errors;
 }
@@ -257,13 +321,31 @@ export function publishProblems(doc: MeetingDoc): Record<string, string> {
   const errors = draftProblems(doc);
   if (!doc.date) errors.date = "Choose the meeting's date. A meeting page always shows its date.";
   if (doc.sections.location && !doc.where) errors.where = "Enter the venue address or Zoom link, or switch Location off.";
-  if (doc.sendTo.length === 0) errors.sendTo = "Tick at least one person to send requests to.";
+  if (doc.sendTo.length === 0) errors.sendTo = NOBODY_GETS_REQUESTS;
   return errors;
 }
 
-/** A page name made from the meeting type and its date: "chief-executive-2026-03-12". */
-export function suggestSlug(program: Pick<Program, "short">, date: string): string {
-  return suggestPageName(date ? `${program.short} ${date}` : program.short);
+/**
+ * A page name made from the group's public name, or the meeting type when
+ * there is no group, and the month and year: "ceo-peer-group-january-2027".
+ * An internal Vistage group name or number in the group's name is left out.
+ */
+export function suggestSlug(program: Pick<Program, "short">, date: string, groupName = ""): string {
+  return suggestAddress(groupName, date) || suggestAddress(program.short, date) || "meeting";
+}
+
+/** A group a chair leads, as the page name needs it. */
+export type GroupChoice = { name: string; programId: string | null; memberId: string };
+
+/**
+ * The group a meeting page is for, by name: the first of the site's groups
+ * of the page's type, led by a chair the page sends requests to when
+ * there is one. Empty when no group has the type.
+ */
+export function groupNameFor(groups: readonly GroupChoice[], doc: Pick<MeetingDoc, "programId" | "sendTo">): string {
+  const ofType = groups.filter((group) => group.programId === doc.programId && group.name.trim());
+  const led = ofType.find((group) => doc.sendTo.includes(group.memberId));
+  return (led ?? ofType[0])?.name.trim() ?? "";
 }
 
 /* ------------------------------------------------------------------ what the public page shows */
@@ -290,36 +372,120 @@ export function agendaRows(doc: Pick<MeetingDoc, "agenda" | "startTime" | "endTi
   });
 }
 
-/** The fields the guest request form asks for. Annual revenue needs both the chair's tick and a program that asks for it. */
-export type FormFields = Record<AskField, boolean>;
+/**
+ * The fields the guest request form asks for, and whether it asks about a
+ * firm. Annual revenue needs both the chair's tick and a program that asks for it.
+ */
+export type FormFields = Record<AskField, boolean> & { firm: boolean };
 
-export function formFields(doc: Pick<MeetingDoc, "ask">, program: Pick<Program, "askRevenue">): FormFields {
-  return { ...doc.ask, revenue: doc.ask.revenue && program.askRevenue };
+export function formFields(doc: Pick<MeetingDoc, "ask">, program: Pick<Program, "askRevenue" | "guestForm">): FormFields {
+  return { ...doc.ask, revenue: doc.ask.revenue && program.askRevenue, firm: program.guestForm.firm };
 }
+
+/** The lists a guest chooses from: the site's professions and the platform's industries. */
+export type GuestChoices = { professions: string[]; industries: string[] };
+
+/** The value of "Other" in the profession list and among the industries. */
+export const OTHER = "__other";
 
 const CONSENT = "Tick the box to agree to be contacted. We cannot take your request without it.";
 
+/** What the guest form sends, before it is checked. Industries are every box ticked. */
+export type GuestValues = Record<string, string | string[] | undefined>;
+
 /**
  * The check a guest request must pass, made for the fields this page
- * asks for. A field the page does not ask for is ignored, whatever was
- * sent. Everything asked is needed, except the message.
+ * asks for and the lists it offers. A field the page does not ask for is
+ * ignored, whatever was sent. Everything asked is needed, except the
+ * message, the ideal client and who referred them.
  */
-export function guestRequestSchema(fields: FormFields) {
+export function guestRequestSchema(fields: FormFields, choices: GuestChoices = { professions: [], industries: [] }) {
   const skipped = z
     .any()
     .optional()
     .transform(() => "");
+  const optional = (max: number) =>
+    line(max)
+      .optional()
+      .transform((value) => value ?? "");
   const needed = (max: number, message: string) => line(max).pipe(z.string().min(1, message));
-  return z.object({
-    name: needed(160, "Enter your full name."),
-    email: z.string().min(1, "Enter your email address.").pipe(emailAddress),
-    phone: fields.phone ? z.string().min(1, "Enter your mobile phone number.").pipe(phoneNumber) : skipped,
-    company: fields.company ? needed(160, "Enter your company.") : skipped,
-    title: fields.title ? needed(160, "Enter your title.") : skipped,
-    employees: fields.employees ? z.enum(EMPLOYEE_RANGES, "Choose the number of employees.") : skipped,
-    revenue: fields.revenue ? z.enum(REVENUE_RANGES, "Choose the annual revenue.") : skipped,
-    message: fields.message ? block(2000) : skipped,
-    consent: z.literal("yes", CONSENT),
-  });
+  const many = z
+    .union([z.string(), z.array(z.string())])
+    .optional()
+    .transform((value) => (value === undefined ? [] : Array.isArray(value) ? value : [value]));
+  const professions = new Map(choices.professions.map((name) => [name.toLowerCase(), name]));
+  const industries = new Map(choices.industries.map((name) => [name.toLowerCase(), name]));
+  return z
+    .object({
+      name: needed(160, "Enter your full name."),
+      email: z.string().min(1, "Enter your email address.").pipe(emailAddress),
+      phone: fields.phone ? z.string().min(1, "Enter your mobile phone number.").pipe(phoneNumber) : skipped,
+      company: fields.company ? needed(160, fields.firm ? "Enter your firm." : "Enter your company.") : skipped,
+      title: fields.title ? needed(160, fields.firm ? "Enter your title or role." : "Enter your title.") : skipped,
+      employees: fields.employees ? z.enum(EMPLOYEE_RANGES, "Choose the number of employees.") : skipped,
+      revenue: fields.revenue ? z.enum(REVENUE_RANGES, "Choose the annual revenue.") : skipped,
+      profession: fields.profession ? z.string().max(PROFESSION_MAX + 10).optional().default("") : skipped,
+      professionOther: fields.profession ? optional(PROFESSION_MAX) : skipped,
+      industries: fields.industries ? many : z.any().optional().transform((): string[] => []),
+      industryOther: fields.industries ? z.string().optional() : skipped,
+      industryOtherText: fields.industries ? optional(200) : skipped,
+      idealClient: fields.idealClient ? optional(300) : skipped,
+      referredBy: fields.referredBy ? optional(160) : skipped,
+      message: fields.message
+        ? block(2000)
+            .optional()
+            .transform((value) => value ?? "")
+        : skipped,
+      consent: z.literal("yes", CONSENT),
+    })
+    // Run with the other checks, so a guest sees every message at once. A value may still be one that failed its own check.
+    .superRefine(
+      (value, ctx) => {
+        const said = (key: string) => {
+          const raw = (value as Record<string, unknown>)[key];
+          return typeof raw === "string" ? raw.trim() : "";
+        };
+        if (fields.profession) {
+          const profession = said("profession");
+          if (!profession) ctx.addIssue({ code: "custom", path: ["profession"], message: "Choose your profession." });
+          else if (profession === OTHER) {
+            if (!said("professionOther")) ctx.addIssue({ code: "custom", path: ["professionOther"], message: "Enter your profession." });
+          } else if (!professions.has(profession.toLowerCase())) {
+            ctx.addIssue({ code: "custom", path: ["profession"], message: "Choose your profession from the list, or choose Other." });
+          }
+        }
+        if (fields.industries) {
+          const ticked = Array.isArray(value.industries) ? value.industries.filter((name): name is string => typeof name === "string") : [];
+          const other = said("industryOther") === "yes";
+          if (ticked.length === 0 && !other) ctx.addIssue({ code: "custom", path: ["industries"], message: "Choose at least one industry you serve." });
+          if (ticked.some((name) => !industries.has(name.toLowerCase()))) {
+            ctx.addIssue({ code: "custom", path: ["industries"], message: "Choose industries from the list, or tick Other." });
+          }
+          if (other && !said("industryOtherText")) ctx.addIssue({ code: "custom", path: ["industryOtherText"], message: "Enter the other industries you serve." });
+        }
+      },
+      { when: () => true },
+    )
+    .transform((value) => {
+      const chosen = value.industries.flatMap((name) => industries.get(name.toLowerCase()) ?? []);
+      const typed = value.industryOther === "yes" ? value.industryOtherText.split(/[,;\n]/).map(cleanIndustry) : [];
+      const served = [...new Map([...chosen, ...typed].filter(Boolean).map((name) => [name.toLowerCase(), name] as const)).values()].slice(0, MAX_CHOSEN_INDUSTRIES);
+      const profession = !fields.profession ? "" : value.profession === OTHER ? value.professionOther : (professions.get(value.profession.toLowerCase()) ?? "");
+      return {
+        name: value.name,
+        email: value.email,
+        phone: value.phone,
+        company: value.company,
+        title: value.title,
+        employees: value.employees,
+        revenue: value.revenue,
+        profession,
+        industries: served,
+        idealClient: value.idealClient,
+        referredBy: value.referredBy,
+        message: value.message,
+        consent: value.consent,
+      };
+    });
 }
 export type GuestRequest = z.infer<ReturnType<typeof guestRequestSchema>>;

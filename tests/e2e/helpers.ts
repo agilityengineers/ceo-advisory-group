@@ -247,3 +247,11 @@ export async function expectWithinScreen(page: Page, selector: string) {
     expect(box.right, `${box.what} ends off screen`).toBeLessThanOrEqual(width + 1);
   }
 }
+
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+
+/** A date as a suggested page address ends: "2027-01-19" is "january-2027". */
+export function monthSlug(date: string): string {
+  const [year, month] = date.split("-");
+  return `${MONTHS[Number(month) - 1]}-${year}`;
+}

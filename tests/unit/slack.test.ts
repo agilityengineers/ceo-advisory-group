@@ -53,7 +53,7 @@ function nextJanuary19(): string {
 /**
  * The Alpharetta site of the acceptance check: Clarence the chair, Laird
  * his co-chair and Abeera their assistant, and a published group meeting
- * page for January 19 whose requests go to both chairs.
+ * page for January 19 that sends its requests to all three.
  */
 async function alpharetta() {
   const row = await makeSite("alpharetta");
@@ -63,7 +63,7 @@ async function alpharetta() {
   const laird = await makeMember(site.id, "co_chair", "laird@alpharetta.test");
   const abeera = await makeMember(site.id, "assistant", "abeera@alpharetta.test");
   const values = meetingSchema.parse({
-    ...startingDoc(CE, [clarence.member.id, laird.member.id]),
+    ...startingDoc(CE, [clarence.member.id, laird.member.id, abeera.member.id]),
     headline: "Leading through a slow year",
     slug: "january-19",
     date: nextJanuary19(),
@@ -299,6 +299,8 @@ describe("what a Slack post says", () => {
     expect(message.text).not.toMatch(/<!/);
     expect(message.text).toContain("*New introduction request: &lt;!here&gt; Pat*");
     expect(message.text).toContain("Company: Firm &amp; Sons");
+    // A Trusted Advisor guest's form asks for a firm: the post calls it one too.
+    expect(slackArrivalMessage({ kind: "guest", name: "Tara", company: "Tara Law", firm: true, cameFrom: "", group: "", link: "https://a.test/x", siteName: "Alpha" }).text).toContain("Firm: Tara Law");
     expect(message.text).not.toContain("Group");
     expect(JSON.stringify(message.blocks)).toContain('"verbatim":true');
   });

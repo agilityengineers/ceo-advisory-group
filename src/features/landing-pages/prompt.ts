@@ -33,6 +33,12 @@ export type PromptFacts = {
   area: string;
   revenue: string;
   employees: string;
+  /**
+   * For a Trusted Advisor group, whose readers lead professional service
+   * firms: their profession and the industries they serve, in place of
+   * company size. Null for any other group.
+   */
+  advisor?: { profession: string; industriesServed: string[] } | null;
   angle: string;
   program: { name: string; who: string; format: string };
   /** The first names of the chairs who run the group: "Clarence", or "Ann or Ben". */
@@ -101,8 +107,13 @@ function factLines(facts: PromptFacts): string[] {
     `Industry: ${facts.industry}`,
     `Local area, as the Chair described it: ${facts.area}`,
     `Where the Chair is based: ${facts.chairCity || "Not given"}`,
-    `Company revenue: ${facts.revenue}`,
-    `Number of employees: ${facts.employees}`,
+    ...(facts.advisor
+      ? [
+          "The readers lead professional service firms that work with CEOs and business owners.",
+          `Their profession: ${facts.advisor.profession || "Any professional service"}`,
+          `Industries their clients are in: ${facts.advisor.industriesServed.length > 0 ? facts.advisor.industriesServed.join(", ") : "Any"}`,
+        ]
+      : [`Company revenue: ${facts.revenue}`, `Number of employees: ${facts.employees}`]),
     `Angle or pain points from the Chair: ${facts.angle.trim() || "None given"}`,
     "",
     `Group type: the Vistage ${facts.program.name}`,

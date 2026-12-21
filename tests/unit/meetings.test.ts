@@ -12,6 +12,7 @@ import {
   formFields,
   guestRequestSchema,
   meetingSchema,
+  NOBODY_GETS_REQUESTS,
   pillText,
   publishProblems,
   readDoc,
@@ -58,6 +59,9 @@ const program = (id: string): Program => {
 const CE = program("ce");
 const TA = program("ta");
 const CUSTOM = program("custom");
+const KE = program("ke");
+/** The fields added for Trusted Advisor groups, all off: a form as it was before they existed. */
+const NEW_OFF = { profession: false, industries: false, idealClient: false, referredBy: false };
 
 const pdf = (name = "overview.pdf") => new File([Buffer.concat([Buffer.from("%PDF-1.7\n"), Buffer.alloc(256, 0x20)])], name, { type: "application/pdf" });
 
@@ -128,14 +132,14 @@ describe("a meeting page's rules, on their own", () => {
       format: "Members meet for 12 full-day peer advisory meetings a year, with one-to-one coaching from the Chair.",
       sections: { location: false, about: true, agenda: true, speaker: true, program: true, chair: true },
       sendTo: ["m1", "m2"],
-      ask: { phone: true, company: true, title: true, employees: true, revenue: true, message: true },
+      ask: { phone: true, company: true, title: true, employees: true, revenue: true, message: true, ...NEW_OFF },
     });
     expect(doc.agenda.map((item) => item.text)).toEqual(["Welcome and introductions", "Speaker workshop", "Issue processing with the group", "Wrap-up and next steps"]);
     // A custom event has a headline and nothing else of its own: the bracketed lines in the drawing are hints.
     expect(wordingFor(CUSTOM)).toEqual({ headline: "Join us at our next event", lead: "", who: "", format: "" });
     expect(pillText(CE)).toBe("Chief Executive · Guest invitation");
     expect(pillText(CUSTOM)).toBe("Event invitation");
-    expect(suggestSlug(CE, "2026-03-12")).toBe("chief-executive-2026-03-12");
+    expect(suggestSlug(CE, "2026-03-12")).toBe("chief-executive-march-2026");
     expect(suggestSlug(CUSTOM, "")).toBe("custom-event");
   });
 
@@ -161,28 +165,30 @@ describe("a meeting page's rules, on their own", () => {
     expect(publishProblems({ ...dated, sections: { ...dated.sections, location: true } })).toEqual({
       where: "Enter the venue address or Zoom link, or switch Location off.",
     });
-    expect(publishProblems({ ...dated, sendTo: [] })).toEqual({ sendTo: "Tick at least one person to send requests to." });
+    expect(publishProblems({ ...dated, sendTo: [] })).toEqual({ sendTo: NOBODY_GETS_REQUESTS });
   });
 
   it("asks a guest only for what the chair ticked, and for annual revenue only when the program asks too", () => {
     const all = startingDoc(CE, []);
-    expect(formFields(all, CE)).toEqual({ phone: true, company: true, title: true, employees: true, revenue: true, message: true });
-    // Ticked, but the Trusted Advisor program does not ask for revenue.
-    expect(formFields(all, TA).revenue).toBe(false);
+    expect(formFields(all, CE)).toEqual({ phone: true, company: true, title: true, employees: true, revenue: true, message: true, ...NEW_OFF, firm: false });
+    // Ticked, but the Key Executive program does not ask for revenue.
+    expect(formFields(all, KE).revenue).toBe(false);
     // The program asks, but the chair unticked it.
     expect(formFields({ ask: { ...all.ask, revenue: false } }, CE).revenue).toBe(false);
-    expect(formFields({ ask: { phone: false, company: false, title: false, employees: false, revenue: false, message: false } }, CE)).toEqual({
+    expect(formFields({ ask: { phone: false, company: false, title: false, employees: false, revenue: false, message: false, ...NEW_OFF } }, CE)).toEqual({
       phone: false,
       company: false,
       title: false,
       employees: false,
       revenue: false,
       message: false,
+      ...NEW_OFF,
+      firm: false,
     });
   });
 
   it("checks a guest request against the fields its page asks for", () => {
-    const full = guestRequestSchema({ phone: true, company: true, title: true, employees: true, revenue: true, message: true });
+    const full = guestRequestSchema({ phone: true, company: true, title: true, employees: true, revenue: true, message: true, ...NEW_OFF, firm: false });
     const good = { name: " Gia  Guest ", email: "Gia@Example.com", phone: "404-555-0100", company: "Guest Co", title: "CEO", employees: "11 to 50", revenue: "Under $1M", message: "", consent: "yes" };
     expect(full.parse(good)).toMatchObject({ name: "Gia Guest", email: "gia@example.com", message: "" });
 
@@ -207,7 +213,7 @@ describe("a meeting page's rules, on their own", () => {
     });
 
     // A page that asks only for a name and an email needs nothing else, and keeps nothing else.
-    const bare = guestRequestSchema({ phone: false, company: false, title: false, employees: false, revenue: false, message: false });
+    const bare = guestRequestSchema({ phone: false, company: false, title: false, employees: false, revenue: false, message: false, ...NEW_OFF, firm: false });
     expect(bare.parse({ name: "Gia Guest", email: "gia@example.com", consent: "yes", phone: "smuggled", revenue: "A lot", message: "x" })).toEqual({
       name: "Gia Guest",
       email: "gia@example.com",
@@ -216,6 +222,10 @@ describe("a meeting page's rules, on their own", () => {
       title: "",
       employees: "",
       revenue: "",
+      profession: "",
+      industries: [],
+      idealClient: "",
+      referredBy: "",
       message: "",
       consent: "yes",
     });
@@ -306,7 +316,8 @@ describe("group meeting pages", () => {
       "Vistage Inside",
       "Custom event",
     ]);
-    expect(programs.filter((type) => type.askRevenue).map((type) => type.id)).toEqual(["ce", "sb"]);
+    // Trusted Advisor pages start without it, and their chair can tick it.
+    expect(programs.filter((type) => type.askRevenue).map((type) => type.id)).toEqual(["ce", "sb", "ta"]);
     expect(programs.filter((type) => !type.hasProgram).map((type) => type.id)).toEqual(["custom"]);
   });
 
@@ -348,7 +359,7 @@ describe("group meeting pages", () => {
     expect(await refusal(publish(id))).toEqual({
       date: "Choose the meeting's date. A meeting page always shows its date.",
       where: "Enter the venue address or Zoom link, or switch Location off.",
-      sendTo: "Tick at least one person to send requests to.",
+      sendTo: NOBODY_GETS_REQUESTS,
     });
     expect((await loadMeeting(site.id, id))?.status).toBe("draft");
     expect(await loadPublicMeeting(site, "guest-day")).toBeNull();
@@ -373,15 +384,16 @@ describe("group meeting pages", () => {
     expect((await loadPublicMeeting(b.site, "guest-day"))?.id).not.toBe(first);
   });
 
-  it("only sends requests to people who are chairs of the site, and drops empty agenda lines", async () => {
+  it("only sends requests to the site's chairs and to assistants who can use Guests & leads, and drops empty agenda lines", async () => {
     const { site, chair, save } = await world();
     const assistant = await makeMember(site.id, "assistant", "assistant@alpha.test");
+    const noBoard = await makeMember(site.id, "assistant", "pages-only@alpha.test", ["meetings.edit"]);
     const id = await save(CE, {
-      sendTo: [chair.member.id, assistant.member.id, crypto.randomUUID()],
+      sendTo: [chair.member.id, assistant.member.id, noBoard.member.id, crypto.randomUUID()],
       agenda: [{ time: "08:00", text: "Welcome" }, { time: "", text: "   " }, { time: "", text: "Wrap-up" }],
     });
     const doc = (await loadMeeting(site.id, id))!.draft;
-    expect(doc.sendTo).toEqual([chair.member.id]);
+    expect(doc.sendTo).toEqual([chair.member.id, assistant.member.id]);
     expect(doc.agenda).toEqual([{ time: "08:00", text: "Welcome" }, { time: "", text: "Wrap-up" }]);
   });
 
@@ -481,7 +493,7 @@ describe("group meeting pages", () => {
 
     it("is checked on the server against the fields the page asks for, and keeps what was typed", async () => {
       const { site, published, host } = await world();
-      await published(TA, { ask: { phone: false, company: true, title: false, employees: true, revenue: true, message: false } });
+      await published(KE, { ask: { phone: false, company: true, title: false, employees: true, revenue: true, message: false, ...NEW_OFF } });
 
       const bad = await submitGuestRequest(host, "203.0.113.9", guestForm("guest-day", { name: "", email: "nope", company: "", employees: "", consent: "" }));
       expect(bad).toMatchObject({

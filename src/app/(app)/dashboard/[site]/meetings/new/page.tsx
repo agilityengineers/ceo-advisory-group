@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { freePageName } from "@/features/chair-page/rules";
 import { MeetingScreen } from "@/features/meetings/MeetingScreen";
-import { startingDoc, suggestSlug } from "@/features/meetings/rules";
+import { groupNameFor, startingDoc, suggestSlug } from "@/features/meetings/rules";
 import { loadSetupParts } from "@/features/meetings/setup";
 import { requireSiteAccess } from "@/server/auth/guards";
 
@@ -16,9 +16,9 @@ export default async function NewMeetingPage(props: { params: Promise<{ site: st
   if (!first) notFound();
   const doc = startingDoc(
     first,
-    parts.chairs.map((chair) => chair.memberId),
+    parts.recipients.flatMap((person) => (person.startsTicked ? [person.memberId] : [])),
   );
-  doc.slug = freePageName(suggestSlug(first, ""), new Set(parts.takenSlugs));
-  // The suggested name still follows the type and date until the chair types one.
-  return <MeetingScreen {...parts} id={null} status="draft" liveSlug="" hasChanges={false} doc={doc} suggestName />;
+  // The suggested name follows the group, the type and the date until the chair types one.
+  doc.slug = freePageName(suggestSlug(first, "", groupNameFor(parts.groups, doc)), new Set(parts.takenSlugs));
+  return <MeetingScreen {...parts} id={null} status="draft" liveSlug="" hasChanges={false} doc={doc} />;
 }

@@ -1,5 +1,5 @@
 {
-  "id": "eca5a9ce-62d9-4322-bb51-300e79c8483d",
+  "id": "7595f3fb-5c44-4caf-a529-0e3865fde9a2",
   "prevId": "98766d0f-a4d0-449f-a4d0-10c55ff14ff5",
   "version": "7",
   "dialect": "postgresql",
@@ -528,6 +528,13 @@
         },
         "created_at": {
           "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "role_since": {
+          "name": "role_since",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
@@ -6326,54 +6333,124 @@
       },
       "isRLSEnabled": false
     },
-    "public.site_slack": {
-      "name": "site_slack",
+    "public.recipient_answers": {
+      "name": "recipient_answers",
       "schema": "",
       "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
         "site_id": {
           "name": "site_id",
           "type": "uuid",
-          "primaryKey": true,
+          "primaryKey": false,
           "notNull": true
         },
-        "post_kinds": {
-          "name": "post_kinds",
-          "type": "text[]",
+        "member_id": {
+          "name": "member_id",
+          "type": "uuid",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'{guest,lead,event,introduction}'::text[]"
+          "notNull": true
         },
-        "last_post_at": {
-          "name": "last_post_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_post_ok": {
-          "name": "last_post_ok",
-          "type": "boolean",
+        "meeting_page_id": {
+          "name": "meeting_page_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": false
         },
-        "last_post_error": {
-          "name": "last_post_error",
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "answer": {
+          "name": "answer",
           "type": "text",
           "primaryKey": false,
+          "notNull": true
+        },
+        "answered_by_user_id": {
+          "name": "answered_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
           "notNull": false
         },
-        "updated_at": {
-          "name": "updated_at",
+        "answered_at": {
+          "name": "answered_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "recipient_answers_meeting_key": {
+          "name": "recipient_answers_meeting_key",
+          "columns": [
+            {
+              "expression": "meeting_page_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "member_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "recipient_answers_event_key": {
+          "name": "recipient_answers_event_key",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "member_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "recipient_answers_site_idx": {
+          "name": "recipient_answers_site_idx",
+          "columns": [
+            {
+              "expression": "site_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
-        "site_slack_site_id_sites_id_fk": {
-          "name": "site_slack_site_id_sites_id_fk",
-          "tableFrom": "site_slack",
+        "recipient_answers_site_id_sites_id_fk": {
+          "name": "recipient_answers_site_id_sites_id_fk",
+          "tableFrom": "recipient_answers",
           "tableTo": "sites",
           "columnsFrom": [
             "site_id"
@@ -6383,15 +6460,71 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "recipient_answers_member_id_site_members_id_fk": {
+          "name": "recipient_answers_member_id_site_members_id_fk",
+          "tableFrom": "recipient_answers",
+          "tableTo": "site_members",
+          "columnsFrom": [
+            "member_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "recipient_answers_meeting_page_id_meeting_pages_id_fk": {
+          "name": "recipient_answers_meeting_page_id_meeting_pages_id_fk",
+          "tableFrom": "recipient_answers",
+          "tableTo": "meeting_pages",
+          "columnsFrom": [
+            "meeting_page_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "recipient_answers_event_id_events_id_fk": {
+          "name": "recipient_answers_event_id_events_id_fk",
+          "tableFrom": "recipient_answers",
+          "tableTo": "events",
+          "columnsFrom": [
+            "event_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "recipient_answers_answered_by_user_id_users_id_fk": {
+          "name": "recipient_answers_answered_by_user_id_users_id_fk",
+          "tableFrom": "recipient_answers",
+          "tableTo": "users",
+          "columnsFrom": [
+            "answered_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "site_slack_kinds_valid": {
-          "name": "site_slack_kinds_valid",
-          "value": "\"site_slack\".\"post_kinds\" <@ array['guest','lead','event','introduction']::text[]"
+        "recipient_answers_one_page": {
+          "name": "recipient_answers_one_page",
+          "value": "(\"recipient_answers\".\"meeting_page_id\" is not null) <> (\"recipient_answers\".\"event_id\" is not null)"
+        },
+        "recipient_answers_answer_valid": {
+          "name": "recipient_answers_answer_valid",
+          "value": "\"recipient_answers\".\"answer\" in ('added','left')"
         }
       },
       "isRLSEnabled": false

@@ -1,6 +1,7 @@
 import type { FrontPageView } from "@/features/front-page/view";
 import { interviewPath } from "@/features/interview/rules";
 import { Arrow, SpeakerFooter, SpeakerHeader, speakerVars } from "./SpeakerPage";
+import { SpeakersListSections } from "./SpeakersListSections";
 import { speakerPath } from "./rules";
 import type { ListCard } from "./store";
 import "./speaker-page.css";
@@ -49,35 +50,34 @@ export function SpeakersList(props: { view: FrontPageView; coming: ListCard[]; p
           </div>
         </section>
 
-        {/* SECTION: upcoming speakers */}
-        <section className="spk-list-sec spk-light" data-section="coming">
-          <div className="spk-wrap">
-            <h2 className="spk-list-h2">Coming up</h2>
-            {props.coming.length > 0 ? (
-              <div className="spk-g3 spk-cards">
-                {props.coming.map((card) => (
-                  <Card key={card.slug} card={card} past={false} />
-                ))}
-              </div>
-            ) : (
-              <p className="spk-empty">The next speakers have not been announced yet. Check back soon.</p>
-            )}
-          </div>
-        </section>
-
-        {/* SECTION: past speakers (optional) */}
-        {showPast ? (
-          <section className="spk-list-past spk-light" data-section="past">
-            <div className="spk-wrap">
-              <h2 className="spk-list-h2">Past speakers</h2>
-              <div className="spk-g3 spk-cards">
-                {props.past.map((card) => (
-                  <Card key={card.slug} card={card} past />
-                ))}
-              </div>
-            </div>
-          </section>
-        ) : null}
+        <SpeakersListSections
+          coming={
+            <>
+              <h2 className="spk-list-h2">Coming up</h2>
+              {props.coming.length > 0 ? (
+                <div className="spk-g3 spk-cards">
+                  {props.coming.map((card) => (
+                    <Card key={card.slug} card={card} past={false} />
+                  ))}
+                </div>
+              ) : (
+                <p className="spk-empty">The next speakers have not been announced yet. Check back soon.</p>
+              )}
+            </>
+          }
+          past={
+            showPast ? (
+              <>
+                <h2 className="spk-list-h2">Past speakers</h2>
+                <div className="spk-g3 spk-cards">
+                  {props.past.map((card) => (
+                    <Card key={card.slug} card={card} past />
+                  ))}
+                </div>
+              </>
+            ) : null
+          }
+        />
 
         {/* SECTION: closing */}
         <section className="spk-closing spk-light" data-section="closing">

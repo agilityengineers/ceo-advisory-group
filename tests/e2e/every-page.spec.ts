@@ -230,13 +230,19 @@ const VISITS: Visit[] = [
     }),
   ),
   { route: "app:/dashboard/[site]/chair-page", state: "a page on the chair's own site", as: "zed", url: "/dashboard/zulu/chair-page" },
-  { route: "app:/dashboard/[site]/meetings", state: "three pages", as: "zed", url: "/dashboard/zulu/meetings" },
+  { route: "app:/dashboard/[site]/meetings", state: "three pages, and the question about co-chair Zia, who joined after the one coming up was published", as: "zed", url: "/dashboard/zulu/meetings" },
   { route: "app:/dashboard/[site]/meetings", state: "empty", as: "yara", url: "/dashboard/yankee/meetings" },
   { route: "app:/dashboard/[site]/meetings/new", state: "a new page", as: "zed", url: "/dashboard/zulu/meetings/new" },
   { route: "app:/dashboard/[site]/meetings/[id]", state: "a published page", as: "zed", url: async () => `/dashboard/zulu/meetings/${await idOf("meeting_pages", "zulu", "zulu-coming")}` },
+  { route: "app:/dashboard/[site]/meetings/[id]", state: "a Trusted Advisor page: a firm, a profession and the industries served", as: "zed", url: async () => `/dashboard/zulu/meetings/${await idOf("meeting_pages", "zulu", "zulu-advisors")}` },
   { route: "app:/dashboard/[site]/leads", state: "empty", as: "yara", url: "/dashboard/yankee/leads" },
   { route: "app:/dashboard/[site]/leads", state: "with people on it, and Also post to Slack", as: "zed", url: "/dashboard/zulu/leads" },
   { route: "app:/dashboard/[site]/leads", state: "Also post to Slack, with Slack not connected yet", as: "wes", url: "/dashboard/whiskey/leads" },
+  { route: "app:/dashboard/[site]/leads", state: "a Trusted Advisor guest open: profession and industries served", as: "zed", url: "/dashboard/zulu/leads", then: async (page) => {
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("link", { name: "Open Tara Advisor" }).click();
+    await expect(page.getByRole("dialog").getByRole("heading", { name: "Tara Advisor" })).toBeVisible();
+  } },
   { route: "app:/dashboard/[site]/leads", state: "the main site's board: the people who asked there, each with their city and state", as: "owner", url: "/dashboard/main/leads" },
   { route: "app:/dashboard/[site]/leads", state: "the main site's board, with a person open", as: "owner", url: "/dashboard/main/leads", then: async (page) => {
     await page.waitForLoadState("networkidle");
@@ -247,7 +253,7 @@ const VISITS: Visit[] = [
   { route: "app:/dashboard/[site]/speakers", state: "one speaker", as: "zed", url: "/dashboard/zulu/speakers" },
   { route: "app:/dashboard/[site]/speakers", state: "empty", as: "yara", url: "/dashboard/yankee/speakers" },
   { route: "app:/dashboard/[site]/speakers/[id]", state: "a published speaker", as: "zed", url: async () => `/dashboard/zulu/speakers/${await idOf("speakers", "zulu", "sky-speaker")}` },
-  { route: "app:/dashboard/[site]/events", state: "one event", as: "zed", url: "/dashboard/zulu/events" },
+  { route: "app:/dashboard/[site]/events", state: "one event, and the question about co-chair Zia, who joined after it was published", as: "zed", url: "/dashboard/zulu/events" },
   { route: "app:/dashboard/[site]/events", state: "switched off: not found", as: "yara", url: "/dashboard/yankee/events", status: 404 },
   { route: "app:/dashboard/[site]/events/new", state: "a new event", as: "zed", url: "/dashboard/zulu/events/new" },
   { route: "app:/dashboard/[site]/events/[id]", state: "a published event", as: "zed", url: async () => `/dashboard/zulu/events/${await idOf("events", "zulu", "zulu-summit")}` },
@@ -296,6 +302,14 @@ const VISITS: Visit[] = [
   { route: "site:/meetings/[slug]", state: "coming up, with its form", as: "visitor", url: at("zulu", "/meetings/zulu-coming") },
   { route: "site:/meetings/[slug]", state: "with mistakes", as: "visitor", url: at("zulu", "/meetings/zulu-coming"), then: sendEmpty("Request my seat") },
   { route: "site:/meetings/[slug]", state: "taken place: no form", as: "visitor", url: at("zulu", "/meetings/zulu-past") },
+  { route: "site:/meetings/[slug]", state: "a Trusted Advisor meeting, with Other open for the profession and the industries", as: "visitor", url: at("zulu", "/meetings/zulu-advisors"), then: async (page) => {
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("Profession", { exact: true }).selectOption({ label: "Other" });
+    await page.getByRole("group", { name: "Industries you serve" }).getByLabel("Other", { exact: true }).check();
+    await expect(page.getByLabel("Your profession")).toBeVisible();
+    await expect(page.getByLabel("Other industries you serve")).toBeVisible();
+  } },
+  { route: "site:/meetings/[slug]", state: "a Trusted Advisor meeting, with mistakes", as: "visitor", url: at("zulu", "/meetings/zulu-advisors"), then: sendEmpty("Request my seat") },
   { route: "site:/meetings/[slug]", state: "never published: not found", as: "visitor", url: at("zulu", "/meetings/zulu-draft"), status: 404 },
   { route: "site:/speakers", state: "one speaker", as: "visitor", url: at("zulu", "/speakers") },
   { route: "site:/speakers/[slug]", state: "before the meeting", as: "visitor", url: at("zulu", "/speakers/sky-speaker") },

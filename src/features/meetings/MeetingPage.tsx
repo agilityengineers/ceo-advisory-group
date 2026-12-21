@@ -5,6 +5,7 @@ import { PRESETS } from "@/features/front-page/templates/Modern";
 import { BOOK, footerLine } from "@/features/front-page/templates/wording";
 import type { FrontPageView, ViewChair } from "@/features/front-page/view";
 import { interviewPath } from "@/features/interview/rules";
+import { joinNames } from "@/features/recipients/rules";
 import { formatDay, formatTimeRange } from "@/features/time/zones";
 import { GuestForm } from "./GuestForm";
 import { agendaRows, meetingPath, pillText } from "./rules";
@@ -44,8 +45,6 @@ function Names({ chairs, joiner }: { chairs: ViewChair[]; joiner: string }) {
     </>
   );
 }
-
-const plainNames = (chairs: ViewChair[], joiner: string) => chairs.map((chair) => chair.name).join(joiner);
 
 /** An address someone typed is only a link when it is a web link, such as a Zoom link. */
 function webAddress(text: string): string | null {
@@ -239,8 +238,9 @@ export function MeetingPage(props: {
                   <GuestForm
                     meeting={meeting.slug}
                     fields={meeting.fields}
-                    goesTo={plainNames(chairs, " and ") || view.siteName}
-                    inTouch={plainNames(chairs, " or ") || view.siteName}
+                    choices={meeting.choices}
+                    goesTo={joinNames(meeting.requestsGoTo, "and") || view.siteName}
+                    inTouch={joinNames(meeting.requestsGoTo, "or") || view.siteName}
                     again={meetingPath(meeting.slug)}
                     preview={props.preview}
                   />

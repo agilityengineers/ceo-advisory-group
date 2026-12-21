@@ -2,6 +2,9 @@ import { AddChairSite } from "@/features/admin/AddChairSite";
 import { AdminDomainsTable } from "@/features/admin/AdminDomainsTable";
 import { DashboardPrefsTable } from "@/features/admin/DashboardPrefsTable";
 import { FeatureAccessTable } from "@/features/admin/FeatureAccessTable";
+import { GuestFormsTable } from "@/features/admin/GuestFormsTable";
+import { loadGuestForms, loadIndustries } from "@/features/admin/guest-forms";
+import { IndustryList } from "@/features/admin/IndustryList";
 import { ProgramPdfs } from "@/features/admin/ProgramPdfs";
 import {
   loadAdminDomains,
@@ -24,12 +27,14 @@ export const metadata = { title: "All chair sites" };
 export default async function AllChairSitesPage() {
   await requireSuperAdmin();
   const sites = await loadAdminSites();
-  const [featureRows, taRows, programPdfs, domainRows, waitingChairs] = await Promise.all([
+  const [featureRows, taRows, programPdfs, domainRows, waitingChairs, guestForms, industries] = await Promise.all([
     loadFeatureAccess(sites),
     loadTaRows(sites),
     loadProgramPdfs(),
     loadAdminDomains(sites),
     loadWaitingChairs(sites),
+    loadGuestForms(),
+    loadIndustries(),
   ]);
   const platformEmail = loadPlatformEmail();
 
@@ -134,6 +139,29 @@ export default async function AllChairSitesPage() {
           PDF for their own site.
         </p>
         <ProgramPdfs rows={programPdfs} />
+      </section>
+
+      <section className="card card-gap" aria-labelledby="gf-h">
+        <h2 className="h2" id="gf-h">
+          Guest form fields
+        </h2>
+        <p className="help" style={{ maxWidth: 860 }}>
+          The fields a new group meeting page&apos;s guest form starts with, for each meeting type. A chair can still switch each field on or off for
+          their own page. Pages already made keep their own fields. Full name and email are always asked. &quot;Calls it a firm&quot; asks for a firm
+          and a title or role, for leaders of professional service firms. Profession offers the professions on the chair&apos;s Trusted Advisors page.
+        </p>
+        <GuestFormsTable rows={guestForms} />
+      </section>
+
+      <section className="card card-gap" aria-labelledby="in-h">
+        <h2 className="h2" id="in-h">
+          Industries
+        </h2>
+        <p className="help" style={{ maxWidth: 860 }}>
+          One list for the whole platform. Group meeting forms offer it under Industries you serve, landing pages offer it for the industry a page is
+          for and the industries a Trusted Advisor page&apos;s audience serves, and Trusted Advisors choose from it on their profiles.
+        </p>
+        <IndustryList industries={industries} />
       </section>
 
       <section className="card card-gap" aria-labelledby="ai-h" style={{ maxWidth: 760 }}>

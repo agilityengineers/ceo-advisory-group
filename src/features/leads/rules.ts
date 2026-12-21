@@ -185,6 +185,19 @@ export function sizeLine(employees: string | null | undefined, revenue: string |
   return parts.join(" · ");
 }
 
+/**
+ * The "Profession" filter's choices: only professions somebody on the
+ * board has, those on the site's own list first and in its order, then
+ * any other typed under "Other", A to Z.
+ */
+export function professionChoices(siteList: readonly string[], onBoard: readonly string[]): string[] {
+  const present = new Map(onBoard.filter(Boolean).map((name) => [name.toLowerCase(), name] as const));
+  const listed = siteList.filter((name) => present.has(name.toLowerCase()));
+  const known = new Set(listed.map((name) => name.toLowerCase()));
+  const others = [...present.values()].filter((name) => !known.has(name.toLowerCase())).sort((a, b) => a.localeCompare(b));
+  return [...listed, ...others];
+}
+
 /* ------------------------------------------------------------------ what forms send */
 
 export const line = (max: number) =>

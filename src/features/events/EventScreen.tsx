@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { AddressNotes, addressWarningId } from "@/features/addresses/AddressNotes";
 import { Cross, Eye, Plus, Sheet, Upload } from "@/features/speakers/parts";
 import { formatClock } from "@/features/time/zones";
 import {
@@ -37,7 +38,7 @@ import {
   type Session,
   type SessionSpeaker,
 } from "./rules";
-import type { ChairChoice, CoHostRow, GroupChoice, SignupCounts, SpeakerChoice } from "./store";
+import type { AssistantChoice, ChairChoice, CoHostRow, GroupChoice, SignupCounts, SpeakerChoice } from "./store";
 import "./event-setup.css";
 
 type Props = {
@@ -59,6 +60,8 @@ type Props = {
   hasChanges: boolean;
   doc: EventDoc;
   chairs: ChairChoice[];
+  /** The site's assistants who can use Guests & leads. Empty for a co-host, who never sees the site's team. */
+  assistants: AssistantChoice[];
   groups: GroupChoice[];
   speakers: SpeakerChoice[];
   coHosts: CoHostRow[];
@@ -68,8 +71,6 @@ type Props = {
   partnersOn: boolean;
   /** "Eastern Time": the zone the times are written in. */
   timeZoneLabel: string;
-  /** A new event: its page name follows its name until the chair types one. */
-  suggestName?: boolean;
 };
 
 const ROLE: Record<ChairChoice["role"], string> = { chair: "Chair", co_chair: "Co-chair" };
@@ -103,7 +104,6 @@ export function EventScreen(props: Props) {
   const [status, setStatus] = useState(props.status);
   const [liveSlug, setLiveSlug] = useState(props.liveSlug);
   const [unpublished, setUnpublished] = useState(props.hasChanges);
-  const [slugTyped, setSlugTyped] = useState(!props.suggestName);
   const [state, setState] = useState<EventState>({ ok: true });
   const [busy, startBusy] = useTransition();
   const [working, setWorking] = useState<"save" | "preview" | "publish" | null>(null);
@@ -128,7 +128,9 @@ export function EventScreen(props: Props) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty, busy]);
 
-  const set = <K extends keyof EventDoc>(name: K, value: EventDoc[K]) => setDoc((current) => ({ ...current, [name]: value }));
+  /** Until the chair types a page name, it follows the event's name and the month and year it starts. */
+  const named = (next: EventDoc): EventDoc => (next.slugTyped ? next : { ...next, slug: suggestSlug(next.name, /^\d{4}-\d{2}-\d{2}$/.test(next.startDate) ? next.startDate : "") });
+  const set = <K extends keyof EventDoc>(name: K, value: EventDoc[K]) => setDoc((current) => named({ ...current, [name]: value }));
   const chairName = useMemo(() => new Map(props.chairs.map((chair) => [chair.memberId, chair.name])), [props.chairs]);
   const pageName = useMemo(() => new Map(props.speakers.map((speaker) => [speaker.id, speaker.name])), [props.speakers]);
 
@@ -142,7 +144,6 @@ export function EventScreen(props: Props) {
       if (result.id) {
         // Saved, even when it could not be published yet.
         setSaved(sending);
-        setSlugTyped(true);
         if (id === null) {
           setId(result.id);
           window.history.replaceState(null, "", editHref(result.id));
@@ -151,6 +152,10 @@ export function EventScreen(props: Props) {
       }
       if (!result.ok) return;
       if (kind === "publish" && result.publishedSlug) {
+        // Once published, the page name is the chair's: it no longer follows the name or the date.
+        const chosen = { ...sending, slugTyped: true };
+        setSaved(chosen);
+        setDoc((current) => (current === sending ? chosen : { ...current, slugTyped: true }));
         setStatus("published");
         setLiveSlug(result.publishedSlug);
         setUnpublished(false);
@@ -293,10 +298,7 @@ export function EventScreen(props: Props) {
                   type="text"
                   maxLength={200}
                   value={doc.name}
-                  onChange={(event) => {
-                    const name = event.target.value;
-                    setDoc((current) => ({ ...current, name, slug: slugTyped ? current.slug : suggestSlug(name) }));
-                  }}
+                  onChange={(event) => set("name", event.target.value)}
                   {...invalid("name", "ev-name-error")}
                 />
                 {errorLine("name", "ev-name-error")}
@@ -738,6 +740,31 @@ export function EventScreen(props: Props) {
                 );
               })}
             </div>
+            {props.assistants.length > 0 ? (
+              <fieldset className="es-also" aria-describedby="ho-also-help">
+                <legend className="lbl">Also send sign-ups to</legend>
+                <div className="es-hosts">
+                  {props.assistants.map((person) => (
+                    <label className="es-check" key={person.memberId}>
+                      <input
+                        type="checkbox"
+                        checked={doc.alsoSendTo.includes(person.memberId)}
+                        onChange={(event) =>
+                          set("alsoSendTo", event.target.checked ? [...doc.alsoSendTo, person.memberId] : doc.alsoSendTo.filter((memberId) => memberId !== person.memberId))
+                        }
+                      />{" "}
+                      <span>
+                        <span className="es-check-name">{person.name}</span> <span className="es-check-note">· Assistant</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                <p className="help" id="ho-also-help">
+                  They get each sign-up email too. Assistants are not shown on the event page.
+                </p>
+              </fieldset>
+            ) : null}
+            {errorLine("hosts", "ho-error")}
             {props.isChair && id ? (
               <>
                 <label className="lbl" htmlFor="ho-add" style={{ marginTop: 10 }}>
@@ -918,13 +945,21 @@ export function EventScreen(props: Props) {
               maxLength={60}
               value={doc.slug}
               onChange={(event) => {
-                setSlugTyped(true);
-                set("slug", event.target.value.toLowerCase());
+                const slug = event.target.value.toLowerCase();
+                setDoc((current) => ({ ...current, slug, slugTyped: true }));
               }}
               {...invalid("slug", "ua-slug-error")}
+              aria-describedby={errors.slug ? "ua-slug-error" : addressWarningId({ id: "ua-slug-warning", slug: doc.slug, marked: false })}
             />
             {errorLine("slug", "ua-slug-error")}
-            {status === "published" && doc.slug !== liveSlug ? <p className="help">Visitors keep using {props.address}/events/{liveSlug} until you publish.</p> : null}
+            <AddressNotes
+              id="ua-slug-warning"
+              slug={doc.slug}
+              liveSlug={status === "published" ? liveSlug : ""}
+              address={props.address}
+              folder="events"
+              marked={Boolean(errors.slug)}
+            />
           </section>
         </div>
       </div>

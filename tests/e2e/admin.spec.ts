@@ -19,6 +19,8 @@ test("shows the feature table as drawn, with one column per chair site", async (
     "delta.localhost",
     "echo.localhost",
     "foxtrot.localhost",
+    // recipients.spec.ts's own site.
+    "redwood.localhost",
     "golf.localhost",
     "hotel.localhost",
     "india.localhost",

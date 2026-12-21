@@ -8,6 +8,7 @@ import { LandingList } from "./LandingList";
 import {
   ANSWER_LIMITS,
   EMPLOYEE_SIZES,
+  isAdvisorGroup,
   MEETING_MODE_LABEL,
   MEETING_MODES,
   PROVIDER_INFO,
@@ -39,6 +40,10 @@ type Props = {
   /** A chair, a co-chair or the super admin: only they connect or remove keys. */
   mayManageKeys: boolean;
   groupTypes: { id: string; short: string }[];
+  /** The professions on the site's Trusted Advisors page, offered for a Trusted Advisor page. */
+  professions: string[];
+  /** The platform's industry list. */
+  industries: string[];
   meetingChoices: MeetingChoice[];
   /** Group meeting pages is switched on for the site. */
   meetingsOn: boolean;
@@ -53,6 +58,9 @@ type GenerateValues = {
   area: string;
   revenue: RevenueSize;
   employees: EmployeeSize;
+  /** A Trusted Advisor page's readers: their profession (empty for any) and the industries they serve. */
+  profession: string;
+  industriesServed: string[];
   angle: string;
   meetingMode: MeetingMode;
   meetingId: string;
@@ -247,6 +255,8 @@ export function LandingSetup(props: Props) {
     area: "",
     revenue: "Any size",
     employees: "Any size",
+    profession: "",
+    industriesServed: [],
     angle: "",
     meetingMode: "next",
     meetingId: "",
@@ -261,6 +271,10 @@ export function LandingSetup(props: Props) {
   const set = <K extends keyof GenerateValues>(name: K, value: GenerateValues[K]) => setValues((current) => ({ ...current, [name]: value }));
   // The chosen model follows the keys: one that is not connected cannot be used.
   const provider = props.connections[values.provider] ? values.provider : firstConnected;
+  const advisor = isAdvisorGroup(values.programId);
+  // "Other" opens a box for a profession that is not on the site's list.
+  const [otherProfession, setOtherProfession] = useState(false);
+  const listedProfession = props.professions.includes(values.profession);
 
   function ask() {
     setState({ ok: true });
@@ -349,8 +363,16 @@ export function LandingSetup(props: Props) {
                     placeholder="For example: Manufacturing"
                     value={values.industry}
                     onChange={(event) => set("industry", event.target.value)}
+                    list={props.industries.length > 0 ? "g-ind-list" : undefined}
                     {...invalid("industry")}
                   />
+                  {props.industries.length > 0 ? (
+                    <datalist id="g-ind-list">
+                      {props.industries.map((name) => (
+                        <option key={name} value={name} />
+                      ))}
+                    </datalist>
+                  ) : null}
                   {errorLine("industry")}
                 </div>
                 <div className="lp-f-type">
@@ -382,6 +404,67 @@ export function LandingSetup(props: Props) {
                   />
                   {errorLine("area")}
                 </div>
+                {advisor ? (
+                  <>
+                    <div className="lp-f-size">
+                      <label className="lbl" htmlFor="g-prof">
+                        Profession
+                      </label>
+                      <select
+                        id="g-prof"
+                        className="field"
+                        value={otherProfession || (values.profession && !listedProfession) ? "__other" : values.profession}
+                        onChange={(event) => {
+                          const other = event.target.value === "__other";
+                          setOtherProfession(other);
+                          set("profession", other ? "" : event.target.value);
+                        }}
+                        {...invalid("profession")}
+                      >
+                        <option value="">Any profession</option>
+                        {props.professions.map((name) => (
+                          <option key={name} value={name}>
+                            {name}
+                          </option>
+                        ))}
+                        <option value="__other">Other</option>
+                      </select>
+                      {errorLine("profession")}
+                    </div>
+                    {otherProfession || (values.profession && !listedProfession) ? (
+                      <div className="lp-f-size">
+                        <label className="lbl" htmlFor="g-prof-other">
+                          Other profession
+                        </label>
+                        <input id="g-prof-other" className="field" type="text" maxLength={60} value={values.profession} onChange={(event) => set("profession", event.target.value)} />
+                      </div>
+                    ) : null}
+                    <fieldset className="lp-f-wide lp-fieldset lp-served">
+                      <legend className="lbl">
+                        Industries served <span className="lp-optional">(optional)</span>
+                      </legend>
+                      <div className="lp-served-boxes">
+                        {props.industries.map((name) => (
+                          <label key={name} className="lp-served-box">
+                            <input
+                              type="checkbox"
+                              checked={values.industriesServed.includes(name)}
+                              onChange={(event) =>
+                                set(
+                                  "industriesServed",
+                                  event.target.checked ? [...values.industriesServed, name] : values.industriesServed.filter((chosen) => chosen !== name),
+                                )
+                              }
+                            />{" "}
+                            {name}
+                          </label>
+                        ))}
+                      </div>
+                      {errorLine("industriesServed")}
+                    </fieldset>
+                  </>
+                ) : (
+                  <>
                 <div className="lp-f-size">
                   <label className="lbl" htmlFor="g-rev">
                     Company revenue
@@ -402,6 +485,8 @@ export function LandingSetup(props: Props) {
                     ))}
                   </select>
                 </div>
+                  </>
+                )}
                 <div className="lp-f-wide">
                   <label className="lbl" htmlFor="g-notes">
                     Angle or pain points <span className="lp-optional">(optional)</span>

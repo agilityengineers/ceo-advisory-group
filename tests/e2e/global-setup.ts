@@ -102,15 +102,15 @@ export default async function globalSetup() {
         site_features, invitations, site_members, users, site_feed_cache, site_front_pages,
         groups, chair_pages, public_form_hits, lead_events, leads, lead_board_settings, lead_stages,
         meeting_pages, speaker_attachments, speakers, speaker_access_tries, speaker_list_settings,
-        event_signups, event_hosts, events, advisors, advisor_pages, landing_pages, landing_ai_keys,
-        add_on_asks, add_ons, outreach_messages, outreach_tokens, outreach_chairs, outreach_settings, platform_form_hits, impersonations, chair_onboarding, site_slack, sites
+        event_signups, event_hosts, events, advisors, advisor_pages, landing_pages, landing_ai_keys, landing_page_deletions,
+        add_on_asks, add_ons, outreach_messages, outreach_tokens, outreach_chairs, outreach_settings, platform_form_hits, impersonations, chair_onboarding, recipient_answers, site_slack, sites
       restart identity cascade
     `);
     // The meeting types, exactly as the platform seeds them.
     for (const [index, program] of PROGRAMS.entries()) {
       await pool.query(
-        `insert into programs (id, name, short, label, headline, lead, who, format, blurb, explore_url, has_program, ask_revenue, sort)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+        `insert into programs (id, name, short, label, headline, lead, who, format, blurb, explore_url, has_program, ask_revenue, guest_form, sort)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
         [
           program.id,
           program.name,
@@ -124,6 +124,7 @@ export default async function globalSetup() {
           program.url,
           program.hasProgram,
           program.askRevenue,
+          JSON.stringify(program.guestForm),
           index,
         ],
       );
@@ -241,6 +242,13 @@ export default async function globalSetup() {
       shortBio: "Finn ran a manufacturing company for fifteen years.",
     });
     await invite(foxtrot, "flo@e2e.test", "assistant", "Flo Assistant");
+
+    // Who gets a page's requests (recipients.spec.ts): co-chair Remy accepts after Rory's pages are published.
+    const redwood = await site("redwood", "Redwood CEO Group");
+    await frontPage(redwood, defaultSettings());
+    await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, 'events', true)`, [redwood]);
+    await inviteChair(redwood, "rory@e2e.test", "chair", "Rory Chair", { firstName: "Rory", lastName: "Chair", title: "Vistage Chair" });
+    await inviteChair(redwood, "remy@e2e.test", "co_chair", "Remy Cochair", { firstName: "Remy", lastName: "Cochair", title: "Vistage Chair" });
 
     const golf = await site("golf", "Golf Leaders");
     await frontPage(golf, { ...defaultSettings(), template: "midnight" });
@@ -586,7 +594,7 @@ export default async function globalSetup() {
     await inviteToSetUp(omega, "opal@e2e.test", "chair", "Opal Chair");
 
     // slack.spec.ts's own site, as in the Slack acceptance check: Clarence the chair, Laird his
-    // co-chair and Abeera their assistant, and a January 19 meeting page whose requests go to both chairs.
+    // co-chair and Abeera their assistant, and a January 19 meeting page that sends its requests to all three.
     const alpharetta = await site("alpharetta", "Alpharetta CEO Group");
     await frontPage(alpharetta, { ...defaultSettings(), template: "modern" });
     const alpharettaMember = async (email: string, first: string, last: string, role: string) => {
@@ -599,7 +607,7 @@ export default async function globalSetup() {
     };
     const clarenceChair = await alpharettaMember("clarence@e2e.test", "Clarence", "Chair", "chair");
     const lairdCochair = await alpharettaMember("laird@e2e.test", "Laird", "Cochair", "co_chair");
-    await alpharettaMember("abeera@e2e.test", "Abeera", "Assistant", "assistant");
+    const abeeraAssistant = await alpharettaMember("abeera@e2e.test", "Abeera", "Assistant", "assistant");
     const today = new Date().toISOString().slice(0, 10);
     const january19 = `${Number(today.slice(0, 4)) + (today.slice(5) < "01-19" ? 0 : 1)}-01-19`;
     const january = {
@@ -617,7 +625,7 @@ export default async function globalSetup() {
       guestSeats: 6,
       sections: { location: false, about: true, agenda: false, speaker: false, program: true, chair: true },
       agenda: [],
-      sendTo: [clarenceChair, lairdCochair],
+      sendTo: [clarenceChair, lairdCochair, abeeraAssistant],
       ask: { phone: true, company: true, title: true, employees: true, revenue: true, message: true },
     };
     await pool.query(

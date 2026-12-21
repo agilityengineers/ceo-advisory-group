@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { removeLandingAction } from "./actions";
 import { ARRANGE_LABEL, ARRANGES, arrangePages, countPages, pagesText, SHOW_LABEL, SHOWS, summaryText, type Arrange, type Show } from "./list";
 import type { LandingListItem } from "./store";
 import "./landing-list.css";
@@ -39,10 +41,14 @@ const COLUMNS = 6;
  * screen reader still reads a table either way.
  */
 export function LandingList(props: Props) {
+  const router = useRouter();
   const [find, setFind] = useState("");
   const [show, setShow] = useState<Show>("all");
   const [arrange, setArrange] = useState<Arrange>("group");
   const [copied, setCopied] = useState<Copied | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ ok: boolean; message: string } | null>(null);
+  const [busy, start] = useTransition();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
@@ -69,12 +75,38 @@ export function LandingList(props: Props) {
     timer.current = setTimeout(() => setCopied(null), 2500);
   }
 
+  function remove(page: LandingListItem) {
+    if (
+      !window.confirm(
+        `Delete "${page.title}"? It cannot be brought back. Visitors who open its old link will be sent to ${props.address}. The people who asked for an interview from it stay on your board.`,
+      )
+    ) {
+      return;
+    }
+    setDeletingId(page.id);
+    setNotice(null);
+    start(async () => {
+      const result = await removeLandingAction(props.slug, page.id);
+      setDeletingId(null);
+      setNotice({
+        ok: result.ok,
+        message: result.message ?? (result.ok ? "Deleted." : "Something went wrong. Nothing was changed. Try again."),
+      });
+      if (result.ok) router.refresh();
+    });
+  }
+
   return (
     <section className="card ll" id="your-pages" aria-labelledby="lp-h">
       <h2 className="h2" id="lp-h">
         Your landing pages
       </h2>
       <p className="help">Review a draft, edit any of its wording, then publish it.</p>
+      {notice ? (
+        <div role={notice.ok ? "status" : "alert"} className={notice.ok ? "notice lp-notice" : "notice notice-error lp-notice"}>
+          {notice.message}
+        </div>
+      ) : null}
       {props.pages.length === 0 ? (
         <div className="note">No landing pages yet. Describe who a page is for below, then choose Generate draft.</div>
       ) : (
@@ -235,9 +267,18 @@ export function LandingList(props: Props) {
                                   {copyText}
                                 </button>
                               ) : null}
-                              <Link className="btn btn-small lp-review" href={`/dashboard/${props.slug}/landing-pages/${page.id}`} aria-label={`Review ${page.title}`}>
-                                Review
+                              <Link className="btn btn-small lp-review" href={`/dashboard/${props.slug}/landing-pages/${page.id}`} aria-label={`Edit ${page.title}`}>
+                                Edit
                               </Link>
+                              <button
+                                type="button"
+                                className="btn btn-small ll-delete"
+                                disabled={busy || deletingId !== null}
+                                aria-label={`Delete ${page.title}`}
+                                onClick={() => remove(page)}
+                              >
+                                {deletingId === page.id ? "Deleting" : "Delete"}
+                              </button>
                             </div>
                           </td>
                         </tr>

@@ -176,6 +176,7 @@ describe("site isolation", () => {
    */
   const PLATFORM_ONLY: Record<string, string> = {
     programs: "the meeting types, the same for every site",
+    industries: "the industry list every site offers, kept by the super admin",
     integrations: "the list of services a chair can connect, with no keys in it",
     add_ons: "the add-ons the super admin promotes",
     add_on_asks: "when each site last asked about an add-on, read only by the platform",

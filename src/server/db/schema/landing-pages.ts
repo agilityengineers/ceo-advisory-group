@@ -28,6 +28,12 @@ export const landingPages = pgTable(
       .references(() => sites.id, { onDelete: "cascade" }),
     /** The page name in `/for/<slug>`. */
     slug: text("slug").notNull(),
+    /**
+     * Addresses visitors used before the page was published under a new one,
+     * oldest first. Each still leads to the page: the request proxy answers
+     * /for/<old> with a permanent redirect (src/features/addresses/moved.ts).
+     */
+    previousSlugs: text("previous_slugs").array().notNull().default(sql`'{}'::text[]`),
     status: text("status").$type<"draft" | "published">().notNull().default("draft"),
     draft: jsonb("draft").$type<Record<string, unknown>>().notNull(),
     published: jsonb("published").$type<Record<string, unknown>>(),
@@ -69,5 +75,27 @@ export const landingAiKeys = pgTable(
   (t) => [
     primaryKey({ columns: [t.siteId, t.provider] }),
     check("landing_ai_keys_provider_valid", sql`${t.provider} in ('anthropic','openai')`),
+  ],
+);
+
+/**
+ * Deleted landing page addresses, per site. When a chair removes a
+ * landing page, its slug is recorded here so visitors who follow an old
+ * `/for/<slug>` link are redirected to the site's main address instead of
+ * seeing a 404. Publishing a new page at the same slug clears the row.
+ */
+export const landingPageDeletions = pgTable(
+  "landing_page_deletions",
+  {
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    slug: text("slug").notNull(),
+    deletedByUserId: uuid("deleted_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.siteId, t.slug] }),
+    check("landing_page_deletions_slug_format", sql`${t.slug} ~ '^[a-z0-9]([a-z0-9-]{0,58}[a-z0-9])?$'`),
   ],
 );

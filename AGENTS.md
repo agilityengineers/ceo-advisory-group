@@ -91,6 +91,19 @@ outline of every design file.
   Publish page copies it over the published copy, visitors read only the
   published copy (`src/features/meetings/store.ts`). The preview lives at
   `/preview/<site>/meetings/<id>`.
+- A group meeting page's "Send requests to" and an event's hosts (with
+  its `alsoSendTo` assistants) are the page's list, and the list alone
+  decides who is emailed its requests (`newLeadRecipients` with
+  `sendTo`). The form names the chairs on that list
+  (`PublicMeeting.requestsGoTo`), never an assistant and never the site's
+  chair list. Only assistants who can use Guests & leads can be on it
+  (`src/features/recipients/team.ts`). A page whose list has nobody still
+  on the team is not published.
+- A chair or co-chair who takes their role after a page was published is
+  never added to it by itself: Group meeting pages and Events ask
+  (`src/features/recipients/`), worked out as the screen is read, and
+  only the chair's answer changes the published page. The groups the
+  person leads decide which pages are asked about (`pageIsTheirs`).
 - A person reaches the Guests & leads board through `createLead`
   (`src/features/leads/store.ts`) and nothing else, and the team is told
   with `notifyNewLead` (`notify.ts`). Do not insert into `leads` by hand.
@@ -163,6 +176,16 @@ outline of every design file.
   own address (`src/features/front-page/sitemap.ts`). A page's
   description for search engines says only what the page shows
   (`structured-data.ts`), and its tag carries the request's nonce.
+
+- Page addresses (meeting pages, events, landing pages) follow
+  `src/features/addresses/rules.ts`. A suggestion is the group's public
+  name, or the meeting type, then the month and year, and never holds an
+  internal Vistage group name or number (`publicPageName`); an address
+  that does is refused (`internalNameProblem`). A page's `slugTyped` says
+  the chair chose its address: only then, or once published, does it
+  stop following. Publish keeps a moved page's old address in
+  `previous_slugs`, and only the proxy answers it, with a 301
+  (`moved.ts`). Never rename a page that visitors have seen on your own.
 
 - A new server action starts with its guard, and a new page behind sign-in
   with its `require...` guard: `tests/unit/guards-scan.test.ts` reads them
@@ -314,6 +337,17 @@ outline of every design file.
   where AI landing pages is switched on. The walk reads two rows of
   videos in all three templates and on a landing page.
 
+- A meeting type's guest form starts from `programs.guest_form`, which
+  the super admin sets (`readGuestForm`); a chair still ticks fields per
+  page, and a page already made keeps its own. A field added to the form
+  goes into `ASK_FIELDS` with its label in `askLabels`, and a page saved
+  before it existed reads it as off (`DRAWN_ASK`).
+- Profession on a guest form offers the site's Trusted Advisors
+  professions (`siteProfessions`: published for visitors, the draft on the
+  chair's screens). Industries come from the one platform list, read only
+  through `src/server/industries.ts` and changed only by the super admin;
+  never keep a second list of industries. What a person chose is kept as
+  the words they chose.
 - Slack is a second way to tell the team about somebody new, never the
   first: `notifyNewLead` emails, then calls `postNewLeadToSlack`
   (`src/features/slack/store.ts`), which never throws. A post carries
@@ -353,6 +387,7 @@ outline of every design file.
 | Footer and legal pages | Per site and editable: business name, address, Contact Us, Terms of Service, Privacy Policy |
 | Program PDFs | The super admin uploads the default per program; a chair can replace one for their own site |
 | New-person email | Sent from the platform's no-reply address to everyone ticked under "Email when someone new arrives". A group meeting page's own "Send requests to" decides which chairs get that page's requests |
+| Who gets a page's requests | The page's own list, chairs and assistants alike; the public form names the chairs on it and never an assistant. Asked for after a co-chair who joined late was named on a form that did not send them its requests. A chair or co-chair who joins after a page was published is offered to the chair with one click on Group meeting pages and Events, not added silently, because what visitors see changes only on Publish. Until the groups a chair leads are assigned, every upcoming page is theirs |
 | Meeting pages over time | A draft is "not found" for visitors. A page whose date has passed stays up without its form |
 | Your landing pages | The list of a chair's landing pages has a place of its own: the top of Landing pages, at the screen's full width, above the form (the drawing has it under the form, where its table was cut off). Asked for by the owner once chairs had several pages, "organized in a logical and intuitive way". The rest is the build's own until the owner says otherwise: the pages start under their group type; Arrange by also offers industry, local area, newest first, most visits and most interview clicks; Show offers every page, published, drafts and changes not published; Find a page takes any word; Copy link is on published pages only; "New landing page" leads down to the form. The list is for the chair: nothing on a public site lists landing pages |
 | Keep me signed in | Left off the sign-in screen: Clerk sets one session length for everyone |
@@ -364,6 +399,8 @@ outline of every design file.
 | Landing pages in search | Each site has a sitemap and a robots file, and landing pages describe themselves to search engines. Nothing on a site links to its landing pages yet: that has not been decided |
 | Member videos | A chair chooses, per page, which videos the page may show and whether it shows three or six: one row of three, or two rows of three, never four or five. Each visit shows a different set, picked at random. On a landing page the chair ticks the videos on its review screen; on the front page the set is the Testimonials videos. Six needs six: with fewer, one row shows. A landing page with nothing ticked uses the front page's Testimonials videos. A video can be shown in "Landing pages" only, which keeps it off the front page. Not in the drawings: the owner's addition |
 | View as | The super admin can use the platform as any other person (asked for as "impersonate"): People in the sidebar, then View as. Full use, not look-only. Built in the app, with nothing done in Clerk. The limits are the build's own until the owner says otherwise: it ends after an hour, on Stop or on sign-out; nobody is viewed as a super admin; the person is not told; their waiting invitations and their sign-in email and password are left to them |
+| Guest forms by meeting type | Each meeting type has its own default guest form fields, kept by the super admin; the chair still switches fields per page. Trusted Advisor pages ask for firm, title or role, profession (the site's Trusted Advisor list, plus Other), industries served (the shared list, plus Other), ideal client and who referred them; employees and revenue start off and the chair can turn them on. Every other type keeps the drawn fields. Asked for by the owner; not in the drawings |
+| Industry list | One list for meeting forms, landing pages and Trusted Advisor profiles, editable by the super admin |
 | Slack alerts | A second, optional alert channel beside email, switched on per chair site by the super admin ("Connect Slack", off by default). One channel per site, chosen on Slack's own screen (the platform's Slack app, OAuth) or by pasting an incoming webhook address. "Also post to Slack" on Guests & leads ticks the kinds posted: guest requests, CEO interview requests, event sign-ups, introduction requests. The build's own until the owner says otherwise: all four start ticked; a post follows the email, so an introduction sent to the advisor alone is not posted; the boxes belong to whoever works the board |
 | Clerk | Make no changes in the owner's Clerk account until asked. Build against the existing sign-in layer; tests use `AUTH_PROVIDER=test` |
 
