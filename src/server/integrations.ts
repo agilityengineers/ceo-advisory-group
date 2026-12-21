@@ -108,6 +108,23 @@ export async function connectIntegration(input: {
   }
   if (!result.ok) throw new IntegrationError(result.message);
 
+  await storeIntegrationSecret({ siteId, integrationKey, secret, actorUserId });
+}
+
+/**
+ * Stores a key that has already been tested, encrypted, with who connected
+ * it and when. `meta` holds what the service said about the connection that
+ * is not secret, such as a channel's name. For server code only, after its
+ * own checks: the switch, the caller's access and the test.
+ */
+export async function storeIntegrationSecret(input: {
+  siteId: string;
+  integrationKey: string;
+  secret: string;
+  meta?: Record<string, unknown>;
+  actorUserId: string;
+}): Promise<void> {
+  const { siteId, integrationKey, secret, actorUserId } = input;
   await siteDb(siteId, async (tx) => {
     const existing = await tx
       .select({ integrationKey: schema.siteIntegrations.integrationKey })
@@ -119,6 +136,7 @@ export async function connectIntegration(input: {
       integrationKey,
       secretCiphertext: encryptSecret(secret),
       secretLast4: lastFour(secret),
+      ...(input.meta ? { meta: input.meta } : {}),
       connectedByUserId: actorUserId,
       connectedAt: new Date(),
     };

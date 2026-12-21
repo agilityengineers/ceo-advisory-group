@@ -373,6 +373,17 @@ outline of every design file.
   through `src/server/industries.ts` and changed only by the super admin;
   never keep a second list of industries. What a person chose is kept as
   the words they chose.
+- Slack is a second way to tell the team about somebody new, never the
+  first: `notifyNewLead` emails, then calls `postNewLeadToSlack`
+  (`src/features/slack/store.ts`), which never throws. A post carries
+  only what `slackArrivalMessage` (`rules.ts`) puts in it: name, company,
+  the page they came from, the group and the card's link. Never a phone
+  number, an email address or a message. Text from a visitor goes
+  through `slackEscape`.
+- The Slack webhook address is a key: it lives in `site_integrations`
+  (key `slack`), is tested by posting before it is kept, and only Slack's
+  own address (`slackWebhookAddress`) is ever posted to. With
+  `integration:slack` off, no Slack shows anywhere in the site's dashboard.
 
 ### Decisions made by the owner
 
@@ -416,6 +427,7 @@ outline of every design file.
 | View as | The super admin can use the platform as any other person (asked for as "impersonate"): People in the sidebar, then View as. Full use, not look-only. Built in the app, with nothing done in Clerk. The limits are the build's own until the owner says otherwise: it ends after an hour, on Stop or on sign-out; nobody is viewed as a super admin; the person is not told; their waiting invitations and their sign-in email and password are left to them |
 | Guest forms by meeting type | Each meeting type has its own default guest form fields, kept by the super admin; the chair still switches fields per page. Trusted Advisor pages ask for firm, title or role, profession (the site's Trusted Advisor list, plus Other), industries served (the shared list, plus Other), ideal client and who referred them; employees and revenue start off and the chair can turn them on. Every other type keeps the drawn fields. Asked for by the owner; not in the drawings |
 | Industry list | One list for meeting forms, landing pages and Trusted Advisor profiles, editable by the super admin |
+| Slack alerts | A second, optional alert channel beside email, switched on per chair site by the super admin ("Connect Slack", off by default). One channel per site, chosen on Slack's own screen (the platform's Slack app, OAuth) or by pasting an incoming webhook address. "Also post to Slack" on Guests & leads ticks the kinds posted: guest requests, CEO interview requests, event sign-ups, introduction requests. The build's own until the owner says otherwise: all four start ticked; a post follows the email, so an introduction sent to the advisor alone is not posted; the boxes belong to whoever works the board |
 | Clerk | Make no changes in the owner's Clerk account until asked. Build against the existing sign-in layer; tests use `AUTH_PROVIDER=test` |
 
 ### How work is organised

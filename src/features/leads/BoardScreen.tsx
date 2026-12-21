@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition, type PointerEvent as ReactPointerEvent } from "react";
 import { sendToChairAction } from "@/features/admin/main-site/actions";
 import type { ChairChoice } from "@/features/admin/main-site/store";
+import { SlackBoardCard, type SlackBoardView } from "@/features/slack/SlackBoardCard";
 import { formatDay, formatStamp } from "@/features/time/zones";
 import {
   addNoteAction,
@@ -76,6 +77,8 @@ type Props = {
   canOpenTeam: boolean;
   /** The viewer can edit meeting pages, so a guest's meeting is a link. */
   canEditMeetings: boolean;
+  /** "Also post to Slack", while Slack is switched on for the site. Null shows nothing of Slack. */
+  slack?: SlackBoardView | null;
   /**
    * Set on the platform's own board only. People arrive there with no
    * chair, and the super admin follows each one up. `sendTo` is the chairs
@@ -645,6 +648,9 @@ export function BoardScreen(props: Props) {
               ) : null}
             </div>
           </section>
+
+          {/* SECTION: also post to Slack (the owner's addition, while Slack is switched on) */}
+          {props.slack ? <SlackBoardCard slug={slug} view={props.slack} /> : null}
 
           {/* SECTION: who can work the board */}
           <section className="card" aria-labelledby="wb-h">

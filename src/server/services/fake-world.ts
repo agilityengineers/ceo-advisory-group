@@ -26,6 +26,14 @@ import "server-only";
  * answer with the stand-in draft the request carries. What they were
  * asked is kept in `aiAsked` (never a key), so a test can read what the
  * AI was told.
+ *
+ * Slack keeps what it was sent in `slackPosts`, with the last four
+ * characters of the webhook address and never the address itself. While
+ * `slackRefuse` holds one of Slack's error codes ("channel_is_archived",
+ * "no_service", "timeout"...), every post is refused with it. A webhook
+ * address containing "invalid" is one Slack no longer knows. "Connect
+ * Slack" comes straight back as if the chair had chosen #new-guests; an
+ * OAuth code containing "denied" is one Slack refuses.
  */
 
 export type FakeDnsRecord = { id: string; type: string; name: string; content: string };
@@ -46,6 +54,8 @@ export type FakeSentEmail = {
   tracking?: { clickTracking: { enable: boolean; enableText: boolean }; openTracking: { enable: boolean } };
 };
 
+export type FakeSlackPost = { webhookLast4: string; text: string; blocks: unknown[] };
+
 export type FakeAiAnswer = "fail" | "timeout" | "refuse" | "invalid" | { output: unknown };
 
 export type FakeWorld = {
@@ -61,6 +71,10 @@ export type FakeWorld = {
   aiQueue: FakeAiAnswer[];
   /** What the stand-in AI services were asked, in order: which answer shape, and the two messages. */
   aiAsked: { provider: string; schemaName: string; system: string; prompt: string }[];
+  /** What the stand-in Slack was sent. */
+  slackPosts: FakeSlackPost[];
+  /** Slack's error code for every post, while set. */
+  slackRefuse: string | null;
   /** Every call a fake service received, for tests that assert "was not called". */
   calls: string[];
   nextId: number;
@@ -69,7 +83,7 @@ export type FakeWorld = {
 const holder = globalThis as unknown as { cagFakeWorld?: FakeWorld };
 
 function empty(): FakeWorld {
-  return { dns: [], customHostnames: [], sendgridDomains: [], sent: [], refuseMail: {}, feeds: {}, aiQueue: [], aiAsked: [], calls: [], nextId: 1 };
+  return { dns: [], customHostnames: [], sendgridDomains: [], sent: [], refuseMail: {}, feeds: {}, aiQueue: [], aiAsked: [], slackPosts: [], slackRefuse: null, calls: [], nextId: 1 };
 }
 
 export function fakeWorld(): FakeWorld {

@@ -9,12 +9,12 @@ import { TEST_DATABASE_URL } from "./env";
 
 /**
  * Step 18 moves every existing chair site onto group records. This test
- * builds a database as it stood before the step (migrations up to 0034),
+ * builds a database as it stood before the step (migrations up to 0036),
  * puts in a site shaped like Alpharetta today, then runs the step's
  * migrations and reads what they made.
  */
 
-const BEFORE = 34;
+const BEFORE = 36;
 const name = `${new URL(TEST_DATABASE_URL).pathname.slice(1)}_groups_migration`;
 const url = (() => {
   const target = new URL(TEST_DATABASE_URL);

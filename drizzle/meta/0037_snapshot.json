@@ -1,6 +1,6 @@
 {
-  "id": "4c7a4ac7-ae0d-49fa-bae8-72a36bebf330",
-  "prevId": "dac15fdf-5d1f-4d5b-b2c2-f90d4c8d260d",
+  "id": "5d44f17e-ace9-4652-aa5d-fec6e816e12c",
+  "prevId": "2cddb10c-8bc5-4ed9-b175-0fa979cef0bd",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -941,6 +941,113 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ta_verifications": {
+      "name": "ta_verifications",
+      "schema": "",
+      "columns": {
+        "site_id": {
+          "name": "site_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "group_name": {
+          "name": "group_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'none'"
+        },
+        "requested_at": {
+          "name": "requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "requested_by_user_id": {
+          "name": "requested_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "verified_at": {
+          "name": "verified_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "verified_by_user_id": {
+          "name": "verified_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "how_verified": {
+          "name": "how_verified",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ta_verifications_site_id_sites_id_fk": {
+          "name": "ta_verifications_site_id_sites_id_fk",
+          "tableFrom": "ta_verifications",
+          "tableTo": "sites",
+          "columnsFrom": [
+            "site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ta_verifications_requested_by_user_id_users_id_fk": {
+          "name": "ta_verifications_requested_by_user_id_users_id_fk",
+          "tableFrom": "ta_verifications",
+          "tableTo": "users",
+          "columnsFrom": [
+            "requested_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "ta_verifications_verified_by_user_id_users_id_fk": {
+          "name": "ta_verifications_verified_by_user_id_users_id_fk",
+          "tableFrom": "ta_verifications",
+          "tableTo": "users",
+          "columnsFrom": [
+            "verified_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ta_verifications_status_valid": {
+          "name": "ta_verifications_status_valid",
+          "value": "\"ta_verifications\".\"status\" in ('none','requested','verified')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.files": {
@@ -2728,6 +2835,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "member_id": {
+          "name": "member_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "internal_name": {
           "name": "internal_name",
           "type": "text",
@@ -2804,6 +2923,33 @@
         }
       },
       "indexes": {
+        "groups_site_member_idx": {
+          "name": "groups_site_member_idx",
+          "columns": [
+            {
+              "expression": "site_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "member_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sort",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "groups_site_idx": {
           "name": "groups_site_idx",
           "columns": [
@@ -2833,6 +2979,19 @@
           "tableTo": "sites",
           "columnsFrom": [
             "site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "groups_member_id_site_members_id_fk": {
+          "name": "groups_member_id_site_members_id_fk",
+          "tableFrom": "groups",
+          "tableTo": "site_members",
+          "columnsFrom": [
+            "member_id"
           ],
           "columnsTo": [
             "id"
@@ -6874,6 +7033,76 @@
         "recipient_answers_answer_valid": {
           "name": "recipient_answers_answer_valid",
           "value": "\"recipient_answers\".\"answer\" in ('added','left')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.site_slack": {
+      "name": "site_slack",
+      "schema": "",
+      "columns": {
+        "site_id": {
+          "name": "site_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "post_kinds": {
+          "name": "post_kinds",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{guest,lead,event,introduction}'::text[]"
+        },
+        "last_post_at": {
+          "name": "last_post_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_post_ok": {
+          "name": "last_post_ok",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_post_error": {
+          "name": "last_post_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "site_slack_site_id_sites_id_fk": {
+          "name": "site_slack_site_id_sites_id_fk",
+          "tableFrom": "site_slack",
+          "tableTo": "sites",
+          "columnsFrom": [
+            "site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "site_slack_kinds_valid": {
+          "name": "site_slack_kinds_valid",
+          "value": "\"site_slack\".\"post_kinds\" <@ array['guest','lead','event','introduction']::text[]"
         }
       },
       "isRLSEnabled": false

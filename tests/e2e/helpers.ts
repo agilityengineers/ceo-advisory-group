@@ -86,7 +86,14 @@ export async function fakeServices(request: APIRequestContext) {
       headers?: Record<string, string>;
     }[];
     calls: string[];
+    slackPosts: { webhookLast4: string; text: string; blocks: unknown[] }[];
   };
+}
+
+/** Has the stand-in Slack refuse every post with one of Slack's error codes, or take them again with null. */
+export async function slackRefuses(request: APIRequestContext, code: string | null) {
+  const response = await request.post("/api/test-services", { data: { action: "slack-refuse", code } });
+  expect(response.ok()).toBe(true);
 }
 
 /** Publishes a pretend RSS feed at an address, for the stand-in feed reader to find. */

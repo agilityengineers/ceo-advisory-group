@@ -1,6 +1,8 @@
 import { loadChairChoices } from "@/features/admin/main-site/store";
 import { BoardScreen } from "@/features/leads/BoardScreen";
 import { loadBoard, loadPerson } from "@/features/leads/store";
+import type { SlackBoardView } from "@/features/slack/SlackBoardCard";
+import { loadSlack } from "@/features/slack/store";
 import { requireSiteAccess } from "@/server/auth/guards";
 import { isMainSite, primaryAddress } from "@/server/tenancy/sites";
 
@@ -19,12 +21,22 @@ export default async function LeadsPage(props: { params: Promise<{ site: string 
   // chair from here is a switch of its own, which starts off.
   const main = isMainSite(site);
   const sendsToChairs = main && context.viewer.isSuperAdmin && context.features.isOn("send_to_chair");
-  const [board, address, person, chairs] = await Promise.all([
+  const [board, address, person, chairs, slackView] = await Promise.all([
     loadBoard(site.id),
     primaryAddress(site),
     wanted && UUID.test(wanted) ? loadPerson(site.id, wanted) : null,
     sendsToChairs ? loadChairChoices(context.viewer) : null,
+    // Null while Slack is switched off for the site: then the board shows nothing of it.
+    main ? null : loadSlack(site.id, context.features),
   ]);
+  const slack: SlackBoardView | null = slackView
+    ? {
+        connected: slackView.connected,
+        channel: slackView.channel,
+        kinds: slackView.postKinds,
+        settingsHref: context.can("site.settings") ? `/dashboard/${site.slug}/profile` : null,
+      }
+    : null;
   return (
     <BoardScreen
       slug={site.slug}
@@ -35,6 +47,7 @@ export default async function LeadsPage(props: { params: Promise<{ site: string 
       canOpenTeam={context.can("site.team")}
       canEditMeetings={context.can("meetings.edit")}
       mainSite={main ? { sendTo: chairs } : null}
+      slack={slack}
     />
   );
 }

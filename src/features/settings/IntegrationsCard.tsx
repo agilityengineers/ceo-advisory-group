@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
+import { SlackIntegration, type SlackCardView } from "@/features/slack/SlackIntegration";
 import { connectIntegrationAction, disconnectIntegrationAction, type ActionResult } from "./actions";
 
 /** One integration as the card shows it. It never carries a key, only its last four characters. */
@@ -196,6 +197,8 @@ export function IntegrationsCard(props: {
   /** A chair, a co-chair or the super admin. Assistants see the state and no controls. */
   mayManageKeys: boolean;
   addOnsHref: string | null;
+  /** Slack, while it is switched on for the site. Null means the site has no Slack, and the card says nothing of it. */
+  slack: SlackCardView | null;
 }) {
   return (
     <section className="card" id="integrations" aria-labelledby="in-h">
@@ -207,15 +210,19 @@ export function IntegrationsCard(props: {
         site.
       </p>
       <div style={{ marginTop: 4 }}>
-        {props.items.map((item) => (
-          <Integration
-            key={item.key}
-            slug={props.slug}
-            item={item}
-            mayManageKeys={props.mayManageKeys}
-            addOnsHref={props.addOnsHref}
-          />
-        ))}
+        {props.items.map((item) =>
+          item.key === "slack" ? (
+            props.slack ? <SlackIntegration key="slack" slug={props.slug} view={props.slack} mayManageKeys={props.mayManageKeys} /> : null
+          ) : (
+            <Integration
+              key={item.key}
+              slug={props.slug}
+              item={item}
+              mayManageKeys={props.mayManageKeys}
+              addOnsHref={props.addOnsHref}
+            />
+          ),
+        )}
       </div>
       <p className="help" style={{ marginTop: 12 }}>
         Keys are stored encrypted. Once you save one, only its last four characters are shown.

@@ -32,6 +32,7 @@ describe("feature switches", () => {
       send_to_chair: false,
       "integration:sendgrid": false,
       "integration:cloudflare": false,
+      "integration:slack": false,
       "integration:call_flow_tracker": false,
     });
   });

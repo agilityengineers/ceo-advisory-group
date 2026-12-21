@@ -1,4 +1,4 @@
-import { createHash, randomBytes, scryptSync } from "node:crypto";
+import { createCipheriv, createHash, randomBytes, scryptSync } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Pool } from "pg";
@@ -32,7 +32,8 @@ import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/r
  *            landing pages (the co-chairs together, with two rows of its
  *            own videos and articles below, and the co-chairs side by
  *            side), and one custom section of each kind and two rows of
- *            member videos on its Modern front page
+ *            member videos on its Modern front page. Slack is connected,
+ *            and its last post failed
  *   yankee   chair yara; the features a new site starts with, and nothing
  *            made yet: the empty states, the screens and pages of the
  *            features that start off, and the Classic front page with its
@@ -46,7 +47,8 @@ import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/r
  *            just begun his: no profile and no group yet
  *   whiskey  chair wes, on the Classic front page, with one custom section
  *            of each kind and two rows of member videos. His guided set-up
- *            is open, and Get started is switched off for the site
+ *            is open, and Get started is switched off for the site. Slack
+ *            is switched on and not connected yet
  *   main     the platform's own site, as a first publish makes it: the
  *            Classic front page with no chair, only its front page and its
  *            board switched on, Send to a chair off, and two people who
@@ -146,6 +148,14 @@ export async function seedEveryPageWorld(pool: Pool) {
     return { userId: user.id, memberId: row.id };
   };
 
+  /** A key stored as the app stores it (src/server/crypto.ts), with the walk's own encryption key. */
+  const encrypted = (plain: string) => {
+    const nonce = randomBytes(12);
+    const cipher = createCipheriv("aes-256-gcm", Buffer.from(E2E_ENV.SECRETS_ENCRYPTION_KEY, "base64"), nonce);
+    const body = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
+    return ["v1", nonce.toString("base64url"), body.toString("base64url"), cipher.getAuthTag().toString("base64url")].join(".");
+  };
+
   /* ---------------------------------------------------------------- zulu: everything */
   const zulu = await site("zulu", "Zulu CEO Group");
   await pool.query(`update sites set chairs_mode = 'co' where id = $1`, [zulu]);
@@ -155,6 +165,16 @@ export async function seedEveryPageWorld(pool: Pool) {
   const settings = { ...withTwoRowsOfVideos(defaultSettings()), template: "modern", chairsMode: "co", customSections: customSections() };
   await pool.query(`insert into site_front_pages (site_id, draft, published, published_at) values ($1, $2, $2, now())`, [zulu, JSON.stringify(settings)]);
   const zed = await member(zulu, "zed@e2e.test", "Zed", "Chair", "chair");
+  // Slack, connected through Slack's own screen, and the last post Slack refused.
+  await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, 'integration:slack', true)`, [zulu]);
+  await pool.query(
+    `insert into site_integrations (site_id, integration_key, secret_ciphertext, secret_last4, meta, connected_by_user_id) values ($1, 'slack', $2, 'zU1u', $3, $4)`,
+    [zulu, encrypted(["https://hooks.slack.com/services", "TZULU0001", "BZULU0001", "zulusecretzU1u"].join("/")), JSON.stringify({ how: "oauth", team: "Zulu Workspace", channel: "#zulu-guests" }), zed.userId],
+  );
+  await pool.query(
+    `insert into site_slack (site_id, post_kinds, last_post_at, last_post_ok, last_post_error) values ($1, '{guest,lead}', now(), false, 'The channel has been archived in Slack.')`,
+    [zulu],
+  );
   const zia = await member(zulu, "zia@e2e.test", "Zia", "Cochair", "co_chair");
   await member(zulu, "zack@e2e.test", "Zack", "Assistant", "assistant", false);
 
@@ -459,6 +479,7 @@ export async function seedEveryPageWorld(pool: Pool) {
   // A set-up left open on a site whose switch is then turned off: the screen is "not found".
   await pool.query(`insert into chair_onboarding (site_id, member_id) values ($1, $2)`, [whiskey, wes.memberId]);
   await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, 'onboarding', false)`, [whiskey]);
+  await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, 'integration:slack', true)`, [whiskey]);
 
   /* ---------------------------------------------------------------- main: the platform's own site */
   const main = (await one<{ id: string }>(`insert into sites (slug, name, kind) values ('main', 'CEO Advisory Group', 'main') returning id`)).id;

@@ -3,9 +3,10 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { siteOrigin } from "@/features/front-page/metadata";
 import { schema, siteDb } from "@/server/db/client";
 import { appHosts, superAdminEmails } from "@/server/env";
+import { postNewLeadToSlack } from "@/features/slack/store";
 import { sendEmail } from "@/server/services/email";
 import { industriesText } from "@/features/industries/rules";
-import { KIND_LABEL, placeLine, sizeLine, type Kind } from "./rules";
+import { ARRIVAL_HEADING, KIND_LABEL, placeLine, sizeLine, type Kind } from "./rules";
 import { loadBoardTeam } from "./store";
 import { logError } from "@/server/log";
 
@@ -101,19 +102,23 @@ export type NewLeadNotice = {
   sendTo?: string[] | null;
 };
 
-const SUBJECT: Record<Kind, string> = {
-  guest: "New guest request",
-  lead: "New CEO interview request",
-  event: "New event sign-up",
-  introduction: "New introduction request",
-};
-
 /**
- * Sends the new-person email to everyone who should get it. Never throws:
- * the person is already on the board, and a failed email is kept in the
- * email log.
+ * Tells the team about somebody new: the email to everyone who should get
+ * it, then, where the site has Slack switched on and connected, a post in
+ * its channel. The email always goes first and does not wait on Slack; a
+ * Slack post that fails is logged and shown on the Slack card, and changes
+ * nothing about the email. Never throws: the person is already on the
+ * board, and a failed email is kept in the email log.
+ *
+ * Returns the addresses the email went to.
  */
 export async function notifyNewLead(notice: NewLeadNotice): Promise<string[]> {
+  const emailedTo = await emailTeam(notice);
+  await postNewLeadToSlack({ site: notice.site, leadId: notice.leadId, kind: notice.kind });
+  return emailedTo;
+}
+
+async function emailTeam(notice: NewLeadNotice): Promise<string[]> {
   try {
     const recipients = await newLeadRecipients(notice.site.id, { chairMemberIds: notice.chairMemberIds, sendTo: notice.sendTo });
     const link = `${siteOrigin(appHosts()[0] ?? "")}/dashboard/${notice.site.slug}/leads?person=${notice.leadId}`;
@@ -148,7 +153,7 @@ export async function notifyNewLead(notice: NewLeadNotice): Promise<string[]> {
         sender: "noreply",
         fromName: notice.site.name,
         replyTo: notice.email || undefined,
-        subject: `${SUBJECT[notice.kind]}: ${notice.name}`,
+        subject: `${ARRIVAL_HEADING[notice.kind]}: ${notice.name}`,
         text: lines.join("\n"),
       });
     }
