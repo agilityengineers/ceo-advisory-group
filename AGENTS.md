@@ -81,6 +81,14 @@ outline of every design file.
 - A chair page has no draft: Save on Dashboard, Chair page is live. Name,
   city, photo and Vistage link are `chair_profiles` fields, shared with
   Profile & integrations; never copy them into another table.
+- A chair page's About section prints the chair's story (`story`) under
+  "About <first name>" and their `approach` once, under its own "How I
+  run my group" heading; an empty one leaves no heading. Beside them,
+  under Experience, `about_media` shows nothing, a picture cropped to fill
+  the space, or the page's own video, whole, at its own shape, which then
+  leaves the video section further down. Nothing rewrites a chair's words:
+  `npm run chair-pages:report` lists stories that repeat the group's
+  format (`storyRepeats`) with a suggested shorter one (`trimmedStory`).
 - Wherever a page names a chair, print the name with `ChairNameLink`
   (`src/features/chair-page/ChairNameLink.tsx`), fed by `chairLink`
   (`links.ts`): the chair's own page, their Vistage page in a new tab, or
@@ -429,6 +437,7 @@ outline of every design file.
 | Keep me signed in | Left off the sign-in screen: Clerk sets one session length for everyone |
 | Hero wording and custom sections | Kept. They are the owner's additions to Front page and are not in the drawings. Hero wording has Small heading, Headline and Opening paragraph. A custom section is one of four kinds: Text and image, Call to action, Highlights, Questions and answers. Their labels follow the plain-wording rule like the rest of the product: no "eyebrow", "CTA", "stats" or "FAQ" |
 | Landing pages and the meeting | A landing page considers the meeting it promotes. When that meeting has a speaker, the page shows the latest from the speaker's page; with no speaker it shows none and says nothing about one. A chair can change any of the page's wording after it is generated. The Next meeting section, the meeting wording and "Ask me a few questions first" are the owner's additions and are not in the drawings |
+| Chair page About section | The chair's story under "About <first name>", and how they run their group once, under its own heading, so the monthly meetings and one-to-ones are not said twice. Lines are about 70 characters long. The space under Experience can hold a picture, cropped to fill it, or the chair's video, shown whole and once. Asked for by the owner after a chair's page repeated itself; not in the drawings. Stories that already say how the group runs are found by `npm run chair-pages:report`, which suggests a shorter story and changes nothing |
 | Chairs on a landing page | Each chair shows in a round photo that leads to their own page. Two co-chairs show together, their photos overlapping, or side by side: the chair chooses, per page, along with which chairs show and who comes first ("Switch positions"). Asked for by the owner and approved from example pictures; not in the drawings. One chair keeps the card as drawn |
 | Articles on a landing page | An articles section at the bottom, off by default. The chair switches it on per page and chooses the front page's feed or another RSS feed address |
 | Whose AI key | Still the chair's own key, per site. A platform key was suggested and has not been decided |

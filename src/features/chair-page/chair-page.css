@@ -241,18 +241,87 @@
   margin-top: 36px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 48px;
-  align-items: start;
+  /* Both columns run the full height, so a picture beside the story can fill the space. */
+  align-items: stretch;
+}
+/* Short lines read more easily: about 70 characters at most. */
+.chp-story {
+  max-width: 680px;
+}
+.chp-one > .chp-story,
+.chp-one > .chp-side {
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
 }
 .chp-story p {
   margin: 16px 0 0;
   font-size: 18px;
-  line-height: 1.7;
+  line-height: 1.6;
   color: var(--chp-body);
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
-.chp-story p:first-child {
+.chp-story p:first-child,
+.chp-run h3 + p {
   margin-top: 0;
+}
+/* "How I run my group": its own block, once, under the chair's story. */
+.chp-run {
+  margin-top: 40px;
+  padding-top: 32px;
+  border-top: 1px solid var(--chp-line);
+}
+.chp-run:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.chp-run h3 {
+  margin: 0 0 14px;
+  font-size: 20px;
+  line-height: 1.3;
+  font-weight: 800;
+  color: var(--chp-ink);
+}
+.chp-side {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+/* The picture or video beside the story, under Experience. */
+.chp-aside {
+  margin: 0;
+  min-width: 0;
+}
+.chp-aside-picture {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 260px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--chp-alt);
+}
+.chp-aside-picture img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.chp-aside-video {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+}
+.chp-aside-frame {
+  width: 100%;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.chp-aside-frame .yt {
+  background: linear-gradient(135deg, #022a40, #003f5e);
 }
 .chp-experience {
   min-width: 0;
@@ -445,6 +514,15 @@
 /* ---------- narrow screens ---------- */
 
 @media (max-width: 980px) {
+  /* One column: the picture takes a steady shape under Experience. */
+  .chp-aside-picture {
+    flex: none;
+    min-height: 0;
+    aspect-ratio: 4 / 3;
+  }
+  .chp-aside-video {
+    flex: none;
+  }
   .chp-g2,
   .chp-g3,
   .chp-groups[data-count] {

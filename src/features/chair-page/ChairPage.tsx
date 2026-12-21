@@ -67,8 +67,12 @@ export function ChairPage(props: {
   } as CSSProperties;
 
   const tel = telHref(page.phone);
-  const story = [...paragraphs(page.story), ...paragraphs(page.approach)];
-  const hasAbout = story.length > 0 || page.experience.length > 0;
+  // The chair's own story, then how they run their group, each shown once and only when written.
+  const bio = paragraphs(page.story);
+  const run = paragraphs(page.approach);
+  const hasText = bio.length > 0 || run.length > 0;
+  const hasSide = page.experience.length > 0 || page.aside !== null;
+  const hasAbout = hasText || hasSide;
   const attribution = page.quote ? quoteAttribution(page.quote) : "";
   // "Book a CEO interview" in the header always books: it brings the closing section into view when that is where the booking button is.
   const headerHref = main.label === MAIN_BUTTON_LABEL.interview ? main.top : view.links.interview;
@@ -131,33 +135,62 @@ export function ChairPage(props: {
           </div>
         </section>
 
-        {/* SECTION: about the chair */}
+        {/* SECTION: about the chair. The chair's story, "How I run my group" once, and beside them Experience and an optional picture or video. */}
         {hasAbout ? (
           <section className="chp-sec chp-light" data-section="about">
             <div className="chp-wrap chp-wrap-about">
               <div className="chp-bar" />
               <h2 className="chp-h2">About {page.firstName}</h2>
-              <div className={story.length > 0 && page.experience.length > 0 ? "chp-g2 chp-about" : "chp-g2 chp-about chp-one"}>
-                {story.length > 0 ? (
+              <div className={hasText && hasSide ? "chp-g2 chp-about" : "chp-g2 chp-about chp-one"}>
+                {hasText ? (
                   <div className="chp-min chp-story">
-                    {story.map((paragraph, index) => (
-                      <p key={index}>{paragraph}</p>
-                    ))}
+                    {bio.length > 0 ? (
+                      <div className="chp-bio">
+                        {bio.map((paragraph, index) => (
+                          <p key={index}>{paragraph}</p>
+                        ))}
+                      </div>
+                    ) : null}
+                    {run.length > 0 ? (
+                      <div className="chp-run">
+                        <h3>How I run my group</h3>
+                        {run.map((paragraph, index) => (
+                          <p key={index}>{paragraph}</p>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
-                {page.experience.length > 0 ? (
-                  <div className="chp-experience">
-                    <h3>Experience</h3>
-                    <ul>
-                      {page.experience.map((line, index) => (
-                        <li key={index}>
-                          <span className="chp-check">
-                            <Check />
-                          </span>
-                          <span>{line}</span>
-                        </li>
-                      ))}
-                    </ul>
+                {hasSide ? (
+                  <div className="chp-side">
+                    {page.experience.length > 0 ? (
+                      <div className="chp-experience">
+                        <h3>Experience</h3>
+                        <ul>
+                          {page.experience.map((line, index) => (
+                            <li key={index}>
+                              <span className="chp-check">
+                                <Check />
+                              </span>
+                              <span>{line}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+                    {page.aside?.kind === "picture" ? (
+                      <figure className="chp-aside chp-aside-picture">
+                        <img src={page.aside.url} alt={page.aside.alt} />
+                      </figure>
+                    ) : null}
+                    {page.aside?.kind === "video" ? (
+                      // The whole video, at its own shape, in the middle of whatever room is left.
+                      <div className="chp-aside chp-aside-video">
+                        <div className="chp-aside-frame">
+                          <VideoCard video={page.aside.video} accentPlay />
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
               </div>

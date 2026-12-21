@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { files } from "./files";
 import { siteMembers, sites, users } from "./platform";
 import { programs } from "./programs";
 
@@ -50,6 +51,15 @@ export const chairPages = pgTable(
     quoteCompany: text("quote_company"),
     showVistageLink: boolean("show_vistage_link").notNull().default(false),
     mainButton: text("main_button").$type<"interview" | "meeting">().notNull().default("interview"),
+    /**
+     * What fills the space beside the chair's story, under Experience:
+     * nothing, a picture the chair uploads, or the page's own video moved
+     * up from its section further down (shown once). The owner's addition.
+     */
+    aboutMedia: text("about_media").$type<"none" | "picture" | "video">().notNull().default("none"),
+    aboutPictureFileId: uuid("about_picture_file_id").references(() => files.id, { onDelete: "set null" }),
+    /** What the picture shows, for people who cannot see it. */
+    aboutPictureAlt: text("about_picture_alt"),
     updatedByUserId: uuid("updated_by_user_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -60,6 +70,7 @@ export const chairPages = pgTable(
     check("chair_pages_mode_valid", sql`${t.mode} in ('own','vistage')`),
     check("chair_pages_slug_format", sql`${t.slug} ~ '^[a-z0-9]([a-z0-9-]{0,58}[a-z0-9])?$'`),
     check("chair_pages_main_button_valid", sql`${t.mainButton} in ('interview','meeting')`),
+    check("chair_pages_about_media_valid", sql`${t.aboutMedia} in ('none','picture','video')`),
   ],
 );
 

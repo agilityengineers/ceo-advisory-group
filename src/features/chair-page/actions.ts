@@ -67,11 +67,13 @@ export async function saveChairPageAction(
   }
 
   const photo = formData.get("photo");
+  const aboutPicture = formData.get("aboutPicture");
   try {
     await saveChairPage({
       siteId: context.site.id,
       values: parsed.data,
       photo: photo instanceof File ? photo : null,
+      aboutPicture: aboutPicture instanceof File ? aboutPicture : null,
       actorUserId: context.viewer.userId,
       coChairsOn: context.features.isOn("co_chairs"),
     });

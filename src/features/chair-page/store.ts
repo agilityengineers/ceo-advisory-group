@@ -7,7 +7,7 @@ import { chairGroups, GroupError, saveGroupsOfChair, type GroupRecord } from "@/
 import { recordAudit } from "@/server/audit";
 import { schema, siteDb, type SiteTx } from "@/server/db/client";
 import type { ChairPageVideo } from "@/server/db/schema";
-import { publicFilePath, saveUpload } from "@/server/files";
+import { publicFilePath, saveUpload, UploadError } from "@/server/files";
 import { webLink } from "./links";
 import {
   freePageName,
@@ -16,6 +16,7 @@ import {
   pageNameProblem,
   splitName,
   suggestPageName,
+  type AboutMedia,
   type ChairPageInput,
   type MainButton,
   type Mode,
@@ -73,6 +74,10 @@ export type ChairPageSetup = {
   quoteCompany: string;
   showVistageLink: boolean;
   mainButton: MainButton;
+  aboutMedia: AboutMedia;
+  /** The picture beside the story, when one was saved. */
+  aboutPictureUrl: string | null;
+  aboutPictureAlt: string;
 };
 
 const CHAIR_ROLES = ["chair", "co_chair"] as const;
@@ -165,8 +170,19 @@ export async function loadChairPageSetup(siteId: string, memberId: string): Prom
       // A chair who came with a Vistage link starts with its button showing.
       showVistageLink: page?.showVistageLink ?? Boolean(vistageUrl),
       mainButton: page?.mainButton ?? "interview",
+      aboutMedia: page?.aboutMedia ?? "none",
+      aboutPictureUrl: await publicPictureUrl(tx, page?.aboutPictureFileId ?? null),
+      aboutPictureAlt: page?.aboutPictureAlt ?? "",
     };
   });
+}
+
+/** A stored public picture's address, or null when there is none. */
+async function publicPictureUrl(tx: SiteTx, fileId: string | null): Promise<string | null> {
+  if (!fileId) return null;
+  const rows = await tx.select().from(schema.files).where(eq(schema.files.id, fileId)).limit(1);
+  const file = rows[0];
+  return file && file.visibility === "public" ? publicFilePath(file) : null;
 }
 
 const sameVideo = (a: Pick<ChairPageVideo, "provider" | "videoId" | "hash">, b: Pick<ChairPageVideo, "provider" | "videoId" | "hash">) =>
@@ -182,6 +198,8 @@ export async function saveChairPage(input: {
   siteId: string;
   values: ChairPageInput;
   photo?: File | null;
+  /** A new picture for beside the story. */
+  aboutPicture?: File | null;
   actorUserId: string;
   /** The Co-chairs feature: while it is off, only a chair can be ticked to lead a group. */
   coChairsOn: boolean;
@@ -233,8 +251,28 @@ export async function saveChairPage(input: {
         if (slugProblem) errors.slug = slugProblem;
         else if (taken.has(values.slug)) errors.slug = "Another chair on this site already uses that page name. Choose another.";
 
+        const newPicture = input.aboutPicture && input.aboutPicture.size > 0 ? input.aboutPicture : null;
+        if (values.aboutMedia === "picture") {
+          if (!newPicture && !page?.aboutPictureFileId) errors.aboutPicture = "Choose a picture, or choose Nothing.";
+          if (!values.aboutPictureAlt) errors.aboutPictureAlt = "Say in a few words what the picture shows, for people who cannot see it.";
+        }
+        if (values.aboutMedia === "video" && !(values.showVideo && (values.videoLink.trim() || page?.video))) {
+          errors.aboutMedia = "Switch on Video under Page options and paste its link, or choose another option.";
+        }
+
         if (Object.keys(errors).length > 0) {
           throw new ChairPageError("Nothing was saved yet. Check the fields marked below.", errors);
+        }
+        let aboutPictureFileId = page?.aboutPictureFileId ?? null;
+        if (newPicture) {
+          try {
+            const saved = await saveUpload({ siteId, purpose: "section_image", file: newPicture, uploadedByUserId: actorUserId, db: tx });
+            aboutPictureFileId = saved.id;
+          } catch (error) {
+            // Marked on the picture, not on the chair's photo.
+            if (error instanceof UploadError) throw new ChairPageError("Nothing was saved yet. Check the picture.", { aboutPicture: error.message });
+            throw error;
+          }
         }
 
         // The same fields as Profile & integrations. A name is only split
@@ -277,6 +315,9 @@ export async function saveChairPage(input: {
           quoteCompany: empty(values.quoteCompany),
           showVistageLink: values.showVistageLink,
           mainButton: values.mainButton,
+          aboutMedia: values.aboutMedia,
+          aboutPictureFileId,
+          aboutPictureAlt: empty(values.aboutPictureAlt),
           updatedByUserId: actorUserId,
           updatedAt: now,
         };
@@ -388,8 +429,13 @@ export type PublicChairPage = {
   experience: string[];
   /** The groups this chair leads, as visitors may see them: no internal name. */
   groups: PublicGroup[];
-  /** Null when the video is switched off or no video was given. */
+  /** Null when the video is switched off, no video was given, or it shows beside the story instead. */
   video: ChairPageVideo | null;
+  /**
+   * What fills the space beside the story, under Experience: a picture
+   * that is cropped to fit, or the page's video, whole. Null for nothing.
+   */
+  aside: { kind: "picture"; url: string; alt: string } | { kind: "video"; video: ChairPageVideo } | null;
   /** Null when the quote is switched off or empty. */
   quote: { text: string; name: string; title: string; company: string } | null;
   /** The chair's page on vistage.com, when "Also link to my Vistage page" is on and a link was given. */
@@ -417,6 +463,14 @@ export async function loadPublicChairPage(siteId: string, slug: string): Promise
     const name = nameOf(row);
     if (!name) return null;
     const quoteText = (page.quoteText ?? "").trim();
+    const video = page.showVideo ? page.video : null;
+    const pictureUrl = page.aboutMedia === "picture" ? await publicPictureUrl(tx, page.aboutPictureFileId) : null;
+    const aside: PublicChairPage["aside"] =
+      page.aboutMedia === "video" && video
+        ? { kind: "video", video }
+        : pictureUrl
+          ? { kind: "picture", url: pictureUrl, alt: (page.aboutPictureAlt ?? "").trim() }
+          : null;
     return {
       memberId: row.memberId,
       slug: page.slug,
@@ -430,7 +484,9 @@ export async function loadPublicChairPage(siteId: string, slug: string): Promise
       approach: page.approach ?? "",
       experience: page.experience.filter(Boolean),
       groups: (await groupsOf(tx, row.memberId)).map(toPublicGroup),
-      video: page.showVideo ? page.video : null,
+      // A video beside the story is not shown a second time further down.
+      video: aside?.kind === "video" ? null : video,
+      aside,
       quote:
         page.showQuote && quoteText
           ? { text: quoteText, name: page.quoteName ?? "", title: page.quoteTitle ?? "", company: page.quoteCompany ?? "" }

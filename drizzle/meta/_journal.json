@@ -288,6 +288,13 @@
       "when": 1797885821324,
       "tag": "0040_full_access_assistants",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797886064776,
+      "tag": "0041_chair_page_about_media",
+      "breakpoints": true
     }
   ]
 }

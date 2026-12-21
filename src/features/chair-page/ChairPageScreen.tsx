@@ -7,6 +7,8 @@ import type { ChairOption } from "@/features/settings/queries";
 import { Choices } from "@/ui/Choices";
 import { saveChairPageAction, type ChairPageState } from "./actions";
 import {
+  ABOUT_MEDIA,
+  ABOUT_MEDIA_LABEL,
   LINK_TARGETS,
   LINKS_TO_LABEL,
   MAIN_BUTTON_LABEL,
@@ -15,6 +17,7 @@ import {
   MAX_GROUPS,
   MODE_INFO,
   MODES,
+  type AboutMedia,
   type LinkTarget,
   type MainButton,
   type Mode,
@@ -58,6 +61,8 @@ type Values = {
   quoteCompany: string;
   showVistageLink: boolean;
   mainButton: MainButton;
+  aboutMedia: AboutMedia;
+  aboutPictureAlt: string;
 };
 
 /** The three lines the drawing starts Experience with. */
@@ -99,6 +104,8 @@ function startValues(page: ChairPageSetup): Values {
     quoteCompany: page.quoteCompany,
     showVistageLink: page.showVistageLink,
     mainButton: page.mainButton,
+    aboutMedia: page.aboutMedia,
+    aboutPictureAlt: page.aboutPictureAlt,
   };
 }
 
@@ -139,17 +146,23 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
   const [values, setValues] = useState<Values | null>(initial);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [pictureFile, setPictureFile] = useState<File | null>(null);
+  const [picturePreview, setPicturePreview] = useState<string | null>(null);
+  const pictureInput = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState<{ index: number | null; draft: GroupDraft } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const newKeys = useRef(0);
   const dialogTitle = useId();
 
-  const dirty = photoFile !== null || JSON.stringify(values) !== JSON.stringify(initial);
+  const dirty = photoFile !== null || pictureFile !== null || JSON.stringify(values) !== JSON.stringify(initial);
 
   useEffect(() => () => {
     if (photoPreview) URL.revokeObjectURL(photoPreview);
   }, [photoPreview]);
+  useEffect(() => () => {
+    if (picturePreview) URL.revokeObjectURL(picturePreview);
+  }, [picturePreview]);
 
   // Nothing here is kept until Save, so leaving with changes asks first.
   useEffect(() => {
@@ -189,6 +202,7 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
       }),
     );
     if (photoFile) data.set("photo", photoFile);
+    if (pictureFile && values.aboutMedia === "picture") data.set("aboutPicture", pictureFile);
     props.save(data);
   }
 
@@ -251,6 +265,7 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
 
   const live = page.saved && page.mode === "own";
   const photo = photoPreview ?? page.photoUrl;
+  const picture = picturePreview ?? page.aboutPictureUrl;
   const errorLine = (key: string, id: string) =>
     errors[key] ? (
       <p className="form-error" id={id}>
@@ -487,6 +502,7 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
                     aria-describedby={errors.story ? "cp-story-error" : undefined}
                   />
                   {errorLine("story", "cp-story-error")}
+                  <p className="help">Shown under &quot;About {values.name.split(" ")[0] || "you"}&quot;. Leave a blank line between paragraphs.</p>
                 </div>
                 <div className="cp-wide">
                   <label className="lbl" htmlFor="cp-work">
@@ -504,6 +520,9 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
                     aria-describedby={errors.approach ? "cp-work-error" : undefined}
                   />
                   {errorLine("approach", "cp-work-error")}
+                  <p className="help">
+                    Shown once, under &quot;How I run my group&quot;. Put your monthly meeting and one-to-ones here rather than in your story.
+                  </p>
                 </div>
               </div>
             </section>
@@ -541,6 +560,89 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
                   </button>
                 </div>
               </div>
+            </section>
+
+            {/* Not in the drawing: the owner's addition, the space beside the story under Experience. */}
+            <section className="card" aria-labelledby="bs-h">
+              <h2 className="h2" id="bs-h">
+                Beside your story
+              </h2>
+              <p className="help">The space under Experience on your page. Choose what fills it.</p>
+              <div style={{ marginTop: 12 }}>
+                <Choices
+                  labelledBy="bs-h"
+                  name="aboutMedia"
+                  className="cp-choices"
+                  value={values.aboutMedia}
+                  onChange={(next) => set("aboutMedia", next)}
+                  options={ABOUT_MEDIA.map((value) => ({ value, title: ABOUT_MEDIA_LABEL[value].title, note: ABOUT_MEDIA_LABEL[value].note }))}
+                />
+              </div>
+              {errorLine("aboutMedia", "bs-media-error")}
+              {values.aboutMedia === "picture" ? (
+                <div className="cp-fields">
+                  <div className="cp-wide">
+                    <div className="lbl" id="bs-picture-label">
+                      Picture
+                    </div>
+                    <div className="cp-photo-row">
+                      <div className="cp-picture">
+                        {picture ? <img src={picture} alt="" /> : <div className="cp-photo-empty">Picture</div>}
+                      </div>
+                      <input
+                        ref={pictureInput}
+                        type="file"
+                        hidden
+                        accept="image/jpeg,image/png,image/webp"
+                        aria-labelledby="bs-picture-label"
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          if (!file) return;
+                          setPictureFile(file);
+                          setPicturePreview(URL.createObjectURL(file));
+                        }}
+                      />
+                      <button type="button" className="btn" aria-describedby="bs-picture-help" onClick={() => pictureInput.current?.click()}>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M12 16V4M6 9l6-6 6 6M4 20h16" />
+                        </svg>{" "}
+                        {picture ? "Change the picture" : "Upload a picture"}
+                      </button>
+                      <span className="cp-photo-help" id="bs-picture-help">
+                        A JPG, PNG or WebP image. A wide or tall photo both work: it is cropped to fit.
+                      </span>
+                    </div>
+                    <p role="status" className={errors.aboutPicture ? "form-error" : pictureFile ? "help" : "sr-only"}>
+                      {errors.aboutPicture ?? (pictureFile ? "Save to keep this picture." : "")}
+                    </p>
+                  </div>
+                  <div className="cp-wide">
+                    <label className="lbl" htmlFor="bs-alt">
+                      What the picture shows
+                    </label>
+                    <input
+                      id="bs-alt"
+                      className="field"
+                      type="text"
+                      autoComplete="off"
+                      placeholder="For example: Members of my group at our monthly meeting"
+                      value={values.aboutPictureAlt}
+                      onChange={(event) => set("aboutPictureAlt", event.target.value)}
+                      aria-invalid={errors.aboutPictureAlt ? true : undefined}
+                      aria-describedby={errors.aboutPictureAlt ? "bs-alt-error" : "bs-alt-help"}
+                    />
+                    {errorLine("aboutPictureAlt", "bs-alt-error")}
+                    {errors.aboutPictureAlt ? null : (
+                      <p className="help" id="bs-alt-help">
+                        Read aloud to people who cannot see the picture.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ) : null}
+              {values.aboutMedia === "video" && !values.showVideo ? (
+                <p className="help">Switch on Video under Page options and paste its link. It then shows here instead of further down.</p>
+              ) : null}
             </section>
 
             <section className="card" aria-labelledby="gp-h">
