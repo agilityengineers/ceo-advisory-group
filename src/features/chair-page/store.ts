@@ -8,6 +8,7 @@ import { recordAudit } from "@/server/audit";
 import { schema, siteDb, type SiteTx } from "@/server/db/client";
 import type { ChairPageVideo } from "@/server/db/schema";
 import { publicFilePath, saveUpload, UploadError } from "@/server/files";
+import { readDesignChoice, type DesignChoice } from "@/features/designs/registry";
 import { webLink } from "./links";
 import {
   freePageName,
@@ -78,6 +79,8 @@ export type ChairPageSetup = {
   /** The picture beside the story, when one was saved. */
   aboutPictureUrl: string | null;
   aboutPictureAlt: string;
+  /** The page's own design, or "site" to follow the front page. */
+  design: DesignChoice;
 };
 
 const CHAIR_ROLES = ["chair", "co_chair"] as const;
@@ -173,6 +176,7 @@ export async function loadChairPageSetup(siteId: string, memberId: string): Prom
       aboutMedia: page?.aboutMedia ?? "none",
       aboutPictureUrl: await publicPictureUrl(tx, page?.aboutPictureFileId ?? null),
       aboutPictureAlt: page?.aboutPictureAlt ?? "",
+      design: readDesignChoice(page?.design),
     };
   });
 }
@@ -318,6 +322,7 @@ export async function saveChairPage(input: {
           aboutMedia: values.aboutMedia,
           aboutPictureFileId,
           aboutPictureAlt: empty(values.aboutPictureAlt),
+          design: values.design,
           updatedByUserId: actorUserId,
           updatedAt: now,
         };
@@ -441,6 +446,8 @@ export type PublicChairPage = {
   /** The chair's page on vistage.com, when "Also link to my Vistage page" is on and a link was given. */
   vistageUrl: string;
   mainButton: MainButton;
+  /** The page's own design, or "site" to follow the front page. */
+  design: DesignChoice;
 };
 
 /**
@@ -493,6 +500,7 @@ export async function loadPublicChairPage(siteId: string, slug: string): Promise
           : null,
       vistageUrl: page.showVistageLink ? webLink(profile?.vistageUrl) : "",
       mainButton: page.mainButton,
+      design: readDesignChoice(page.design),
     };
   });
 }

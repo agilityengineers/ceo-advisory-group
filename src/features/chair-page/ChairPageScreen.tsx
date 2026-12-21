@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useEffect, useId, useMemo, useRef, useState } from "react";
 import { groupDashboardName, genericGroupName } from "@/features/groups/rules";
 import type { ChairOption } from "@/features/settings/queries";
+import { DesignPicker } from "@/features/designs/DesignPicker";
+import { designOptions, type DesignChoice } from "@/features/designs/registry";
 import { Choices } from "@/ui/Choices";
 import { saveChairPageAction, type ChairPageState } from "./actions";
 import {
@@ -63,6 +65,7 @@ type Values = {
   mainButton: MainButton;
   aboutMedia: AboutMedia;
   aboutPictureAlt: string;
+  design: DesignChoice;
 };
 
 /** The three lines the drawing starts Experience with. */
@@ -106,6 +109,7 @@ function startValues(page: ChairPageSetup): Values {
     mainButton: page.mainButton,
     aboutMedia: page.aboutMedia,
     aboutPictureAlt: page.aboutPictureAlt,
+    design: page.design,
   };
 }
 
@@ -124,6 +128,8 @@ type Props = {
   hasNextMeeting: boolean;
   /** The Co-chairs feature: while it is off, only a chair can be ticked to lead a group. */
   coChairsOn: boolean;
+  /** The front page's published design, which "Same as my front page" follows. */
+  frontTemplate: string;
 };
 
 /**
@@ -848,6 +854,21 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
                 </div>
               ) : null}
               {values.showVistageLink ? <div className="cp-option-fields">{vistageField("op-vurl", "Your Vistage page")}</div> : null}
+            </section>
+
+            {/* Not in the drawing: the owner's addition. The page's own design, from the design registry. */}
+            <section className="card" aria-labelledby="dz-h">
+              <h2 className="h2" id="dz-h">
+                Page design
+              </h2>
+              <p className="help">How your chair page looks. It is live as soon as you save.</p>
+              <DesignPicker
+                legend="Chair page design"
+                name="design"
+                value={values.design}
+                onChange={(next) => set("design", next as DesignChoice)}
+                options={designOptions(props.frontTemplate)}
+              />
             </section>
 
             <section className="card" aria-labelledby="ct-h">

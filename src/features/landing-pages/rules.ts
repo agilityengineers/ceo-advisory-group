@@ -1,3 +1,4 @@
+import { DESIGN_CHOICES, readDesignChoice, type DesignChoice } from "@/features/designs/registry";
 import { INDUSTRY_MAX, MAX_CHOSEN_INDUSTRIES, readIndustries } from "@/features/industries/rules";
 import { z } from "zod";
 import { internalNameProblem, publicPageName } from "@/features/addresses/rules";
@@ -432,6 +433,8 @@ export type LandingDoc = {
   chairs: ChairChoice;
   /** The articles section at the bottom of the page. */
   articles: ArticleChoice;
+  /** The page's own design, or "site" to follow the front page (src/features/designs/registry.ts). */
+  design: DesignChoice;
 };
 
 /**
@@ -551,6 +554,8 @@ export function readDoc(raw: unknown): LandingDoc {
     // A page made before the choice existed keeps a card for each chair, as it had.
     chairs: { order: keys(chairs.order), hidden: keys(chairs.hidden), look: pick(CHAIR_LOOKS, chairs.look, "side") },
     articles: { on: flag(articles.on, false), source: pick(ARTICLE_SOURCES, articles.source, "front"), url: text(articles.url, 500).trim() },
+    // A page made before the choice existed follows the front page, as it did.
+    design: readDesignChoice(doc.design),
   };
 }
 
@@ -608,6 +613,8 @@ export const editSchema = z.object({
     look: z.enum(CHAIR_LOOKS),
   }),
   articles: z.object({ on: z.boolean(), source: z.enum(ARTICLE_SOURCES), url: line(500) }),
+  /** The page's own design. Left out, the page keeps the one it has. */
+  design: z.enum(DESIGN_CHOICES).optional(),
   copy: z.object({
     audience: line(E.audience),
     areaName: line(E.areaName),
@@ -653,6 +660,7 @@ export function applyEdit(doc: LandingDoc, values: EditInput): LandingDoc {
     memberVideos: values.memberVideos,
     chairs: values.chairs,
     articles: values.articles,
+    design: values.design ?? doc.design,
     copy: {
       ...copy,
       challenges: copy.challenges.filter((row) => row.title || row.text),

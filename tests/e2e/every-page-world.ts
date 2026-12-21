@@ -180,8 +180,14 @@ export async function seedEveryPageWorld(pool: Pool) {
 
   // The chair page, and the groups it lists.
   await pool.query(
-    `insert into chair_pages (site_id, member_id, mode, slug, tagline, story, experience, show_quote, quote_text, quote_name, quote_title, quote_company)
-     values ($1, $2, 'own', 'zed-chair', 'Chair of two groups', 'Zed ran a distribution company for twenty years.', $3, true, 'Zed made our group what it is.', 'Pat Lee', 'CEO', 'Lee Logistics')`,
+    // In its own Classic design on a Modern site, with a picture beside the story (the stored public file below).
+    `insert into chair_pages (site_id, member_id, mode, slug, tagline, story, approach, experience, show_quote, quote_text, quote_name, quote_title, quote_company,
+                              about_media, about_picture_file_id, about_picture_alt, design)
+     values ($1, $2, 'own', 'zed-chair', 'Chair of two groups', 'Zed ran a distribution company for twenty years.',
+             'Our group meets every month.
+
+Between meetings, I meet one-to-one with each member.', $3, true, 'Zed made our group what it is.', 'Pat Lee', 'CEO', 'Lee Logistics',
+             'picture', null, 'Members of the group at a monthly meeting', 'classic')`,
     [zulu, zed.memberId, JSON.stringify(["Ran a distribution company", "Vistage Chair since 2015"])],
   );
   await pool.query(`insert into chair_pages (site_id, member_id, mode, slug) values ($1, $2, 'own', 'zia')`, [zulu, zia.memberId]);
@@ -412,6 +418,8 @@ export async function seedEveryPageWorld(pool: Pool) {
     industry: "Construction",
     chairs: { order: [zia.memberId, zed.memberId], hidden: [], look: "side" },
     articles: { on: false, source: "front", url: "" },
+    // Its own design: Classic on a Modern site.
+    design: "classic",
     copy: { ...landing.copy, audience: "construction CEOs", headline: "A peer group for construction CEOs in North Atlanta", seoTitle: "Construction CEO peer group in North Atlanta" },
   };
   await pool.query(
@@ -433,6 +441,8 @@ export async function seedEveryPageWorld(pool: Pool) {
       [id, zulu, key, name, type, body.length, visibility, purpose],
     );
   }
+  // The public picture is also the one beside Zed's story on his chair page.
+  await pool.query(`update chair_pages set about_picture_file_id = $1 where slug = 'zed-chair'`, [EVERY_PAGE.publicFile]);
 
   /* ---------------------------------------------------------------- yankee: empty and off */
   const yankee = await site("yankee", "Yankee CEO Group");
@@ -449,7 +459,12 @@ export async function seedEveryPageWorld(pool: Pool) {
   await seedSetUp(pool, xray, xena.memberId);
   // A co-chair who has finished: the screen then says so, and lists what is live.
   const xia = await member(xray, "xia@e2e.test", "Xia", "Cochair", "co_chair");
-  await pool.query(`insert into chair_pages (site_id, member_id, mode, slug) values ($1, $2, 'own', 'xia-cochair')`, [xray, xia.memberId]);
+  // On the Midnight site, with her video beside her story instead of in its own section.
+  await pool.query(
+    `insert into chair_pages (site_id, member_id, mode, slug, story, approach, show_video, video, about_media)
+     values ($1, $2, 'own', 'xia-cochair', 'Xia led a family business for ten years.', 'We meet once a month.', true, $3, 'video')`,
+    [xray, xia.memberId, JSON.stringify({ provider: "youtube", videoId: "xiaVIDEO001", title: "Meet Xia", channel: "Xray CEO Group", thumbnail: "" })],
+  );
   await pool.query(
     `insert into chair_onboarding (site_id, member_id, status, completed_steps, completed_at) values ($1, $2, 'completed', '{about,groups,logistics,website,review}', now())`,
     [xray, xia.memberId],

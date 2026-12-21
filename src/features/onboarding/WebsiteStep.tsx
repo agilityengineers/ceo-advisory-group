@@ -2,6 +2,8 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { MODE_INFO, MODES, type Mode } from "@/features/chair-page/rules";
+import { DesignPicker } from "@/features/designs/DesignPicker";
+import { pageDesign } from "@/features/designs/registry";
 import { TEMPLATE_LABEL, TEMPLATES, type Template } from "@/features/front-page/settings";
 import { Choices } from "@/ui/Choices";
 import { saveWebsiteAction } from "./actions";
@@ -25,7 +27,7 @@ export function WebsiteStep(props: { slug: string; website: WebsiteView; preview
 
   const data = JSON.stringify({ template, businessLine, address, chairPageMode: mode, vistageUrl });
 
-  const designs = useRef<HTMLFieldSetElement>(null);
+  const designs = useRef<HTMLDivElement>(null);
   // Once a save has been answered the browser puts the three radios back as
   // they were first drawn, though the step still holds the design chosen.
   // After a refused save this shows that choice again.
@@ -41,14 +43,18 @@ export function WebsiteStep(props: { slug: string; website: WebsiteView; preview
       <StepMessage state={state} />
       <input type="hidden" name="data" value={data} />
 
-      <fieldset className="gs-templates" ref={designs}>
-        <legend className="lbl">Front page design</legend>
-        {TEMPLATES.map((value) => (
-          <label key={value} className="gs-template">
-            <input type="radio" name="template" value={value} checked={template === value} onChange={() => setTemplate(value)} /> {TEMPLATE_LABEL[value]}
-          </label>
-        ))}
-      </fieldset>
+      {/* The snapshots are the owner's addition: a small picture of each design, from the design registry. */}
+      <div ref={designs}>
+        <DesignPicker
+          legend="Front page design"
+          name="template"
+          className="gs-templates"
+          optionClassName="gs-template"
+          value={template}
+          onChange={(value) => setTemplate(value as Template)}
+          options={TEMPLATES.map((value) => ({ value, title: TEMPLATE_LABEL[value], snapshot: pageDesign(value, value).snapshots.frontPage }))}
+        />
+      </div>
       <p className="help">
         The three designs show your site in a different look. After you save this step,{" "}
         <a href={props.previewHref} target="_blank" rel="noreferrer">

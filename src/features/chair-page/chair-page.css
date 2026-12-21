@@ -511,6 +511,98 @@
   color: #fff;
 }
 
+/* ---------- Classic: the original site's look (the owner's addition) ----------
+ * Colours come from the design registry. These rules add what colours
+ * cannot: the photo behind the hero, the shadow dividers between white
+ * sections, white-framed pictures, the darkened photo behind the video,
+ * square corners and the gold gradient button, with dark words on it.
+ */
+
+.chp[data-design="classic"] [data-section="hero"] {
+  background: url(/front-page/hero-bg.jpg) 50% 0 / cover no-repeat;
+}
+.chp[data-design="classic"] [data-section="hero"] .chp-min {
+  text-align: center;
+}
+.chp[data-design="classic"] [data-section="hero"] .chp-buttons {
+  justify-content: center;
+}
+.chp[data-design="classic"] .chp-eyebrow {
+  letter-spacing: 3px;
+}
+.chp[data-design="classic"] .chp-h1 {
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.chp[data-design="classic"] .chp-photo {
+  border: 8px solid #fff;
+  border-radius: 2px;
+}
+.chp[data-design="classic"] .chp-btn-accent {
+  background: linear-gradient(#ffcc56 0%, #ffb400 100%);
+  color: #10202d;
+  border-radius: 10px;
+}
+.chp[data-design="classic"] .chp-bar {
+  display: none;
+}
+.chp[data-design="classic"] .chp-h2 {
+  margin-top: 0;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+/* The soft shadow the original site draws at the top of each white section. */
+.chp[data-design="classic"] .chp-sec.chp-light:not([data-section="video"]) {
+  background-image: url(/front-page/divider-top.png);
+  background-repeat: no-repeat;
+  background-position: 50% 0;
+  background-size: min(1123px, 100%) auto;
+}
+.chp[data-design="classic"] .chp-experience,
+.chp[data-design="classic"] .chp-group {
+  border: 1px solid #eaeaea;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
+}
+.chp[data-design="classic"] .chp-group-bar {
+  background: #ffb400;
+}
+.chp[data-design="classic"] .chp-aside-picture,
+.chp[data-design="classic"] .chp-aside-frame {
+  border: 8px solid #fff;
+  border-radius: 2px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.18);
+}
+.chp[data-design="classic"] [data-section="video"] {
+  position: relative;
+  background: url(/front-page/platform-bg.jpg) 50% 0 / cover no-repeat;
+}
+.chp[data-design="classic"] [data-section="video"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.8);
+}
+.chp[data-design="classic"] [data-section="video"] > * {
+  position: relative;
+}
+.chp[data-design="classic"] [data-section="video"] .chp-h2 {
+  color: #fff;
+}
+.chp[data-design="classic"] .chp-video {
+  border: 10px solid #e8e8e8;
+  border-radius: 2px;
+}
+.chp[data-design="classic"] .chp-wrap-quote blockquote p {
+  font-style: italic;
+  font-weight: 400;
+  color: #444;
+}
+.chp[data-design="classic"] .chp-foot {
+  border-top: 1px solid #fff;
+}
+
 /* ---------- narrow screens ---------- */
 
 @media (max-width: 980px) {

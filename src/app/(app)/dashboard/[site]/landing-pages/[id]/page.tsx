@@ -56,6 +56,7 @@ export default async function ReviewLandingPage(props: { params: Promise<{ site:
       aiConnected={connections.anthropic || connections.openai}
       chairs={groupChairsOf(front.view.everyChair, group).map((chair) => ({ memberId: chair.memberId, name: chair.name, title: chair.title, photoUrl: chair.photoUrl }))}
       frontFeeds={front.settings.feeds.length}
+      frontTemplate={front.view.template}
       videos={videos}
       frontPageHref={context.can("front_page.edit") ? `/dashboard/${site.slug}/front-page#videos` : null}
     />

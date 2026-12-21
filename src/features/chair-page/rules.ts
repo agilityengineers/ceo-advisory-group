@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DESIGN_CHOICES, SAME_AS_FRONT_PAGE } from "@/features/designs/registry";
 import { groupSchema, MAX_GROUPS, type LinkTarget } from "@/features/groups/rules";
 
 /**
@@ -177,6 +178,8 @@ export const chairPageSchema = z.object({
   mainButton: z.enum(MAIN_BUTTONS),
   aboutMedia: z.enum(ABOUT_MEDIA).default("none"),
   aboutPictureAlt: line(200).default(""),
+  /** The page's own design, or "site" to follow the front page (src/features/designs/registry.ts). */
+  design: z.enum(DESIGN_CHOICES).default(SAME_AS_FRONT_PAGE),
 });
 export type ChairPageInput = z.infer<typeof chairPageSchema>;
 

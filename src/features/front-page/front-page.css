@@ -449,39 +449,7 @@ button.fp-grip::after {
 
 /* ---------- Template ---------- */
 
-.fp-templates {
-  margin: 12px 0 0;
-  padding: 0;
-  border: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.fp-templates legend {
-  padding: 0;
-}
-.fp-template {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 48px;
-  box-sizing: content-box;
-  padding: 4px 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--ink);
-  cursor: pointer;
-}
-.fp-template:has(input:checked) {
-  border: 2px solid var(--link);
-}
-.fp-template input {
-  width: 18px;
-  height: 18px;
-  margin: 3px 3px 3px 4px;
-}
+/* The three designs are drawn by the shared design picker (src/features/designs/designs.css). */
 .dash a.fp-arrow-link {
   display: inline-flex;
   align-items: center;

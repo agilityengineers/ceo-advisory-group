@@ -623,6 +623,7 @@ export async function saveWebsiteStep(input: {
           // What fills the space beside the story stays as the chair set it on Chair page.
           aboutMedia: setup.aboutMedia,
           aboutPictureAlt: setup.aboutPictureAlt,
+          design: setup.design,
         },
       });
     } catch (error) {

@@ -2,6 +2,7 @@ import { ChairPageScreen } from "@/features/chair-page/ChairPageScreen";
 import { loadChairPageSetup, loadPrograms } from "@/features/chair-page/store";
 import { loadTargets } from "@/features/chair-page/targets";
 import { publicOrigin } from "@/features/front-page/metadata";
+import { loadFrontPage } from "@/features/front-page/store";
 import { loadChairs } from "@/features/settings/queries";
 import { requireSiteAccess } from "@/server/auth/guards";
 import { primaryAddress } from "@/server/tenancy/sites";
@@ -23,12 +24,13 @@ export default async function ChairPageSetupPage(props: {
   const own = chairs.find((chair) => chair.memberId === context.memberId);
   const editing = chairs.find((chair) => chair.memberId === requested) ?? own ?? chairs[0] ?? null;
 
-  const [page, programs, address, origin, targets] = await Promise.all([
+  const [page, programs, address, origin, targets, front] = await Promise.all([
     editing ? loadChairPageSetup(site.id, editing.memberId) : null,
     loadPrograms(site.id),
     primaryAddress(site),
     publicOrigin(site),
     loadTargets(site, context.features),
+    loadFrontPage(site.id),
   ]);
 
   return (
@@ -42,6 +44,7 @@ export default async function ChairPageSetupPage(props: {
       programs={programs}
       hasNextMeeting={editing ? targets.nextMeetingForChair(editing.memberId) !== null : false}
       coChairsOn={context.features.isOn("co_chairs")}
+      frontTemplate={front.published.template}
     />
   );
 }

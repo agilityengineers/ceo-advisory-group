@@ -342,6 +342,23 @@ outline of every design file.
   `tests/unit/newsletter.test.ts`. Change a shared choice in both
   products, or not at all.
 
+- Designs live in one registry, `src/features/designs/registry.ts`
+  (`PAGE_DESIGNS`): each has a name, a note, light or dark, its colours
+  and two snapshots. The front page, a chair page and each landing page
+  choose from it; a chair page (`chair_pages.design`) and a landing page
+  (`LandingDoc.design`, so it waits for Publish) start on "Same as my
+  front page" (`SAME_AS_FRONT_PAGE`) and are drawn with `pageDesign`. A
+  stored key the registry no longer has follows the front page. Every
+  place a design is chosen uses `DesignPicker`, with its snapshot. Keep
+  it modular: a new design is one entry in `PAGE_DESIGNS`, its two
+  snapshots in `public/designs/` (400 by 450, a front page and a chair
+  page of a sample site with a made-up chair, never a real one), and,
+  only where colours are not enough, rules under `data-design="<key>"`
+  in `chair-page.css` and `landing-page.css`. No table or screen change.
+  The front page offers only designs with a template of its own
+  (`TEMPLATES`). Meeting pages, events, Trusted Advisors and speaker
+  pages still follow the front page; giving them their own choice takes
+  the same steps.
 - A dashboard screen is built from the shared parts in
   `src/ui/dashboard.css`. A field is a `label.lbl` above an `input.field`
   (or `textarea.field`, `select.field`): never put `field` on a wrapper
@@ -437,6 +454,7 @@ outline of every design file.
 | Keep me signed in | Left off the sign-in screen: Clerk sets one session length for everyone |
 | Hero wording and custom sections | Kept. They are the owner's additions to Front page and are not in the drawings. Hero wording has Small heading, Headline and Opening paragraph. A custom section is one of four kinds: Text and image, Call to action, Highlights, Questions and answers. Their labels follow the plain-wording rule like the rest of the product: no "eyebrow", "CTA", "stats" or "FAQ" |
 | Landing pages and the meeting | A landing page considers the meeting it promotes. When that meeting has a speaker, the page shows the latest from the speaker's page; with no speaker it shows none and says nothing about one. A chair can change any of the page's wording after it is generated. The Next meeting section, the meeting wording and "Ask me a few questions first" are the owner's additions and are not in the drawings |
+| Page designs | Classic, Modern and Midnight are offered for the front page, the chair page and each landing page, each choice with a small snapshot of what it looks like, in Get started too. A page starts on "Same as my front page". Classic on the chair page and landing pages is a new look in the original site's style (photo bands, shadow dividers, framed pictures, gold buttons with dark words), approved from a mockup. Asked for by the owner to be as versatile as the chair wants and modular, so designs can be added or improved over time: one registry, one entry per design. Not built yet: a super admin screen to switch designs on or off; adding a design is still a change in the code. Not in the drawings |
 | Chair page About section | The chair's story under "About <first name>", and how they run their group once, under its own heading, so the monthly meetings and one-to-ones are not said twice. Lines are about 70 characters long. The space under Experience can hold a picture, cropped to fill it, or the chair's video, shown whole and once. Asked for by the owner after a chair's page repeated itself; not in the drawings. Stories that already say how the group runs are found by `npm run chair-pages:report`, which suggests a shorter story and changes nothing |
 | Chairs on a landing page | Each chair shows in a round photo that leads to their own page. Two co-chairs show together, their photos overlapping, or side by side: the chair chooses, per page, along with which chairs show and who comes first ("Switch positions"). Asked for by the owner and approved from example pictures; not in the drawings. One chair keeps the card as drawn |
 | Articles on a landing page | An articles section at the bottom, off by default. The chair switches it on per page and chooses the front page's feed or another RSS feed address |

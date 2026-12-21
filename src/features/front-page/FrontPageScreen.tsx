@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useId, useLayoutEffect, useRef, useState, type DragEvent } from "react";
+import { DesignPicker } from "@/features/designs/DesignPicker";
+import { pageDesign } from "@/features/designs/registry";
 import { Switch, type SwitchResult } from "@/ui/Switch";
 import {
   addFeedAction,
@@ -34,6 +36,7 @@ import {
   type CustomSectionKind,
   type FrontPageSettings,
   type Placement,
+  type Template,
   type VideoCount,
 } from "./settings";
 import { displayLink, PROVIDER_LABEL } from "./videos";
@@ -309,20 +312,19 @@ export function FrontPageScreen(props: {
             <h2 className="h2" id="tpl-h">
               Template
             </h2>
-            <fieldset className="fp-templates">
-              <legend className="lbl">Front page design</legend>
-              {TEMPLATES.map((template) => (
-                <label key={template} className="fp-template">
-                  <input
-                    type="radio"
-                    name="tpl"
-                    checked={draft.template === template}
-                    onChange={() => void change({ kind: "template", value: template }, "template", (d) => ({ ...d, template }))}
-                  />{" "}
-                  {TEMPLATE_LABEL[template]}
-                </label>
-              ))}
-            </fieldset>
+            {/* The snapshots are the owner's addition: a small picture of each design, from the design registry. */}
+            <DesignPicker
+              legend="Front page design"
+              name="tpl"
+              className="fp-templates dz-compact"
+              optionClassName="fp-template"
+              value={draft.template}
+              onChange={(value) => {
+                const template = value as Template;
+                void change({ kind: "template", value: template }, "template", (d) => ({ ...d, template }));
+              }}
+              options={TEMPLATES.map((template) => ({ value: template, title: TEMPLATE_LABEL[template], snapshot: pageDesign(template, template).snapshots.frontPage }))}
+            />
             <div className="lbl fp-gap-16">Chairs</div>
             <Seg
               label="Chairs"

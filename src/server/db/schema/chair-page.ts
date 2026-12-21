@@ -60,6 +60,13 @@ export const chairPages = pgTable(
     aboutPictureFileId: uuid("about_picture_file_id").references(() => files.id, { onDelete: "set null" }),
     /** What the picture shows, for people who cannot see it. */
     aboutPictureAlt: text("about_picture_alt"),
+    /**
+     * The page's own design: "site" follows the front page, or a key from
+     * the design registry (src/features/designs/registry.ts). Not checked
+     * here, so a design added later needs no database change; one that is
+     * no longer offered reads as "site".
+     */
+    design: text("design").notNull().default("site"),
     updatedByUserId: uuid("updated_by_user_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

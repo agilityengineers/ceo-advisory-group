@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { ChairAboutLink, ChairNameLink, ChairNames } from "@/features/chair-page/ChairNameLink";
 import { telHref } from "@/features/front-page/chairs";
 import { articleDate } from "@/features/front-page/feed-parser";
-import { PRESETS } from "@/features/front-page/templates/Modern";
+import { pageDesign } from "@/features/designs/registry";
 import { VideoCard } from "@/features/front-page/templates/VideoCard";
 import { BOOK, footerLine, MEMBERS_HEADING } from "@/features/front-page/templates/wording";
 import type { ViewChair } from "@/features/front-page/view";
@@ -37,11 +37,11 @@ const Pin = ({ size = 18 }: { size?: number }) => (
   </Icon>
 );
 
-const HERO_TINT = {
-  light: "linear-gradient(100deg,rgba(0,40,62,.94) 0%,rgba(0,63,94,.84) 55%,rgba(0,63,94,.66) 100%)",
+const HERO_TINT: Record<string, string> = {
+  modern: "linear-gradient(100deg,rgba(0,40,62,.94) 0%,rgba(0,63,94,.84) 55%,rgba(0,63,94,.66) 100%)",
   midnight: "linear-gradient(100deg,rgba(4,14,25,.96) 0%,rgba(8,28,47,.9) 55%,rgba(8,28,47,.78) 100%)",
 };
-const BAND_TINT = { light: "rgba(0,63,94,.88)", midnight: "rgba(6,20,34,.9)" };
+const BAND_TINT: Record<string, string> = { modern: "rgba(0,63,94,.88)", midnight: "rgba(6,20,34,.9)" };
 
 /** "March 12" for "2026-03-12": the day interviews should be booked by. */
 function monthDay(date: string): string {
@@ -115,25 +115,27 @@ export function LandingPage(props: { view: LandingView }) {
   const { view } = props;
   const { doc, front, program, meeting } = view;
   const { copy, sections } = doc;
-  const midnight = front.template === "midnight";
-  const t = (midnight ? PRESETS.midnight : PRESETS.modern).theme;
+  // The page's own design, or the front page's (src/features/designs/registry.ts).
+  const design = pageDesign(doc.design, front.template);
+  const dark = design.tone === "dark";
+  const t = design.theme;
   const vars = {
-    "--lpg-tint": midnight ? HERO_TINT.midnight : HERO_TINT.light,
-    "--lpg-band": midnight ? BAND_TINT.midnight : BAND_TINT.light,
+    "--lpg-tint": HERO_TINT[design.key] ?? t.heroTint,
+    "--lpg-band": BAND_TINT[design.key] ?? t.bandTint,
     "--lpg-brand": t.brand,
     "--lpg-page": t.page,
     "--lpg-alt": t.alt,
     "--lpg-card": t.card,
     "--lpg-line": t.line,
-    "--lpg-line-soft": midnight ? t.line : "#e6edf2",
+    "--lpg-line-soft": dark ? t.line : "#e6edf2",
     "--lpg-ink": t.ink,
     "--lpg-body": t.body,
     "--lpg-mute": t.mute,
     "--lpg-link": t.link,
-    "--lpg-chip": midnight ? t.card : "#f1f5f8",
+    "--lpg-chip": dark ? t.card : "#f1f5f8",
     "--lpg-foot": t.foot,
     "--lpg-foot-text": t.footText,
-    "--lpg-focus-light": midnight ? "#ffb400" : t.link,
+    "--lpg-focus-light": dark ? "#ffb400" : t.link,
   } as CSSProperties;
 
   // The chairs this page features, and every chair the site shows, both in the page's own order.
@@ -156,7 +158,7 @@ export function LandingPage(props: { view: LandingView }) {
   const showMeeting = sections.meeting && meeting !== null && (meeting.note !== "" || speaker !== null);
 
   return (
-    <div className="lpg" style={vars} data-template={front.template}>
+    <div className="lpg" style={vars} data-template={front.template} data-design={design.key} data-tone={design.tone}>
       <main id="main">
         {/* SECTION: header + industry hero (AI-written headline and intro) + next meeting card */}
         <section className="lpg-hero" data-section="hero">

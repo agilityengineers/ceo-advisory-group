@@ -132,42 +132,7 @@
   color: var(--mute);
 }
 
-/* The three templates: a radio in a row of its own, as on Front page. */
-.gs-templates {
-  margin: 12px 0 0;
-  padding: 0;
-  border: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.gs-templates legend {
-  padding: 0;
-}
-.gs-template {
-  flex: 1 1 180px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 48px;
-  box-sizing: border-box;
-  padding: 4px 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--ink);
-  cursor: pointer;
-}
-.gs-template:has(input:checked) {
-  border: 2px solid var(--link);
-  padding: 3px 11px;
-}
-.gs-template input {
-  width: 18px;
-  height: 18px;
-  margin: 3px 3px 3px 4px;
-}
+/* The three designs are drawn by the shared design picker (src/features/designs/designs.css), as on Front page. */
 
 /* The step list in the side card. */
 .gs-bar {

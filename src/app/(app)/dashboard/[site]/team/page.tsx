@@ -124,7 +124,8 @@ export default async function TeamPage(props: { params: Promise<{ site: string }
               </h2>
               <p className="help">
                 Choose the screens each assistant can open. Group meeting pages and Guests &amp; leads are on to
-                start with. Keys stay hidden from assistants, and an assistant cannot change anyone&apos;s access.
+                start with. Keys stay hidden from assistants, and an assistant cannot change anyone&apos;s access, unless the
+                super admin has given them Full access.
               </p>
               {assistants.length > 0 ? (
                 <AssistantAccess slug={site.slug} assistants={assistants} />
