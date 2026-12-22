@@ -46,21 +46,6 @@
   border: 1px solid var(--line);
   background: var(--line-soft, #eef3f6);
 }
-/* In a narrow column the three front page designs still sit side by side. */
-.dz-compact .dz-options {
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-  gap: 8px;
-}
-.dz-compact .dz-option {
-  padding: 6px 6px 10px;
-}
-.dz-compact .dz-option:has(input:checked) {
-  padding: 5px 5px 9px;
-}
-.dz-compact .dz-name {
-  font-size: 14px;
-  align-items: flex-start;
-}
 .dz-name {
   display: flex;
   align-items: center;
@@ -81,4 +66,32 @@
   font-size: 13px;
   line-height: 1.4;
   color: var(--mute);
+}
+
+/* Three designs in a side column: they share its full width evenly. */
+.dz-compact {
+  container-type: inline-size;
+}
+.dz-compact .dz-options {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+/* Where three names have no room side by side, each design is a row: its picture, then its name. */
+@container (max-width: 479px) {
+  .dz-compact .dz-options {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .dz-compact .dz-option {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 8px;
+  }
+  .dz-compact .dz-option:has(input:checked) {
+    padding: 7px;
+  }
+  .dz-compact .dz-snap {
+    flex: 0 0 auto;
+    width: 72px;
+  }
 }

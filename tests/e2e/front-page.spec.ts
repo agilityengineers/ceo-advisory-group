@@ -1546,3 +1546,25 @@ for (const width of [412, 390]) {
     });
   });
 }
+
+test("the template choices fill their card, and every name fits inside its choice", async ({ page }) => {
+  await signIn(page, "dana@e2e.test");
+  for (const { width, across } of [
+    { width: 1898, across: 3 },
+    { width: 1440, across: 1 },
+    { width: 390, across: 1 },
+  ]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, SETTINGS);
+    const seen = await page.locator(".fp-templates").evaluate((picker) => {
+      const choices = [...picker.querySelectorAll(".fp-template")];
+      const boxes = choices.map((choice) => choice.getBoundingClientRect());
+      return {
+        across: new Set(boxes.map((box) => Math.round(box.left))).size,
+        spare: Math.round(picker.getBoundingClientRect().right - Math.max(...boxes.map((box) => box.right))),
+        spilling: choices.filter((choice) => choice.scrollWidth > choice.clientWidth).length,
+      };
+    });
+    expect(seen, `at ${width} pixels wide`).toEqual({ across, spare: 0, spilling: 0 });
+  }
+});
