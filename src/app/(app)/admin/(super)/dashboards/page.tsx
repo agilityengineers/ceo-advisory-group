@@ -1,4 +1,5 @@
 import { DashboardsScreen } from "@/features/admin/dashboards/DashboardsScreen";
+import { loadLanding } from "@/features/admin/dashboards/landing";
 import { loadDashboards, refreshAddresses } from "@/features/admin/dashboards/store";
 import { requireSuperAdmin } from "@/server/auth/guards";
 
@@ -9,5 +10,6 @@ export default async function DashboardsPage() {
   const viewer = await requireSuperAdmin();
   await refreshAddresses(viewer);
   const dashboards = await loadDashboards(viewer);
-  return <DashboardsScreen dashboards={dashboards} open={dashboards[0] ?? null} />;
+  const open = dashboards[0] ?? null;
+  return <DashboardsScreen dashboards={dashboards} open={open} landing={open && (await loadLanding(viewer, open.id))} />;
 }

@@ -46,7 +46,8 @@ export default defineConfig({
     trace: "off",
     // Text is drawn the same on every machine: GitHub's runners would
     // otherwise snap letters to whole pixels, as their font settings ask.
-    launchOptions: { args: ["--font-render-hinting=none"] },
+    // A dashboard answers on addresses of its own, which here lead to this machine.
+    launchOptions: { args: ["--font-render-hinting=none", "--host-resolver-rules=MAP chair-dashboard.com 127.0.0.1,MAP chairdashboard.com 127.0.0.1"] },
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } }, testIgnore: /phone\.spec\.ts/ },

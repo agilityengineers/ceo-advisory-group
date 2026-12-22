@@ -145,8 +145,8 @@ export default async function globalSetup() {
     // The add-ons the platform starts with, exactly as it seeds them.
     for (const addOn of STARTING_ADD_ONS) {
       await pool.query(
-        `insert into add_ons (seed_key, name, description, link, picture_path, promoted, audience, sort) values ($1, $2, $3, $4, $5, true, 'joined', $6)`,
-        [addOn.seedKey, addOn.name, addOn.description, addOn.link, addOn.picturePath, addOn.sort],
+        `insert into add_ons (seed_key, name, description, link, picture_path, promoted, audience, sort) values ($1, $2, $3, $4, $5, $7, 'joined', $6)`,
+        [addOn.seedKey, addOn.name, addOn.description, addOn.link, addOn.picturePath, addOn.sort, addOn.promoted],
       );
     }
     const site = async (slug: string, name: string) => {

@@ -34,7 +34,7 @@ The build brief holds the rules the screens cannot show.
 | 21 | Chair pages and designs: the About section split into the chair's story and "How I run my group", with an optional picture or video beside it; Classic, Modern and Midnight for the front page, the chair page and each landing page, each shown with a snapshot, from one registry of designs; and Full access for an assistant who works on every chair's behalf, in place of making them a co-chair | Done. After deploying, run `npm run chair-pages:report` to see which chairs' stories repeat their group's format, with a suggested shorter story for each. To add a design, see "Designs" in AGENTS.md |
 | 22 | Dashboards, the plan: the platform under names of its own, starting with Chair Dashboard. Five design files, the brief in [`docs/chair-dashboard-brief.md`](docs/chair-dashboard-brief.md), and these steps | Designs in the repo. Plan approved by the owner |
 | 23 | Dashboards and their addresses: the dashboard record, its addresses with one marked main, the proxy knowing a dashboard's address from a site's, and spare addresses sent on to the main one. The super admin's Dashboards screen, with the list, Add a dashboard, and Name and addresses. Also the records that let a chair's account hold up to three domains, with no screen yet, and the address each request came in on. Chair Dashboard is made, switched off | Done. Tested with stand-ins only. Nothing is public until step 24 |
-| 24 | The dashboard's landing page, its tab on the Dashboards screen and the switch that turns a dashboard on: draft, preview and publish, the five sections with their switches and order, wording for the top of the page, background pictures, and the suite read from Add-ons, with Smart Scheduler added there | Not started |
+| 24 | The dashboard's landing page, its tab on the Dashboards screen and the switch that turns a dashboard on: draft, preview and publish, the five sections with their switches and order, wording for the top of the page, background pictures, and the suite read from Add-ons, with Smart Scheduler added there | Done. The request form waits for step 26: until then the page says it opens soon. Nothing is published |
 | 25 | Search engines for a dashboard: one listed address, page title, description, picture for shared links, page list and robots file, and a switch that starts off | Not started |
 | 26 | The invitation form and its tab: four fixed questions, each dashboard's own questions, group types that start from the meeting types, and the public form | Not started |
 | 27 | Requests and their tab: the list and its stages, Send invitation through Chair outreach, the email and Slack notices, and the thank-you message | Not started |
@@ -700,8 +700,10 @@ link to the add-on's own site, and Ask about this. An add-on is sold
 outside the platform; nothing here has a price. The list is the
 platform's own data (`add_ons`), not a site's: the super admin edits it
 on Chair outreach, and a chair's page reads it through the narrow
-functions in `src/server/add-ons.ts`. The four the platform starts with
-are seeded once (`catalogue.data.ts`) and never overwritten.
+functions in `src/server/add-ons.ts`. The five the platform starts with
+are seeded once (`catalogue.data.ts`) and never overwritten. The fifth,
+Smart Scheduler, starts with "Promote to chairs" off: it is there for the
+suite on a dashboard's landing page.
 
 Each add-on has its own switch, "Promote to chairs", and its own
 audience: every chair site, or only sites one of whose chairs is at the
@@ -776,12 +778,36 @@ while the current one is connected, because its visitors would find nothing.
 
 | Address | Dashboard off | Dashboard on |
 | --- | --- | --- |
-| The main address | Not found | Its landing page. Not found until step 24 builds one |
+| The main address | Not found | Its landing page. Any other path is not found |
 | A spare address | Not found | Sent on for good (301) to the same page on the main address, once that one is connected |
 
 The browser is told not to keep the 301, so a change of main address cannot
 send anybody in a circle. `/api/edge-check` on a dashboard's address says
 which dashboard it reaches.
+
+**The landing page** (`src/features/dashboard-landing/`, and
+`src/features/admin/dashboards/landing.ts` for the super admin's side). It
+works like a chair's front page. Think of a shop window with the blind down:
+you dress it, look at it in Preview, and passers-by see it only when you
+press Publish changes. On the Landing page tab you can:
+
+- write the top of the page (Small heading, Headline, Opening paragraph). An
+  empty box keeps the usual wording;
+- switch the sections on or off and put them in order. "Ask for your
+  invitation" is always on;
+- put a picture behind each of the three dark sections, one switch each,
+  always under its blue tint;
+- choose which steps of the suite show, and in what order. Each product's
+  name, words and link are read from Add-ons as the page is read, so an edit
+  there shows here at once, without Publish.
+
+"Show this dashboard to visitors", under Name and addresses, turns the
+dashboard on. It needs a published page first. The page never names Vistage,
+and its Terms and Privacy are the platform's own. It asks search engines not
+to list it until step 25, and it has no request form until step 26.
+
+The proxy shows it from `/dashboard-pages/<key>`, which nobody can type. The
+draft is at `/preview/dashboard/<key>`, for the super admin only.
 
 **One address, one owner.** A chair's domains and the dashboards' addresses
 are in tables of their own, so `hostname_claims` is one register of both. The

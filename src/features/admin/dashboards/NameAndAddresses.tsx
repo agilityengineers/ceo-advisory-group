@@ -3,13 +3,23 @@
 import { useState, useTransition } from "react";
 import { PlusIcon } from "@/features/add-ons/icons";
 import { CopyButton } from "@/ui/CopyButton";
-import { addAddressAction, checkAddressAction, makeMainAddressAction, removeAddressAction, saveDashboardAction, type DashboardResult } from "./actions";
+import { Switch } from "@/ui/Switch";
+import { addAddressAction, checkAddressAction, makeMainAddressAction, removeAddressAction, saveDashboardAction, switchDashboardAction, type DashboardResult } from "./actions";
 import type { AddressView, DashboardView } from "./rules";
 
 function AddressStatus({ address }: { address: AddressView }) {
   if (address.status === "connected") return <span className="pill pill-ok">Connected</span>;
   if (address.stage === "failed") return <span className="pill pill-warn">Needs attention</span>;
   return <span className="pill pill-warn">Not connected yet</span>;
+}
+
+/** What the switch does for visitors, as things stand. */
+function shownNote(dashboard: DashboardView): string {
+  if (!dashboard.published) return "Off until you publish the landing page.";
+  if (!dashboard.on) return "Off. None of its addresses answers, whether it is connected or not.";
+  const main = dashboard.addresses.find((address) => address.isMain);
+  if (!main) return "On. Add an address for visitors to use.";
+  return main.status === "connected" ? `On. Visitors see the landing page at ${main.hostname}.` : `On. Visitors see the landing page once ${main.hostname} is connected.`;
 }
 
 /** The records of one address, to add where its domain is kept. */
@@ -283,6 +293,15 @@ export function NameAndAddresses({ dashboard }: { dashboard: DashboardView }) {
           <button type="button" className="btn" onClick={() => setAdding(true)}>
             <PlusIcon /> Add an address
           </button>
+        </div>
+      )}
+      {dashboard.later ? null : (
+        <div className="db-row db-shown">
+          <div className="db-row-text">
+            <div className="row-title">Show this dashboard to visitors</div>
+            <div className="row-note">{shownNote(dashboard)}</div>
+          </div>
+          <Switch label="Show this dashboard to visitors" checked={dashboard.on} disabled={!dashboard.published} onChange={(on) => switchDashboardAction(dashboard.id, on)} />
         </div>
       )}
       <div role="status">{said ? <div className={said.ok ? "notice" : "notice notice-error"}>{said.message}</div> : null}</div>

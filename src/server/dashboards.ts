@@ -113,6 +113,15 @@ export async function spareAddressTarget(host: string): Promise<string | null> {
   return `${found.mainAddress}${port}`;
 }
 
+/**
+ * The key of the dashboard whose landing page an address shows: the main
+ * address of one that is switched on. Null for every other address.
+ */
+export async function dashboardPageAt(host: string): Promise<string | null> {
+  const found = await findDashboardByHost(host);
+  return found?.isMain && found.dashboard.enabled ? found.dashboard.key : null;
+}
+
 /** Call after a dashboard or its addresses change so the next request sees it. */
 export function forgetDashboardCache() {
   known.cagDashboardAddresses = undefined;

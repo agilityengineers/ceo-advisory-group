@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { Pool } from "pg";
-import { DESIGN_PORT, E2E_DATABASE_URL } from "../../playwright.config";
+import { DESIGN_PORT, E2E_DATABASE_URL, E2E_PORT } from "../../playwright.config";
 
 let pool: Pool | null = null;
 
@@ -254,4 +254,26 @@ const MONTHS = ["january", "february", "march", "april", "may", "june", "july", 
 export function monthSlug(date: string): string {
   const [year, month] = date.split("-");
   return `${MONTHS[Number(month) - 1]}-${year}`;
+}
+
+/* ------------------------------------------------------------------ Chair Dashboard's own address */
+
+export const DASHBOARD_ADDRESS = `http://chair-dashboard.com:${E2E_PORT}`;
+
+/**
+ * Chair Dashboard with its landing page published as it starts, switched on
+ * and connected, for a test that only reads the page. Give it back with
+ * `resetDashboard`, so the tests of the screen find it as the platform makes it.
+ */
+export async function showDashboard(request: APIRequestContext) {
+  await e2eDb().query("update dashboards set landing_draft = '{}', landing_published = '{}', enabled = true where key = 'chair'");
+  await e2eDb().query("update dashboard_addresses set status = 'active' where hostname = 'chair-dashboard.com'");
+  // The app remembers the addresses for half a minute at most.
+  const path = `http://localhost:${E2E_PORT}/`;
+  await expect.poll(async () => (await request.get(path, { headers: { host: "chair-dashboard.com" } })).status(), { timeout: 45_000, intervals: [500] }).toBe(200);
+}
+
+export async function resetDashboard() {
+  await e2eDb().query("update dashboards set landing_draft = '{}', landing_published = null, landing_published_at = null, enabled = false where key = 'chair'");
+  await e2eDb().query("update dashboard_addresses set status = 'pending', cloudflare_hostname_id = null, records = '[]' where dashboard_id = (select id from dashboards where key = 'chair')");
 }

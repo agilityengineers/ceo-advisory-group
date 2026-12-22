@@ -53,6 +53,10 @@ export type DashboardView = {
   madeFor: string;
   /** Held for later: nobody's screens are behind it yet. */
   later: boolean;
+  /** Its landing page has been published at least once. */
+  published: boolean;
+  /** Switched on: its addresses answer visitors. */
+  on: boolean;
   addresses: AddressView[];
 };
 

@@ -528,8 +528,10 @@ describe("the add-ons", () => {
       ["Premium Leads", "premiumleads.ai", true, "joined"],
       ["Insta Newsletter", "insta-newsletter.com", true, "joined"],
       ["Call Flow Tracker", "callflowtracker.com", true, "joined"],
+      // For the suite on a dashboard's landing page: no chair is offered it yet.
+      ["Smart Scheduler", "smart-scheduler.ai", false, "joined"],
     ]);
-    expect(addOns.map((a) => a.pictureUrl)).toEqual(["/add-ons/the-authority-desk.jpg", "/add-ons/premium-leads.jpg", "/add-ons/insta-newsletter.jpg", null]);
+    expect(addOns.map((a) => a.pictureUrl)).toEqual(["/add-ons/the-authority-desk.jpg", "/add-ons/premium-leads.jpg", "/add-ons/insta-newsletter.jpg", null, null]);
     expect(addOns.every((a) => a.logoUrl === null)).toBe(true);
     expect(addOns[0].description).toBe(STARTING_ADD_ONS[0].description);
 
@@ -538,7 +540,7 @@ describe("the add-ons", () => {
     await ensureStartingAddOns();
     await ensureReferenceData();
     addOns = await loadAdminAddOns();
-    expect(addOns).toHaveLength(4);
+    expect(addOns).toHaveLength(5);
     expect(addOns[1]).toMatchObject({ name: "Premium Leads Pro", description: "New words.", pictureUrl: null });
     expect(addOns[2].promoted).toBe(false);
   });

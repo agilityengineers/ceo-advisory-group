@@ -1,12 +1,25 @@
 import Link from "next/link";
 import { PageHeader } from "@/ui/DashboardShell";
 import { AddDashboard } from "./AddDashboard";
+import type { LandingEdit } from "./landing";
+import { LandingCards } from "./LandingPageTab";
 import { NameAndAddresses } from "./NameAndAddresses";
 import type { DashboardView } from "./rules";
 import "./dashboards.css";
 
-/** Super admin, Dashboards: every dashboard in a list, and the open one below it. */
-export function DashboardsScreen({ dashboards, open }: { dashboards: DashboardView[]; open: DashboardView | null }) {
+/** Where a dashboard's landing page stands. */
+function LandingState({ dashboard }: { dashboard: DashboardView }) {
+  if (dashboard.later) return <span className="pill">Later</span>;
+  if (!dashboard.published) return <span className="pill pill-warn">Draft</span>;
+  return dashboard.on ? <span className="pill pill-ok">Published</span> : <span className="pill">Switched off</span>;
+}
+
+/**
+ * Super admin, Dashboards: every dashboard in a list, and the open one
+ * below it. `landing` is the open one's landing page, or null while it is
+ * held for later. Only the tabs that have something behind them are shown.
+ */
+export function DashboardsScreen({ dashboards, open, landing }: { dashboards: DashboardView[]; open: DashboardView | null; landing: LandingEdit | null }) {
   return (
     <>
       <PageHeader kicker="Super admin" title="Dashboards" action={<AddDashboard />} />
@@ -55,7 +68,9 @@ export function DashboardsScreen({ dashboards, open }: { dashboards: DashboardVi
                         ? "None yet"
                         : dashboard.addresses.map((address) => <div key={address.id}>{address.hostname}</div>)}
                     </td>
-                    <td>{dashboard.later ? <span className="pill">Later</span> : <span className="pill pill-warn">Draft</span>}</td>
+                    <td>
+                      <LandingState dashboard={dashboard} />
+                    </td>
                     <td>
                       <Link className="btn" href={`/admin/dashboards/${dashboard.key}`} aria-current={isOpen ? "true" : undefined} aria-label={`Open ${dashboard.name}`} scroll={false}>
                         Open
@@ -79,8 +94,21 @@ export function DashboardsScreen({ dashboards, open }: { dashboards: DashboardVi
                 <h2 className="db-title">{open.name}</h2>
               </div>
             </div>
+            {landing ? (
+              <nav className="db-tabs" aria-label={`Parts of ${open.name}`}>
+                <Link className="db-tab" href={`/admin/dashboards/${open.key}`} aria-current="page" scroll={false}>
+                  Landing page
+                </Link>
+              </nav>
+            ) : null}
           </div>
-          <NameAndAddresses key={open.id} dashboard={open} />
+          {landing ? (
+            <LandingCards key={open.id} dashboard={open} landing={landing}>
+              <NameAndAddresses dashboard={open} />
+            </LandingCards>
+          ) : (
+            <NameAndAddresses key={open.id} dashboard={open} />
+          )}
         </>
       ) : null}
     </>

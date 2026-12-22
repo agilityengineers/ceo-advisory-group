@@ -16,6 +16,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 
 const actions = await import("@/features/admin/dashboards/actions");
 const { dashboardKey, mainAddressProblem } = await import("@/features/admin/dashboards/rules");
+const { publishLanding, switchDashboard } = await import("@/features/admin/dashboards/landing");
 const store = await import("@/features/admin/dashboards/store");
 const { submitInterviewRequest } = await import("@/features/interview/requests");
 const { NotAllowedError } = await import("@/server/auth/guards");
@@ -58,10 +59,11 @@ async function connect(hostname: string) {
   return store.checkAddress(owner, row.dashboardId, row.id);
 }
 
-/** Nothing in the dashboard can do this yet: the switch comes with the landing page. */
+/** Publishes the landing page as it starts, and shows the dashboard to visitors. */
 async function switchOnChair() {
-  await platformDb().update(schema.dashboards).set({ enabled: true }).where(eq(schema.dashboards.key, "chair"));
-  forgetDashboardCache();
+  const { id } = await chair();
+  await publishLanding(owner, id);
+  await switchDashboard(owner, id, true);
 }
 
 async function visit(host: string, path: string) {
@@ -321,6 +323,8 @@ describe("what a visitor gets on a dashboard's address", () => {
     await connect("chair-dashboard.com");
     await connect("chairdashboard.com");
     expect((await visit("chairdashboard.com", "/")).location).toBeNull();
+    // Handed on as a chair's address would be, and no site holds it: "not found".
+    expect((await visit("chair-dashboard.com", "/")).rewrite).toContain("/sites/chair-dashboard.com");
     expect(await spareAddressTarget("chairdashboard.com")).toBeNull();
     expect(await findSiteByHost("chairdashboard.com")).toBeNull();
   });
@@ -333,7 +337,12 @@ describe("what a visitor gets on a dashboard's address", () => {
     await connect("chair-dashboard.com");
     expect(await visit("chairdashboard.com", "/request?from=email")).toMatchObject({ status: 301, location: "http://chair-dashboard.com/request?from=email", cache: "no-cache" });
     expect((await visit("chairdashboard.com", "/robots.txt")).status).toBe(301);
-    expect((await visit("chair-dashboard.com", "/")).location).toBeNull();
+    // The main address shows the landing page, and what is under it, by an address nobody can type.
+    expect(await visit("chair-dashboard.com", "/")).toMatchObject({ location: null, rewrite: "http://chair-dashboard.com/dashboard-pages/chair" });
+    expect((await visit("chair-dashboard.com", "/pricing?x=1")).rewrite).toBe("http://chair-dashboard.com/dashboard-pages/chair/pricing?x=1");
+    for (const host of ["chair-dashboard.com", "app.platform.test", "alpha.platform.test"]) {
+      for (const path of ["/dashboard-pages", "/dashboard-pages/chair"]) expect(await visit(host, path), `${host}${path}`).toMatchObject({ status: 404, rewrite: null });
+    }
     // The platform's own endpoints answer where they are asked.
     expect((await visit("chairdashboard.com", "/api/edge-check")).location).toBeNull();
     // A chair's site is not touched.

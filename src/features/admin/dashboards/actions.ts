@@ -3,7 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { assertSuperAdmin, NotAllowedError } from "@/server/auth/guards";
+import { BACKGROUNDS, landingChangeSchema, type LandingChange, type TopWording } from "@/features/dashboard-landing/settings";
+import { UploadError } from "@/server/files";
 import { logError } from "@/server/log";
+import { changeLanding, publishLanding, replacePicture, saveTop, switchDashboard } from "./landing";
 import type { DashboardInput } from "./rules";
 import { addAddress, checkAddress, createDashboard, DashboardError, makeMainAddress, removeAddress, saveDashboard } from "./store";
 
@@ -21,7 +24,7 @@ export type DashboardResult = {
 };
 
 function refused(error: unknown): DashboardResult {
-  if (error instanceof NotAllowedError) return { ok: false, message: error.message };
+  if (error instanceof NotAllowedError || error instanceof UploadError) return { ok: false, message: error.message };
   if (error instanceof DashboardError) return { ok: false, message: error.message, errors: error.field ? { [error.field]: error.message } : undefined };
   if (error instanceof z.ZodError) {
     const errors: Record<string, string> = {};
@@ -94,6 +97,60 @@ export async function removeAddressAction(dashboardId: string, addressId: string
     const viewer = await assertSuperAdmin();
     const input = ids.parse({ dashboardId, addressId });
     return done(`${await removeAddress(viewer, input.dashboardId, input.addressId)} was removed.`);
+  } catch (error) {
+    return refused(error);
+  }
+}
+
+// ---------------------------------------------------------- the landing page
+
+export async function changeLandingAction(dashboardId: string, change: LandingChange): Promise<DashboardResult> {
+  try {
+    const viewer = await assertSuperAdmin();
+    await changeLanding(viewer, z.uuid().parse(dashboardId), landingChangeSchema.parse(change));
+    return done("Saved to the draft.");
+  } catch (error) {
+    return refused(error);
+  }
+}
+
+export async function saveTopAction(dashboardId: string, top: TopWording): Promise<DashboardResult> {
+  try {
+    const viewer = await assertSuperAdmin();
+    await saveTop(viewer, z.uuid().parse(dashboardId), top);
+    return done("Wording saved to the draft.");
+  } catch (error) {
+    return refused(error);
+  }
+}
+
+export async function replacePictureAction(dashboardId: string, background: string, formData: FormData): Promise<DashboardResult> {
+  try {
+    const viewer = await assertSuperAdmin();
+    const file = formData.get("file");
+    if (!(file instanceof File)) return { ok: false, message: "Choose a file to upload." };
+    await replacePicture(viewer, z.uuid().parse(dashboardId), z.enum(BACKGROUNDS).parse(background), file);
+    return done("Picture replaced in the draft.");
+  } catch (error) {
+    return refused(error);
+  }
+}
+
+export async function publishLandingAction(dashboardId: string): Promise<DashboardResult> {
+  try {
+    const viewer = await assertSuperAdmin();
+    const { on } = await publishLanding(viewer, z.uuid().parse(dashboardId));
+    return done(on ? "Published. This is now what visitors see." : "Published. Visitors see it once you switch the dashboard on, under Name and addresses.");
+  } catch (error) {
+    return refused(error);
+  }
+}
+
+export async function switchDashboardAction(dashboardId: string, on: boolean): Promise<DashboardResult> {
+  try {
+    const viewer = await assertSuperAdmin();
+    await switchDashboard(viewer, z.uuid().parse(dashboardId), z.boolean().parse(on));
+    return done(on ? "The dashboard is on." : "The dashboard is off.");
   } catch (error) {
     return refused(error);
   }

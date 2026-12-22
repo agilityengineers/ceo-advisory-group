@@ -29,6 +29,11 @@ export const dashboards = pgTable(
     madeFor: text("made_for").notNull().default(""),
     /** Off: none of its addresses answers, not even to send a visitor on. */
     enabled: boolean("enabled").notNull().default(false),
+    /** Its landing page as the super admin is editing it (src/features/dashboard-landing/settings.ts). */
+    landingDraft: jsonb("landing_draft").notNull().default({}),
+    /** What visitors read. Empty until the first Publish: no dashboard ever starts as a copy of another. */
+    landingPublished: jsonb("landing_published"),
+    landingPublishedAt: timestamp("landing_published_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     updatedByUserId: uuid("updated_by_user_id").references(() => users.id, { onDelete: "set null" }),
@@ -38,6 +43,7 @@ export const dashboards = pgTable(
     check("dashboards_key_format", sql`${t.key} ~ '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'`),
     check("dashboards_role_valid", sql`${t.role} is null or ${t.role} in ('chair')`),
     check("dashboards_on_needs_role", sql`not ${t.enabled} or ${t.role} is not null`),
+    check("dashboards_on_needs_page", sql`not ${t.enabled} or ${t.landingPublished} is not null`),
   ],
 );
 

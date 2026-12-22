@@ -2,7 +2,7 @@ import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse, type NextFetchEvent } from "next/server";
 import { pageAddressAsked } from "@/features/addresses/rules";
 import { movedPagePath } from "@/features/addresses/moved";
-import { spareAddressTarget } from "@/server/dashboards";
+import { dashboardPageAt, spareAddressTarget } from "@/server/dashboards";
 import { logError } from "@/server/log";
 import { clerkFrontendApi, contentSecurityPolicy, makeNonce } from "@/server/security-headers";
 import {
@@ -28,10 +28,13 @@ import { SLUG_REDIRECTS } from "@/server/tenancy/slugs";
  *   An app host (sign-in and dashboards)  ->  carry on as normal.
  *   Any other host (a chair's site)       ->  show that site's pages, which
  *                                             live under /sites/<host>/...
+ *   A dashboard's main address            ->  show its landing page, which
+ *                                             lives under /dashboard-pages/<key>
  *   A dashboard's spare address           ->  go to its main address, for good.
  *
- * A dashboard's main address shows nothing yet: no site holds it, so it
- * is "not found" like any address the platform does not know.
+ * A dashboard that is switched off answers on none of its addresses: no
+ * site holds them, so they are "not found" like any address the platform
+ * does not know.
  *
  * It decides nothing about who may see what. Every page and action checks
  * that for itself on the server.
@@ -78,14 +81,14 @@ export function rebuildRequestForEdgeHost(request: NextRequest, edgeSecret: stri
   return new NextRequest(request.url, init as ConstructorParameters<typeof NextRequest>[1]);
 }
 
-function route(request: NextRequest): NextResponse {
+async function route(request: NextRequest): Promise<NextResponse> {
   const { host, viaEdge } = effectiveHost(request.headers, process.env.EDGE_SHARED_SECRET);
   const { pathname } = request.nextUrl;
   const rootDomain = process.env.PLATFORM_ROOT_DOMAIN ?? "localhost";
 
-  // /sites/... is an internal address. It is only ever reached by the
-  // rewrite below, never typed by a visitor.
-  if (pathname === "/sites" || pathname.startsWith("/sites/")) {
+  // /sites/... and /dashboard-pages/... are internal addresses. They are only
+  // ever reached by the rewrite below, never typed by a visitor.
+  if (/^\/(?:sites|dashboard-pages)(?:\/|$)/.test(pathname)) {
     return new NextResponse("Not found", { status: 404 });
   }
 
@@ -129,7 +132,9 @@ function route(request: NextRequest): NextResponse {
     response = NextResponse.next({ request: { headers } });
   } else {
     const url = request.nextUrl.clone();
-    url.pathname = `/sites/${shownSite ?? host}${pathname === "/" ? "" : pathname}`;
+    const dashboard = shownSite ? null : await dashboardPageAt(host);
+    const pages = dashboard ? `/dashboard-pages/${dashboard}` : `/sites/${shownSite ?? host}`;
+    url.pathname = `${pages}${pathname === "/" ? "" : pathname}`;
     response = NextResponse.rewrite(url, { request: { headers } });
   }
   if (policy) response.headers.set("content-security-policy", policy);

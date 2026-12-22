@@ -1,6 +1,6 @@
 import { request as newRequest, expect, test, type Page } from "@playwright/test";
 import { E2E_PORT } from "../../playwright.config";
-import { acceptDialogs, addDnsRecord, answered, e2eDb, expectAccessible, expectNoSidewaysScroll, expectNotFound, expectToMatchDesign, fakeServices, open, phoneAt, signIn, type DesignPart } from "./helpers";
+import { acceptDialogs, addDnsRecord, answered, e2eDb, expectAccessible, expectNoSidewaysScroll, expectNotFound, expectToMatchDesign, fakeServices, open, phoneAt, resetDashboard, signIn, type DesignPart } from "./helpers";
 
 /**
  * Dashboards, as the super admin keeps them: the list, a name, and the
@@ -8,6 +8,9 @@ import { acceptDialogs, addDnsRecord, answered, e2eDb, expectAccessible, expectN
  * builds on the one before.
  */
 test.describe.configure({ mode: "serial" });
+
+test.beforeAll(resetDashboard);
+test.afterAll(resetDashboard);
 
 const PAGE = "/admin/dashboards";
 const row = (page: Page, hostname: string) => page.locator(`tr[data-address="${hostname}"]`);
@@ -80,7 +83,7 @@ test("a dashboard's name is saved, and another dashboard is held for later", asy
   await expect(page.getByText("Enter the dashboard's name.")).toBeVisible();
   await page.getByLabel("Dashboard name").fill("Chairs' Dashboard");
   await page.getByRole("button", { name: "Save name" }).click();
-  await expect(page.getByRole("status")).toHaveText("Saved.");
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
   await expect(page.locator(".db-title")).toHaveText("Chairs' Dashboard");
   await page.getByLabel("Dashboard name").fill("Chair Dashboard");
   await page.getByRole("button", { name: "Save name" }).click();
@@ -142,11 +145,16 @@ test("an address is added, connected, made the main one and removed", async ({ p
   expect(await visit("chairdashboard.com", "/")).toEqual({ status: 404, location: null });
   expect(await visit("chair-dashboard.com", "/")).toEqual({ status: 404, location: null });
 
-  // The switch comes with the landing page. On, the spare address leads to the main one.
-  await e2eDb().query("update dashboards set enabled = true where key = 'chair'");
-  await answered(page, () => page.getByRole("button", { name: "Save name" }).click());
+  // On, the main address shows the landing page and the spare one leads to it.
+  const shown = page.getByRole("switch", { name: "Show this dashboard to visitors" });
+  await expect(shown).toBeDisabled();
+  await page.getByRole("button", { name: "Publish changes" }).click();
+  await expect(page.getByText("Published. Visitors see it once you switch the dashboard on, under Name and addresses.")).toBeVisible();
+  await answered(page, () => shown.click());
+  await expect(page.getByText("On. Visitors see the landing page at chair-dashboard.com.")).toBeVisible();
   expect(await visit("chairdashboard.com", "/request?from=email")).toEqual({ status: 301, location: "http://chair-dashboard.com/request?from=email" });
-  expect(await visit("chair-dashboard.com", "/")).toEqual({ status: 404, location: null });
+  expect(await visit("chair-dashboard.com", "/")).toEqual({ status: 200, location: null });
+  expect(await visit("chair-dashboard.com", "/request")).toEqual({ status: 404, location: null });
 
   // An address that is not connected cannot take over from one that is.
   await page.getByRole("button", { name: "Make main: www.chair-dashboard.com" }).click();
@@ -164,7 +172,8 @@ test("an address is added, connected, made the main one and removed", async ({ p
   await expect(page.getByRole("button", { name: "Check again" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Remove this address" })).toHaveCount(0);
   expect((await fakeServices(request)).calls.some((call) => call.includes("www.chair-dashboard.com"))).toBe(true);
-  await e2eDb().query("update dashboards set enabled = false where key = 'chair'");
+  await answered(page, () => shown.click());
+  expect(await visit("chair-dashboard.com", "/")).toEqual({ status: 404, location: null });
 });
 
 test("a chair finds no Dashboards screen and no link to one", async ({ page }) => {

@@ -4,7 +4,7 @@ import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { E2E_PORT } from "../../playwright.config";
 import { addOutreachLinks, EVERY_PAGE, removeOutreachLinks } from "./every-page-world";
-import { e2eDb, phoneAt } from "./helpers";
+import { DASHBOARD_ADDRESS, e2eDb, phoneAt, resetDashboard, showDashboard } from "./helpers";
 
 /**
  * Every page, on a phone and on a wide screen.
@@ -47,7 +47,7 @@ const EMAILS: Record<Exclude<Person, "visitor">, string> = {
 const OUTSIDERS: Person[] = ["visitor", "abe", "cora"];
 
 type Visit = {
-  /** The page as src/app names it: "app:/dashboard/[site]/leads" or "site:/meetings/[slug]". */
+  /** The page as src/app names it: "app:/dashboard/[site]/leads" or "site:/meetings/[slug]", or "dashboard:/" for a dashboard's own address. */
   route: string;
   /** Which of the page's states this is. */
   state: string;
@@ -132,6 +132,8 @@ const VISITS: Visit[] = [
   } },
   { route: "app:/admin/dashboards", state: "a chair: not found", as: "zed", url: "/admin/dashboards", status: 404 },
   { route: "app:/admin/dashboards/[key]", state: "the super admin, one of them open", as: "owner", url: "/admin/dashboards/chair" },
+  { route: "app:/preview/dashboard/[key]", state: "a dashboard's landing page, for the super admin", as: "owner", url: "/preview/dashboard/chair" },
+  { route: "app:/preview/dashboard/[key]", state: "a chair: not found", as: "zed", url: "/preview/dashboard/chair", status: 404 },
   { route: "app:/admin/dashboards/[key]", state: "one that does not exist", as: "owner", url: "/admin/dashboards/no-such-dashboard", status: 404 },
   { route: "app:/admin/dashboards/[key]", state: "a chair: not found", as: "zed", url: "/admin/dashboards/chair", status: 404 },
   { route: "app:/admin/sites", state: "a chair: not found", as: "zed", url: "/admin/sites", status: 404 },
@@ -350,6 +352,10 @@ const VISITS: Visit[] = [
   { route: "site:/admin", state: "Login on a chair's site: sent on to sign in on the app's own address", as: "visitor", url: at("zulu", "/admin") },
   { route: "site:/[...path]", state: "an address that does not exist", as: "visitor", url: at("zulu", "/no-such-page"), status: 404 },
 
+  /* -------------------------------------------------------------- a dashboard's own address */
+  { route: "dashboard:/", state: "Chair Dashboard's landing page", as: "visitor", url: `${DASHBOARD_ADDRESS}/` },
+  { route: "dashboard:/[...path]", state: "an address that does not exist", as: "visitor", url: `${DASHBOARD_ADDRESS}/no-such-page`, status: 404 },
+
   /* -------------------------------------------------------------- the platform's own site */
   { route: "site:/", state: "the main site: Classic, with no chair on it", as: "visitor", url: at("main"), keep: CLASSIC_AS_DRAWN },
   { route: "site:/[...path]", state: "the main site has no list of chairs: not found", as: "visitor", url: at("main", "/chairs"), status: 404 },
@@ -375,7 +381,8 @@ function pageRoutes(): string[] {
       if (statSync(full).isDirectory()) walk(full);
       else if (name === "page.tsx") {
         const parts = path.relative(root, dir).split(path.sep).filter(Boolean);
-        if (parts[0] === "(site)") found.push(`site:/${parts.slice(3).join("/")}`);
+        if (parts[0] === "(site)" && parts[1] === "dashboard-pages") found.push(`dashboard:/${parts.slice(3).join("/")}`);
+        else if (parts[0] === "(site)") found.push(`site:/${parts.slice(3).join("/")}`);
         else found.push(`app:/${parts.filter((part) => !/^\(.*\)$/.test(part)).join("/")}`);
       }
     }
@@ -516,11 +523,15 @@ async function hiddenFocus(page: Page): Promise<string[]> {
 
 /* ------------------------------------------------------------------ the walk */
 
-test.beforeAll(async () => {
+test.beforeAll(async ({ request }) => {
   await removeOutreachLinks(e2eDb());
   await addOutreachLinks(e2eDb());
+  await showDashboard(request);
 });
-test.afterAll(async () => removeOutreachLinks(e2eDb()));
+test.afterAll(async () => {
+  await removeOutreachLinks(e2eDb());
+  await resetDashboard();
+});
 
 const sessions = new Map<Person, Awaited<ReturnType<BrowserContext["storageState"]>>>();
 

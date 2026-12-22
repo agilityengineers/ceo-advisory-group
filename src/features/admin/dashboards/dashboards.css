@@ -1,5 +1,5 @@
 /* The Dashboards screen: what the shared parts in dashboard.css do not cover. */
-.db-card {
+.dash .card.db-card {
   margin-top: 22px;
 }
 .db-open {
@@ -73,4 +73,142 @@
   align-items: center;
   justify-content: space-between;
   overflow-wrap: anywhere;
+}
+
+/* ---------- the open dashboard's tabs, and its draft ---------- */
+
+.db-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dash .db-tab {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--field-line);
+  border-radius: 10px;
+  background: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-decoration: none;
+  color: var(--ink);
+}
+.dash .db-tab[aria-current="page"] {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff;
+}
+.db-draft {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+  padding: 14px 18px;
+  border: 1px solid #e3cf95;
+  border-radius: 12px;
+  background: var(--warn-bg);
+  font-size: 14px;
+  color: var(--warn-fg);
+}
+.db-draft[data-changes="false"] {
+  border-color: var(--line);
+  background: #fff;
+  color: var(--body);
+}
+.db-draft > span:first-child {
+  flex: 1 1 320px;
+}
+.db-draft-buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ---------- rows: a name, a note, and what you can do with it ---------- */
+
+.db-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.db-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+ol.db-rows .db-row {
+  gap: 12px;
+}
+.db-shown {
+  margin-top: 14px;
+}
+.db-row-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.db-arrows {
+  display: inline-flex;
+}
+.db-arrows .iconbtn[disabled] {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.db-always {
+  flex: 0 0 auto;
+  width: 56px;
+  text-align: center;
+  font-size: 13px;
+}
+.db-number {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--brand);
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff;
+}
+.db-picture {
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 10px 8px 10px 10px;
+}
+.db-picture img {
+  flex: 0 0 auto;
+  width: 128px;
+  height: 64px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.db-picture .db-row-text {
+  flex: 1 1 200px;
+}
+/* On a phone the arrows and the switch go under the words, which then keep the whole width. */
+@media (max-width: 560px) {
+  .db-rows .db-row:not(.db-picture) {
+    flex-wrap: wrap;
+  }
+  .db-rows .db-row:not(.db-picture) .db-row-text {
+    flex-basis: calc(100% - 60px);
+  }
+  .db-arrows {
+    margin-left: auto;
+  }
 }

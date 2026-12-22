@@ -25,7 +25,7 @@ export async function ensureStartingAddOns() {
         description: addOn.description,
         link: addOn.link,
         picturePath: addOn.picturePath,
-        promoted: true,
+        promoted: addOn.promoted,
         audience: "joined",
         sort: addOn.sort,
       })

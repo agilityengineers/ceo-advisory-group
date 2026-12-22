@@ -62,6 +62,8 @@ export async function loadDashboards(actor: Viewer): Promise<DashboardView[]> {
     name: row.name,
     madeFor: row.madeFor,
     later: row.role === null,
+    published: row.landingPublished !== null,
+    on: row.enabled,
     addresses: addresses
       .filter((address) => address.dashboardId === row.id)
       .sort((a, b) => Number(b.isMain) - Number(a.isMain))
