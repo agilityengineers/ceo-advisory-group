@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { DESIGN_PORT, E2E_PORT } from "../../playwright.config";
 import { USUAL_TOP } from "../../src/features/dashboard-landing/settings";
-import { answered, DASHBOARD_ADDRESS, e2eDb, expectAccessible, expectNoSidewaysScroll, expectNotFound, expectToMatchDesign, expectWithinScreen, open, phoneAt, resetDashboard, showDashboard, signIn, type DesignPart } from "./helpers";
+import { answered, connectDashboard, DASHBOARD_ADDRESS, e2eDb, expectAccessible, expectNoSidewaysScroll, expectNotFound, expectToMatchDesign, expectWithinScreen, open, phoneAt, resetDashboard, showDashboard, signIn, type DesignPart } from "./helpers";
 
 /**
  * A dashboard's landing page: the page itself beside its two drawings, and
@@ -139,7 +139,7 @@ test("the tab, as drawn", async ({ page, browser }) => {
 
 test("wording, sections, pictures and steps wait in the draft until Publish", async ({ page, context }) => {
   await resetDashboard();
-  await e2eDb().query("update dashboard_addresses set status = 'active' where hostname = 'chair-dashboard.com'");
+  await connectDashboard();
   await signIn(page, "owner@e2e.test");
   await open(page, SCREEN);
 
