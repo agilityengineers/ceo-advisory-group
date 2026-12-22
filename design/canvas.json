@@ -291,6 +291,56 @@
       "expand": "fill",
       "page": "admin",
       "is_interactive": true
+    },
+    {
+      "file": "DashboardLanding.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1360,
+      "h": 4445,
+      "title": "Chair Dashboard · Landing page, solid colors",
+      "expand": "fill",
+      "page": "dashboards"
+    },
+    {
+      "file": "DashboardLandingPictures.dc.html",
+      "x": 1440,
+      "y": 0,
+      "w": 1360,
+      "h": 4445,
+      "title": "Chair Dashboard · Landing page, background pictures on",
+      "expand": "fill",
+      "page": "dashboards"
+    },
+    {
+      "file": "SuperAdminDashboards.dc.html",
+      "x": 2880,
+      "y": 0,
+      "w": 1360,
+      "h": 3460,
+      "title": "Super admin · Dashboards, Landing page (example)",
+      "expand": "fill",
+      "page": "dashboards"
+    },
+    {
+      "file": "SuperAdminInviteForm.dc.html",
+      "x": 4320,
+      "y": 0,
+      "w": 1360,
+      "h": 2110,
+      "title": "Super admin · Dashboards, Invitation form (example)",
+      "expand": "fill",
+      "page": "dashboards"
+    },
+    {
+      "file": "SuperAdminRequests.dc.html",
+      "x": 5760,
+      "y": 0,
+      "w": 1360,
+      "h": 1540,
+      "title": "Super admin · Dashboards, Requests (example)",
+      "expand": "fill",
+      "page": "dashboards"
     }
   ],
   "annotations": [
@@ -402,6 +452,16 @@
       "text": "Super admin",
       "kind": "title1",
       "page": "admin"
+    },
+    {
+      "id": "dashboards",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 7120,
+      "text": "Dashboards",
+      "kind": "title1",
+      "page": "dashboards"
     }
   ],
   "launch": {
@@ -451,6 +511,10 @@
     {
       "id": "admin",
       "name": "Super admin"
+    },
+    {
+      "id": "dashboards",
+      "name": "Dashboards"
     }
   ]
 }
