@@ -72,6 +72,7 @@ export async function submitSignup(host: string, address: string, formData: Form
     const eventLine = [doc.name, datesLine(doc)].filter(Boolean).join(", ");
     const lead = await createLead({
       siteId: site.id,
+      arrivedOn: host,
       kind: "event",
       source: "event",
       sourceDetail: doc.name,

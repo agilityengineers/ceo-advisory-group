@@ -98,13 +98,19 @@ export default async function globalSetup() {
     await pool.query(`
       truncate table
         audit_log, email_log, site_program_pdfs, programs, site_integrations, integrations,
-        site_email_settings, site_domains, chair_profiles, files, group_verifications, group_chairs,
+        site_email_settings, site_domains, site_addresses, dashboard_addresses, dashboards, hostname_claims, chair_profiles, files, group_verifications, group_chairs,
         site_features, invitations, site_members, users, site_feed_cache, site_front_pages,
         groups, chair_pages, public_form_hits, lead_events, leads, lead_board_settings, lead_stages,
         meeting_pages, speaker_attachments, speakers, speaker_access_tries, speaker_list_settings,
         event_signups, event_hosts, events, advisors, advisor_pages, landing_pages, landing_ai_keys, landing_page_deletions,
         add_on_asks, add_ons, outreach_messages, outreach_tokens, outreach_chairs, outreach_settings, platform_form_hits, impersonations, chair_onboarding, recipient_answers, site_slack, sites
       restart identity cascade
+    `);
+    // Chair Dashboard, exactly as the platform makes it: switched off, with two addresses that are not connected.
+    await pool.query(`
+      with made as (insert into dashboards (key, role, name, made_for) values ('chair', 'chair', 'Chair Dashboard', 'Chairs of peer groups') returning id)
+      insert into dashboard_addresses (dashboard_id, hostname, is_main)
+      select made.id, address.hostname, address.is_main from made, (values ('chair-dashboard.com', true), ('chairdashboard.com', false)) as address (hostname, is_main)
     `);
     // The meeting types, exactly as the platform seeds them.
     for (const [index, program] of PROGRAMS.entries()) {

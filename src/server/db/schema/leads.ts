@@ -100,6 +100,8 @@ export const leads = pgTable(
     source: text("source").$type<LeadSource>().notNull(),
     /** As shown on the card, such as "Group meeting page · Chief Executive". */
     sourceLabel: text("source_label").notNull(),
+    /** The address of the site the person sent the form from. Empty for somebody added by hand. */
+    arrivedOn: text("arrived_on"),
     /** The program the request was about, for the Group filter. */
     programId: text("program_id").references(() => programs.id, { onDelete: "set null" }),
     /** The meeting a guest asked about. */

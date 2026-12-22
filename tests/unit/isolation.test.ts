@@ -186,6 +186,9 @@ describe("site isolation", () => {
     outreach_tokens: "the links in outreach messages, kept as hashes",
     platform_form_hits: "the limits on forms that belong to no site",
     impersonations: "who the super admin viewed as, and when, with each token kept as a hash",
+    dashboards: "the dashboards the super admin keeps",
+    dashboard_addresses: "each dashboard's addresses, with the records that connect them",
+    hostname_claims: "one register of every connected address, kept by the database itself",
   };
 
   it("has every table either locked to a site or listed as the platform's own", async () => {

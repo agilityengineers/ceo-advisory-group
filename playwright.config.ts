@@ -6,8 +6,9 @@ import { defineConfig, devices } from "@playwright/test";
  * hands out the design files so screens can be compared with what was drawn.
  */
 
-export const E2E_PORT = 3100;
-export const DESIGN_PORT = 3101;
+// Two runs side by side need their own ports, and each its own copy of the project and its own database.
+export const E2E_PORT = Number(process.env.E2E_PORT ?? 3100);
+export const DESIGN_PORT = Number(process.env.E2E_DESIGN_PORT ?? 3101);
 export const E2E_DATABASE_URL =
   process.env.E2E_DATABASE_URL ?? "postgres://cag:cag_local_dev@127.0.0.1:5432/cag_e2e";
 

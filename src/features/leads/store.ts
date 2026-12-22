@@ -6,6 +6,7 @@ import { siteProfessions } from "@/features/advisors/store";
 import { readIndustries } from "@/features/industries/rules";
 import { schema, siteDb, type SiteTx } from "@/server/db/client";
 import type { SiteRole } from "@/server/db/schema";
+import { stripPort } from "@/server/tenancy/host";
 import {
   DEFAULT_NOT_A_FIT_DAYS,
   DEFAULT_STAGES,
@@ -116,6 +117,8 @@ export type NewLead = {
   meetingPageId?: string | null;
   /** Extras a later step attaches, such as the event or the advisor asked for. */
   details?: Record<string, unknown>;
+  /** The address of the site they sent the form from. */
+  arrivedOn?: string | null;
   /** The person ticked the consent box on a public form. */
   consent?: boolean;
   /** When they ticked it, for a person who arrives here from another board. Left out, now. */
@@ -175,6 +178,7 @@ export async function createLead(input: NewLead): Promise<CreatedLead> {
         referredBy: clean(input.referredBy, 160),
         source: input.source,
         sourceLabel: label,
+        arrivedOn: clean(stripPort(input.arrivedOn ?? ""), 253),
         programId: input.programId ?? null,
         meetingPageId: input.meetingPageId ?? null,
         details: input.firm ? { ...input.details, firm: true } : (input.details ?? {}),

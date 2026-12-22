@@ -253,7 +253,7 @@ test("the super admin adds a chair, imports a list and sends an invitation, one 
   expect(sent.map((mail) => mail.to).sort()).toEqual(["pat@prospect.test", "rae@prospect.test"]);
   for (const mail of sent) {
     expect(mail).toMatchObject({ from: "chair-invite@localhost", replyTo: "owner@e2e.test", subject: "A website platform built for Vistage chairs" });
-    expect(mail.text).toMatch(/To get no more of these emails, unsubscribe here: http:\/\/localhost:3100\/outreach\/unsubscribe\/[A-Za-z0-9_-]+$/);
+    expect(mail.text).toMatch(new RegExp(`To get no more of these emails, unsubscribe here: ${APP}/outreach/unsubscribe/[A-Za-z0-9_-]+$`));
     expect(mail.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
   }
   const patMail = await mailTo(page, "pat@prospect.test");

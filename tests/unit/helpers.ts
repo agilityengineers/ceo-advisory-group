@@ -8,7 +8,7 @@ export async function resetDatabase() {
   await platformDb().execute(sql`
     truncate table
       audit_log, email_log, site_program_pdfs, programs, site_integrations, integrations,
-      site_email_settings, site_domains, chair_profiles, files, group_verifications, group_chairs,
+      site_email_settings, site_domains, site_addresses, dashboard_addresses, dashboards, hostname_claims, chair_profiles, files, group_verifications, group_chairs,
       site_features, invitations, site_members, users, site_feed_cache, site_front_pages,
       groups, chair_pages, public_form_hits, lead_events, leads, lead_board_settings, lead_stages,
       meeting_pages, speaker_attachments, speakers, speaker_access_tries, speaker_list_settings,

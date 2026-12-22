@@ -1,0 +1,76 @@
+/* The Dashboards screen: what the shared parts in dashboard.css do not cover. */
+.db-card {
+  margin-top: 22px;
+}
+.db-open {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+  flex-wrap: wrap;
+  margin-top: 30px;
+}
+.db-open-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.db-kicker {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mute);
+}
+.db-title {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.2;
+  font-weight: 800;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.db-help {
+  max-width: 860px;
+}
+.db-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.db-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+.db-table td {
+  font-size: 14px;
+}
+.db-table .row-title,
+.db-table td {
+  overflow-wrap: anywhere;
+}
+.db-table .btn {
+  white-space: nowrap;
+}
+.db-records {
+  margin-top: 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.db-records h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.db-value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}

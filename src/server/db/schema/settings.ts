@@ -3,13 +3,16 @@ import {
   bigserial,
   boolean,
   check,
+  foreignKey,
   index,
   integer,
   jsonb,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -61,9 +64,45 @@ export type DnsRecord = {
 };
 
 /**
- * Addresses a chair owns. The starter address is not stored: it is always
- * `<site slug>.<platform root domain>`.
+ * The addresses of one chair's account: the starter address (position 0)
+ * and up to three domains of their own (positions 1 to 3). The database
+ * holds it to that: each position once, and one main address at most.
+ *
+ * A domain is one row here and one or two in `site_domains`, its `www` and
+ * bare forms. The starter row is made by the database with the site.
+ *
+ * Today a chair connects one domain. The second and third, and what each
+ * one shows, wait for the screen that offers them.
  */
+export const siteAddresses = pgTable(
+  "site_addresses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    position: smallint("position").notNull(),
+    /** The domain without "www". Empty for the starter address, which is `<site slug>.<platform root domain>`. */
+    baseDomain: text("base_domain"),
+    /** The address every page names as its real one. */
+    isMain: boolean("is_main").notNull().default(false),
+    /** The whole site, or one chair's own page (`memberId`). With no member left, the whole site. */
+    shows: text("shows").$type<"site" | "chair_page">().notNull().default("site"),
+    memberId: uuid("member_id").references(() => siteMembers.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("site_addresses_site_position_key").on(t.siteId, t.position),
+    uniqueIndex("site_addresses_one_main").on(t.siteId).where(sql`${t.isMain}`),
+    // Lets a hostname name its address together with its site, so it can never point at another site's.
+    unique("site_addresses_site_id_key").on(t.siteId, t.id),
+    check("site_addresses_position_valid", sql`${t.position} between 0 and 3`),
+    check("site_addresses_starter_has_no_domain", sql`(${t.position} = 0) = (${t.baseDomain} is null)`),
+    check("site_addresses_shows_valid", sql`${t.shows} in ('site','chair_page')`),
+  ],
+);
+
+/** The hostnames a chair owns: one row for each form of a domain, with its record and status. */
 export const siteDomains = pgTable(
   "site_domains",
   {
@@ -71,11 +110,14 @@ export const siteDomains = pgTable(
     siteId: uuid("site_id")
       .notNull()
       .references(() => sites.id, { onDelete: "cascade" }),
+    /** Which of the account's addresses this is a form of. */
+    siteAddressId: uuid("site_address_id"),
     hostname: text("hostname").notNull(),
     status: text("status")
       .$type<"pending" | "active" | "failed" | "removed">()
       .notNull()
       .default("pending"),
+    /** The form of the main address the site answers on first, once every record is connected. */
     isPrimary: boolean("is_primary").notNull().default(false),
     /** Cloudflare's id for the custom hostname, once it has been created. */
     cloudflareHostnameId: text("cloudflare_hostname_id"),
@@ -87,6 +129,11 @@ export const siteDomains = pgTable(
   (t) => [
     uniqueIndex("site_domains_hostname_key").on(t.hostname),
     index("site_domains_site_idx").on(t.siteId),
+    foreignKey({
+      name: "site_domains_address_fk",
+      columns: [t.siteId, t.siteAddressId],
+      foreignColumns: [siteAddresses.siteId, siteAddresses.id],
+    }).onDelete("cascade"),
     check("site_domains_hostname_lowercase", sql`${t.hostname} = lower(${t.hostname})`),
     check("site_domains_status_valid", sql`${t.status} in ('pending','active','failed','removed')`),
   ],

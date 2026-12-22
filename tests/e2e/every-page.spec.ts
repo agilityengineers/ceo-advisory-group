@@ -118,6 +118,22 @@ const VISITS: Visit[] = [
   { route: "app:/[...missing]", state: "signed in, an address that does not exist", as: "zed", url: "/dashboard/zulu/no-such-screen", status: 404 },
   { route: "app:/admin/sites", state: "the super admin, every site", as: "owner", url: "/admin/sites" },
   { route: "app:/admin/outreach", state: "the super admin, with a chair on the list", as: "owner", url: "/admin/outreach" },
+  { route: "app:/admin/dashboards", state: "the super admin, with the records of an address and the form to add another", as: "owner", url: "/admin/dashboards", then: async (page) => {
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: "Show records for chairdashboard.com" }).click();
+    await expect(page.getByRole("region", { name: "Records for chairdashboard.com" })).toBeVisible();
+    await page.getByRole("button", { name: "Add an address" }).click();
+    await expect(page.getByLabel("New address")).toBeVisible();
+  } },
+  { route: "app:/admin/dashboards", state: "the super admin, adding a dashboard", as: "owner", url: "/admin/dashboards", then: async (page) => {
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: "Add a dashboard" }).click();
+    await expect(page.getByRole("dialog", { name: "Add a dashboard" })).toBeVisible();
+  } },
+  { route: "app:/admin/dashboards", state: "a chair: not found", as: "zed", url: "/admin/dashboards", status: 404 },
+  { route: "app:/admin/dashboards/[key]", state: "the super admin, one of them open", as: "owner", url: "/admin/dashboards/chair" },
+  { route: "app:/admin/dashboards/[key]", state: "one that does not exist", as: "owner", url: "/admin/dashboards/no-such-dashboard", status: 404 },
+  { route: "app:/admin/dashboards/[key]", state: "a chair: not found", as: "zed", url: "/admin/dashboards/chair", status: 404 },
   { route: "app:/admin/sites", state: "a chair: not found", as: "zed", url: "/admin/sites", status: 404 },
   { route: "app:/admin/people", state: "the super admin, everyone who has signed in", as: "owner", url: "/admin/people" },
   { route: "app:/admin/people", state: "nobody matches what was typed", as: "owner", url: "/admin/people", then: async (page) => {

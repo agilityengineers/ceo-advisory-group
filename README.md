@@ -32,20 +32,20 @@ The build brief holds the rules the screens cannot show.
 | 19 | Slack alerts: a second, optional way to hear about somebody new on Guests & leads, switched on per site by the super admin | Done. Tested with stand-ins only. Connect Slack on Slack's own screen needs the platform's Slack app (see "Slack alerts"); until then chairs paste a webhook address |
 | 20 | Groups as the site's own records: each with its chairs, a private Vistage name or number, the name visitors see and its own Trusted Advisor verification. Pages name, and send requests to, only their group's chairs | Done. After deploying, run `npm run groups:report` and give each group its public name |
 | 21 | Chair pages and designs: the About section split into the chair's story and "How I run my group", with an optional picture or video beside it; Classic, Modern and Midnight for the front page, the chair page and each landing page, each shown with a snapshot, from one registry of designs; and Full access for an assistant who works on every chair's behalf, in place of making them a co-chair | Done. After deploying, run `npm run chair-pages:report` to see which chairs' stories repeat their group's format, with a suggested shorter story for each. To add a design, see "Designs" in AGENTS.md |
-| 22 | Dashboards, the plan: the platform under names of its own, starting with Chair Dashboard. Five design files, the brief in [`docs/chair-dashboard-brief.md`](docs/chair-dashboard-brief.md), and these steps | Designs in the repo. Plan waiting for the owner's review |
-| 23 | Dashboards and their addresses: the dashboard record, its addresses with one marked main, the proxy knowing a dashboard's address from a site's, and spare addresses sent on to the main one. Also the records that let a chair's account hold up to three domains, with no screen yet. Chair Dashboard is made, switched off | Not started |
-| 24 | The dashboard's landing page: draft, preview and publish, the five sections with their switches and order, wording for the top of the page, background pictures, and the suite read from Add-ons, with Smart Scheduler added there | Not started |
+| 22 | Dashboards, the plan: the platform under names of its own, starting with Chair Dashboard. Five design files, the brief in [`docs/chair-dashboard-brief.md`](docs/chair-dashboard-brief.md), and these steps | Designs in the repo. Plan approved by the owner |
+| 23 | Dashboards and their addresses: the dashboard record, its addresses with one marked main, the proxy knowing a dashboard's address from a site's, and spare addresses sent on to the main one. The super admin's Dashboards screen, with the list, Add a dashboard, and Name and addresses. Also the records that let a chair's account hold up to three domains, with no screen yet, and the address each request came in on. Chair Dashboard is made, switched off | Done. Tested with stand-ins only. Nothing is public until step 24 |
+| 24 | The dashboard's landing page, its tab on the Dashboards screen and the switch that turns a dashboard on: draft, preview and publish, the five sections with their switches and order, wording for the top of the page, background pictures, and the suite read from Add-ons, with Smart Scheduler added there | Not started |
 | 25 | Search engines for a dashboard: one listed address, page title, description, picture for shared links, page list and robots file, and a switch that starts off | Not started |
-| 26 | The invitation form: four fixed questions, each dashboard's own questions, group types that start from the meeting types, and the public form | Not started |
-| 27 | Requests: the list and its stages, Send invitation through Chair outreach, the email and Slack notices, and the thank-you message | Not started |
-| 28 | The super admin's Dashboards screens: the sidebar link, the list, and the Landing page, Invitation form and Requests tabs | Not started |
+| 26 | The invitation form and its tab: four fixed questions, each dashboard's own questions, group types that start from the meeting types, and the public form | Not started |
+| 27 | Requests and their tab: the list and its stages, Send invitation through Chair outreach, the email and Slack notices, and the thank-you message | Not started |
+| 28 | The Dashboards screens together: a last check of every tab against its drawing, on a phone and at WCAG AA. The tabs themselves are built with the step each one controls | Not started |
 | 29 | More than one domain for a chair: up to three, with two switches that start off, and the chair's own screen | Not started. The chair's screen needs a drawing first |
 | 30 | Go live: connect chair-dashboard.com, send one request and invitation from end to end, connect chairdashboard.com, then move ceo-advisory-group.com to the owner's chair site | Not started. Needs the owner's go-ahead on the day |
 
 ## How it is put together
 
 ```
-design/        the 28 design files and assets, kept as reference
+design/        the 33 design files and assets, kept as reference
 drizzle/       database changes, as SQL files applied in order
 src/app/       pages: (app) is sign-in and dashboards, (site) is what visitors see
 src/features/  one folder per feature: its data, rules, actions and screens
@@ -751,6 +751,52 @@ The links live on the app's own address, never a chair's domain:
 Each token is random, kept only as a hash, and stops working after 60
 days. The join and feedback forms carry the hidden robot field and the
 same limit as every public form.
+
+## Dashboards
+
+A dashboard is this same platform under a name that fits the people it is
+for, with addresses of its own. Think of one building with a front door on
+each street: the rooms are the same, and the sign over the door is made for
+whoever walks up to it. Chair Dashboard is the first. The plan is in
+[`docs/chair-dashboard-brief.md`](docs/chair-dashboard-brief.md).
+
+The super admin keeps them on Dashboards, below Chair outreach
+(`src/features/admin/dashboards/`). A dashboard has a name, who it is made
+for, and its addresses. One added with "Add a dashboard" is held for later:
+it says "Later", and it cannot be switched on, because nobody's screens are
+behind it.
+
+**Addresses.** "Show records" sets an address up at Cloudflare and lists the
+records to add where the domain's DNS is kept. "Check again" asks how it
+stands. Each address is exactly as typed, so `www.` is an address of its own.
+One is the main one. You cannot make an unconnected address the main one
+while the current one is connected, because its visitors would find nothing.
+
+**What a visitor gets** (`src/proxy.ts`, `src/server/dashboards.ts`):
+
+| Address | Dashboard off | Dashboard on |
+| --- | --- | --- |
+| The main address | Not found | Its landing page. Not found until step 24 builds one |
+| A spare address | Not found | Sent on for good (301) to the same page on the main address, once that one is connected |
+
+The browser is told not to keep the 301, so a change of main address cannot
+send anybody in a circle. `/api/edge-check` on a dashboard's address says
+which dashboard it reaches.
+
+**One address, one owner.** A chair's domains and the dashboards' addresses
+are in tables of their own, so `hostname_claims` is one register of both. The
+database keeps it with triggers, and refuses the second claim.
+
+Chair Dashboard is made once by `npm run db:migrate`, switched off, with
+`chair-dashboard.com` and `chairdashboard.com`. Nothing is set up at
+Cloudflare until you choose Show records, and a later publish undoes nothing
+you changed.
+
+**A chair's addresses.** Each site also has its own list
+(`site_addresses`): its starter address and up to three domains, one of them
+the main one. A chair still connects one domain, as before; the second and
+third wait for step 29 and its drawing. A domain that is refused now leaves
+the chair's current one as it was.
 
 ## People and View as
 

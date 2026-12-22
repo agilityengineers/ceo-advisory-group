@@ -95,6 +95,7 @@ export async function submitInterviewRequest(
     const group = came.landingSlug && features.isOn("ai_landing_pages") ? await landingGroup(site.id, came.landingSlug) : null;
     const lead = await createLead({
       siteId: site.id,
+      arrivedOn: host,
       kind: "lead",
       source: came.source,
       sourceDetail: detail,

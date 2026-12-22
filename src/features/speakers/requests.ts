@@ -67,6 +67,7 @@ export async function submitSpeakerRequest(
     const meeting = seat && page.current?.kind === "meeting" ? page.current : null;
     const lead = await createLead({
       siteId: site.id,
+      arrivedOn: host,
       kind: seat ? "guest" : "lead",
       source: "speaker",
       sourceDetail: page.doc.name,

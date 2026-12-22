@@ -2,6 +2,7 @@ import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse, type NextFetchEvent } from "next/server";
 import { pageAddressAsked } from "@/features/addresses/rules";
 import { movedPagePath } from "@/features/addresses/moved";
+import { spareAddressTarget } from "@/server/dashboards";
 import { logError } from "@/server/log";
 import { clerkFrontendApi, contentSecurityPolicy, makeNonce } from "@/server/security-headers";
 import {
@@ -27,6 +28,10 @@ import { SLUG_REDIRECTS } from "@/server/tenancy/slugs";
  *   An app host (sign-in and dashboards)  ->  carry on as normal.
  *   Any other host (a chair's site)       ->  show that site's pages, which
  *                                             live under /sites/<host>/...
+ *   A dashboard's spare address           ->  go to its main address, for good.
+ *
+ * A dashboard's main address shows nothing yet: no site holds it, so it
+ * is "not found" like any address the platform does not know.
  *
  * It decides nothing about who may see what. Every page and action checks
  * that for itself on the server.
@@ -157,6 +162,23 @@ async function movedPage(request: NextRequest, host: string, viaEdge: boolean): 
   }
 }
 
+/**
+ * A dashboard's spare address: a permanent (301) redirect to the same path
+ * on its main address. The app's own endpoints stay, so /api/edge-check
+ * can say what a spare address reaches. Null for every other address.
+ */
+async function spareAddress(request: NextRequest, host: string, viaEdge: boolean): Promise<NextResponse | null> {
+  const { pathname, search } = request.nextUrl;
+  if (pathname.startsWith("/api/") || classifyHost(host, appHosts()) === "app") return null;
+  const target = await spareAddressTarget(host);
+  if (!target) return null;
+  const response = NextResponse.redirect(`${viaEdge ? "https:" : request.nextUrl.protocol}//${target}${pathname}${search}`, 301);
+  // Search engines read 301 as "for good". Browsers would keep it for good too: told to ask
+  // each time, an old one cannot send them in a circle after the main address changes.
+  response.headers.set("cache-control", "no-cache");
+  return response;
+}
+
 export default async function proxy(request: NextRequest, event: NextFetchEvent) {
   const edgeSecret = process.env.EDGE_SHARED_SECRET;
   const { host, viaEdge } = effectiveHost(request.headers, edgeSecret);
@@ -193,11 +215,15 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
     return NextResponse.redirect(movedTo, 301);
   }
 
-  // 3. An old address of a page that was published under a new one leads to it.
+  // 3. A dashboard's spare address leads to its main one.
+  const spare = await spareAddress(request, host, viaEdge);
+  if (spare) return spare;
+
+  // 4. An old address of a page that was published under a new one leads to it.
   const moved = await movedPage(request, host, viaEdge);
   if (moved) return moved;
 
-  // 4. When the request came through the Cloudflare Worker with a valid secret,
+  // 5. When the request came through the Cloudflare Worker with a valid secret,
   //    restore the verified forwarded headers BEFORE Clerk runs (keeping
   //    request.url on Next.js's own origin so rewrites stay internal).
   const effectiveRequest = viaEdge ? rebuildRequestForEdgeHost(request, edgeSecret) : request;

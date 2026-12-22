@@ -271,6 +271,28 @@ outline of every design file.
   host only) carry a random token kept only as a hash, for 60 days.
 - An add-on is listed only: no prices. A new one needs no screen change.
 
+- Dashboards and their addresses are the platform's own data
+  (`dashboards`, `dashboard_addresses`): no `site_id`, granted to no role
+  but the owner. The super admin's side is `src/features/admin/dashboards/`,
+  where every function checks for the super admin itself. Everything else
+  asks `src/server/dashboards.ts`. A dashboard with no `role` is held for
+  later and cannot be switched on.
+- A connected address has one owner, a site or a dashboard.
+  `hostname_claims` holds the database to it and is written by its triggers
+  only: never insert into it. A new kind of address gets the same trigger
+  on its table.
+- Which address is a dashboard's is asked through `findDashboardByHost`,
+  and a spare address is sent on only by the proxy (`spareAddressTarget`).
+  Call `forgetDashboardCache` after any change to a dashboard or its
+  addresses.
+- A chair's addresses are `site_addresses`: the starter address (position
+  0, made by the database with the site) and up to three domains. Each
+  `site_domains` row names the address it is a form of. `is_primary` still
+  decides the site's main address, and `src/server/domains.ts` keeps
+  `site_addresses.is_main` in step. Domains change only through that file.
+- `leads.arrived_on` is the address a person sent a public form from. A new
+  public form passes it to `createLead`.
+
 - The main domain belongs to the platform's own site (`sites.kind = 'main'`,
   one at most), not to a chair. Its pages name no chair: no name, bio,
   phone number, booking link, LinkedIn or chair page. Ask `view.main`, and
@@ -434,6 +456,8 @@ outline of every design file.
 | Send to a chair | Liked, but not ready: built, switched off by default, and not shown in the super admin's dashboard. Not every lead goes to a chair on the platform |
 | The owner's chair site | `clarence-williams.<root domain>`. The owner is a Vistage chair there: his public email and the reply address are his Vistage address |
 | Many domains on one app | Cloudflare for SaaS plus the Worker in `worker/`. Sign-in and dashboards live on the app host only; chair domains are public only |
+| Dashboards | Asked for as the platform under names of its own, each with its own addresses. Chair Dashboard is the only one made; others are added with "Add a dashboard" when wanted. Each tab of the Dashboards screen is built with the step it controls. No live address changes hands until the go-live step, on the owner's go-ahead |
+| Domains per chair | Up to three. The records allow it. The screen, and what each domain shows, wait for a drawing |
 | Database and files | PostgreSQL; any S3-compatible store (AWS S3 or Cloudflare R2). A file may also be kept as a link, such as a Google Drive link |
 | Call Flow Tracker | Switch plus the Not available and Coming soon states only. No connection yet |
 | After sign-in | Get started while a chair's first set-up is open: until they finish it or choose Finish later. Otherwise as before: Front page once the chair's profile has a first and last name; before that, Profile & integrations |
