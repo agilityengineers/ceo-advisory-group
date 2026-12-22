@@ -66,6 +66,17 @@ Anything left out is listed below.
 - `SuperAdmin.dc.html` — Super admin · Feature access (example)
 - `ChairOutreach.dc.html` — Super admin · Chair outreach (example)
 
+### Dashboards
+
+- `DashboardLanding.dc.html` — Chair Dashboard · Landing page, solid colors
+- `DashboardLandingPictures.dc.html` — Chair Dashboard · Landing page, background pictures on
+- `SuperAdminDashboards.dc.html` — Super admin · Dashboards, Landing page (example)
+- `SuperAdminInviteForm.dc.html` — Super admin · Dashboards, Invitation form (example)
+- `SuperAdminRequests.dc.html` — Super admin · Dashboards, Requests (example)
+
+These five were added by hand after the export, from the Chair Dashboard
+canvas. `docs/chair-dashboard-brief.md` holds the rules they cannot show.
+
 ### Other files
 
 - `canvas.json` — the canvas: its pages, where each artboard sits, its notes and shapes
@@ -75,7 +86,7 @@ Anything left out is listed below.
 ## Uploaded files
 
 Images, fonts and media uploaded to the design are written once each under
-`assets/` — 26 in this export — and the exported files refer to them there. A
+`assets/` — 28 in this folder — and the exported files refer to them there. A
 reference a script puts together while the page runs (for example
 `"/_blob/" + id`) is not rewritten and does not load from this folder.
 
