@@ -345,6 +345,12 @@ outline of every design file.
   on the server `isMainSite(site)`; never look for it by slug or name. It
   is made once by `ensureMainSite`, and is left out of everything that
   lists chair sites.
+- On go-live day the owner's own chair site takes over the main domain
+  (`docs/go-live.md`). It changes hands only through `moveMainDomain`
+  (`src/server/main-domain.ts`, `npm run main-domain:move`), which takes
+  both forms together and can put them back: run it only on the owner's
+  go-ahead. The main site stays a site of its own either way, so ask
+  `isMainSite`, never whether an address is the main domain.
 - No chair appears on the main site, and nothing on it links to a chair
   or to a list of chairs. Do not add a chair directory, a "find a chair"
   page or any automatic matching of a person to a chair: the owner has
