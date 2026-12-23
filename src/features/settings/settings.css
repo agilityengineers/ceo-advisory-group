@@ -207,3 +207,21 @@
   align-items: center;
   min-height: 24px;
 }
+
+/* Names under the main domain, on the More addresses card. */
+.md-names {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line, #e2e6ec);
+}
+.md-name-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.md-name-box span {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}

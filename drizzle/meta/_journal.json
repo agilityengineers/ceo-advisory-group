@@ -372,6 +372,13 @@
       "when": 1798060904008,
       "tag": "0052_step33_free_pages",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1798062016769,
+      "tag": "0053_step34_chair_names",
+      "breakpoints": true
     }
   ]
 }

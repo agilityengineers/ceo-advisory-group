@@ -51,7 +51,10 @@ export type NewChairSite = {
 /** True when no site has this address yet. */
 export async function slugIsFree(slug: string): Promise<boolean> {
   const taken = await platformDb().select({ id: schema.sites.id }).from(schema.sites).where(eq(schema.sites.slug, slug)).limit(1);
-  return !taken[0];
+  if (taken[0]) return false;
+  // Nor may it be a name another site holds under the root domain.
+  const named = await platformDb().select({ id: schema.siteAddresses.id }).from(schema.siteAddresses).where(eq(schema.siteAddresses.label, slug)).limit(1);
+  return !named[0];
 }
 
 function isUniqueViolation(error: unknown): boolean {

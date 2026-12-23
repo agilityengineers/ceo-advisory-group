@@ -4,7 +4,7 @@ import { getSiteFeatures } from "@/server/features";
 import { platformDb, schema } from "@/server/db/client";
 import { logError } from "@/server/log";
 import { stripPort } from "./host";
-import { primaryAddress, starterAddress } from "./sites";
+import { nameAddress, primaryAddress, starterAddress } from "./sites";
 
 /**
  * Addresses that show one chair's own page in place of the whole site.
@@ -14,8 +14,10 @@ import { primaryAddress, starterAddress } from "./sites";
  * main one, and a visitor who asks for it here is sent on to it. The
  * chair's page in turn has this address and no other.
  *
- * It counts only while the super admin has "Different pages per domain" on
- * for the site. Off, every address shows the whole site again.
+ * It counts only while the super admin has the switch for it on: for a
+ * domain, "Different pages per domain"; for a name under the root domain
+ * or the starter address, that or "Group and chair addresses". Off, every
+ * address shows the whole site again.
  */
 
 export type OwnPageAddress = {
@@ -63,20 +65,22 @@ async function read(): Promise<OwnPageAddress[]> {
         eq(schema.sites.kind, "chair"),
       ),
     );
-  const on = new Map<string, boolean>();
+  const on = new Map<string, { domains: boolean; names: boolean }>();
   for (const siteId of new Set(rows.map((row) => row.address.siteId))) {
     const features = await getSiteFeatures(siteId);
-    on.set(siteId, features.isOn("domain_pages") && features.isOn("chair_page"));
+    const pages = features.isOn("chair_page");
+    on.set(siteId, { domains: pages && features.isOn("domain_pages"), names: pages && (features.isOn("domain_pages") || features.isOn("site_names")) });
   }
   const found: OwnPageAddress[] = [];
   for (const id of new Set(rows.map((row) => row.address.id))) {
     const mine = rows.filter((row) => row.address.id === id);
     const { address, slug } = mine[0];
-    if (!on.get(address.siteId)) continue;
-    const hostnames =
-      address.position === 0 ? [stripPort(starterAddress(slug))] : mine.flatMap((row) => (row.hostname && row.status === "active" ? [row.hostname] : [])).sort((a, b) => a.length - b.length);
+    // The starter address and a name are the platform's own; a domain is the chair's.
+    const ours = address.position === 0 ? starterAddress(slug) : address.label ? nameAddress(address.label) : null;
+    if (!(ours ? on.get(address.siteId)?.names : on.get(address.siteId)?.domains)) continue;
+    const hostnames = ours ? [stripPort(ours)] : mine.flatMap((row) => (row.hostname && row.status === "active" ? [row.hostname] : [])).sort((a, b) => a.length - b.length);
     if (hostnames.length === 0) continue;
-    found.push({ siteId: address.siteId, siteSlug: slug, memberId: address.memberId!, address: address.position === 0 ? starterAddress(slug) : hostnames[0], hostnames });
+    found.push({ siteId: address.siteId, siteSlug: slug, memberId: address.memberId!, address: ours ?? hostnames[0], hostnames });
   }
   return found;
 }

@@ -1,6 +1,6 @@
 import "server-only";
 import { levelAllows } from "@/features/access/levels";
-import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, lte, sql } from "drizzle-orm";
 import { recordAudit } from "@/server/audit";
 import { platformDb, schema, siteDb, type SiteTx } from "@/server/db/client";
 import { isUniqueViolation } from "@/server/db/errors";
@@ -11,7 +11,7 @@ import { chairDns, ChairServiceError } from "@/server/services/chair-services";
 import { domainProvider, DomainProviderError, type DomainStage, type ProviderHostname } from "@/server/services/domains";
 import { sendEmail } from "@/server/services/email";
 import { isHostingAddress, stripPort } from "@/server/tenancy/host";
-import { forgetSiteCache, starterAddress } from "@/server/tenancy/sites";
+import { forgetSiteCache, primaryAddress, starterAddress } from "@/server/tenancy/sites";
 import { logWarning } from "@/server/log";
 
 /**
@@ -226,7 +226,11 @@ function toView(siteSlug: string, domains: OwnDomain[], shown: OwnDomain | null)
 /** The account's domains, in their order. The first is the one the Domain card shows. */
 export async function loadDomains(siteId: string): Promise<OwnDomain[]> {
   return siteDb(siteId, async (tx) => {
-    const addresses = await tx.select().from(schema.siteAddresses).where(gt(schema.siteAddresses.position, 0)).orderBy(asc(schema.siteAddresses.position));
+    const addresses = await tx
+      .select()
+      .from(schema.siteAddresses)
+      .where(and(gt(schema.siteAddresses.position, 0), lte(schema.siteAddresses.position, MOST_DOMAINS)))
+      .orderBy(asc(schema.siteAddresses.position));
     const rows = await tx.select().from(schema.siteDomains).orderBy(asc(schema.siteDomains.createdAt), asc(schema.siteDomains.hostname));
     const domains: OwnDomain[] = [];
     for (const address of [...addresses, null]) {
@@ -239,7 +243,9 @@ export async function loadDomains(siteId: string): Promise<OwnDomain[]> {
 
 export async function loadSiteDomain(site: { id: string; slug: string }, addressId?: string): Promise<SiteDomainView> {
   const domains = await loadDomains(site.id);
-  return toView(site.slug, domains, (addressId ? domains.find((d) => d.address?.id === addressId) : domains[0]) ?? null);
+  const view = toView(site.slug, domains, (addressId ? domains.find((d) => d.address?.id === addressId) : domains[0]) ?? null);
+  // The main address may be a name under the root domain, which no domain's row knows about.
+  return { ...view, mainAddress: await primaryAddress(site) };
 }
 
 /** The domain somebody means: the one named, or the first. Null when the site has none. */
@@ -321,7 +327,8 @@ async function notifyDomainLive(siteId: string, domain: string): Promise<void> {
  */
 export async function setMainAddress(tx: SiteTx, siteId: string, addressId: string | null): Promise<void> {
   const addresses = await tx.select().from(schema.siteAddresses).where(eq(schema.siteAddresses.siteId, siteId));
-  const main = addresses.find((a) => a.id === addressId) ?? addresses.find((a) => a.position === 0);
+  // With no address given: a name the chair made the main one stays; otherwise the starter address.
+  const main = addresses.find((a) => a.id === addressId) ?? addresses.find((a) => a.isMain && a.label) ?? addresses.find((a) => a.position === 0);
   if (!main || main.isMain) return;
   // One main address at a time: the old one lets go first.
   await tx.update(schema.siteAddresses).set({ isMain: false }).where(and(eq(schema.siteAddresses.siteId, siteId), eq(schema.siteAddresses.isMain, true)));
@@ -353,12 +360,14 @@ async function settlePrimary(siteId: string, actorUserId: string | null, before:
   const domains = await loadDomains(siteId);
   if (domains.every((domain) => domain.rows.every(isPlatformManaged))) return;
   const ready = domains.filter(isConnected);
-  const main = ready.find((domain) => domain.address?.isMain) ?? ready.find((domain) => domain.address?.shows !== "chair_page") ?? null;
+  // A name the chair chose as the main address stays the main one: only they change it.
+  const named = await siteDb(siteId, (tx) => tx.select({ id: schema.siteAddresses.id }).from(schema.siteAddresses).where(and(eq(schema.siteAddresses.isMain, true), isNotNull(schema.siteAddresses.label))).limit(1));
+  const main = ready.find((domain) => domain.address?.isMain) ?? (named[0] ? null : (ready.find((domain) => domain.address?.shows !== "chair_page") ?? null));
   const arrived = ready.filter((domain) => !before.has(domain.base));
   const lost = domains.filter((domain) => !isConnected(domain) && before.has(domain.base));
   await siteDb(siteId, async (tx) => {
     await setPrimaryHostname(tx, domains, main);
-    await setMainAddress(tx, siteId, main?.address?.id ?? null);
+    if (main || !named[0]) await setMainAddress(tx, siteId, main?.address?.id ?? null);
     for (const domain of [...arrived, ...lost]) {
       await recordAudit(
         {
@@ -475,7 +484,7 @@ async function claimDomain(
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${siteId}, 0))`);
       const wanted = parsed.hostnames.map((h) => h.hostname);
       const every = await tx.select().from(schema.siteDomains);
-      const own = (await tx.select().from(schema.siteAddresses)).filter((a) => a.position > 0);
+      const own = (await tx.select().from(schema.siteAddresses)).filter((a) => a.position > 0 && a.position <= MOST_DOMAINS);
       const replaced = "beside" in how ? null : how.inPlaceOf;
       const same = own.find((a) => a.baseDomain === parsed.base);
       if (same && ("beside" in how || (replaced && replaced.address?.id !== same.id)) && every.some((r) => r.siteAddressId === same.id)) {

@@ -84,8 +84,16 @@ export const siteAddresses = pgTable(
       .notNull()
       .references(() => sites.id, { onDelete: "cascade" }),
     position: smallint("position").notNull(),
-    /** The domain without "www". Empty for the starter address, which is `<site slug>.<platform root domain>`. */
+    /** The domain without "www". Empty for the starter address, which is `<site slug>.<platform root domain>`, and for a name. */
     baseDomain: text("base_domain"),
+    /**
+     * A name under the platform's root domain, such as "alpharetta" for
+     * `alpharetta.<root domain>`: a group's or a city's, or a chair's own.
+     * Places 4 to 9. No site's slug and no other name is ever the same
+     * (the database holds to it), and only the super admin moves one to
+     * another site.
+     */
+    label: text("label"),
     /** The address every page names as its real one. */
     isMain: boolean("is_main").notNull().default(false),
     /** The whole site, or one chair's own page (`memberId`). With no member left, the whole site. */
@@ -98,8 +106,11 @@ export const siteAddresses = pgTable(
     uniqueIndex("site_addresses_one_main").on(t.siteId).where(sql`${t.isMain}`),
     // Lets a hostname name its address together with its site, so it can never point at another site's.
     unique("site_addresses_site_id_key").on(t.siteId, t.id),
-    check("site_addresses_position_valid", sql`${t.position} between 0 and 3`),
-    check("site_addresses_starter_has_no_domain", sql`(${t.position} = 0) = (${t.baseDomain} is null)`),
+    uniqueIndex("site_addresses_label_key").on(t.label).where(sql`${t.label} is not null`),
+    check("site_addresses_position_valid", sql`${t.position} between 0 and 9`),
+    // Place 0 is the starter address, 1 to 3 are domains, 4 to 9 are names.
+    check("site_addresses_kind_by_position", sql`(${t.position} between 1 and 3) = (${t.baseDomain} is not null) and (${t.position} >= 4) = (${t.label} is not null)`),
+    check("site_addresses_label_format", sql`${t.label} is null or ${t.label} ~ '^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$'`),
     check("site_addresses_shows_valid", sql`${t.shows} in ('site','chair_page')`),
     check("site_addresses_main_shows_site", sql`not (${t.isMain} and ${t.shows} = 'chair_page')`),
   ],

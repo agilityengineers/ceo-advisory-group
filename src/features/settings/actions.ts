@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { assertSiteAccess, NotAllowedError, type SiteContext } from "@/server/auth/guards";
-import { addSiteDomain, makeMainDomain, setAddressShows } from "@/server/more-domains";
+import { addSiteDomain, addSiteName, makeMainDomain, removeSiteName, setAddressShows } from "@/server/more-domains";
 import {
   addDomainRecordsForSite,
   checkSiteDomain,
@@ -315,6 +315,30 @@ export async function setAddressShowsAction(slug: string, addressId: string, mem
     await setAddressShows({ site, addressId: z.uuid().parse(addressId), memberId: memberId === "" ? null : z.uuid().parse(memberId), actorUserId: viewer.userId });
     revalidatePath(pagePath(site.slug), "layout");
     return { ok: true, message: "Saved. Visitors see the change now." };
+  } catch (error) {
+    return { ok: false, message: friendly(error) };
+  }
+}
+
+/** "Add name": a name under the main domain, for the whole site ("" for the chair) or for one chair's own page. */
+export async function addNameAction(slug: string, label: string, memberId: string): Promise<ActionResult> {
+  try {
+    const { site, viewer } = await assertSiteAccess(slugSchema.parse(slug), "site.settings");
+    const address = await addSiteName({ site, label: z.string().max(120).parse(label), memberId: memberId === "" ? null : z.uuid().parse(memberId), actorUserId: viewer.userId });
+    revalidatePath(pagePath(site.slug), "layout");
+    return { ok: true, message: `Added. ${address} works now.` };
+  } catch (error) {
+    return { ok: false, message: friendly(error) };
+  }
+}
+
+/** "Remove" beside a name. */
+export async function removeNameAction(slug: string, addressId: string): Promise<ActionResult> {
+  try {
+    const { site, viewer } = await assertSiteAccess(slugSchema.parse(slug), "site.settings");
+    await removeSiteName({ site, addressId: z.uuid().parse(addressId), actorUserId: viewer.userId });
+    revalidatePath(pagePath(site.slug), "layout");
+    return { ok: true, message: "Removed. That name no longer shows your site." };
   } catch (error) {
     return { ok: false, message: friendly(error) };
   }

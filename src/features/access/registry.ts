@@ -108,6 +108,13 @@ export const FEATURES = [
     description: "The chair can choose what each domain shows: the whole site, or one chair's own page.",
     startsWith: "off",
   },
+  // From the plan for account levels. Not in the drawings.
+  {
+    key: "site_names",
+    name: "Group and chair addresses",
+    description: "The chair can add a name under the main domain for a group or a city, and one for each chair's own page.",
+    startsWith: "on",
+  },
 ] as const satisfies readonly FeatureDef[];
 
 export type FeatureKey = (typeof FEATURES)[number]["key"];

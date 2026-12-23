@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { platformDb, schema } from "@/server/db/client";
 import { env } from "@/server/env";
 import { starterSlugFromHost, stripPort } from "./host";
@@ -30,6 +30,16 @@ export async function findSiteByHost(host: string): Promise<SiteRecord | null> {
   if (slug) {
     const rows = await db.select().from(schema.sites).where(eq(schema.sites.slug, slug)).limit(1);
     site = rows[0] ?? null;
+    // Or one of the names a site holds under the root domain, such as a city's or a chair's.
+    if (!site) {
+      const named = await db
+        .select({ site: schema.sites })
+        .from(schema.siteAddresses)
+        .innerJoin(schema.sites, eq(schema.sites.id, schema.siteAddresses.siteId))
+        .where(eq(schema.siteAddresses.label, slug))
+        .limit(1);
+      site = named[0]?.site ?? null;
+    }
   }
   if (!site) {
     const rows = await db
@@ -90,7 +100,7 @@ export async function findSiteBySlug(slug: string): Promise<SiteRecord | null> {
   return rows[0] ?? null;
 }
 
-/** The address a site answers on first: its own active domain, else the starter address. */
+/** The address a site answers on first: its own active domain, else the name it chose as its main one, else the starter address. */
 export async function primaryAddress(site: Pick<SiteRecord, "id" | "slug">): Promise<string> {
   const rows = await platformDb()
     .select({ hostname: schema.siteDomains.hostname })
@@ -103,7 +113,18 @@ export async function primaryAddress(site: Pick<SiteRecord, "id" | "slug">): Pro
       ),
     )
     .limit(1);
-  return rows[0]?.hostname ?? starterAddress(site.slug);
+  if (rows[0]) return rows[0].hostname;
+  const named = await platformDb()
+    .select({ label: schema.siteAddresses.label })
+    .from(schema.siteAddresses)
+    .where(and(eq(schema.siteAddresses.siteId, site.id), eq(schema.siteAddresses.isMain, true), isNotNull(schema.siteAddresses.label)))
+    .limit(1);
+  return named[0]?.label ? nameAddress(named[0].label) : starterAddress(site.slug);
+}
+
+/** A name under the root domain, as an address: "alpharetta" is `alpharetta.<root domain>`. */
+export function nameAddress(label: string): string {
+  return `${label}.${env().PLATFORM_ROOT_DOMAIN}`;
 }
 
 export function starterAddress(slug: string): string {

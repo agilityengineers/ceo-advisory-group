@@ -1,11 +1,11 @@
 import "server-only";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { freePageName, suggestPageName } from "@/features/chair-page/rules";
 import { freePagePath, freePathFor, missingForAddress, numbered, type FreePageFacts } from "@/features/free-pages/rules";
 import { platformDb, schema } from "@/server/db/client";
 import { logError } from "@/server/log";
 import { stripPort } from "@/server/tenancy/host";
-import { findMainSite, primaryAddress, starterAddress } from "@/server/tenancy/sites";
+import { findMainSite, nameAddress, primaryAddress, starterAddress } from "@/server/tenancy/sites";
 
 /**
  * A free chair's page on the main domain: which address it has, and which
@@ -209,6 +209,12 @@ async function read(): Promise<Known> {
   const byHost = new Map<string, string | null>();
   for (const site of sites) byHost.set(stripPort(starterAddress(site.slug)), site.path);
   if (sites.length > 0) {
+    // Names it took under the root domain while it was a full account lead to its page too.
+    const names = await platformDb()
+      .select({ label: schema.siteAddresses.label, siteId: schema.siteAddresses.siteId })
+      .from(schema.siteAddresses)
+      .where(and(inArray(schema.siteAddresses.siteId, sites.map((site) => site.id)), isNotNull(schema.siteAddresses.label)));
+    for (const name of names) byHost.set(stripPort(nameAddress(name.label!)), sites.find((site) => site.id === name.siteId)?.path ?? null);
     const domains = await platformDb()
       .select({ hostname: schema.siteDomains.hostname, siteId: schema.siteDomains.siteId })
       .from(schema.siteDomains)
