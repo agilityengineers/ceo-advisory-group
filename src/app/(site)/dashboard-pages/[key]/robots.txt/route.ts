@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { robotsText } from "@/features/front-page/sitemap";
 import { dashboardListing } from "@/server/dashboard-landing";
 
+/** Never tried while the app is built: the build may not read the database, which is brought up to date after it. */
+export const dynamic = "force-dynamic";
+
 /**
  * A dashboard's robots file, on its main address. While the page is not to
  * be listed it may still be read: a search engine that is kept from reading

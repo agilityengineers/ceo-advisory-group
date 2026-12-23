@@ -3,6 +3,9 @@ import { sitemapEntries, sitemapXml } from "@/features/front-page/sitemap";
 import { getSiteFeatures } from "@/server/features";
 import { findSiteByHost } from "@/server/tenancy/sites";
 
+/** Never tried while the app is built: the build may not read the database, which is brought up to date after it. */
+export const dynamic = "force-dynamic";
+
 /**
  * A site's sitemap, at /sitemap.xml on its own address: its front page,
  * its published landing pages and its meeting pages still to come. Worked
