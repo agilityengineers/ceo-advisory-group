@@ -1,6 +1,6 @@
 # Account levels and addresses: the plan
 
-Proposed, not approved, and nothing here is built. It replaces the last
+Approved by the owner. It replaces the last
 part of the go-live step (moving the main domain) and changes three earlier
 decisions, listed at the end. It was agreed in conversation with the owner.
 
@@ -116,8 +116,7 @@ area is never mixed with the rest.
 | 36 | Area pages, the super admin's Areas screen, and the section on the general site's front page |
 | 37 | Go live, revised: Chair Dashboard's two domains, then the owner's three addresses. The main domain does not move |
 
-Not planned yet: taking payment (Stripe). The levels are built so it can be
-added as a step of its own.
+| 38 | Taking payment with Stripe, so a free chair can move up by themselves. The last step, after everything above is done |
 
 ## Earlier decisions this changes
 
@@ -127,13 +126,11 @@ added as a step of its own.
 | Requests on the main site | A board of the main site's own, for the super admin | The home site's board, on its own tab |
 | No list of chairs | Nothing on the main site names or lists a chair | Free chairs' pages live on the main domain, and area pages list chairs where the super admin makes them. Still nothing automatic |
 | Starter address | Every chair has a subdomain from the start | A subdomain comes with a Paid or Complimentary account |
-| No pricing, no billing | Firm | Unchanged for now. Levels are set by hand. Payment is a later step, on the owner's word |
+| No pricing, no billing | Firm | Unchanged until step 38. Levels are set by hand until then |
 
-## For the owner to settle
+## Settled by the owner
 
-1. **Order in a free address.** This plan puts the state first
-   (`/of/ga/alpharetta/...`), which is the usual way for area pages and lets a
-   state have a page later. You wrote city first (`/of/alpharetta/ga/...`).
-2. **What a free chair can use in the dashboard.** The list in the table
-   above is a starting point.
-3. **Payment.** Later, as its own step, unless you want it now.
+1. **Order in a free address.** State first: `/of/ga/alpharetta/...`.
+2. **What a free chair can use in the dashboard.** Get started, Profile,
+   their page, Guests & leads, Add-ons and "Ask about upgrading".
+3. **Payment.** Stripe, as the last step, after everything else is done.
