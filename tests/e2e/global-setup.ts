@@ -8,6 +8,7 @@ import { PROGRAMS } from "../../src/features/programs/programs.data";
 import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/rules";
 import { seedEveryPageWorld } from "./every-page-world";
 import { seedLandingWorld } from "./landing-world";
+import { startingQuestions } from "./starting-questions";
 
 /**
  * Starts every run from the same small world:
@@ -112,6 +113,7 @@ export default async function globalSetup() {
       insert into dashboard_addresses (dashboard_id, hostname, is_main)
       select made.id, address.hostname, address.is_main from made, (values ('chair-dashboard.com', true), ('chairdashboard.com', false)) as address (hostname, is_main)
     `);
+    await startingQuestions(pool);
     // The meeting types, exactly as the platform seeds them.
     for (const [index, program] of PROGRAMS.entries()) {
       await pool.query(

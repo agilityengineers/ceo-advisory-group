@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { DESIGN_PORT } from "../../playwright.config";
-import { STARTING_QUESTIONS } from "../../src/features/dashboard-landing/invitation";
 import { answered, DASHBOARD_ADDRESS, e2eDb, expectAccessible, expectNoSidewaysScroll, expectNotFound, expectToMatchDesign, expectWithinScreen, open, phoneAt, resetDashboard, showDashboard, signIn, type DesignPart } from "./helpers";
+import { startingQuestions } from "./starting-questions";
 
 /** The request form on a dashboard's landing page, and the tab that decides what it asks. */
 const TAB = "/admin/dashboards/chair/invitation-form";
@@ -10,18 +10,7 @@ async function resetForm() {
   const db = e2eDb();
   await db.query("delete from dashboard_requests");
   await db.query("delete from platform_form_hits");
-  await db.query("delete from dashboard_group_types");
-  await db.query("delete from dashboard_questions");
-  for (const [sort, one] of STARTING_QUESTIONS.entries()) {
-    await db.query("insert into dashboard_questions (dashboard_id, label, short_label, placeholder, kind, purpose, sort) select id, $1, $2, $3, $4, $5, $6 from dashboards where key = 'chair'", [
-      one.label,
-      one.shortLabel,
-      one.placeholder,
-      one.kind,
-      one.purpose,
-      sort,
-    ]);
-  }
+  await startingQuestions(db);
 }
 test.beforeEach(resetForm);
 test.afterAll(async () => {
