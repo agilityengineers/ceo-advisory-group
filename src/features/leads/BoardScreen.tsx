@@ -1073,6 +1073,12 @@ function PersonSheet(props: {
             <dt>Came from</dt>
             <dd>{person.sourceLabel}</dd>
           </div>
+          {person.arrivedOn ? (
+            <div>
+              <dt>Address they used</dt>
+              <dd>{person.arrivedOn}</dd>
+            </div>
+          ) : null}
           <div>
             <dt>Arrived</dt>
             <dd>{formatStamp(person.createdAt, props.timeZone)}</dd>

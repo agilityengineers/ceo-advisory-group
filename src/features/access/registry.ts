@@ -95,6 +95,19 @@ export const FEATURES = [
     description: "A guided first set-up for a new chair: their profile, groups, first meeting page and website.",
     startsWith: "on",
   },
+  // From the brief for more than one domain. Not in the drawings.
+  {
+    key: "more_domains",
+    name: "More than one domain",
+    description: "The chair can add a second and third domain.",
+    startsWith: "off",
+  },
+  {
+    key: "domain_pages",
+    name: "Different pages per domain",
+    description: "The chair can choose what each domain shows: the whole site, or one chair's own page.",
+    startsWith: "off",
+  },
 ] as const satisfies readonly FeatureDef[];
 
 export type FeatureKey = (typeof FEATURES)[number]["key"];

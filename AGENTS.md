@@ -327,6 +327,15 @@ outline of every design file.
   `site_domains` row names the address it is a form of. `is_primary` still
   decides the site's main address, and `src/server/domains.ts` keeps
   `site_addresses.is_main` in step. Domains change only through that file.
+- A second and third domain, the main one, and what an address shows are
+  changed only through `src/server/more-domains.ts`, which asks the two
+  switches (`more_domains`, `domain_pages`) itself. The main address always
+  shows the whole site: the database holds to it. A switch that goes off
+  leaves the domains answering, with the whole site.
+- Which address shows a chair's own page is asked through `ownPageAt` and
+  `ownPageOf` (`src/server/tenancy/own-pages.ts`). Only the paths listed
+  there stay on such an address; the proxy sends the rest to the main one
+  with a 307. A new page that must stay is added to that list.
 - `leads.arrived_on` is the address a person sent a public form from. A new
   public form passes it to `createLead`.
 
@@ -496,7 +505,7 @@ outline of every design file.
 | Dashboards | Asked for as the platform under names of its own, each with its own addresses. Chair Dashboard is the only one made; others are added with "Add a dashboard" when wanted. Each tab of the Dashboards screen is built with the step it controls. No live address changes hands until the go-live step, on the owner's go-ahead |
 | A dashboard's landing page | The suite's descriptions are the ones on Add-ons, so they are written once. Smart Scheduler is on Add-ons and starts hidden from chairs. The page starts with the drawn wording. The "Trusted Advisors" card keeps its name. One picture switch per dark section. Terms and Privacy are the platform's own pages. The build's own until the owner says otherwise: the addresses the page names are ones a chair can really have (`your-domain.com` and `your-name.<root domain>`, not the drawn `app.your-domain.com`, which the platform does not give); the on switch sits under Name and addresses and needs a published page; the request form's questions are live on Save |
 | Requests for an invitation | Answered by hand, one at a time: nothing is sent until the super admin presses Send invitation. The build's own until the owner says otherwise: the invitation's wording thanks them for asking and does not name Vistage; an unsubscribed person who asks gets that one email; the Slack channel is the dashboard's own, connected by pasting a webhook address on the Requests tab |
-| Domains per chair | Up to three. The records allow it. The screen, and what each domain shows, wait for a drawing |
+| Domains per chair | Up to three, behind two switches that start off (More than one domain, Different pages per domain). There is no drawing. The build's own until the owner says otherwise: the main domain always shows the whole site; a chair's page has one address, so other pages on that domain lead to the main one and the CEO interview form stays; a switch that goes off keeps the domains answering with the whole site |
 | Database and files | PostgreSQL; any S3-compatible store (AWS S3 or Cloudflare R2). A file may also be kept as a link, such as a Google Drive link |
 | Call Flow Tracker | Switch plus the Not available and Coming soon states only. No connection yet |
 | After sign-in | Get started while a chair's first set-up is open: until they finish it or choose Finish later. Otherwise as before: Front page once the chair's profile has a first and last name; before that, Profile & integrations |

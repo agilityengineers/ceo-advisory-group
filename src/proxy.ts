@@ -4,6 +4,7 @@ import { pageAddressAsked } from "@/features/addresses/rules";
 import { movedPagePath } from "@/features/addresses/moved";
 import { dashboardPageAt, spareAddressTarget } from "@/server/dashboards";
 import { logError } from "@/server/log";
+import { siteAddressFor } from "@/server/tenancy/own-pages";
 import { clerkFrontendApi, contentSecurityPolicy, makeNonce } from "@/server/security-headers";
 import {
   classifyHost,
@@ -31,6 +32,8 @@ import { SLUG_REDIRECTS } from "@/server/tenancy/slugs";
  *   A dashboard's main address            ->  show its landing page, which
  *                                             lives under /dashboard-pages/<key>
  *   A dashboard's spare address           ->  go to its main address, for good.
+ *   A chair's domain that shows only      ->  show that page, and send every
+ *   their own page                            other page to the site's main address.
  *
  * A dashboard that is switched off answers on none of its addresses: no
  * site holds them, so they are "not found" like any address the platform
@@ -184,6 +187,24 @@ async function spareAddress(request: NextRequest, host: string, viaEdge: boolean
   return response;
 }
 
+/**
+ * A page of the whole site, asked for on a domain that shows one chair's
+ * own page: a redirect to it on the site's main address. Not for good: the
+ * chair may let the domain show the whole site again. Null for any other
+ * request, and whenever the lookup fails.
+ */
+async function wholeSitePage(request: NextRequest, host: string, viaEdge: boolean): Promise<NextResponse | null> {
+  const { pathname, search } = request.nextUrl;
+  if ((request.method !== "GET" && request.method !== "HEAD") || /^\/(?:api|files|__clerk)\//.test(pathname) || classifyHost(host, appHosts()) === "app") return null;
+  try {
+    const target = await siteAddressFor(host, pathname);
+    return target ? NextResponse.redirect(`${viaEdge ? "https:" : request.nextUrl.protocol}//${target}${pathname}${search}`, 307) : null;
+  } catch (error) {
+    logError("Looking up a page on a domain with its own page", error);
+    return null;
+  }
+}
+
 export default async function proxy(request: NextRequest, event: NextFetchEvent) {
   const edgeSecret = process.env.EDGE_SHARED_SECRET;
   const { host, viaEdge } = effectiveHost(request.headers, edgeSecret);
@@ -224,11 +245,15 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
   const spare = await spareAddress(request, host, viaEdge);
   if (spare) return spare;
 
-  // 4. An old address of a page that was published under a new one leads to it.
+  // 4. A domain that shows one chair's own page has no other page of the site.
+  const elsewhere = await wholeSitePage(request, host, viaEdge);
+  if (elsewhere) return elsewhere;
+
+  // 5. An old address of a page that was published under a new one leads to it.
   const moved = await movedPage(request, host, viaEdge);
   if (moved) return moved;
 
-  // 5. When the request came through the Cloudflare Worker with a valid secret,
+  // 6. When the request came through the Cloudflare Worker with a valid secret,
   //    restore the verified forwarded headers BEFORE Clerk runs (keeping
   //    request.url on Next.js's own origin so rewrites stay internal).
   const effectiveRequest = viaEdge ? rebuildRequestForEdgeHost(request, edgeSecret) : request;

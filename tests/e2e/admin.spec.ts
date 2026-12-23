@@ -63,6 +63,8 @@ test("shows the feature table as drawn, with one column per chair site", async (
     "AI landing pages",
     "Trusted Advisors page",
     "Get started",
+    "More than one domain",
+    "Different pages per domain",
     "Connect SendGrid",
     "Connect Cloudflare",
     "Connect Slack",

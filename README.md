@@ -39,7 +39,7 @@ The build brief holds the rules the screens cannot show.
 | 26 | The invitation form and its tab: four fixed questions, each dashboard's own questions, group types that start from the meeting types, and the public form | Done |
 | 27 | Requests and their tab: the list and its stages, Send invitation through Chair outreach, the email and Slack notices, and the thank-you message | Done |
 | 28 | The Dashboards screens together: a last check of every tab against its drawing, on a phone and at WCAG AA. The tabs themselves are built with the step each one controls | Done. The page now promises only addresses the platform gives: the drawing's "app.your-domain.com" was taken out |
-| 29 | More than one domain for a chair: up to three, with two switches that start off, and the chair's own screen | Not started. The chair's screen needs a drawing first |
+| 29 | More than one domain for a chair: up to three, with two switches that start off, and the chair's own screen | Done, for the owner's review. There is no drawing: the More domains card is built from the Domain card's parts. Both switches start off, so no chair sees it yet |
 | 30 | Go live: connect chair-dashboard.com, send one request and invitation from end to end, connect chairdashboard.com, then move ceo-advisory-group.com to the owner's chair site | Not started. Needs the owner's go-ahead on the day |
 
 ## How it is put together
@@ -855,9 +855,38 @@ you changed.
 
 **A chair's addresses.** Each site also has its own list
 (`site_addresses`): its starter address and up to three domains, one of them
-the main one. A chair still connects one domain, as before; the second and
-third wait for step 29 and its drawing. A domain that is refused now leaves
-the chair's current one as it was.
+the main one. A domain that is refused leaves the chair's current one as it
+was.
+
+### More than one domain for a chair
+
+Think of a shop with three doors. They all open into the same shop, and one
+of them is the address on the letterhead. Two switches on All chair sites
+decide what a chair may do, and both start off:
+
+| Switch | What the chair can do |
+| --- | --- |
+| More than one domain | Add a second and third domain, and choose the main one |
+| Different pages per domain | Let one address show a chair's own page in place of the whole site |
+
+With either on, a **More domains** card appears under the Domain card on
+Profile & integrations (`src/features/settings/MoreDomainsCard.tsx`, with
+`src/server/more-domains.ts` behind it). The first domain is still set up on
+the Domain card.
+
+- Every connected address shows the site and names the main one as its real
+  address, so search engines list one copy.
+- The main address always shows the whole site. If the main domain is removed
+  or stops working, the next connected one that shows the whole site takes
+  over, and with none the starter address does.
+- An address that shows a chair's page keeps that page, the CEO interview
+  form and its own page list and robots file. Every other page there leads
+  to the main address, and the chair's page on the main address leads to it,
+  so each page has one address (`src/server/tenancy/own-pages.ts`).
+- Switching either one off never takes a domain away from people who know it:
+  it keeps answering, with the whole site, and the chair can remove it.
+- With two or more domains, a person's card on Guests & leads says which
+  address they used.
 
 ## People and View as
 

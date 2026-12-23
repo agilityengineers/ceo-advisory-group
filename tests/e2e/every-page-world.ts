@@ -33,7 +33,8 @@ import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/r
  *            own videos and articles below, and the co-chairs side by
  *            side), and one custom section of each kind and two rows of
  *            member videos on its Modern front page. Slack is connected,
- *            and its last post failed
+ *            and its last post failed. Two domains beside its starter
+ *            address: one shows zia's own page, one waits for its records
  *   yankee   chair yara; the features a new site starts with, and nothing
  *            made yet: the empty states, the screens and pages of the
  *            features that start off, and the Classic front page with its
@@ -161,7 +162,7 @@ export async function seedEveryPageWorld(pool: Pool) {
   /* ---------------------------------------------------------------- zulu: everything */
   const zulu = await site("zulu", "Zulu CEO Group");
   await pool.query(`update sites set chairs_mode = 'co' where id = $1`, [zulu]);
-  for (const feature of ["events", "event_partners", "speaker_prework", "ai_landing_pages", "trusted_advisors"]) {
+  for (const feature of ["events", "event_partners", "speaker_prework", "ai_landing_pages", "trusted_advisors", "more_domains", "domain_pages"]) {
     await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, $2, true)`, [zulu, feature]);
   }
   const settings = { ...withTwoRowsOfVideos(defaultSettings()), template: "modern", chairsMode: "co", customSections: customSections() };
@@ -193,6 +194,21 @@ Between meetings, I meet one-to-one with each member.', $3, true, 'Zed made our 
     [zulu, zed.memberId, JSON.stringify(["Ran a distribution company", "Vistage Chair since 2015"])],
   );
   await pool.query(`insert into chair_pages (site_id, member_id, mode, slug) values ($1, $2, 'own', 'zia')`, [zulu, zia.memberId]);
+  // Two domains beside the starter address: one that shows Zia's page alone, and one still waiting for its records.
+  const ziaDomain = await one<{ id: string }>(
+    `insert into site_addresses (site_id, position, base_domain, shows, member_id) values ($1, 1, 'zia-cochair.localhost', 'chair_page', $2) returning id`,
+    [zulu, zia.memberId],
+  );
+  const waiting = await one<{ id: string }>(`insert into site_addresses (site_id, position, base_domain) values ($1, 2, 'zulu-group.test') returning id`, [zulu]);
+  await pool.query(`insert into site_domains (site_id, site_address_id, hostname, status, activated_at) values ($1, $2, 'zia-cochair.localhost', 'active', now())`, [zulu, ziaDomain.id]);
+  for (const [hostname, name] of [["www.zulu-group.test", "www"], ["zulu-group.test", "@"]]) {
+    await pool.query(`insert into site_domains (site_id, site_address_id, hostname, records) values ($1, $2, $3, $4)`, [
+      zulu,
+      waiting.id,
+      hostname,
+      JSON.stringify([{ type: "CNAME", name, value: "customers.localhost", status: "waiting", stage: "pending_dns" }]),
+    ]);
+  }
   // Zulu's groups: the Chief Executive group led by both chairs, the Trusted Advisor group by Zed alone.
   // Each has a Vistage number that must never reach a visitor (`EVERY_PAGE.privateNumbers`).
   const zuluCe = await one<{ id: string }>(

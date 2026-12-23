@@ -28,6 +28,8 @@ describe("feature switches", () => {
       ai_landing_pages: false,
       trusted_advisors: false,
       onboarding: true,
+      more_domains: false,
+      domain_pages: false,
       // The main site's own switch: off, and it means nothing on a chair's site.
       send_to_chair: false,
       "integration:sendgrid": false,
@@ -50,8 +52,10 @@ describe("feature switches", () => {
       "Speaker pre-work",
       "AI landing pages",
       "Trusted Advisors page",
-      // Not drawn: the owner's addition, on the last line of its own.
+      // Not drawn: the owner's additions, after the drawn ones.
       "Get started",
+      "More than one domain",
+      "Different pages per domain",
     ]);
   });
 

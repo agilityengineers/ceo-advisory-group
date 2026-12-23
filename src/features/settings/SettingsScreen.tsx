@@ -4,9 +4,11 @@ import { useRouter } from "next/navigation";
 import { useActionState, type ReactNode } from "react";
 import type { SiteDomainView } from "@/server/domains";
 import type { EmailSettingsView } from "@/server/email-settings";
+import type { MoreDomainsView } from "@/server/more-domains";
 import { saveSettingsAction, type SettingsState } from "./actions";
 import { DomainCard } from "./DomainCard";
 import { EmailCard } from "./EmailCard";
+import { MoreDomainsCard } from "./MoreDomainsCard";
 import { ProfileCard } from "./ProfileCard";
 import type { ChairOption, ProfileView } from "./queries";
 import "./settings.css";
@@ -30,6 +32,8 @@ export function SettingsScreen(props: {
   profile: ProfileView | null;
   chairPageHref: string | null;
   domain: SiteDomainView;
+  /** The second and third domain. Null while nothing about them is switched on for the site. */
+  moreDomains: MoreDomainsView | null;
   cnameTarget: string;
   cloudflare: "off" | "not_connected" | "connected";
   email: EmailSettingsView;
@@ -91,6 +95,7 @@ export function SettingsScreen(props: {
             cloudflare={props.cloudflare}
             error={state.errors?.domain}
           />
+          {props.moreDomains ? <MoreDomainsCard slug={props.slug} view={props.moreDomains} cloudflare={props.cloudflare === "connected"} /> : null}
           <EmailCard key={`e:${version}`} slug={props.slug} email={props.email} errors={state.errors} />
         </form>
         <div className="col col-side">{props.side}</div>

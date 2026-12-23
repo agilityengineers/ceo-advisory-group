@@ -6,6 +6,7 @@ import { siteProfessions } from "@/features/advisors/store";
 import { readIndustries } from "@/features/industries/rules";
 import { schema, siteDb, type SiteTx } from "@/server/db/client";
 import type { SiteRole } from "@/server/db/schema";
+import { hasSeveralDomains } from "@/server/more-domains";
 import { stripPort } from "@/server/tenancy/host";
 import {
   DEFAULT_NOT_A_FIT_DAYS,
@@ -457,6 +458,8 @@ export type Person = {
   firm: boolean;
   source: Source;
   sourceLabel: string;
+  /** Which of the site's addresses they sent the form on. Empty while the site has one domain at most. */
+  arrivedOn: string;
   /** The program the request was about, by its short name. */
   group: string;
   /** The meeting a guest asked about, when that page still exists. */
@@ -478,6 +481,7 @@ const docText = (doc: Record<string, unknown> | null | undefined, key: string): 
 
 /** Everything the person view shows: their answers, where they came from, and their history. */
 export async function loadPerson(siteId: string, leadId: string, now: Date = new Date()): Promise<Person | null> {
+  const severalDomains = await hasSeveralDomains(siteId);
   return siteDb(siteId, async (tx) => {
     const rows = await tx
       .select({ lead: schema.leads, stage: schema.leadStages, program: schema.programs.short, meeting: schema.meetingPages })
@@ -519,6 +523,7 @@ export async function loadPerson(siteId: string, leadId: string, now: Date = new
       firm: lead.details?.firm === true,
       source: lead.source,
       sourceLabel: lead.sourceLabel,
+      arrivedOn: severalDomains ? (lead.arrivedOn ?? "") : "",
       group: found.program ?? "",
       meeting: meeting
         ? { id: meeting.id, headline: docText(shown, "headline"), date: docText(shown, "date"), slug: meeting.slug, published: meeting.status === "published" }

@@ -5,7 +5,6 @@ import { useEffect, useState, useTransition } from "react";
 import type { DomainRecordView, SiteDomainView } from "@/server/domains";
 import type { DomainStage } from "@/server/services/domains";
 import { Choices } from "@/ui/Choices";
-import { CopyButton } from "@/ui/CopyButton";
 import {
   addDomainRecordsAction,
   checkDomainAction,
@@ -13,21 +12,9 @@ import {
   removeDomainAction,
   type DomainResult,
 } from "./actions";
-
-const STAGE_LABEL: Record<DomainStage, string> = {
-  pending_dns: "Pending DNS",
-  verifying: "Verifying",
-  ssl_issuing: "SSL issuing",
-  live: "Live",
-  failed: "Needs attention",
-};
+import { DomainRecords, STAGE_LABEL } from "./DomainRecords";
 
 const STAGE_ORDER: DomainStage[] = ["pending_dns", "verifying", "ssl_issuing", "live"];
-
-function StagePill({ stage }: { stage: DomainStage }) {
-  if (stage === "live") return <span className="pill pill-ok">{STAGE_LABEL[stage]}</span>;
-  return <span className="pill pill-warn">{STAGE_LABEL[stage]}</span>;
-}
 
 function overallStage(records: DomainRecordView[]): DomainStage {
   if (records.length === 0) return "pending_dns";
@@ -56,7 +43,8 @@ export function DomainCard(props: {
     polledView &&
     polledView.domain === props.domain.domain &&
     (polledView.lastCheckedAt ?? "") >= (props.domain.lastCheckedAt ?? "")
-      ? polledView
+      ? // The other domains change on the card below, which this copy does not hear of.
+        { ...polledView, otherDomains: props.domain.otherDomains, mainAddress: props.domain.mainAddress }
       : props.domain;
   const [mode, setMode] = useState<"ours" | "own">(props.domain.domain ? "own" : "ours");
   const [typed, setTyped] = useState(props.domain.domain ?? "");
@@ -124,9 +112,6 @@ export function DomainCard(props: {
           ownership: null,
         }));
 
-  const txtRecords = view.records
-    .filter((r) => r.ownership && r.stage !== "live")
-    .map((r) => ({ hostname: r.hostname, ...r.ownership! }));
   const problems = records.filter((r) => r.status === "problem" && r.detail);
   const currentStage = overallStage(view.records);
   const activeStepIndex = currentStage === "failed" ? -1 : STAGE_ORDER.indexOf(currentStage);
@@ -156,8 +141,12 @@ export function DomainCard(props: {
           {
             value: "ours",
             title: "Use the address we give you",
-            note: `An address on ${props.rootDomain}. It works as soon as your site is created.`,
-            disabled: locked,
+            note:
+              view.otherDomains.length > 0
+                ? `You also have ${view.otherDomains.join(" and ")}. Remove your domains first to use only the address we give you.`
+                : `An address on ${props.rootDomain}. It works as soon as your site is created.`,
+            // With more domains than this one, each is let go by itself.
+            disabled: locked || view.otherDomains.length > 0,
           },
           {
             value: "own",
@@ -321,98 +310,7 @@ export function DomainCard(props: {
             </div>
           ) : null}
 
-          <div className="t-scroll" style={{ marginTop: 12 }}>
-            <table className="t" style={{ minWidth: 560 }}>
-              <thead>
-                <tr>
-                  <th scope="col" style={{ width: "12%" }}>
-                    Type
-                  </th>
-                  <th scope="col" style={{ width: "22%" }}>
-                    Name / Host
-                  </th>
-                  <th scope="col" style={{ width: "46%" }}>
-                    Target / Value
-                  </th>
-                  <th scope="col" style={{ width: "20%" }}>
-                    Status
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {records.map((record) => (
-                  <tr key={record.hostname}>
-                    <th scope="row">
-                      <div className="row-title">{record.type}</div>
-                    </th>
-                    <td>
-                      <div className="cell-text" style={{ display: "flex", alignItems: "center", lineHeight: "normal" }}>
-                        <span>{record.name}</span>
-                        {!locked ? <CopyButton value={record.name} label={`${record.type} name ${record.name}`} /> : null}
-                      </div>
-                    </td>
-                    <td>
-                      <div className="cell-text break-all" style={{ display: "flex", alignItems: "center", lineHeight: "normal" }}>
-                        <span>{record.value}</span>
-                        {!locked ? <CopyButton value={record.value} label={`${record.type} value for ${record.name}`} /> : null}
-                      </div>
-                    </td>
-                    <td>
-                      <div>
-                        <StagePill stage={record.stage} />
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {txtRecords.length > 0 ? (
-            <div style={{ marginTop: 14 }}>
-              <p className="help" style={{ marginBottom: 6, fontWeight: 600, color: "var(--ink)" }}>
-                Optional TXT verification record (speeds up domain validation)
-              </p>
-              <div className="t-scroll">
-                <table className="t" style={{ minWidth: 560 }}>
-                  <thead>
-                    <tr>
-                      <th scope="col" style={{ width: "12%" }}>
-                        Type
-                      </th>
-                      <th scope="col" style={{ width: "38%" }}>
-                        Name / Host
-                      </th>
-                      <th scope="col" style={{ width: "50%" }}>
-                        Value
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {txtRecords.map((txt) => (
-                      <tr key={txt.hostname}>
-                        <th scope="row">
-                          <div className="row-title">TXT</div>
-                        </th>
-                        <td>
-                          <div className="cell-text break-all" style={{ display: "flex", alignItems: "center", lineHeight: "normal" }}>
-                            <span>{txt.name}</span>
-                            <CopyButton value={txt.name} label={`TXT name ${txt.name}`} />
-                          </div>
-                        </td>
-                        <td>
-                          <div className="cell-text break-all" style={{ display: "flex", alignItems: "center", lineHeight: "normal" }}>
-                            <span>{txt.value}</span>
-                            <CopyButton value={txt.value} label={`TXT value for ${txt.name}`} />
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          ) : null}
+          <DomainRecords records={records} locked={locked} />
 
           <p className="help" style={{ marginTop: 12 }}>
             <strong>Recommended:</strong> start with the <strong>www</strong> CNAME record pointing to{" "}
@@ -437,7 +335,7 @@ export function DomainCard(props: {
 
           {!locked ? (
             <details style={{ marginTop: 12 }}>
-              <summary style={{ cursor: "pointer", fontSize: 14, fontWeight: 600, color: "var(--ink)" }}>
+              <summary style={{ cursor: "pointer", fontSize: 14, lineHeight: "24px", fontWeight: 600, color: "var(--ink)" }}>
                 Step-by-step instructions for common registrars
               </summary>
               <div style={{ marginTop: 8, fontSize: 14, lineHeight: 1.55, color: "var(--body)" }}>

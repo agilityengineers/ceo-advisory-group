@@ -456,6 +456,12 @@ export type PublicChairPage = {
   photoShape: PhotoShape;
 };
 
+/** The same page, for a domain that shows it in place of the site. */
+export async function loadPublicChairPageOf(siteId: string, memberId: string): Promise<PublicChairPage | null> {
+  const [row] = await siteDb(siteId, (tx) => tx.select({ slug: schema.chairPages.slug }).from(schema.chairPages).where(eq(schema.chairPages.memberId, memberId)).limit(1));
+  return row ? loadPublicChairPage(siteId, row.slug) : null;
+}
+
 /**
  * The chair page at /chair/<page name>, or null when there is none: no
  * such page on this site, the chair chose the page Vistage provides, or

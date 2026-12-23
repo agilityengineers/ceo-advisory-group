@@ -71,8 +71,10 @@ export type DnsRecord = {
  * A domain is one row here and one or two in `site_domains`, its `www` and
  * bare forms. The starter row is made by the database with the site.
  *
- * Today a chair connects one domain. The second and third, and what each
- * one shows, wait for the screen that offers them.
+ * The first domain is the one on the Domain card. A second and third, the
+ * choice of the main one and what each one shows are offered under "More
+ * domains", behind the switches `more_domains` and `domain_pages`. The main
+ * address always shows the whole site.
  */
 export const siteAddresses = pgTable(
   "site_addresses",
@@ -99,6 +101,7 @@ export const siteAddresses = pgTable(
     check("site_addresses_position_valid", sql`${t.position} between 0 and 3`),
     check("site_addresses_starter_has_no_domain", sql`(${t.position} = 0) = (${t.baseDomain} is null)`),
     check("site_addresses_shows_valid", sql`${t.shows} in ('site','chair_page')`),
+    check("site_addresses_main_shows_site", sql`not (${t.isMain} and ${t.shows} = 'chair_page')`),
   ],
 );
 

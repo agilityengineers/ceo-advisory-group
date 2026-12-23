@@ -11,6 +11,7 @@ import {
 } from "@/features/access/registry";
 import { recordAudit } from "@/server/audit";
 import { platformDb, schema } from "@/server/db/client";
+import { forgetSiteCache } from "@/server/tenancy/sites";
 
 /**
  * The feature switch engine.
@@ -188,4 +189,5 @@ export async function setSiteFeature(input: {
       tx,
     );
   });
+  forgetSiteCache();
 }

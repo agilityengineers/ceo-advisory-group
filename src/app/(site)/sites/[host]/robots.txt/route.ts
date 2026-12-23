@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { siteOrigin } from "@/features/front-page/metadata";
 import { robotsText, sitemapOrigin } from "@/features/front-page/sitemap";
+import { ownPageAt } from "@/server/tenancy/own-pages";
 import { findSiteByHost } from "@/server/tenancy/sites";
 
 /** Never tried while the app is built: the build may not read the database, which is brought up to date after it. */
@@ -10,5 +12,6 @@ export async function GET(_request: Request, context: { params: Promise<{ host: 
   const { host } = await context.params;
   const site = await findSiteByHost(decodeURIComponent(host));
   if (!site) return new NextResponse("Not found", { status: 404, headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
-  return new NextResponse(robotsText(await sitemapOrigin(site)), { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=300" } });
+  const own = await ownPageAt(decodeURIComponent(host));
+  return new NextResponse(robotsText(own ? siteOrigin(own.address) : await sitemapOrigin(site)), { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=300" } });
 }

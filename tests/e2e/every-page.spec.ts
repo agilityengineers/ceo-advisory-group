@@ -237,6 +237,10 @@ const VISITS: Visit[] = [
   { route: "app:/dashboard/[site]/get-started", state: "an assistant: not found", as: "zack", url: "/dashboard/zulu/get-started", status: 404 },
   { route: "app:/dashboard/[site]/get-started", state: "switched off: not found", as: "wes", url: "/dashboard/whiskey/get-started", status: 404 },
   { route: "app:/dashboard/[site]/profile", state: "filled, with Slack connected and its last post failed", as: "zed", url: "/dashboard/zulu/profile" },
+  { route: "app:/dashboard/[site]/profile", state: "more domains, with one domain's records open", as: "zed", url: "/dashboard/zulu/profile", then: async (page) => {
+    await page.getByRole("button", { name: "Show records for zulu-group.test" }).click();
+    await expect(page.getByRole("group", { name: "Records for zulu-group.test" })).toBeVisible();
+  } },
   { route: "app:/dashboard/[site]/profile", state: "with mistakes", as: "zed", url: "/dashboard/zulu/profile", then: async (page) => {
     await page.waitForLoadState("networkidle");
     await page.getByLabel("Booking link").fill("not a link");
@@ -335,7 +339,7 @@ const VISITS: Visit[] = [
   { route: "site:/", state: "Midnight, with one custom section of each kind and two rows of member videos", as: "visitor", url: at("xray") },
   { route: "site:/chair/[slug]", state: "a full chair page, in its own Classic design, with a picture beside the story", as: "visitor", url: at("zulu", "/chair/zed-chair") },
   { route: "site:/chair/[slug]", state: "on Midnight, with a round photo and the chair's video beside the story", as: "visitor", url: at("xray", "/chair/xia-cochair") },
-  { route: "site:/chair/[slug]", state: "a chair page with little on it", as: "visitor", url: at("zulu", "/chair/zia") },
+  { route: "site:/", state: "a domain that shows one chair's own page, with little on it", as: "visitor", url: at("zia-cochair") },
   { route: "site:/contact", state: "the site's own", as: "visitor", url: at("zulu", "/contact") },
   { route: "site:/terms", state: "the site's own", as: "visitor", url: at("zulu", "/terms") },
   { route: "site:/privacy", state: "the site's own", as: "visitor", url: at("zulu", "/privacy") },

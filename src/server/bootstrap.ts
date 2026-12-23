@@ -157,7 +157,7 @@ export async function ensureMainSite(input: { name: string }): Promise<SiteRecor
       await tx.delete(schema.siteAddresses).where(inArray(schema.siteAddresses.id, left));
       await tx
         .update(schema.siteAddresses)
-        .set({ isMain: true })
+        .set({ isMain: true, shows: "site", memberId: null })
         .where(and(inArray(schema.siteAddresses.siteId, held.map((row) => row.siteId)), eq(schema.siteAddresses.position, 0)));
     }
     return site;

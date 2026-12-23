@@ -108,4 +108,6 @@ export function starterAddress(slug: string): string {
 /** Call after a domain or site changes so the next request sees it. */
 export function forgetSiteCache() {
   cache.clear();
+  // Which addresses show a chair's own page (own-pages.ts): shared with the request proxy.
+  (globalThis as unknown as { cagOwnPages?: unknown }).cagOwnPages = undefined;
 }
