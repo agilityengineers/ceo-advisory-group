@@ -141,6 +141,16 @@ const VISITS: Visit[] = [
     await expect(page.getByText("Write the name visitors see.")).toBeVisible();
   } },
   { route: "app:/admin/dashboards/[key]/invitation-form", state: "a chair: not found", as: "zed", url: "/admin/dashboards/chair/invitation-form", status: 404 },
+  { route: "app:/admin/dashboards/[key]/requests", state: "the super admin, with somebody waiting, their request open", as: "owner", url: "/admin/dashboards/chair/requests", then: async (page) => {
+    await e2eDb().query(`insert into dashboard_requests (dashboard_id, name, company, email, phone, arrived_on, answers) select id, 'Walk Person', 'Walk and Company', 'walk@walk.test', '(404) 555-0100', 'chair-dashboard.localhost', '[{"question":"Area you serve","shortLabel":"Area","kind":"short","purpose":"area","answers":["Macon, GA"]}]' from dashboards where key = 'chair'`);
+    await page.reload();
+    await page.getByRole("button", { name: "Connect a channel" }).click();
+    await page.getByRole("button", { name: "Test and save" }).click();
+    await expect(page.getByText("That is not a Slack webhook address.")).toBeVisible();
+    await page.getByRole("button", { name: "More for Walk Person" }).first().click();
+    await expect(page.getByRole("dialog", { name: "Walk Person" })).toBeVisible();
+  } },
+  { route: "app:/admin/dashboards/[key]/requests", state: "a chair: not found", as: "zed", url: "/admin/dashboards/chair/requests", status: 404 },
   { route: "app:/preview/dashboard/[key]", state: "a dashboard's landing page, for the super admin", as: "owner", url: "/preview/dashboard/chair" },
   { route: "app:/preview/dashboard/[key]", state: "a chair: not found", as: "zed", url: "/preview/dashboard/chair", status: 404 },
   { route: "app:/admin/dashboards/[key]", state: "one that does not exist", as: "owner", url: "/admin/dashboards/no-such-dashboard", status: 404 },

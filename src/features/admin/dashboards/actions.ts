@@ -5,10 +5,12 @@ import { z } from "zod";
 import { assertSuperAdmin, NotAllowedError } from "@/server/auth/guards";
 import { BACKGROUNDS, landingChangeSchema, type LandingChange, type SearchWording, type TopWording } from "@/features/dashboard-landing/settings";
 import type { FormChange } from "@/features/dashboard-landing/invitation";
+import type { RequestChange } from "@/features/dashboard-landing/request-rules";
 import { UploadError } from "@/server/files";
 import { logError } from "@/server/log";
 import { changeLanding, publishLanding, replacePicture, saveSearch, saveTop, switchDashboard, switchListing, uploadSharePicture } from "./landing";
 import { changeInvitation } from "./invitation";
+import { changeRequests } from "./requests";
 import type { DashboardInput } from "./rules";
 import { addAddress, checkAddress, createDashboard, DashboardError, makeMainAddress, removeAddress, saveDashboard } from "./store";
 
@@ -198,6 +200,18 @@ export async function changeInvitationAction(dashboardId: string, change: FormCh
     const viewer = await assertSuperAdmin();
     await changeInvitation(viewer, z.uuid().parse(dashboardId), change);
     return done("Saved. The form asks it this way from now on.");
+  } catch (error) {
+    return refused(error);
+  }
+}
+
+// ------------------------------------------------------ requests
+
+/** Any one change on the Requests tab, sending an invitation included. */
+export async function changeRequestsAction(dashboardId: string, change: RequestChange): Promise<DashboardResult> {
+  try {
+    const viewer = await assertSuperAdmin();
+    return done(await changeRequests(viewer, z.uuid().parse(dashboardId), change));
   } catch (error) {
     return refused(error);
   }

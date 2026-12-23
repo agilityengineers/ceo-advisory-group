@@ -191,6 +191,7 @@ describe("site isolation", () => {
     dashboard_questions: "what each dashboard's invitation form asks",
     dashboard_group_types: "the group types each invitation form offers",
     dashboard_requests: "people who asked for an invitation to a dashboard",
+    dashboard_slack: "the Slack channel each dashboard's requests are posted in",
     hostname_claims: "one register of every connected address, kept by the database itself",
   };
 

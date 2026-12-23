@@ -1,6 +1,7 @@
 import "server-only";
 import { allowPublicForm, honeypotTripped, TOO_MANY } from "@/features/leads/protect";
 import { createRequest, loadPublicForm } from "@/server/dashboard-invitations";
+import { announceRequest } from "@/server/dashboard-notices";
 import { findDashboardByHost } from "@/server/dashboards";
 import { logError } from "@/server/log";
 import { stripPort } from "@/server/tenancy/host";
@@ -26,7 +27,9 @@ export async function submitInvitationRequest(host: string, address: string, for
     const read = readRequest(questions, formData);
     if (!read.ok) return { status: "error", message: "Your request was not sent yet. Check the fields marked below.", errors: read.errors, values: read.values };
     if (!(await allowPublicForm({ siteId: null, form: "dashboard_invitation", address, now }))) return { status: "error", message: TOO_MANY, values: valuesOf(formData) };
-    await createRequest({ dashboardId: found.dashboard.id, fixed: read.fixed, answers: read.answers, arrivedOn: stripPort(host), now });
+    const arrivedOn = stripPort(host);
+    await createRequest({ dashboardId: found.dashboard.id, fixed: read.fixed, answers: read.answers, arrivedOn, now });
+    await announceRequest(found.dashboard.id, { ...read.fixed, answers: read.answers, arrivedOn });
     return { status: "sent" };
   } catch (error) {
     logError("An invitation request failed", error);

@@ -49,6 +49,7 @@
   font-size: 14px;
 }
 .db-table .row-title,
+.db-table .row-note,
 .db-table td {
   overflow-wrap: anywhere;
 }
@@ -91,12 +92,15 @@
   border: 1px solid var(--field-line);
   border-radius: 10px;
   background: #fff;
+  font: inherit;
   font-size: 14px;
   font-weight: 700;
   white-space: nowrap;
+  cursor: pointer;
   text-decoration: none;
   color: var(--ink);
 }
+.dash .db-tab[aria-pressed="true"],
 .dash .db-tab[aria-current="page"] {
   border-color: var(--brand);
   background: var(--brand);
@@ -313,4 +317,90 @@ ol.db-rows .db-row {
 }
 .db-type-form > div {
   flex: 1 1 240px;
+}
+
+/* ---------- requests ---------- */
+
+.db-stages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 12px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.db-stages li {
+  box-sizing: border-box;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.db-stage-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.db-stage-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+}
+.db-stage-count {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.db-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.db-next {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.db-answers {
+  margin: 14px 0 0;
+  font-size: 14px;
+}
+.db-answers > div {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.db-answers dt {
+  font-size: 13px;
+  color: var(--body);
+}
+.db-answers dd {
+  margin: 0;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.db-more-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.db-slack {
+  margin-top: 12px;
+  padding: 0 0 0 14px;
+}
+.db-slack > .row-note {
+  display: block;
+}
+.db-slack-buttons {
+  margin-top: 8px;
 }

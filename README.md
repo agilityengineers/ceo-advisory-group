@@ -36,8 +36,8 @@ The build brief holds the rules the screens cannot show.
 | 23 | Dashboards and their addresses: the dashboard record, its addresses with one marked main, the proxy knowing a dashboard's address from a site's, and spare addresses sent on to the main one. The super admin's Dashboards screen, with the list, Add a dashboard, and Name and addresses. Also the records that let a chair's account hold up to three domains, with no screen yet, and the address each request came in on. Chair Dashboard is made, switched off | Done. Tested with stand-ins only. Nothing is public until step 24 |
 | 24 | The dashboard's landing page, its tab on the Dashboards screen and the switch that turns a dashboard on: draft, preview and publish, the five sections with their switches and order, wording for the top of the page, background pictures, and the suite read from Add-ons, with Smart Scheduler added there | Done. The request form waits for step 26: until then the page says it opens soon. Nothing is published |
 | 25 | Search engines for a dashboard: one listed address, page title, description, picture for shared links, page list and robots file, and a switch that starts off | Done. The description is the build's wording, for the owner to approve. Not checked with a real search engine |
-| 26 | The invitation form and its tab: four fixed questions, each dashboard's own questions, group types that start from the meeting types, and the public form | Done. Requests are kept, and are read on the tab step 27 adds |
-| 27 | Requests and their tab: the list and its stages, Send invitation through Chair outreach, the email and Slack notices, and the thank-you message | Not started |
+| 26 | The invitation form and its tab: four fixed questions, each dashboard's own questions, group types that start from the meeting types, and the public form | Done |
+| 27 | Requests and their tab: the list and its stages, Send invitation through Chair outreach, the email and Slack notices, and the thank-you message | Done |
 | 28 | The Dashboards screens together: a last check of every tab against its drawing, on a phone and at WCAG AA. The tabs themselves are built with the step each one controls | Not started |
 | 29 | More than one domain for a chair: up to three, with two switches that start off, and the chair's own screen | Not started. The chair's screen needs a drawing first |
 | 30 | Go live: connect chair-dashboard.com, send one request and invitation from end to end, connect chairdashboard.com, then move ceo-advisory-group.com to the owner's chair site | Not started. Needs the owner's go-ahead on the day |
@@ -815,6 +815,21 @@ any you add. Think of each request as a signed paper form: it keeps the
 questions as they were worded that day, whatever you change later. The form
 has the same hidden robot field and the same limit (five in ten minutes from
 one connection) as every other public form, and works with scripts off.
+
+**Requests** (`src/features/dashboard-landing/request-rules.ts`). Each person
+who asks is New until you answer. **Send invitation** puts them on Chair
+outreach at Invited and emails them the usual join link, in wording of its
+own that thanks them for asking. They become Joined when they sign in. Not
+now sets a request aside and sends nothing; Remove deletes it. Nobody types
+a stage: it is worked out each time the list is read, so an invitation sent
+from Chair outreach counts too. Someone who had unsubscribed and then asks
+gets that one invitation and stays unsubscribed.
+
+You hear about each request by email at the `SUPER_ADMIN_EMAILS` addresses,
+and, once you connect a channel on this tab, in Slack. The channel is the
+dashboard's own, separate from any chair site's. A post says who, their
+company and where they came from, never a phone number, an email address or
+their answers.
 
 **Search engines.** The Search engines card on the same tab holds the page
 title, the description and the picture for shared links. They wait for

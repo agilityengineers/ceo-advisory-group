@@ -17,6 +17,7 @@ function LandingState({ dashboard }: { dashboard: DashboardView }) {
 const TABS = [
   { id: "landing", name: "Landing page", path: "" },
   { id: "form", name: "Invitation form", path: "/invitation-form" },
+  { id: "requests", name: "Requests", path: "/requests" },
 ] as const;
 export type DashboardTab = (typeof TABS)[number]["id"];
 

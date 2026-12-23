@@ -37,6 +37,12 @@ export const dashboards = pgTable(
     landingPublishedAt: timestamp("landing_published_at", { withTimezone: true }),
     /** "Let search engines list this page". It counts only while the dashboard is on and its main address is connected. */
     searchListed: boolean("search_listed").notNull().default(false),
+    /** "Email me": a notice to the super admin addresses for each request. */
+    requestEmail: boolean("request_email").notNull().default(true),
+    /** "Slack alert": a post in the connected channel (`dashboardSlack`) for each request. */
+    requestSlack: boolean("request_slack").notNull().default(false),
+    /** What a person reads once their request is sent. Empty: the usual words. */
+    thankYou: text("thank_you").notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     updatedByUserId: uuid("updated_by_user_id").references(() => users.id, { onDelete: "set null" }),
@@ -173,9 +179,31 @@ export const dashboardRequests = pgTable(
     /** The address they sent the form from. */
     arrivedOn: text("arrived_on").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * What the super admin did about it. There is no stage column: where a
+     * request stands is worked out as the list is read, from these, from the
+     * invitations Chair outreach sent and from who has signed in
+     * (`requestStage`).
+     */
+    invitedAt: timestamp("invited_at", { withTimezone: true }),
+    notNowAt: timestamp("not_now_at", { withTimezone: true }),
   },
   (t) => [index("dashboard_requests_dashboard_idx").on(t.dashboardId, t.createdAt), check("dashboard_requests_email_lowercase", sql`${t.email} = lower(${t.email})`)],
 );
+
+/** The Slack channel one dashboard's requests are posted in. The webhook address is a key: encrypted, and never shown but its last four characters. */
+export const dashboardSlack = pgTable("dashboard_slack", {
+  dashboardId: uuid("dashboard_id")
+    .primaryKey()
+    .references(() => dashboards.id, { onDelete: "cascade" }),
+  webhookCiphertext: text("webhook_ciphertext").notNull(),
+  webhookLast4: text("webhook_last4").notNull(),
+  connectedByUserId: uuid("connected_by_user_id").references(() => users.id, { onDelete: "set null" }),
+  connectedAt: timestamp("connected_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Why the last post did not go, in plain words. Empty when it did. */
+  lastPostError: text("last_post_error"),
+  lastPostAt: timestamp("last_post_at", { withTimezone: true }),
+});
 
 /**
  * One register of every connected address, whoever holds it, so a chair's

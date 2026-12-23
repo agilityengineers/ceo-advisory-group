@@ -22,8 +22,11 @@ export async function loadInvitation(dashboardId: string, db: Db | SiteTx = plat
 
 /** What the form asks now, and what it says once it is sent. */
 export async function loadPublicForm(dashboardId: string): Promise<{ questions: StoredQuestion[]; thankYou: string }> {
-  const { questions, types } = await loadInvitation(dashboardId);
-  return { questions: askedQuestions(questions, types), thankYou: USUAL_THANK_YOU };
+  const [{ questions, types }, [row]] = await Promise.all([
+    loadInvitation(dashboardId),
+    platformDb().select({ thankYou: schema.dashboards.thankYou }).from(schema.dashboards).where(eq(schema.dashboards.id, dashboardId)),
+  ]);
+  return { questions: askedQuestions(questions, types), thankYou: row?.thankYou || USUAL_THANK_YOU };
 }
 
 /** Writes down one request, with each question as it was worded. The caller has checked the form. */
