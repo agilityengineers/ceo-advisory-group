@@ -42,6 +42,7 @@ The build brief holds the rules the screens cannot show.
 | 29 | More than one domain for a chair: up to three, with two switches that start off, and the chair's own screen | Done, for the owner's review. There is no drawing: the More domains card is built from the Domain card's parts. Both switches start off, so no chair sees it yet |
 | 30 | Go live: connect chair-dashboard.com, send one request and invitation from end to end, connect chairdashboard.com, then move ceo-advisory-group.com to the owner's chair site | Prepared, not done. The running order is [`docs/go-live.md`](docs/go-live.md), and the last move is one guarded command that can be undone. Each part needs the owner's go-ahead on the day |
 | 31 | Account levels and addresses, the plan: Free, Paid and Complimentary accounts; a free chair's page at a path on the main domain; names of their own for paid chairs; the home site's board; area pages. The main domain keeps the general site | Proposed in [`docs/account-levels-plan.md`](docs/account-levels-plan.md), with steps 32 to 38. Approved by the owner |
+| 32 | Account levels: Free, Paid and Complimentary on each chair site, set by the super admin; one place that says what a level allows; the short dashboard of a free account; "Ask about upgrading" | Done. There is no drawing: the Account levels card and the chair's "Your account" card are built from the shared parts. No price is shown and nothing is charged. A free chair's page moves to the main domain in step 33: until then their address leads to it |
 
 ## How it is put together
 
@@ -888,6 +889,36 @@ the Domain card.
   it keeps answering, with the whole site, and the chair can remove it.
 - With two or more domains, a person's card on Guests & leads says which
   address they used.
+
+## Account levels
+
+Every chair site has a level, which the super admin chooses under **Account
+levels** on All chair sites. The plan behind it is in
+[`docs/account-levels-plan.md`](docs/account-levels-plan.md).
+
+| Level | What the account has |
+| --- | --- |
+| Free | One page about the chair and their group, with its request form. In the dashboard: Get started, Profile & integrations, Chair page, Guests & leads and Add-ons |
+| Paid | Everything switched on for the site in Feature access, an address of its own and its own domains |
+| Complimentary | The same as Paid, given by the super admin |
+
+Think of the level as the size of the room, and the feature switches as the
+lights in it. Moving a chair to a smaller room turns no light off: what does
+not fit is out of sight, and it is all there again when they move back. So a
+feature shows when its switch is on **and** the level allows it, and Feature
+access says "Not in Free" where a free account cannot have something.
+
+- A chair who joins by a link from Chair outreach starts Free. "Add a chair
+  site" asks for the level. Sites made before levels existed are
+  Complimentary.
+- A free chair sees "Your account" on Add-ons, with what a full account adds
+  and **Ask about upgrading**. It emails the super admin, once a day at most,
+  with replies going to the chair. No price is shown anywhere and the platform
+  takes no payment: the super admin changes the level by hand.
+- What a level allows is said in one file, `src/features/access/levels.ts`.
+  A level changes through one function, `setAccountLevel`
+  (`src/server/account-levels.ts`), so a payment service can be added later
+  without touching anything else.
 
 ## People and View as
 

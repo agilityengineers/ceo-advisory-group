@@ -4,6 +4,8 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { ASK_FIELDS, guestFormSchema } from "@/features/meetings/rules";
+import { ACCOUNT_LEVELS, LEVEL_LABEL } from "@/features/access/levels";
+import { AccountLevelError, setAccountLevel } from "@/server/account-levels";
 import { recordAudit } from "@/server/audit";
 import { assertSuperAdmin, NotAllowedError } from "@/server/auth/guards";
 import { ChairSiteError, createChairSite, freshChairInviteLink, sendChairInviteEmail } from "@/server/chair-sites";
@@ -44,6 +46,7 @@ export type FormState = {
 function friendly(error: unknown): string {
   if (error instanceof NotAllowedError) return error.message;
   if (error instanceof FeatureSwitchError) return error.message;
+  if (error instanceof AccountLevelError) return error.message;
   if (error instanceof UploadError) return error.message;
   logError("An All chair sites action failed", error);
   return "Something went wrong. Nothing was changed. Try again.";
@@ -62,6 +65,20 @@ export async function switchFeatureAction(
     await setSiteFeature({ ...parsed, actorUserId: viewer.userId });
     revalidatePath(PAGE);
     return { ok: true };
+  } catch (error) {
+    revalidatePath(PAGE);
+    return { ok: false, message: friendly(error) };
+  }
+}
+
+/** Account levels: the super admin gives a chair site Free, Paid or Complimentary. */
+export async function setAccountLevelAction(siteId: string, level: string): Promise<{ ok: boolean; message: string }> {
+  try {
+    const viewer = await assertSuperAdmin();
+    const parsed = z.object({ siteId: z.uuid(), level: z.enum(ACCOUNT_LEVELS) }).parse({ siteId, level });
+    const { to } = await setAccountLevel({ ...parsed, actorUserId: viewer.userId, how: "by_hand" });
+    revalidatePath(PAGE);
+    return { ok: true, message: `Saved: ${LEVEL_LABEL[to]}.` };
   } catch (error) {
     revalidatePath(PAGE);
     return { ok: false, message: friendly(error) };
@@ -169,6 +186,7 @@ const newSiteSchema = z.object({
   slug: z.string().trim().toLowerCase(),
   chairName: z.string().trim().min(2, "Enter the chair's name.").max(120),
   chairEmail: z.email("Enter the chair's email address.").trim().toLowerCase(),
+  level: z.enum(ACCOUNT_LEVELS, "Choose an account level."),
 });
 
 /**
@@ -188,6 +206,7 @@ export async function createChairSiteAction(_prev: FormState, formData: FormData
     slug: formData.get("slug"),
     chairName: formData.get("chairName"),
     chairEmail: formData.get("chairEmail"),
+    level: formData.get("level") ?? "free",
   });
   if (!parsed.success) {
     const errors: Record<string, string> = {};
@@ -202,6 +221,7 @@ export async function createChairSiteAction(_prev: FormState, formData: FormData
       slug: input.slug,
       chairName: input.chairName,
       chairEmail: input.chairEmail,
+      level: input.level,
       createdByUserId: viewer.userId,
     });
 
@@ -219,7 +239,8 @@ export async function createChairSiteAction(_prev: FormState, formData: FormData
         `Hi ${firstName},`,
         "",
         `${viewer.name} has set up a site for you: ${site.name}.`,
-        `It is live at ${address} and you can connect your own domain later.`,
+        // A free account has one page, which its chair writes first.
+        ...(site.accountLevel === "free" ? [] : [`It is live at ${address} and you can connect your own domain later.`]),
         "",
         "Use this link to set your password and sign in:",
         acceptUrl,
@@ -275,6 +296,7 @@ export async function resendChairInviteAction(_prev: FormState, formData: FormDa
       siteId: row.site.id,
       siteName: row.site.name,
       siteSlug: row.site.slug,
+      freeAccount: row.site.accountLevel === "free",
       to: invitation.email,
       firstName,
       link,

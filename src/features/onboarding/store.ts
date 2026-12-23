@@ -81,7 +81,7 @@ export function onboardingAccess(context: SiteContext): { memberId: string; step
   if (!membership) return null;
   return {
     memberId: membership.memberId,
-    steps: stepsFor({ chairPage: context.can("chair_page.edit"), meetings: context.can("meetings.edit") }),
+    steps: stepsFor({ chairPage: context.can("chair_page.edit"), meetings: context.can("meetings.edit"), frontPage: context.can("front_page.edit") }),
   };
 }
 

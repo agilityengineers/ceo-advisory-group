@@ -1,0 +1,2 @@
+ALTER TABLE "sites" ADD COLUMN "account_level" text DEFAULT 'complimentary' NOT NULL;--> statement-breakpoint
+ALTER TABLE "sites" ADD CONSTRAINT "sites_account_level_valid" CHECK ("sites"."account_level" in ('free','paid','complimentary'));

@@ -1,3 +1,4 @@
+import { AccountLevelsTable } from "@/features/admin/AccountLevelsTable";
 import { AddChairSite } from "@/features/admin/AddChairSite";
 import { AdminDomainsTable } from "@/features/admin/AdminDomainsTable";
 import { DashboardPrefsTable } from "@/features/admin/DashboardPrefsTable";
@@ -61,6 +62,20 @@ export default async function AllChairSitesPage() {
         ) : null}
         <FeatureAccessTable sites={sites} rows={featureRows} taRows={taRows} />
       </section>
+
+      {sites.length > 0 ? (
+        <section className="card card-gap" aria-labelledby="al-h">
+          <h2 className="h2" id="al-h">
+            Account levels
+          </h2>
+          <p className="help" style={{ maxWidth: 860 }}>
+            What each chair&apos;s account has. A free account is one page with its request form, and a short dashboard. Paid and Complimentary have
+            everything switched on above. Moving a chair down loses none of their work: it is hidden, and comes back when they move up. A change
+            is saved at once.
+          </p>
+          <AccountLevelsTable sites={sites} />
+        </section>
+      ) : null}
 
       {waitingChairs.length > 0 ? (
         <section className="card card-gap" aria-labelledby="wc-h">

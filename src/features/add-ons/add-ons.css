@@ -141,3 +141,16 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* A free chair's account, above the add-ons. Not drawn: the owner's addition. */
+.ao-upgrade {
+  max-width: 760px;
+  margin-bottom: 22px;
+}
+.ao-adds {
+  margin: 10px 0 16px;
+  padding-left: 20px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--body);
+}

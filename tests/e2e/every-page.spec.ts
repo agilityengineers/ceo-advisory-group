@@ -21,14 +21,14 @@ import { DASHBOARD_ADDRESS, e2eDb, phoneAt, resetDashboard, showDashboard } from
  *   - one main heading, and a page title.
  *
  * The inventory fails when a page is added under src/app and left out.
- * It walks zulu, yankee, xray, whiskey and main, which no other test touches
+ * It walks zulu, yankee, xray, whiskey, vega and main, which no other test touches
  * (every-page-world.ts); a page of another site would fetch and keep its
  * articles before that site's own tests set them up.
  */
 
 const at = (slug: string, pathname = "/") => `http://${slug}.localhost:${E2E_PORT}${pathname}`;
 
-type Person = "visitor" | "zed" | "yara" | "zack" | "cora" | "abe" | "xena" | "xia" | "xan" | "wes" | "owner";
+type Person = "visitor" | "zed" | "yara" | "zack" | "cora" | "abe" | "xena" | "xia" | "xan" | "wes" | "vesna" | "owner";
 const EMAILS: Record<Exclude<Person, "visitor">, string> = {
   zed: "zed@e2e.test",
   yara: "yara@e2e.test",
@@ -40,6 +40,7 @@ const EMAILS: Record<Exclude<Person, "visitor">, string> = {
   xia: "xia@e2e.test",
   xan: "xan@e2e.test",
   wes: "wes@e2e.test",
+  vesna: "vesna@e2e.test",
   owner: "owner@e2e.test",
 };
 
@@ -314,6 +315,9 @@ const VISITS: Visit[] = [
   { route: "app:/dashboard/[site]/landing-pages", state: "no AI key: the form is greyed out", as: "zed", url: "/dashboard/zulu/landing-pages" },
   { route: "app:/dashboard/[site]/landing-pages/[id]", state: "a published page, with its own videos ticked", as: "zed", url: async () => `/dashboard/zulu/landing-pages/${await idOf("landing_pages", "zulu", "manufacturing-north-atlanta")}` },
   { route: "app:/dashboard/[site]/add-ons", state: "the add-ons on offer", as: "zed", url: "/dashboard/zulu/add-ons" },
+  { route: "app:/dashboard/[site]/add-ons", state: "a free account, with Ask about upgrading", as: "vesna", url: "/dashboard/vega/add-ons" },
+  { route: "app:/dashboard/[site]/profile", state: "a free account: no domain of its own", as: "vesna", url: "/dashboard/vega/profile" },
+  { route: "app:/dashboard/[site]/front-page", state: "a free account has no front page: not found", as: "vesna", url: "/dashboard/vega/front-page", status: 404 },
   { route: "app:/dashboard/[site]/meetings", state: "an assistant", as: "zack", url: "/dashboard/zulu/meetings" },
   { route: "app:/outreach/join/[token]", state: "a link that works", as: "visitor", url: `/outreach/join/${EVERY_PAGE.joinToken}` },
   { route: "app:/outreach/join/[token]", state: "with mistakes", as: "visitor", url: `/outreach/join/${EVERY_PAGE.joinToken}`, then: sendEmpty("Create my site") },

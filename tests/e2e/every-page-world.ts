@@ -50,6 +50,8 @@ import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/r
  *            of each kind and two rows of member videos. His guided set-up
  *            is open, and Get started is switched off for the site. Slack
  *            is switched on and not connected yet
+ *   vega     chair vesna, on a free account: one page of her own, and a
+ *            short dashboard with "Ask about upgrading"
  *   main     the platform's own site, as a first publish makes it: the
  *            Classic front page with no chair, only its front page and its
  *            board switched on, Send to a chair off, and two people who
@@ -524,6 +526,12 @@ Between meetings, I meet one-to-one with each member.', $3, true, 'Zed made our 
   await pool.query(`insert into chair_onboarding (site_id, member_id) values ($1, $2)`, [whiskey, wes.memberId]);
   await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, 'onboarding', false)`, [whiskey]);
   await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, 'integration:slack', true)`, [whiskey]);
+
+  /* ---------------------------------------------------------------- vega: a free account */
+  const vega = await site("vega", "Vega CEO Group");
+  await pool.query(`update sites set account_level = 'free' where id = $1`, [vega]);
+  const vesna = await member(vega, "vesna@e2e.test", "Vesna", "Free", "chair");
+  await pool.query(`insert into chair_pages (site_id, member_id, mode, slug, story) values ($1, $2, 'own', 'vesna-free', 'Vesna has chaired a group for ten years.')`, [vega, vesna.memberId]);
 
   /* ---------------------------------------------------------------- main: the platform's own site */
   const main = (await one<{ id: string }>(`insert into sites (slug, name, kind) values ('main', 'CEO Advisory Group', 'main') returning id`)).id;

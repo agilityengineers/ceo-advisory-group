@@ -11,6 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { AccountLevel } from "@/features/access/levels";
 
 /**
  * Platform and access.
@@ -39,6 +40,12 @@ export const sites = pgTable(
      */
     kind: text("kind").$type<SiteKind>().notNull().default("chair"),
     status: text("status").$type<"active" | "suspended">().notNull().default("active"),
+    /**
+     * What the account may have (src/features/access/levels.ts). A free
+     * account has one page and its form; paid and complimentary have
+     * everything switched on. Changed only through setAccountLevel.
+     */
+    accountLevel: text("account_level").$type<AccountLevel>().notNull().default("complimentary"),
     /** Front page setting: one chair, or chair and co-chair shown together. */
     chairsMode: text("chairs_mode").$type<"single" | "co">().notNull().default("single"),
     /** The time zone meeting times are written in, and every date on the dashboard is shown in. */
@@ -55,6 +62,7 @@ export const sites = pgTable(
     check("sites_kind_valid", sql`${t.kind} in ('chair','main')`),
     check("sites_slug_format", sql`${t.slug} ~ '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'`),
     check("sites_status_valid", sql`${t.status} in ('active','suspended')`),
+    check("sites_account_level_valid", sql`${t.accountLevel} in ('free','paid','complimentary')`),
     check("sites_chairs_mode_valid", sql`${t.chairsMode} in ('single','co')`),
   ],
 );

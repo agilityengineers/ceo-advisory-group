@@ -36,9 +36,20 @@ outline of every design file.
   actions with `assertSiteAccess` (or the super admin equivalents).
 - **Every feature has a switch.** Off means no sidebar link, no page, no
   working address, and the server refuses the write.
+- **An account level is a ceiling over the switches.** A chair site is
+  Free, Paid or Complimentary (`sites.account_level`). What a level allows
+  is said only in `src/features/access/levels.ts`; `getSiteFeatures` and
+  the guards apply it, so keep asking `features.isOn(...)` and
+  `context.can(...)` and never the level itself for a feature or a screen.
+  For what is neither (an address or a domain of its own) ask
+  `levelAllows`. A level changes only through `setAccountLevel`
+  (`src/server/account-levels.ts`), and moving a chair down deletes
+  nothing. The super admin's own table reads `features.switched`.
 - **Chairs are chairs.** Never call a chair a partner. "Partner" only means an
   event partner or sponsor.
-- No pricing, no billing, no paid events. Partners are listed only.
+- No pricing, no billing, no paid events. Partners are listed only. A
+  free chair asks about upgrading by email; the super admin sets levels
+  by hand until the owner asks for the payment step.
 - Keys and tokens: encrypt at rest (`src/server/crypto.ts`), test before
   saving, show only the last four characters, never log, record who connected
   or disconnected and when.
@@ -511,6 +522,7 @@ outline of every design file.
 | Dashboards | Asked for as the platform under names of its own, each with its own addresses. Chair Dashboard is the only one made; others are added with "Add a dashboard" when wanted. Each tab of the Dashboards screen is built with the step it controls. No live address changes hands until the go-live step, on the owner's go-ahead |
 | A dashboard's landing page | The suite's descriptions are the ones on Add-ons, so they are written once. Smart Scheduler is on Add-ons and starts hidden from chairs. The page starts with the drawn wording. The "Trusted Advisors" card keeps its name. One picture switch per dark section. Terms and Privacy are the platform's own pages. The build's own until the owner says otherwise: the addresses the page names are ones a chair can really have (`your-domain.com` and `your-name.<root domain>`, not the drawn `app.your-domain.com`, which the platform does not give); the on switch sits under Name and addresses and needs a published page; the request form's questions are live on Save |
 | Requests for an invitation | Answered by hand, one at a time: nothing is sent until the super admin presses Send invitation. The build's own until the owner says otherwise: the invitation's wording thanks them for asking and does not name Vistage; an unsubscribed person who asks gets that one email; the Slack channel is the dashboard's own, connected by pasting a webhook address on the Requests tab |
+| Account levels | Free, Paid and Complimentary, chosen by the super admin for each chair site. Free is one page with its request form and a short dashboard: Get started, Profile & integrations, Chair page, Guests & leads, Add-ons and "Ask about upgrading". Paid and Complimentary have everything switched on, an address of their own and their own domains. A chair who joins by themselves starts Free; chairs already on the platform are Complimentary. Taking payment (Stripe) is the last step, after the rest of `docs/account-levels-plan.md` is built. Asked for by the owner; not in the drawings |
 | Domains per chair | Up to three, behind two switches that start off (More than one domain, Different pages per domain). There is no drawing. The build's own until the owner says otherwise: the main domain always shows the whole site; a chair's page has one address, so other pages on that domain lead to the main one and the CEO interview form stays; a switch that goes off keeps the domains answering with the whole site |
 | Database and files | PostgreSQL; any S3-compatible store (AWS S3 or Cloudflare R2). A file may also be kept as a link, such as a Google Drive link |
 | Call Flow Tracker | Switch plus the Not available and Coming soon states only. No connection yet |

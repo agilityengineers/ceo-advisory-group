@@ -1,4 +1,5 @@
 import "server-only";
+import { levelAllows } from "@/features/access/levels";
 import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
 import { recordAudit } from "@/server/audit";
 import { platformDb, schema, siteDb, type SiteTx } from "@/server/db/client";
@@ -421,6 +422,8 @@ export async function checkSiteDomain(input: {
 }
 
 /** Makes a domain the site's own and asks for each of its hostnames to be checked. */
+const NO_OWN_DOMAIN = "Your own domain comes with a full account. Ask about upgrading on Add-ons.";
+
 export async function registerDomain(
   site: { id: string; slug: string },
   parsed: ParsedDomain,
@@ -428,6 +431,9 @@ export async function registerDomain(
   how: { inPlaceOf: OwnDomain | null } | { beside: true },
 ): Promise<SiteDomainView> {
   ensureAvailable();
+  // Asked here, whatever the screen showed: a free account brings no domain.
+  const [account] = await platformDb().select({ level: schema.sites.accountLevel }).from(schema.sites).where(eq(schema.sites.id, site.id)).limit(1);
+  if (!account || !levelAllows(account.level, "own_domain")) throw new DomainError(NO_OWN_DOMAIN);
   const provider = domainProvider();
   const target = provider.cnameTarget();
   const before = connectedNow(await loadDomains(site.id));

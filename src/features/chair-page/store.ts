@@ -456,6 +456,23 @@ export type PublicChairPage = {
   photoShape: PhotoShape;
 };
 
+/**
+ * The page name of the site's first chair with a page of their own, or
+ * null. A free account is this one page.
+ */
+export async function firstChairPageSlug(siteId: string): Promise<string | null> {
+  const rows = await siteDb(siteId, (tx) =>
+    tx
+      .select({ slug: schema.chairPages.slug })
+      .from(schema.chairPages)
+      .innerJoin(schema.siteMembers, eq(schema.siteMembers.id, schema.chairPages.memberId))
+      .where(and(eq(schema.chairPages.mode, "own"), eq(schema.siteMembers.status, "active"), inArray(schema.siteMembers.role, ["chair", "co_chair"])))
+      .orderBy(asc(schema.siteMembers.createdAt))
+      .limit(1),
+  );
+  return rows[0]?.slug ?? null;
+}
+
 /** The same page, for a domain that shows it in place of the site. */
 export async function loadPublicChairPageOf(siteId: string, memberId: string): Promise<PublicChairPage | null> {
   const [row] = await siteDb(siteId, (tx) => tx.select({ slug: schema.chairPages.slug }).from(schema.chairPages).where(eq(schema.chairPages.memberId, memberId)).limit(1));

@@ -14,6 +14,7 @@ import { loadIntegrations } from "@/server/integrations";
 import { loadMoreDomains } from "@/server/more-domains";
 import { domainProvider } from "@/server/services/domains";
 import { primaryAddress } from "@/server/tenancy/sites";
+import { levelAllows } from "@/features/access/levels";
 
 export const metadata = { title: "Profile & integrations" };
 
@@ -113,6 +114,7 @@ export default async function ProfilePage(props: {
           : null
       }
       domain={domain}
+      ownDomain={levelAllows(site.accountLevel, "own_domain")}
       moreDomains={moreDomains}
       cnameTarget={domainProvider().cnameTarget()}
       cloudflare={

@@ -49,6 +49,7 @@ test("shows the feature table as drawn, with one column per chair site", async (
     "yankee.localhost",
     "xray.localhost",
     "whiskey.localhost",
+    "vega.localhost",
   ]);
   await expect(table.locator("tbody .row-title")).toHaveText([
     "Front page and templates",
@@ -158,6 +159,9 @@ test("Add a chair site creates the site with the launch defaults and invites the
   await dialog.getByLabel("Site address").fill("admin");
   await dialog.getByLabel("Chair's name").fill("Carol Chair");
   await dialog.getByLabel("Chair's email address").fill("carol@e2e.test");
+  // A new site starts Free unless another level is chosen. This one has everything.
+  await expect(dialog.getByLabel("Account level")).toHaveValue("free");
+  await dialog.getByLabel("Account level").selectOption({ label: "Complimentary" });
   await dialog.getByRole("button", { name: "Create site and send invite" }).click();
   await expect(dialog.getByText("That name is reserved. Choose another.")).toBeVisible();
 

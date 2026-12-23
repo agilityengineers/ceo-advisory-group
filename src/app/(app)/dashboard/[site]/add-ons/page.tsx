@@ -10,5 +10,5 @@ export default async function AddOnsPage(props: { params: Promise<{ site: string
   const { site } = await props.params;
   const context = await requireSiteAccess(site, "addons.view");
   const [address, cards] = await Promise.all([primaryAddress(context.site), addOnsForSite(context.site.id)]);
-  return <AddOnsScreen site={context.site.slug} address={address} cards={cards} superAdmin={context.viewer.isSuperAdmin} />;
+  return <AddOnsScreen site={context.site.slug} address={address} cards={cards} superAdmin={context.viewer.isSuperAdmin} freeAccount={context.site.accountLevel === "free"} />;
 }
