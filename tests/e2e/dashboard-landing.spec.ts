@@ -42,7 +42,7 @@ async function lines(page: Page): Promise<string[]> {
 test("every line of the page stands where it is drawn, in the size and color drawn", async ({ page, browser, request }) => {
   await showDashboard(request);
   await page.goto(`${DASHBOARD_ADDRESS}/`);
-  await expect(page).toHaveTitle("Chair Dashboard");
+  await expect(page).toHaveTitle("Chair Dashboard: build your authority and grow your group");
   const built = await lines(page);
 
   const drawing = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
@@ -80,7 +80,7 @@ test("every line of the page stands where it is drawn, in the size and color dra
   await expectToMatchDesign(page, browser, "DashboardLanding.dc.html", parts, "h1");
   await expectAccessible(page);
 
-  // What the page leads to, and that no search engine lists it yet.
+  // What the page leads to, and that no search engine lists it until the super admin says so.
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["What you get", "How it works", "Your domain", "The suite"]);
   await expect(page.getByRole("link", { name: "Sign in" }).first()).toHaveAttribute("href", `http://localhost:${E2E_PORT}/sign-in`);
   await expect(page.getByRole("link", { name: "Terms" })).toHaveAttribute("href", `http://localhost:${E2E_PORT}/terms`);
@@ -116,6 +116,12 @@ test("the tab, as drawn", async ({ page, browser }) => {
     { name: "top card", design: section("Top of the page"), built: 'section[aria-labelledby="db-top"]', props: ["marginTop", "paddingTop", "width"] },
     { name: "small heading box", design: `${section("Top of the page")} input`, built: "#db-top-label", props: ["fontSize", ...box] },
     { name: "paragraph box", design: `${section("Top of the page")} textarea`, built: "#db-top-intro", props: ["fontSize", "width"] },
+    { name: "search card", design: section("Search engines"), built: 'section[aria-labelledby="db-search"]', props: ["marginTop", "paddingTop", "width"] },
+    { name: "page title box", design: `${section("Search engines")} input`, built: "#db-search-title", props: ["fontSize", ...box] },
+    { name: "listed under box", design: `${section("Search engines")} input[readonly]`, built: "#db-search-address", props: ["backgroundColor", "fontSize", "color", ...box] },
+    { name: "description box", design: `${section("Search engines")} textarea`, built: "#db-search-description", props: ["fontSize", "width"] },
+    { name: "listing row", design: `${section("Search engines")} li`, built: 'section[aria-labelledby="db-search"] li', props: row },
+    { name: "shared picture row", design: `${section("Search engines")} li:nth-child(2)`, built: 'section[aria-labelledby="db-search"] li:nth-child(2)', props: row },
     { name: "a section's row", design: `${section("Sections")} .row`, built: 'section[aria-labelledby="db-sections"] .db-row', props: row },
     { name: "a section's name", design: `${section("Sections")} .rt`, built: 'section[aria-labelledby="db-sections"] .row-title', props: ["fontSize", "fontWeight", "color"] },
     { name: "a section's note", design: `${section("Sections")} .rs`, built: 'section[aria-labelledby="db-sections"] .row-note', props: ["fontSize", "color", "lineHeight"] },
@@ -150,10 +156,10 @@ test("wording, sections, pictures and steps wait in the draft until Publish", as
   await expect(page.getByText("Everything here is published.")).toBeVisible();
 
   await page.getByLabel("Headline").fill("For Vistage chairs");
-  await page.getByRole("button", { name: "Save wording" }).click();
+  await page.getByRole("button", { name: "Save wording", exact: true }).click();
   await expect(page.getByText("This page never names Vistage. Choose other words.")).toBeVisible();
   await page.getByLabel("Headline").fill("Fill every seat in your group.");
-  await page.getByRole("button", { name: "Save wording" }).click();
+  await page.getByRole("button", { name: "Save wording", exact: true }).click();
   await expect(page.getByText("Wording saved to the draft.")).toBeVisible();
 
   const sections = card(page, "Sections");
@@ -201,6 +207,38 @@ test("wording, sections, pictures and steps wait in the draft until Publish", as
 
   await pictures.getByRole("button", { name: "Use the original picture for Top of the page" }).click();
   await expect(pictures.locator("img").first()).toHaveAttribute("src", "/front-page/hero-bg.jpg");
+});
+
+test("search engines: the words wait for Publish, and the switch lists one address", async ({ page, request }) => {
+  await resetDashboard();
+  await connectDashboard();
+  await signIn(page, "owner@e2e.test");
+  await open(page, SCREEN);
+  const engines = card(page, "Search engines");
+  const listed = engines.getByRole("switch", { name: "Let search engines list this page" });
+  await expect(listed).toBeDisabled();
+  await expect(engines.getByText("Off until you publish and the main address is connected. A draft is never listed.")).toBeVisible();
+  await expect(engines.getByLabel("Page title")).toHaveValue("Chair Dashboard: build your authority and grow your group");
+  await engines.getByLabel("Description").fill("For chairs of peer groups.");
+  await engines.getByLabel("Picture file for shared links").setInputFiles("public/front-page/platform-bg.jpg");
+  await expect(engines.getByText("Picture added to the draft.")).toBeVisible();
+  // The words were typed and never saved: Publish takes them along.
+  await answered(page, () => page.getByRole("button", { name: "Publish changes" }).click());
+  await answered(page, () => page.getByRole("switch", { name: "Show this dashboard to visitors" }).click());
+  await answered(page, () => listed.click());
+  await expect(engines.getByText("On. Listed under chair-dashboard.localhost only.")).toBeVisible();
+  await expectAccessible(page);
+
+  await page.goto(`${DASHBOARD_ADDRESS}/`);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "index, follow");
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", "For chairs of peer groups.");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /^http:\/\/chair-dashboard\.localhost\/?$/);
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /^http:\/\/chair-dashboard\.localhost\/files\//);
+  const read = async (path: string) => (await request.get(`http://localhost:${E2E_PORT}${path}`, { headers: { host: "chair-dashboard.localhost" } })).text();
+  expect(await read("/robots.txt")).toContain("Sitemap: http://chair-dashboard.localhost/sitemap.xml");
+  expect(await read("/sitemap.xml")).toContain("<loc>http://chair-dashboard.localhost/</loc>");
+  await page.goto(`http://localhost:${E2E_PORT}/preview/dashboard/chair`);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
 });
 
 test("the pictures sit under the tints drawn", async ({ page, browser, request }) => {

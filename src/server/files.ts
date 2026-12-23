@@ -61,6 +61,12 @@ export const UPLOAD_RULES = {
     types: ["image/jpeg", "image/png"],
     label: "JPG or PNG image",
   },
+  /** The picture shown when a dashboard's address is shared. */
+  dashboard_share_picture: {
+    maxBytes: 5 * 1024 * 1024,
+    types: ["image/jpeg", "image/png"],
+    label: "JPG or PNG image",
+  },
   /** A video's picture, copied from the video site when the video is added. */
   video_thumbnail: {
     maxBytes: 2 * 1024 * 1024,

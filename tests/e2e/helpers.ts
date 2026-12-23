@@ -282,6 +282,6 @@ export async function showDashboard(request: APIRequestContext) {
 
 export async function resetDashboard() {
   await e2eDb().query("update dashboard_addresses set hostname = 'chair-dashboard.com' where hostname = $1", [DASHBOARD_HOST]);
-  await e2eDb().query("update dashboards set landing_draft = '{}', landing_published = null, landing_published_at = null, enabled = false where key = 'chair'");
+  await e2eDb().query("update dashboards set landing_draft = '{}', landing_published = null, landing_published_at = null, enabled = false, search_listed = false where key = 'chair'");
   await e2eDb().query("update dashboard_addresses set status = 'pending', cloudflare_hostname_id = null, records = '[]' where dashboard_id = (select id from dashboards where key = 'chair')");
 }

@@ -18,6 +18,15 @@ export const USUAL_TOP = {
 } as const;
 export const TOP_MAX = { label: 120, heading: 180, intro: 600 } as const;
 
+/** What a search engine shows. A box left empty shows these words, which follow the dashboard's name. */
+export function usualSearch(name: string): SearchWording {
+  return {
+    title: `${name}: build your authority and grow your group`,
+    description: "Your own site, your meeting and event pages, and every guest request on one board. A human driven, AI powered platform for chairs, by invitation.",
+  };
+}
+export const SEARCH_MAX = { title: 90, description: 200 } as const;
+
 export const LANDING_SECTIONS = ["features", "how", "domain", "suite", "invite"] as const;
 export type LandingSection = (typeof LANDING_SECTIONS)[number];
 export const SECTION_INFO: Record<LandingSection, { name: string; note: string }> = {
@@ -79,6 +88,14 @@ const settingsSchema = z.object({
   sections: z.array(z.object({ id: z.enum(LANDING_SECTIONS), on: z.boolean() })).default([]),
   backgrounds: z.object({ hero: background("hero"), domain: background("domain"), invite: background("invite") }).prefault({}),
   suite: z.array(z.object({ id: z.enum(SUITE_STEPS), on: z.boolean() })).default([]),
+  search: z
+    .object({
+      title: z.string().max(SEARCH_MAX.title).default(""),
+      description: z.string().max(SEARCH_MAX.description).default(""),
+      /** The picture for shared links, or null while none has been uploaded. */
+      picture: z.string().regex(UPLOADED).nullable().catch(null).default(null),
+    })
+    .prefault({}),
 });
 export type LandingSettings = z.infer<typeof settingsSchema>;
 
@@ -118,6 +135,23 @@ export const topSchema = z.object({
 });
 export type TopWording = z.infer<typeof topSchema>;
 
+export const searchSchema = z.object({
+  title: words(SEARCH_MAX.title).transform((text) => text.replace(/\s+/g, " ")),
+  description: words(SEARCH_MAX.description).transform((text) => text.replace(/\s+/g, " ")),
+});
+export type SearchWording = z.infer<typeof searchSchema>;
+
+/** The words as they are kept: the usual ones are not, so they go on following the dashboard's name. */
+export function keptSearch(typed: SearchWording, name: string): SearchWording {
+  const usual = usualSearch(name);
+  return { title: typed.title === usual.title ? "" : typed.title, description: typed.description === usual.description ? "" : typed.description };
+}
+/** The words as they are shown. */
+export function shownSearch(kept: SearchWording, name: string): SearchWording {
+  const usual = usualSearch(name);
+  return { title: kept.title || usual.title, description: kept.description || usual.description };
+}
+
 /** Every item exactly once, so an order can lose nothing. */
 const orderOf = <T extends string>(all: readonly [T, ...T[]]) =>
   z.array(z.enum(all)).refine((ids) => ids.length === all.length && new Set(ids).size === all.length, "That order could not be read.");
@@ -129,6 +163,7 @@ export const landingChangeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("backgroundOriginal"), id: z.enum(BACKGROUNDS) }),
   z.object({ kind: z.literal("step"), id: z.enum(SUITE_STEPS), on: z.boolean() }),
   z.object({ kind: z.literal("stepOrder"), ids: orderOf(SUITE_STEPS) }),
+  z.object({ kind: z.literal("noSharePicture") }),
 ]);
 export type LandingChange = z.infer<typeof landingChangeSchema>;
 
@@ -150,6 +185,8 @@ export function applyLandingChange(settings: LandingSettings, change: LandingCha
       return { ...settings, suite: setOn(settings.suite, change.id, change.on || change.id === "here") };
     case "stepOrder":
       return { ...settings, suite: inOrder(settings.suite, change.ids) };
+    case "noSharePicture":
+      return { ...settings, search: { ...settings.search, picture: null } };
   }
 }
 

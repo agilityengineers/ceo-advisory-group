@@ -287,6 +287,12 @@ outline of every design file.
   Visitors get it from `publishedLanding`, the preview from `draftLanding`
   (`src/server/dashboard-landing.ts`). The database refuses to switch on a
   dashboard that has never been published.
+- Whether a dashboard is listed by search engines is asked through
+  `dashboardListing` (`src/server/dashboard-landing.ts`): the switch, the
+  dashboard being on, and its main address being connected, all three. Its
+  canonical address, page list and robots file name the main address only.
+  A robots file never forbids reading an unlisted page: the page itself
+  says not to list it.
 - The landing page never names Vistage. A product's name, words and link in
   the suite are read from Add-ons as the page is read: never keep a copy
   with the page. A dashboard held for later has no landing page, and none

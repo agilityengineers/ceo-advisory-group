@@ -200,6 +200,22 @@ ol.db-rows .db-row {
 .db-picture .db-row-text {
   flex: 1 1 200px;
 }
+.db-rows-after {
+  margin-top: 16px;
+}
+.db-row-wide {
+  gap: 12px;
+}
+.db-share {
+  gap: 12px;
+  padding-left: 14px;
+}
+.db-share img {
+  width: 122px;
+}
+.dash .db-fixed {
+  background: #f1f5f8;
+}
 /* On a phone the arrows and the switch go under the words, which then keep the whole width. */
 @media (max-width: 560px) {
   .db-rows .db-row:not(.db-picture) {

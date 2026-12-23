@@ -57,6 +57,8 @@ export type DashboardView = {
   published: boolean;
   /** Switched on: its addresses answer visitors. */
   on: boolean;
+  /** "Let search engines list this page" is on. It counts only while the dashboard is on and its main address connected. */
+  listed: boolean;
   addresses: AddressView[];
 };
 

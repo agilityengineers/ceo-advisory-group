@@ -1,0 +1,2 @@
+ALTER TABLE "dashboards" ADD COLUMN "search_listed" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "dashboards" ADD CONSTRAINT "dashboards_listed_needs_page" CHECK (not "dashboards"."search_listed" or "dashboards"."landing_published" is not null);

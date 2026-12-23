@@ -18,12 +18,14 @@ const rules = await import("@/features/dashboard-landing/settings");
 const { addOnsForSite } = await import("@/server/add-ons");
 const { NotAllowedError } = await import("@/server/auth/guards");
 const { ensureReferenceData } = await import("@/server/bootstrap");
-const { draftLanding, publishedLanding } = await import("@/server/dashboard-landing");
+const { dashboardListing, draftLanding, landingMetadata, publishedLanding } = await import("@/server/dashboard-landing");
 const { forgetDashboardCache } = await import("@/server/dashboards");
 const { platformDb, schema } = await import("@/server/db/client");
+const robotsRoute = await import("@/app/(site)/dashboard-pages/[key]/robots.txt/route");
+const sitemapRoute = await import("@/app/(site)/dashboard-pages/[key]/sitemap.xml/route");
 const { makeSite, makeUser, resetDatabase } = await import("./helpers");
 
-const { applyLandingChange, landingChangeSchema, landingView, readLandingSettings, sameLanding, USUAL_TOP } = rules;
+const { applyLandingChange, landingChangeSchema, landingView, readLandingSettings, sameLanding, USUAL_TOP, usualSearch } = rules;
 const PRODUCTS = [
   { seedKey: "authority_desk", name: "The Authority Desk", description: "Articles.", link: "https://authority-desk.com/" },
   { seedKey: "call_flow_tracker", name: "Call Flow Tracker", description: "Calls.", link: "https://callflowtracker.com/" },
@@ -194,6 +196,76 @@ describe("draft, publish and the switch", () => {
   });
 });
 
+describe("search engines", () => {
+  const { GET: robots } = robotsRoute;
+  const { GET: sitemap } = sitemapRoute;
+  const ask = (get: typeof robots) => get(new Request("http://x.test"), { params: Promise.resolve({ key: "chair" }) });
+  const connectMain = () => platformDb().update(schema.dashboardAddresses).set({ status: "active" }).where(eq(schema.dashboardAddresses.isMain, true));
+
+  it("are told not to list it until the switch is on, and it needs a published page and a connected address", async () => {
+    expect(await actions.switchListingAction(id, true)).toMatchObject({ ok: false, message: "Publish the landing page first." });
+    await expect(platformDb().update(schema.dashboards).set({ searchListed: true })).rejects.toThrow();
+    // Off: no robots file, no page list and no title to read.
+    expect((await ask(robots)).status).toBe(404);
+    expect(await landingMetadata("chair")).toEqual({ title: "Not found", robots: { index: false, follow: false } });
+
+    await landing.publishLanding(owner, id);
+    await landing.switchDashboard(owner, id, true);
+    expect(await actions.switchListingAction(id, true)).toMatchObject({ ok: false, message: "Connect the main address first." });
+    expect(await landingMetadata("chair")).toMatchObject({ robots: { index: false, follow: false } });
+    // It may be read, or a search engine would never see that it asks not to be listed.
+    expect(await (await ask(robots)).text()).toBe("User-agent: *\nAllow: /\n");
+    expect((await ask(sitemap)).status).toBe(404);
+
+    await connectMain();
+    expect(await actions.switchListingAction(id, true)).toMatchObject({ ok: true });
+    expect(await landingMetadata("chair")).toMatchObject({
+      metadataBase: new URL("https://chair-dashboard.com"),
+      title: "Chair Dashboard: build your authority and grow your group",
+      alternates: { canonical: "/" },
+      robots: { index: true, follow: true },
+      openGraph: { url: "https://chair-dashboard.com", images: undefined },
+    });
+    expect(await (await ask(robots)).text()).toContain("Sitemap: https://chair-dashboard.com/sitemap.xml");
+    const list = await (await ask(sitemap)).text();
+    expect(list.match(/<loc>[^<]*<\/loc>/g)).toEqual(["<loc>https://chair-dashboard.com/</loc>"]);
+
+    // An address that stops answering, or a dashboard switched off, is offered to nobody.
+    await platformDb().update(schema.dashboardAddresses).set({ status: "failed" });
+    expect(await dashboardListing("chair")).toMatchObject({ listed: false });
+    expect((await ask(sitemap)).status).toBe(404);
+    await landing.switchDashboard(owner, id, false);
+    expect(await dashboardListing("chair")).toBeNull();
+    // And the switch can always be turned off.
+    expect(await actions.switchListingAction(id, false)).toMatchObject({ ok: true });
+  });
+
+  it("the words wait for Publish, follow the dashboard's name while they are the usual ones, and never name Vistage", async () => {
+    await landing.publishLanding(owner, id);
+    await landing.switchDashboard(owner, id, true);
+    const usual = usualSearch("Chair Dashboard");
+    await landing.saveSearch(owner, id, { ...usual, description: " For   chairs. " });
+    expect((await landing.loadLanding(owner, id))!.draft.search).toEqual({ title: "", description: "For chairs.", picture: null });
+    expect(await landingMetadata("chair")).toMatchObject(usual);
+    await landing.publishLanding(owner, id);
+    await store.saveDashboard(owner, id, { name: "Chairs' Desk", madeFor: "" });
+    expect(await landingMetadata("chair")).toMatchObject({ title: "Chairs' Desk: build your authority and grow your group", description: "For chairs." });
+    expect(await actions.saveSearchAction(id, { title: "Vistage chairs", description: "" })).toMatchObject({ ok: false, errors: { title: "This page never names Vistage. Choose other words." } });
+    expect(JSON.stringify(usual)).not.toMatch(/vistage/i);
+  });
+
+  it("a picture for shared links is added, published and removed", async () => {
+    const data = new FormData();
+    data.set("file", picture("share.png"));
+    expect(await actions.uploadSharePictureAction(id, data)).toMatchObject({ ok: true });
+    await landing.publishLanding(owner, id);
+    await landing.switchDashboard(owner, id, true);
+    expect(await landingMetadata("chair")).toMatchObject({ openGraph: { images: [{ url: expect.stringMatching(/^\/files\/.*share\.png$/) }] }, twitter: { card: "summary_large_image" } });
+    await landing.changeLanding(owner, id, { kind: "noSharePicture" });
+    expect((await landing.loadLanding(owner, id))!.draft.search.picture).toBeNull();
+  });
+});
+
 describe("who may touch it", () => {
   it("is the super admin alone, in every function and every action", async () => {
     const someone: Viewer = { ...owner, isSuperAdmin: false };
@@ -206,6 +278,9 @@ describe("who may touch it", () => {
       () => landing.changeLanding(someone, id, change),
       () => landing.saveTop(someone, id, top),
       () => landing.replacePicture(someone, id, "hero", picture()),
+      () => landing.saveSearch(someone, id, { title: "Mine", description: "" }),
+      () => landing.uploadSharePicture(someone, id, picture()),
+      () => landing.switchListing(someone, id, true),
       () => landing.publishLanding(someone, id),
       () => landing.switchDashboard(someone, id, true),
     ]) {
@@ -217,10 +292,13 @@ describe("who may touch it", () => {
         await actions.changeLandingAction(id, change),
         await actions.saveTopAction(id, top),
         await actions.replacePictureAction(id, "hero", data),
+        await actions.saveSearchAction(id, { title: "Mine", description: "" }),
+        await actions.uploadSharePictureAction(id, data),
+        await actions.switchListingAction(id, true),
         await actions.publishLandingAction(id),
         await actions.switchDashboardAction(id, true),
       ];
-      expect(results.map((result) => result.ok)).toEqual([false, false, false, false, false]);
+      expect(results.filter((result) => result.ok)).toEqual([]);
     }
     expect(await landing.loadLanding(owner, id)).toMatchObject({ published: false, draft: readLandingSettings({}) });
     expect(await platformDb().select().from(schema.files)).toEqual([]);

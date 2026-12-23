@@ -34,6 +34,8 @@ export const dashboards = pgTable(
     /** What visitors read. Empty until the first Publish: no dashboard ever starts as a copy of another. */
     landingPublished: jsonb("landing_published"),
     landingPublishedAt: timestamp("landing_published_at", { withTimezone: true }),
+    /** "Let search engines list this page". It counts only while the dashboard is on and its main address is connected. */
+    searchListed: boolean("search_listed").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     updatedByUserId: uuid("updated_by_user_id").references(() => users.id, { onDelete: "set null" }),
@@ -43,6 +45,7 @@ export const dashboards = pgTable(
     check("dashboards_key_format", sql`${t.key} ~ '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'`),
     check("dashboards_role_valid", sql`${t.role} is null or ${t.role} in ('chair')`),
     check("dashboards_on_needs_role", sql`not ${t.enabled} or ${t.role} is not null`),
+    check("dashboards_listed_needs_page", sql`not ${t.searchListed} or ${t.landingPublished} is not null`),
     check("dashboards_on_needs_page", sql`not ${t.enabled} or ${t.landingPublished} is not null`),
   ],
 );

@@ -35,7 +35,7 @@ The build brief holds the rules the screens cannot show.
 | 22 | Dashboards, the plan: the platform under names of its own, starting with Chair Dashboard. Five design files, the brief in [`docs/chair-dashboard-brief.md`](docs/chair-dashboard-brief.md), and these steps | Designs in the repo. Plan approved by the owner |
 | 23 | Dashboards and their addresses: the dashboard record, its addresses with one marked main, the proxy knowing a dashboard's address from a site's, and spare addresses sent on to the main one. The super admin's Dashboards screen, with the list, Add a dashboard, and Name and addresses. Also the records that let a chair's account hold up to three domains, with no screen yet, and the address each request came in on. Chair Dashboard is made, switched off | Done. Tested with stand-ins only. Nothing is public until step 24 |
 | 24 | The dashboard's landing page, its tab on the Dashboards screen and the switch that turns a dashboard on: draft, preview and publish, the five sections with their switches and order, wording for the top of the page, background pictures, and the suite read from Add-ons, with Smart Scheduler added there | Done. The request form waits for step 26: until then the page says it opens soon. Nothing is published |
-| 25 | Search engines for a dashboard: one listed address, page title, description, picture for shared links, page list and robots file, and a switch that starts off | Not started |
+| 25 | Search engines for a dashboard: one listed address, page title, description, picture for shared links, page list and robots file, and a switch that starts off | Done. The description is the build's wording, for the owner to approve. Not checked with a real search engine |
 | 26 | The invitation form and its tab: four fixed questions, each dashboard's own questions, group types that start from the meeting types, and the public form | Not started |
 | 27 | Requests and their tab: the list and its stages, Send invitation through Chair outreach, the email and Slack notices, and the thank-you message | Not started |
 | 28 | The Dashboards screens together: a last check of every tab against its drawing, on a phone and at WCAG AA. The tabs themselves are built with the step each one controls | Not started |
@@ -803,8 +803,18 @@ press Publish changes. On the Landing page tab you can:
 
 "Show this dashboard to visitors", under Name and addresses, turns the
 dashboard on. It needs a published page first. The page never names Vistage,
-and its Terms and Privacy are the platform's own. It asks search engines not
-to list it until step 25, and it has no request form until step 26.
+and its Terms and Privacy are the platform's own. It has no request form
+until step 26.
+
+**Search engines.** The Search engines card on the same tab holds the page
+title, the description and the picture for shared links. They wait for
+Publish changes like the rest. An empty box keeps the usual wording, which
+follows the dashboard's name. "Let search engines list this page" is live: it
+starts off, needs a published page and a connected main address, and can
+always be turned off. The page is listed under its main address only, with
+its own `/robots.txt` and `/sitemap.xml` there. Whether it is listed is worked
+out as it is read, so an address that stops working is never offered to a
+search engine.
 
 The proxy shows it from `/dashboard-pages/<key>`, which nobody can type. The
 draft is at `/preview/dashboard/<key>`, for the super admin only.

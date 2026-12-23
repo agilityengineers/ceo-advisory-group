@@ -8,14 +8,18 @@ import {
   SECTION_INFO,
   TOP_MAX,
   USUAL_TOP,
+  usualSearch,
+  SEARCH_MAX,
+  shownSearch,
   type Background,
   type LandingChange,
   type LandingSettings,
+  type SearchWording,
   type SuiteRow,
   type TopWording,
 } from "@/features/dashboard-landing/settings";
 import { Switch, type SwitchResult } from "@/ui/Switch";
-import { changeLandingAction, publishLandingAction, replacePictureAction, saveTopAction, type DashboardResult } from "./actions";
+import { changeLandingAction, publishLandingAction, replacePictureAction, saveSearchAction, saveTopAction, switchListingAction, uploadSharePictureAction, type DashboardResult } from "./actions";
 import type { LandingEdit } from "./landing";
 import type { DashboardView } from "./rules";
 
@@ -34,7 +38,14 @@ export function LandingCards({ dashboard, landing, children }: { dashboard: Dash
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [top, setTop] = useState<TopWording>(landing.draft.top);
   const [publishing, setPublishing] = useState(false);
-  const typed = (["label", "heading", "intro"] as const).some((box) => top[box].replace(/\s+/g, " ").trim() !== landing.draft.top[box]);
+  const savedSearch = shownSearch(landing.draft.search, dashboard.name);
+  // Null until something is typed, so words that follow the dashboard's name go on doing so.
+  const [typedSearch, setSearch] = useState<SearchWording | null>(null);
+  const search = typedSearch ?? savedSearch;
+  const differs = (typed: string, saved: string) => typed.replace(/\s+/g, " ").trim() !== saved;
+  const topTyped = (["label", "heading", "intro"] as const).some((box) => differs(top[box], landing.draft.top[box]));
+  const searchTyped = (["title", "description"] as const).some((box) => differs(search[box], savedSearch[box]));
+  const typed = topTyped || searchTyped;
 
   const send = (work: Promise<DashboardResult>) => work.catch(() => NO_ANSWER);
 
@@ -50,11 +61,17 @@ export function LandingCards({ dashboard, landing, children }: { dashboard: Dash
     });
   }
 
-  async function saveWording(): Promise<boolean> {
-    const result = await send(saveTopAction(dashboard.id, top));
+  async function saved(about: "top" | "search", work: Promise<DashboardResult>): Promise<boolean> {
+    const result = await send(work);
     setErrors(result.errors ?? {});
-    setSaid(result.errors ? null : { about: "top", result });
+    setSaid(result.errors ? null : { about, result });
     return result.ok;
+  }
+  const saveWording = () => saved("top", saveTopAction(dashboard.id, top));
+  async function saveSearch() {
+    const ok = await saved("search", saveSearchAction(dashboard.id, search));
+    if (ok) setSearch(null);
+    return ok;
   }
 
   const note = (about: string) => (said?.about === about ? <div className={said.result.ok ? "notice" : "notice notice-error"}>{said.result.message}</div> : null);
@@ -79,7 +96,7 @@ export function LandingCards({ dashboard, landing, children }: { dashboard: Dash
             onClick={async () => {
               setPublishing(true);
               // Words typed and not saved yet are part of what is being published.
-              if (!typed || (await saveWording())) setSaid({ about: "publish", result: await send(publishLandingAction(dashboard.id)) });
+              if ((!topTyped || (await saveWording())) && (!searchTyped || (await saveSearch()))) setSaid({ about: "publish", result: await send(publishLandingAction(dashboard.id)) });
               setPublishing(false);
             }}
           >
@@ -99,6 +116,19 @@ export function LandingCards({ dashboard, landing, children }: { dashboard: Dash
       >
         <div role="status">{note("top")}</div>
       </TopOfThePage>
+
+      <SearchEngines
+        dashboard={dashboard}
+        search={search}
+        picture={draft.search.picture}
+        errors={errors}
+        onType={setSearch}
+        onSave={() => startTransition(async () => void (await saveSearch()))}
+        onNoPicture={() => void change({ kind: "noSharePicture" }, "search")}
+        onUploaded={(result) => setSaid({ about: "search", result })}
+      >
+        <div role="status">{note("search")}</div>
+      </SearchEngines>
 
       <section className="card db-card" aria-labelledby="db-sections">
         <h2 className="h2" id="db-sections">
@@ -208,6 +238,128 @@ function TopOfThePage(props: { top: TopWording; errors: Record<string, string>; 
           </button>
         </div>
       </form>
+      {props.children}
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ Search engines */
+
+/** What the switch does for search engines, as things stand. */
+function listingNote(dashboard: DashboardView): string {
+  const main = dashboard.addresses.find((address) => address.isMain);
+  if (!dashboard.published || main?.status !== "connected") {
+    return dashboard.listed ? `On, but not listed until ${main?.hostname ?? "the main address"} is connected.` : "Off until you publish and the main address is connected. A draft is never listed.";
+  }
+  if (!dashboard.listed) return "Off. The page asks search engines not to list it.";
+  return dashboard.on ? `On. Listed under ${main.hostname} only.` : "On, but not listed until you show this dashboard to visitors.";
+}
+
+function SearchEngines(props: {
+  dashboard: DashboardView;
+  search: SearchWording;
+  picture: string | null;
+  errors: Record<string, string>;
+  onType: (search: SearchWording) => void;
+  onSave: () => void;
+  onNoPicture: () => void;
+  onUploaded: (result: DashboardResult) => void;
+  children: ReactNode;
+}) {
+  const { dashboard, search, picture, errors } = props;
+  const main = dashboard.addresses.find((address) => address.isMain);
+  const usual = usualSearch(dashboard.name);
+  const box = (name: keyof SearchWording) => ({
+    id: `db-search-${name}`,
+    className: "field",
+    maxLength: SEARCH_MAX[name],
+    placeholder: usual[name],
+    value: search[name],
+    onChange: (event: { target: { value: string } }) => props.onType({ ...search, [name]: event.target.value }),
+    "aria-invalid": errors[name] ? (true as const) : undefined,
+    "aria-describedby": errors[name] ? `db-search-${name}-error` : undefined,
+  });
+  const error = (name: keyof SearchWording) =>
+    errors[name] ? (
+      <p className="form-error" role="alert" id={`db-search-${name}-error`}>
+        {errors[name]}
+      </p>
+    ) : null;
+  return (
+    <section className="card db-card" aria-labelledby="db-search">
+      <h2 className="h2" id="db-search">
+        Search engines
+      </h2>
+      <p className="help db-help">
+        What a search engine shows for this dashboard. It is listed under the main address only, with its own page list, the way each chair site already is. A chair&apos;s own
+        domain is a separate site with its own listing, so nothing here changes theirs.
+      </p>
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          props.onSave();
+        }}
+      >
+        <div className="db-fields">
+          <div>
+            <label className="lbl" htmlFor="db-search-title">
+              Page title
+            </label>
+            <input type="text" {...box("title")} />
+            {error("title")}
+          </div>
+          <div>
+            <label className="lbl" htmlFor="db-search-address">
+              Listed under
+            </label>
+            <input type="text" id="db-search-address" className="field db-fixed" readOnly value={main ? `https://${main.hostname}` : "No address yet"} />
+          </div>
+        </div>
+        <div style={{ marginTop: 16 }}>
+          <label className="lbl" htmlFor="db-search-description">
+            Description
+          </label>
+          <textarea rows={2} style={{ display: "block", resize: "vertical", lineHeight: 1.5 }} {...box("description")} />
+          {error("description")}
+        </div>
+        <div className="db-actions">
+          <button type="submit" className="btn" aria-label="Save wording for search engines">
+            Save wording
+          </button>
+        </div>
+      </form>
+      <ul className="db-rows db-rows-after">
+        <li className="db-row db-row-wide">
+          <div className="db-row-text">
+            <div className="row-title">Let search engines list this page</div>
+            <div className="row-note">{listingNote(dashboard)}</div>
+          </div>
+          <Switch
+            label="Let search engines list this page"
+            checked={dashboard.listed}
+            // It can always be turned off.
+            disabled={!dashboard.listed && (!dashboard.published || main?.status !== "connected")}
+            onChange={(on) => switchListingAction(dashboard.id, on)}
+          />
+        </li>
+        <li className="db-row db-picture db-share">
+          {picture ? (
+            // eslint-disable-next-line @next/next/no-img-element -- an uploaded picture, at a fixed small size
+            <img src={picture} alt="Picture chosen for shared links" width={122} height={64} />
+          ) : null}
+          <div className="db-row-text">
+            <div className="row-title">Picture for shared links</div>
+            <div className="row-note">Shown when the address is shared in a message or on social media. Best at 1,200 by 630 pixels.</div>
+          </div>
+          {picture ? (
+            <button type="button" className="btn" aria-label="Remove the picture for shared links" onClick={props.onNoPicture}>
+              Remove
+            </button>
+          ) : null}
+          <PictureButton name="shared links" idle={picture ? "Replace picture" : "Upload picture"} upload={(data) => uploadSharePictureAction(dashboard.id, data)} onDone={props.onUploaded} />
+        </li>
+      </ul>
       {props.children}
     </section>
   );
@@ -328,7 +480,7 @@ function BackgroundPictures(props: {
                   Use the original
                 </button>
               ) : null}
-              <ReplacePicture name={name} upload={(data) => replacePictureAction(props.dashboardId, id, data)} onDone={props.onUploaded} />
+              <PictureButton name={name} idle="Replace picture" upload={(data) => replacePictureAction(props.dashboardId, id, data)} onDone={props.onUploaded} />
               <Switch label={`Background picture for ${name}`} checked={on} onChange={(next) => props.onSwitch(id, next)} />
             </li>
           );
@@ -339,7 +491,7 @@ function BackgroundPictures(props: {
   );
 }
 
-function ReplacePicture(props: { name: string; upload: (data: FormData) => Promise<DashboardResult>; onDone: (result: DashboardResult) => void }) {
+function PictureButton(props: { name: string; idle: string; upload: (data: FormData) => Promise<DashboardResult>; onDone: (result: DashboardResult) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   return (
@@ -362,8 +514,8 @@ function ReplacePicture(props: { name: string; upload: (data: FormData) => Promi
           setBusy(false);
         }}
       />
-      <button type="button" className="btn" disabled={busy} aria-label={`Replace picture for ${props.name}`} onClick={() => input.current?.click()}>
-        {busy ? "Uploading" : "Replace picture"}
+      <button type="button" className="btn" disabled={busy} aria-label={`${props.idle} for ${props.name}`} onClick={() => input.current?.click()}>
+        {busy ? "Uploading" : props.idle}
       </button>
     </>
   );
