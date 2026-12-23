@@ -228,3 +228,89 @@ ol.db-rows .db-row {
     margin-left: auto;
   }
 }
+
+/* ---------- the invitation form ---------- */
+
+.db-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.db-chips li {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f1f5f8;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.db-row-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.db-add {
+  margin-top: 16px;
+  padding: 18px;
+  border: 1px dashed var(--field-line);
+  border-radius: 12px;
+  background: #f8fafc;
+}
+.db-add h3 {
+  margin: 0;
+}
+.db-fields-close {
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  margin-top: 12px;
+}
+.db-add-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.db-switch-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.db-add-buttons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-left: auto;
+}
+.db-copy {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.db-copy[hidden] {
+  display: none;
+}
+.db-copy .field {
+  width: auto;
+  max-width: 100%;
+}
+.db-type-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 12px;
+}
+.db-type-form > div {
+  flex: 1 1 240px;
+}

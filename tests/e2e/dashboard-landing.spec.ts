@@ -51,7 +51,7 @@ test("every line of the page stands where it is drawn, in the size and color dra
   // The drawing wraps the dashboard's name in a tag of its own, inside its sentence.
   await drawing.locator("#suite p").nth(1).evaluate((sentence) => (sentence.textContent = sentence.textContent));
   const drawn = await lines(drawing);
-  // The suite's names and words come from Add-ons, and the form comes with a later step: from there on, places differ.
+  // The suite's names and words come from Add-ons: from there on, places differ. The form is checked on its own (dashboard-invitation.spec.ts).
   const upTo = (all: string[]) => all.slice(0, all.findIndex((line) => line.startsWith("The Authority Desk |")));
   expect(upTo(drawn).length).toBeGreaterThan(70);
   expect(upTo(built)).toEqual(upTo(drawn));
@@ -86,7 +86,6 @@ test("every line of the page stands where it is drawn, in the size and color dra
   await expect(page.getByRole("link", { name: "Terms" })).toHaveAttribute("href", `http://localhost:${E2E_PORT}/terms`);
   await expect(page.getByRole("link", { name: "Learn more about Smart Scheduler" })).toHaveAttribute("href", "https://smart-scheduler.ai/");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
-  await expect(page.locator("form")).toHaveCount(0);
   expect((await page.content()).toLowerCase()).not.toContain("vistage");
 });
 

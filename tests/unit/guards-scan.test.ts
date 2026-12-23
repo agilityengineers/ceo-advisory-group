@@ -50,6 +50,7 @@ const PUBLIC_FORMS: Record<string, { handsOverTo: string[]; actions: string[] }>
     actions: ["speakerRequestAction", "enterCodeAction", "saveSelfAction", "uploadSelfFileAction"],
   },
   "src/features/admin/outreach/public-actions.ts": { handsOverTo: ["./requests"], actions: ["joinAction", "feedbackAction", "unsubscribeAction"] },
+  "src/features/dashboard-landing/actions.ts": { handsOverTo: ["./requests"], actions: ["requestInvitationAction"] },
   "src/features/invite/public-actions.ts": { handsOverTo: ["./requests"], actions: ["signUpTicketAction", "newLinkAction", "signUpFailedAction"] },
 };
 

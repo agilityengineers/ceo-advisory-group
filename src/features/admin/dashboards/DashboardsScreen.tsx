@@ -14,6 +14,37 @@ function LandingState({ dashboard }: { dashboard: DashboardView }) {
   return dashboard.on ? <span className="pill pill-ok">Published</span> : <span className="pill">Switched off</span>;
 }
 
+const TABS = [
+  { id: "landing", name: "Landing page", path: "" },
+  { id: "form", name: "Invitation form", path: "/invitation-form" },
+] as const;
+export type DashboardTab = (typeof TABS)[number]["id"];
+
+/** The open dashboard's name and its tabs. One held for later has none: there is nothing behind them. */
+export function OpenDashboard({ dashboard, tab }: { dashboard: DashboardView; tab: DashboardTab }) {
+  return (
+    <div className="db-open">
+      <div className="db-open-name">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a small fixed picture of our own */}
+        <img src="/brand/dashboard-logo.png" alt="" width={40} height={40} />
+        <div>
+          <div className="db-kicker">Dashboard</div>
+          <h2 className="db-title">{dashboard.name}</h2>
+        </div>
+      </div>
+      {dashboard.later ? null : (
+        <nav className="db-tabs" aria-label={`Parts of ${dashboard.name}`}>
+          {TABS.map(({ id, name, path }) => (
+            <Link key={id} className="db-tab" href={`/admin/dashboards/${dashboard.key}${path}`} aria-current={id === tab ? "page" : undefined} scroll={false}>
+              {name}
+            </Link>
+          ))}
+        </nav>
+      )}
+    </div>
+  );
+}
+
 /**
  * Super admin, Dashboards: every dashboard in a list, and the open one
  * below it. `landing` is the open one's landing page, or null while it is
@@ -85,23 +116,7 @@ export function DashboardsScreen({ dashboards, open, landing }: { dashboards: Da
       </section>
       {open ? (
         <>
-          <div className="db-open">
-            <div className="db-open-name">
-              {/* eslint-disable-next-line @next/next/no-img-element -- a small fixed picture of our own */}
-              <img src="/brand/dashboard-logo.png" alt="" width={40} height={40} />
-              <div>
-                <div className="db-kicker">Dashboard</div>
-                <h2 className="db-title">{open.name}</h2>
-              </div>
-            </div>
-            {landing ? (
-              <nav className="db-tabs" aria-label={`Parts of ${open.name}`}>
-                <Link className="db-tab" href={`/admin/dashboards/${open.key}`} aria-current="page" scroll={false}>
-                  Landing page
-                </Link>
-              </nav>
-            ) : null}
-          </div>
+          <OpenDashboard dashboard={open} tab="landing" />
           {landing ? (
             <LandingCards key={open.id} dashboard={open} landing={landing}>
               <NameAndAddresses dashboard={open} />

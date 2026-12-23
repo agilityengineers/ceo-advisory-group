@@ -132,6 +132,15 @@ const VISITS: Visit[] = [
   } },
   { route: "app:/admin/dashboards", state: "a chair: not found", as: "zed", url: "/admin/dashboards", status: 404 },
   { route: "app:/admin/dashboards/[key]", state: "the super admin, one of them open", as: "owner", url: "/admin/dashboards/chair" },
+  { route: "app:/admin/dashboards/[key]/invitation-form", state: "the super admin, with a question open and a group type being added", as: "owner", url: "/admin/dashboards/chair/invitation-form", then: async (page) => {
+    await page.getByRole("button", { name: "Edit Do you have a co-chair?" }).click();
+    await expect(page.getByRole("textbox", { name: "Question", exact: true })).toHaveValue("Do you have a co-chair?");
+    await page.getByRole("button", { name: "Copy questions from another dashboard" }).click();
+    await page.getByRole("button", { name: "Add a group type" }).click();
+    await page.getByRole("button", { name: "Save group type" }).click();
+    await expect(page.getByText("Write the name visitors see.")).toBeVisible();
+  } },
+  { route: "app:/admin/dashboards/[key]/invitation-form", state: "a chair: not found", as: "zed", url: "/admin/dashboards/chair/invitation-form", status: 404 },
   { route: "app:/preview/dashboard/[key]", state: "a dashboard's landing page, for the super admin", as: "owner", url: "/preview/dashboard/chair" },
   { route: "app:/preview/dashboard/[key]", state: "a chair: not found", as: "zed", url: "/preview/dashboard/chair", status: 404 },
   { route: "app:/admin/dashboards/[key]", state: "one that does not exist", as: "owner", url: "/admin/dashboards/no-such-dashboard", status: 404 },
@@ -354,6 +363,11 @@ const VISITS: Visit[] = [
 
   /* -------------------------------------------------------------- a dashboard's own address */
   { route: "dashboard:/", state: "Chair Dashboard's landing page", as: "visitor", url: `${DASHBOARD_ADDRESS}/` },
+  { route: "dashboard:/", state: "the request form, with mistakes", as: "visitor", url: `${DASHBOARD_ADDRESS}/`, then: async (page) => {
+    await page.getByRole("checkbox", { name: "Other", exact: true }).check();
+    await page.locator("form").getByRole("button", { name: "Request an invitation" }).click();
+    await expect(page.getByText("Your request was not sent yet. Check the fields marked below.")).toBeVisible();
+  } },
   { route: "dashboard:/[...path]", state: "an address that does not exist", as: "visitor", url: `${DASHBOARD_ADDRESS}/no-such-page`, status: 404 },
 
   /* -------------------------------------------------------------- the platform's own site */

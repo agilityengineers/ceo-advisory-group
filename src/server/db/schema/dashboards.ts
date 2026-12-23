@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { users } from "./platform";
+import { programs } from "./programs";
 import type { DnsRecord } from "./settings";
 
 /**
@@ -75,6 +76,105 @@ export const dashboardAddresses = pgTable(
     check("dashboard_addresses_hostname_lowercase", sql`${t.hostname} = lower(${t.hostname})`),
     check("dashboard_addresses_status_valid", sql`${t.status} in ('pending','active','failed')`),
   ],
+);
+
+/** The kinds of answer a question on the invitation form can ask for. */
+export const QUESTION_KINDS = ["short", "long", "yesno", "one", "many"] as const;
+export type QuestionKind = (typeof QUESTION_KINDS)[number];
+/** What the platform itself reads from an answer: their domain, where they work, and the choices kept under Group types. */
+export const QUESTION_PURPOSES = ["domain", "area", "group_types"] as const;
+export type QuestionPurpose = (typeof QUESTION_PURPOSES)[number];
+
+/** The questions a dashboard asks after the four every form has: name, company, email and phone. */
+export const dashboardQuestions = pgTable(
+  "dashboard_questions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    dashboardId: uuid("dashboard_id")
+      .notNull()
+      .references(() => dashboards.id, { onDelete: "cascade" }),
+    /** What visitors read. */
+    label: text("label").notNull(),
+    /** A few words for the super admin's list of requests. Empty: the whole question. */
+    shortLabel: text("short_label").notNull().default(""),
+    /** The example inside an empty box. */
+    placeholder: text("placeholder").notNull().default(""),
+    kind: text("kind").$type<QuestionKind>().notNull(),
+    choices: jsonb("choices").$type<string[]>().notNull().default([]),
+    /** Adds "Other" with a box for their own words. */
+    hasOther: boolean("has_other").notNull().default(false),
+    required: boolean("required").notNull().default(false),
+    asked: boolean("asked").notNull().default(true),
+    purpose: text("purpose").$type<QuestionPurpose>(),
+    sort: integer("sort").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("dashboard_questions_dashboard_idx").on(t.dashboardId, t.sort),
+    uniqueIndex("dashboard_questions_one_purpose").on(t.dashboardId, t.purpose),
+    check("dashboard_questions_kind_valid", sql`${t.kind} in ('short','long','yesno','one','many')`),
+    check("dashboard_questions_purpose_valid", sql`${t.purpose} is null or ${t.purpose} in ('domain','area','group_types')`),
+  ],
+);
+
+/**
+ * The super admin's changes to the choices under "What type of group do you
+ * have?". The list itself starts from the platform's meeting types
+ * (`programs`) as it is read: a type with no row here is offered under its
+ * usual name, so the two lists cannot drift apart. A row with neither a
+ * program nor `is_other` is a type the super admin added.
+ */
+export const dashboardGroupTypes = pgTable(
+  "dashboard_group_types",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    dashboardId: uuid("dashboard_id")
+      .notNull()
+      .references(() => dashboards.id, { onDelete: "cascade" }),
+    programId: text("program_id").references(() => programs.id, { onDelete: "cascade" }),
+    isOther: boolean("is_other").notNull().default(false),
+    /** What the form prints. */
+    name: text("name").notNull(),
+    offered: boolean("offered").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("dashboard_group_types_program_key").on(t.dashboardId, t.programId),
+    uniqueIndex("dashboard_group_types_one_other").on(t.dashboardId).where(sql`${t.isOther}`),
+    check("dashboard_group_types_other_alone", sql`not ${t.isOther} or ${t.programId} is null`),
+  ],
+);
+
+/** One answer, with the question as it was worded when it was asked. */
+export type RequestAnswer = {
+  question: string;
+  shortLabel: string;
+  kind: QuestionKind;
+  purpose: QuestionPurpose | null;
+  answers: string[];
+  /** Their own words, when they chose "Other". */
+  other?: string;
+};
+
+/** Somebody who asked for an invitation. Not a lead: no chair's site ever sees one. */
+export const dashboardRequests = pgTable(
+  "dashboard_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    dashboardId: uuid("dashboard_id")
+      .notNull()
+      .references(() => dashboards.id, { onDelete: "restrict" }),
+    name: text("name").notNull(),
+    company: text("company").notNull(),
+    email: text("email").notNull(),
+    phone: text("phone").notNull(),
+    answers: jsonb("answers").$type<RequestAnswer[]>().notNull().default([]),
+    /** The address they sent the form from. */
+    arrivedOn: text("arrived_on").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("dashboard_requests_dashboard_idx").on(t.dashboardId, t.createdAt), check("dashboard_requests_email_lowercase", sql`${t.email} = lower(${t.email})`)],
 );
 
 /**

@@ -297,6 +297,16 @@ outline of every design file.
   the suite are read from Add-ons as the page is read: never keep a copy
   with the page. A dashboard held for later has no landing page, and none
   ever starts as a copy of another's.
+- A dashboard's invitation form asks what is saved at once: it has no
+  draft. A visitor gets it as `PublicQuestion`s through `loadPublicForm`
+  (`src/server/dashboard-invitations.ts`); the super admin's changes go
+  through `changeInvitation`. Group types are read from `programs` with the
+  super admin's changes laid over them (`groupTypes`): never copy the
+  meeting types into a list of their own, and never send a visitor a
+  program's own name. A request keeps each question as it was worded
+  (`RequestAnswer`); what the platform reads an answer for is its
+  `purpose`, never its wording. A request is not a lead: it reaches no
+  site's board.
 - `/dashboard-pages/<key>` is internal, like `/sites/<host>`: only the
   proxy leads there, from a dashboard's main address.
 - Which address is a dashboard's is asked through `findDashboardByHost`,
@@ -475,7 +485,7 @@ outline of every design file.
 | The owner's chair site | `clarence-williams.<root domain>`. The owner is a Vistage chair there: his public email and the reply address are his Vistage address |
 | Many domains on one app | Cloudflare for SaaS plus the Worker in `worker/`. Sign-in and dashboards live on the app host only; chair domains are public only |
 | Dashboards | Asked for as the platform under names of its own, each with its own addresses. Chair Dashboard is the only one made; others are added with "Add a dashboard" when wanted. Each tab of the Dashboards screen is built with the step it controls. No live address changes hands until the go-live step, on the owner's go-ahead |
-| A dashboard's landing page | The suite's descriptions are the ones on Add-ons, so they are written once. Smart Scheduler is on Add-ons and starts hidden from chairs. The page starts with the drawn wording. The "Trusted Advisors" card keeps its name. One picture switch per dark section. Terms and Privacy are the platform's own pages. The build's own until the owner says otherwise: the on switch sits under Name and addresses and needs a published page; until the request form is built the page says it opens soon |
+| A dashboard's landing page | The suite's descriptions are the ones on Add-ons, so they are written once. Smart Scheduler is on Add-ons and starts hidden from chairs. The page starts with the drawn wording. The "Trusted Advisors" card keeps its name. One picture switch per dark section. Terms and Privacy are the platform's own pages. The build's own until the owner says otherwise: the on switch sits under Name and addresses and needs a published page; the request form's questions are live on Save |
 | Domains per chair | Up to three. The records allow it. The screen, and what each domain shows, wait for a drawing |
 | Database and files | PostgreSQL; any S3-compatible store (AWS S3 or Cloudflare R2). A file may also be kept as a link, such as a Google Drive link |
 | Call Flow Tracker | Switch plus the Not available and Coming soon states only. No connection yet |

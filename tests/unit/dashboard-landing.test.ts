@@ -31,7 +31,7 @@ const PRODUCTS = [
   { seedKey: "call_flow_tracker", name: "Call Flow Tracker", description: "Calls.", link: "https://callflowtracker.com/" },
 ];
 const LINKS = { signIn: "https://app.test/sign-in", terms: "https://app.test/terms", privacy: "https://app.test/privacy" };
-const view = (settings = readLandingSettings({}), products = PRODUCTS) => landingView({ name: "Chair Dashboard", settings, products, year: 2027, links: LINKS });
+const view = (settings = readLandingSettings({}), products = PRODUCTS) => landingView({ name: "Chair Dashboard", settings, products, form: { questions: [], thankYou: "Thank you." }, year: 2027, links: LINKS });
 const picture = (name = "hills.png") => new File([Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 1)])], name, { type: "image/png" });
 
 let owner: Viewer;

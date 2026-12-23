@@ -36,7 +36,7 @@ The build brief holds the rules the screens cannot show.
 | 23 | Dashboards and their addresses: the dashboard record, its addresses with one marked main, the proxy knowing a dashboard's address from a site's, and spare addresses sent on to the main one. The super admin's Dashboards screen, with the list, Add a dashboard, and Name and addresses. Also the records that let a chair's account hold up to three domains, with no screen yet, and the address each request came in on. Chair Dashboard is made, switched off | Done. Tested with stand-ins only. Nothing is public until step 24 |
 | 24 | The dashboard's landing page, its tab on the Dashboards screen and the switch that turns a dashboard on: draft, preview and publish, the five sections with their switches and order, wording for the top of the page, background pictures, and the suite read from Add-ons, with Smart Scheduler added there | Done. The request form waits for step 26: until then the page says it opens soon. Nothing is published |
 | 25 | Search engines for a dashboard: one listed address, page title, description, picture for shared links, page list and robots file, and a switch that starts off | Done. The description is the build's wording, for the owner to approve. Not checked with a real search engine |
-| 26 | The invitation form and its tab: four fixed questions, each dashboard's own questions, group types that start from the meeting types, and the public form | Not started |
+| 26 | The invitation form and its tab: four fixed questions, each dashboard's own questions, group types that start from the meeting types, and the public form | Done. Requests are kept, and are read on the tab step 27 adds |
 | 27 | Requests and their tab: the list and its stages, Send invitation through Chair outreach, the email and Slack notices, and the thank-you message | Not started |
 | 28 | The Dashboards screens together: a last check of every tab against its drawing, on a phone and at WCAG AA. The tabs themselves are built with the step each one controls | Not started |
 | 29 | More than one domain for a chair: up to three, with two switches that start off, and the chair's own screen | Not started. The chair's screen needs a drawing first |
@@ -803,8 +803,18 @@ press Publish changes. On the Landing page tab you can:
 
 "Show this dashboard to visitors", under Name and addresses, turns the
 dashboard on. It needs a published page first. The page never names Vistage,
-and its Terms and Privacy are the platform's own. It has no request form
-until step 26.
+and its Terms and Privacy are the platform's own.
+
+**The invitation form** (`src/features/dashboard-landing/invitation.ts` holds
+its rules). Every dashboard asks four things: name, company, email and phone.
+The Invitation form tab holds the rest. You can add a question, reword it,
+move it, make it one people must answer, or switch it off. There is no draft
+here: a change is on the form as soon as you save it. "Type of group" offers
+the platform's own meeting types under names that never mention Vistage, plus
+any you add. Think of each request as a signed paper form: it keeps the
+questions as they were worded that day, whatever you change later. The form
+has the same hidden robot field and the same limit (five in ten minutes from
+one connection) as every other public form, and works with scripts off.
 
 **Search engines.** The Search engines card on the same tab holds the page
 title, the description and the picture for shared links. They wait for

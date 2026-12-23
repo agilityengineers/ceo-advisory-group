@@ -1,9 +1,11 @@
 import "server-only";
 import type { Metadata } from "next";
 import { and, eq } from "drizzle-orm";
+import { toPublicQuestion } from "@/features/dashboard-landing/invitation";
 import { landingView, readLandingSettings, shownSearch, type LandingSettings, type LandingView } from "@/features/dashboard-landing/settings";
 import { siteOrigin } from "@/features/front-page/metadata";
 import { listAddOnRows } from "@/server/add-ons";
+import { loadPublicForm } from "@/server/dashboard-invitations";
 import { platformDb, schema } from "@/server/db/client";
 import { appOrigin } from "@/server/invite-links";
 
@@ -13,12 +15,14 @@ import { appOrigin } from "@/server/invite-links";
  * answers what the page prints and nothing more.
  */
 
-async function viewOf(name: string, settings: LandingSettings): Promise<LandingView> {
+async function viewOf(row: { id: string; name: string }, settings: LandingSettings): Promise<LandingView> {
   const app = appOrigin();
+  const [products, form] = await Promise.all([listAddOnRows(), loadPublicForm(row.id)]);
   return landingView({
-    name,
+    name: row.name,
     settings,
-    products: await listAddOnRows(),
+    products,
+    form: { questions: form.questions.map(toPublicQuestion), thankYou: form.thankYou },
     year: new Date().getFullYear(),
     links: { signIn: `${app}/sign-in`, terms: `${app}/terms`, privacy: `${app}/privacy` },
   });
@@ -28,7 +32,7 @@ async function viewOf(name: string, settings: LandingSettings): Promise<LandingV
 export async function publishedLanding(key: string): Promise<LandingView | null> {
   const [row] = await platformDb().select().from(schema.dashboards).where(eq(schema.dashboards.key, key)).limit(1);
   if (!row?.enabled || row.landingPublished === null) return null;
-  return viewOf(row.name, readLandingSettings(row.landingPublished));
+  return viewOf(row, readLandingSettings(row.landingPublished));
 }
 
 /** Where a dashboard's page is listed, and whether search engines may list it. Null while visitors have no page to read. */
@@ -79,5 +83,5 @@ export async function landingMetadata(key: string): Promise<Metadata> {
 export async function draftLanding(key: string): Promise<LandingView | null> {
   const [row] = await platformDb().select().from(schema.dashboards).where(eq(schema.dashboards.key, key)).limit(1);
   if (!row || row.role === null) return null;
-  return viewOf(row.name, readLandingSettings(row.landingDraft));
+  return viewOf(row, readLandingSettings(row.landingDraft));
 }

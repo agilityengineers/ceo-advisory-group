@@ -4,9 +4,11 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { assertSuperAdmin, NotAllowedError } from "@/server/auth/guards";
 import { BACKGROUNDS, landingChangeSchema, type LandingChange, type SearchWording, type TopWording } from "@/features/dashboard-landing/settings";
+import type { FormChange } from "@/features/dashboard-landing/invitation";
 import { UploadError } from "@/server/files";
 import { logError } from "@/server/log";
 import { changeLanding, publishLanding, replacePicture, saveSearch, saveTop, switchDashboard, switchListing, uploadSharePicture } from "./landing";
+import { changeInvitation } from "./invitation";
 import type { DashboardInput } from "./rules";
 import { addAddress, checkAddress, createDashboard, DashboardError, makeMainAddress, removeAddress, saveDashboard } from "./store";
 
@@ -183,6 +185,19 @@ export async function switchDashboardAction(dashboardId: string, on: boolean): P
     const viewer = await assertSuperAdmin();
     await switchDashboard(viewer, z.uuid().parse(dashboardId), z.boolean().parse(on));
     return done(on ? "The dashboard is on." : "The dashboard is off.");
+  } catch (error) {
+    return refused(error);
+  }
+}
+
+// ------------------------------------------------------ the invitation form
+
+/** Any one change on the Invitation form tab. There is no draft: the form asks it from then on. */
+export async function changeInvitationAction(dashboardId: string, change: FormChange): Promise<DashboardResult> {
+  try {
+    const viewer = await assertSuperAdmin();
+    await changeInvitation(viewer, z.uuid().parse(dashboardId), change);
+    return done("Saved. The form asks it this way from now on.");
   } catch (error) {
     return refused(error);
   }

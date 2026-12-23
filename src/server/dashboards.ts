@@ -1,5 +1,6 @@
 import "server-only";
 import { asc, eq } from "drizzle-orm";
+import { addStartingQuestions } from "@/server/dashboard-invitations";
 import { platformDb, schema } from "@/server/db/client";
 import { isUniqueViolation } from "@/server/db/errors";
 import { logError, logWarning } from "@/server/log";
@@ -32,6 +33,7 @@ export async function ensureStartingDashboards() {
   for (const { addresses, ...dashboard } of STARTING_DASHBOARDS) {
     const [made] = await db.insert(schema.dashboards).values(dashboard).onConflictDoNothing({ target: schema.dashboards.key }).returning({ id: schema.dashboards.id });
     if (!made) continue;
+    await addStartingQuestions(made.id);
     let isMain = true;
     for (const hostname of addresses) {
       try {

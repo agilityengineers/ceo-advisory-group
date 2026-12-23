@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { InvitationForm } from "./InvitationForm";
 import { numberWord, SECTION_INFO, type LandingSection, type LandingStep, type LandingView } from "./settings";
 import "./landing-page.css";
 
@@ -9,13 +10,13 @@ import "./landing-page.css";
  * DashboardLandingPictures.dc.html for the same page with its pictures on.
  * Only the wording for chairs is approved, so that is the wording here.
  */
-export function LandingPage({ view }: { view: LandingView }) {
+export function LandingPage({ view, preview }: { view: LandingView; preview?: boolean }) {
   const parts: Record<LandingSection, () => ReactNode> = {
     features: () => <Features key="features" />,
     how: () => <HowItWorks key="how" />,
     domain: () => <YourDomain key="domain" picture={view.backgrounds.domain} />,
     suite: () => <Suite key="suite" view={view} />,
-    invite: () => <Invitation key="invite" view={view} />,
+    invite: () => <Invitation key="invite" view={view} preview={preview} />,
   };
   return (
     <div className="dl" id="top">
@@ -410,7 +411,7 @@ function Step({ step, number, last }: { step: LandingStep; number: number; last:
 
 const NEXT = ["We read your request and get in touch", "Your invitation arrives by email", "You set up your site and publish"];
 
-function Invitation({ view }: { view: LandingView }) {
+function Invitation({ view, preview }: { view: LandingView; preview?: boolean }) {
   return (
     <section id="invite" className="dl-invite" aria-labelledby="dl-invite-h">
       <div className="dl-wrap">
@@ -433,17 +434,7 @@ function Invitation({ view }: { view: LandingView }) {
               ))}
             </ol>
           </div>
-          {/* The drawn form comes with step 26. Until then nobody is shown boxes that go nowhere. */}
-          <div className="dl-form">
-            <p className="dl-form-soon">
-              <strong>The request form opens soon.</strong> Please come back to ask for your invitation.
-            </p>
-            <div className="dl-form-foot">
-              <p>
-                Already invited? <a href={view.links.signIn}>Sign in</a>
-              </p>
-            </div>
-          </div>
+          <InvitationForm form={view.form} signIn={view.links.signIn} preview={preview} />
         </div>
       </div>
     </section>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useOptimistic, useRef, useState, useTransition, type ReactNode, type RefObject } from "react";
+import { useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
 import {
   applyLandingChange,
   BACKGROUND_INFO,
@@ -21,6 +21,7 @@ import {
 import { Switch, type SwitchResult } from "@/ui/Switch";
 import { changeLandingAction, publishLandingAction, replacePictureAction, saveSearchAction, saveTopAction, switchListingAction, uploadSharePictureAction, type DashboardResult } from "./actions";
 import type { LandingEdit } from "./landing";
+import { Arrows, useOrder } from "./order";
 import type { DashboardView } from "./rules";
 
 /**
@@ -367,39 +368,11 @@ function SearchEngines(props: {
 
 /* ------------------------------------------------------------------ rows with arrows and a switch */
 
-const Chevron = ({ up }: { up: boolean }) => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d={up ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} />
-  </svg>
-);
-
 type OrderedItem<T extends string> = { id: T; name: string; note: string; label: string; on: boolean; always: boolean };
 
 function OrderedList<T extends string>(props: { items: OrderedItem<T>[]; numbered?: boolean; onOrder: (ids: T[]) => void; onSwitch: (id: T, on: boolean) => Promise<SwitchResult> }) {
   const { items } = props;
-  const [spoken, setSpoken] = useState("");
-  const list = useRef<HTMLElement>(null);
-  /** The arrow that gets the keyboard back once its row has moved. */
-  const refocus = useRef<{ id: T; to: "up" | "down" } | null>(null);
-
-  // In the same step as the move, so the keyboard is back before anything else can be pressed.
-  useLayoutEffect(() => {
-    const last = refocus.current;
-    if (!last) return;
-    refocus.current = null;
-    const arrows = [...(list.current?.querySelectorAll<HTMLButtonElement>(`[data-arrow^="${last.id} "]`) ?? [])];
-    // At the end of the list that arrow has nowhere to go, so the other one takes over.
-    (arrows.find((arrow) => arrow.dataset.arrow === `${last.id} ${last.to}` && !arrow.disabled) ?? arrows.find((arrow) => !arrow.disabled))?.focus();
-  });
-
-  function move(index: number, to: "up" | "down") {
-    const target = index + (to === "up" ? -1 : 1);
-    const ids = items.map((item) => item.id);
-    [ids[index], ids[target]] = [ids[target], ids[index]];
-    refocus.current = { id: items[index].id, to };
-    setSpoken(`${items[index].name} moved to position ${target + 1} of ${items.length}.`);
-    props.onOrder(ids);
-  }
+  const { attach, move, spoken } = useOrder(items, props.onOrder);
 
   const rows = items.map((item, index) => (
     <li key={item.id} className="db-row" data-row={item.id}>
@@ -408,32 +381,18 @@ function OrderedList<T extends string>(props: { items: OrderedItem<T>[]; numbere
         <div className="row-title">{item.name}</div>
         <div className="row-note">{item.note}</div>
       </div>
-      <span className="db-arrows">
-        {(["up", "down"] as const).map((to) => (
-          <button
-            key={to}
-            type="button"
-            className="iconbtn"
-            data-arrow={`${item.id} ${to}`}
-            aria-label={`Move ${item.name} ${to}`}
-            disabled={index === (to === "up" ? 0 : items.length - 1)}
-            onClick={() => move(index, to)}
-          >
-            <Chevron up={to === "up"} />
-          </button>
-        ))}
-      </span>
+      <Arrows item={item} index={index} count={items.length} move={move} />
       {item.always ? <span className="db-always">Always on</span> : <Switch label={item.label} checked={item.on} onChange={(on) => props.onSwitch(item.id, on)} />}
     </li>
   ));
   return (
     <>
       {props.numbered ? (
-        <ol className="db-rows" ref={list as RefObject<HTMLOListElement | null>}>
+        <ol className="db-rows" ref={attach}>
           {rows}
         </ol>
       ) : (
-        <ul className="db-rows" ref={list as RefObject<HTMLUListElement | null>}>
+        <ul className="db-rows" ref={attach}>
           {rows}
         </ul>
       )}

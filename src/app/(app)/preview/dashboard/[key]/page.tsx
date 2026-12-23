@@ -22,7 +22,7 @@ export default async function DashboardPreviewPage({ params }: { params: Promise
         </span>
         <Link href={`/admin/dashboards/${key}`}>Back to Dashboards</Link>
       </div>
-      <LandingPage view={view} />
+      <LandingPage view={view} preview />
     </>
   );
 }

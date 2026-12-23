@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { linkHost } from "@/features/add-ons/rules";
+import type { PublicForm } from "./invitation";
 
 /**
  * A dashboard's landing page: what the super admin can set, and what the
@@ -34,8 +35,7 @@ export const SECTION_INFO: Record<LandingSection, { name: string; note: string }
   how: { name: "How it works", note: "The three steps from invitation to a live site." },
   domain: { name: "Your domain", note: "The address a chair gets on their own domain." },
   suite: { name: "The suite", note: "The six steps, set under The suite below." },
-  // Drawn as "The request form. Its questions are on Invitation form." That is true once step 26 builds the form.
-  invite: { name: "Ask for your invitation", note: "The request form. Until it is ready, visitors read that it opens soon." },
+  invite: { name: "Ask for your invitation", note: "The request form. Its questions are on Invitation form." },
 };
 
 export const BACKGROUNDS = ["hero", "domain", "invite"] as const;
@@ -121,7 +121,7 @@ export function sameLanding(a: LandingSettings, b: LandingSettings): boolean {
 /* ---------- the changes the screen can make ---------- */
 
 /** The page never names Vistage: an independent platform, as the owner decided. */
-const words = (max: number) =>
+export const words = (max: number) =>
   z
     .string()
     .trim()
@@ -211,11 +211,13 @@ export type LandingView = {
   /** The picture behind each dark section, or null for its solid colour. */
   backgrounds: Record<Background, string | null>;
   steps: LandingStep[];
+  /** The form under "Ask for your invitation". */
+  form: PublicForm;
   year: number;
   links: { signIn: string; terms: string; privacy: string };
 };
 
-export function landingView(input: { name: string; settings: LandingSettings; products: SuiteProduct[]; year: number; links: LandingView["links"] }): LandingView {
+export function landingView(input: { name: string; settings: LandingSettings; products: SuiteProduct[]; form: PublicForm; year: number; links: LandingView["links"] }): LandingView {
   const { settings, products, name } = input;
   const steps = settings.suite.flatMap(({ id, on }): LandingStep[] => {
     if (!on) return [];
@@ -239,6 +241,7 @@ export function landingView(input: { name: string; settings: LandingSettings; pr
       invite: settings.backgrounds.invite.on ? settings.backgrounds.invite.picture : null,
     },
     steps,
+    form: input.form,
     year: input.year,
     links: input.links,
   };

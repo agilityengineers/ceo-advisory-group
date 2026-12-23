@@ -20,7 +20,7 @@ import { dashboardKey, dashboardSchema, mainAddressProblem, type AddressView, ty
 export class DashboardError extends Error {
   constructor(
     message: string,
-    readonly field: "name" | "address" | null = null,
+    readonly field: "name" | "address" | "label" | "kind" | "choices" | "from" | null = null,
   ) {
     super(message);
     this.name = "DashboardError";
