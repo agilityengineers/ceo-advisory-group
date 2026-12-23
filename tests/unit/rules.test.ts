@@ -113,6 +113,7 @@ describe("sidebar", () => {
       "Chair outreach",
       "Dashboards",
       "Main site",
+      "Areas",
       "People",
     ]);
   });
