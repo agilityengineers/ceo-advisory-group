@@ -69,6 +69,11 @@ Use an email address of your own that has no account on the platform.
 
 ## 4. Move the main domain to your chair site
 
+> **Dropped. Do not run this part.** The owner has since decided that
+> ceo-advisory-group.com keeps the general site. See
+> [`account-levels-plan.md`](account-levels-plan.md). This part and its
+> command are removed in step 37.
+
 Do this last, on a day when nobody is about to receive a mailing that names
 the main domain.
 
