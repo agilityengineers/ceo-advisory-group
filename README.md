@@ -40,13 +40,15 @@ The build brief holds the rules the screens cannot show.
 | 27 | Requests and their tab: the list and its stages, Send invitation through Chair outreach, the email and Slack notices, and the thank-you message | Done |
 | 28 | The Dashboards screens together: a last check of every tab against its drawing, on a phone and at WCAG AA. The tabs themselves are built with the step each one controls | Done. The page now promises only addresses the platform gives: the drawing's "app.your-domain.com" was taken out |
 | 29 | More than one domain for a chair: up to three, with two switches that start off, and the chair's own screen | Done, for the owner's review. There is no drawing: the More domains card is built from the Domain card's parts. Both switches start off, so no chair sees it yet |
-| 30 | Go live: connect chair-dashboard.com, send one request and invitation from end to end, connect chairdashboard.com, then move ceo-advisory-group.com to the owner's chair site | Prepared, not done. The running order is [`docs/go-live.md`](docs/go-live.md), and the last move is one guarded command that can be undone. Each part needs the owner's go-ahead on the day |
+| 30 | Go live, first plan: the running order for the day, with a command to move the main domain to the owner's chair site | Replaced by step 37. The owner decided the main domain keeps the general site, so the move and its command were taken out |
 | 31 | Account levels and addresses, the plan: Free, Paid and Complimentary accounts; a free chair's page at a path on the main domain; names of their own for paid chairs; the home site's board; area pages. The main domain keeps the general site | Proposed in [`docs/account-levels-plan.md`](docs/account-levels-plan.md), with steps 32 to 38. Approved by the owner |
 | 32 | Account levels: Free, Paid and Complimentary on each chair site, set by the super admin; one place that says what a level allows; the short dashboard of a free account; "Ask about upgrading" | Done. There is no drawing: the Account levels card and the chair's "Your account" card are built from the shared parts. No price is shown and nothing is charged. |
 | 33 | A free chair's page on the main domain: its address from the state, city, group type and name; the page and its own request form; its details for search engines; and where old links lead when a chair's name, group or level changes | Done. There is no drawing: the page is the chair page, and the address card is built from the shared parts |
 | 34 | Names under the main domain for paid and complimentary chairs: one for a group or a city, one for each chair's own page, which one is the main address, and the super admin's list for moving a name | Done, for the owner's review. There is no drawing: the names are on the More addresses card, built from the Domain card's parts. The switch starts off, so no chair sees it yet |
 | 35 | The home site's board: the chair site the super admin names takes what people ask on the general site, and a copy of each request sent from a free chair's page, on tabs of their own | Done. There is no drawing: the tabs and the "Requests with no chair" card are built from the shared parts. No home site is named until the owner chooses one |
 | 36 | Area pages: pages on the main site that list the chairs in one place, which only the super admin makes, fills and publishes; the Areas screen; and optional links to them from the main site's front page | Done. There is no drawing: the Areas screen and the area page are built from the shared parts. No area page exists until the owner makes one, and the front page links start off |
+| 37 | Go live, revised: Chair Dashboard's two domains, the general site on the main domain with the home site named, and the owner's own three addresses | Prepared, not done. The running order is [`docs/go-live.md`](docs/go-live.md). Each part needs the owner's go-ahead on the day, and no live address has been touched |
+| 38 | Taking payment with Stripe, so a free chair can move up by themselves | Not started. The last step, on the owner's word |
 
 ## How it is put together
 
@@ -175,9 +177,10 @@ measured with the same letters on any machine.
 ## The main site
 
 The platform has one site of its own, on the main domain
-(`ceo-advisory-group.com` and its `www` form). It names no chair, and
-nothing on it leads to a chair or to a list of chairs: there is no such
-list anywhere. Where a chair's site prints the chair's name, bio, phone
+(`ceo-advisory-group.com` and its `www` form), and it stays there: the
+main domain does not move to a chair's site. Its own pages name no chair.
+Chairs appear under `/of/` only: a free chair's own page, and the area
+pages the super admin makes (see "Account levels"). Where a chair's site prints the chair's name, bio, phone
 number and links, it prints "Group Facilitators, Vistage Chairs" and the
 words two chairs share, and "More Information About Vistage" leads to
 vistage.com. It is a row in `sites` like any other, marked
@@ -187,17 +190,21 @@ site: All chair sites leaves it out, and only its front page and its
 Guests & leads board are switched on. The super admin reaches it from
 Main site in the sidebar.
 
-Each chair keeps a site of their own on its starter address, such as
-`clarence-williams.ceo-advisory-group.com`.
+Each chair with a full account keeps a site of their own on its starter
+address, such as `clarence-williams.ceo-advisory-group.com`, and can take
+more names in front of the main domain. A free chair has one page on the
+main domain itself.
 
 "Book a CEO Interview" on the main site is the same short form with two
 more questions: the city the person is in, and their state, from a list
 of the fifty states and the District of Columbia. Both are needed. A
 chair's own form asks for neither. Nobody's calendar comes next: the
 person is told CEO Advisory Group will be in touch to introduce them to a
-Vistage Chair in their area, lands on the main site's Guests & leads
-board with their city and state, and the `SUPER_ADMIN_EMAILS` addresses
-are emailed.
+Vistage Chair in their area. Once the super admin has named a home site
+(see "The home site's board"), the person lands on that site's Guests &
+leads board, on its General site tab, and its team is emailed. Until
+then they land on the main site's own board with their city and state,
+and the `SUPER_ADMIN_EMAILS` addresses are emailed.
 
 From there the super admin works by hand. They get in touch with the
 person and introduce them to a chair in their area, who may not be on

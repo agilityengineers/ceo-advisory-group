@@ -1,10 +1,9 @@
-# Go live: Chair Dashboard and the main domain
+# Go live: Chair Dashboard, the main domain and your own addresses
 
 This is the running order for the day you open the doors. Think of it as
-opening a shop on a new street before you move the sign from the old one:
-Chair Dashboard comes first, on addresses nobody uses yet, and the main
-domain moves last. Every part can be undone, and you can stop after any of
-them.
+opening a building floor by floor: Chair Dashboard first, on addresses nobody
+uses yet, then the lobby (the general site on the main domain), then your own
+suite. Every part can be undone, and you can stop after any of them.
 
 Nothing here has been done yet. Each part needs the owner's go-ahead on the
 day.
@@ -24,7 +23,10 @@ day.
       their DNS records.
 - [ ] You have read the landing page, the description for search engines and
       the invitation email, and changed what you want changed.
-- [ ] You have decided what becomes of the main site (part 4).
+- [ ] The names you want under the main domain reach the app. With the
+      wildcard record and Worker route in place (`worker/README.md`) every
+      name does. Without them, add a proxied DNS record and a route for each
+      name in part 5, such as `alpharetta` and `laird-carmichael`.
 
 ## 1. Publish
 
@@ -67,68 +69,76 @@ Use an email address of your own that has no account on the platform.
       this page". Check `/robots.txt` and `/sitemap.xml` on
       chair-dashboard.com.
 
-## 4. Move the main domain to your chair site
+## 4. The general site on the main domain
 
-> **Dropped. Do not run this part.** The owner has since decided that
-> ceo-advisory-group.com keeps the general site. See
-> [`account-levels-plan.md`](account-levels-plan.md). This part and its
-> command are removed in step 37.
-
-Do this last, on a day when nobody is about to receive a mailing that names
-the main domain.
-
-**Decide first what becomes of the main site.** It keeps its front page and
-its Guests & leads board, at `main.ceo-advisory-group.com`. These things
-change for visitors to ceo-advisory-group.com:
-
-- They see your chair site, with your name, and ask for an interview with
-  you. The form no longer asks for their city and state, and the request
-  lands on your own board, not the main site's.
-- People from other areas have no door of their own unless you share the main
-  site's new address.
-- "Contact Us" on the platform's own Terms and Privacy pages leads to your
-  chair site's contact page.
-
-`PLATFORM_ROOT_DOMAIN` stays exactly as it is: every chair's starter address
-is made from it.
-
-- [ ] Your chair site's front page is published as you want it seen.
-- [ ] In Replit's shell, see what would happen. This changes nothing:
-
-```bash
-npm run main-domain:move -- clarence-williams
-```
-
-- [ ] Make the change:
-
-```bash
-npm run main-domain:move -- clarence-williams --go
-```
+ceo-advisory-group.com keeps the general CEO Advisory Group site. It names no
+chair on its own pages, and it is the base address for every chair: a free
+chair's page lives under it, and a full account takes names in front of it.
+It does not move to your chair site.
 
 - [ ] If the main domain and `www` still show the old website, take away the
       two Worker routes set to None (`worker/README.md`), so they reach the
-      app.
-- [ ] After half a minute, open ceo-advisory-group.com and its `www` form:
-      your chair site. `clarence-williams.ceo-advisory-group.com` still works
-      and names the main domain as its real address.
-- [ ] Open another chair's site, and one page of yours from a link you shared
-      before.
-- [ ] Send yourself one CEO interview request, and see it on your board.
+      app. This is the one moment the public sees a different website on the
+      main domain.
+- [ ] Open ceo-advisory-group.com and its `www` form: the general site, with
+      no chair named. Open `/api/edge-check` there: it names the main site.
+- [ ] On All chair sites, under **Requests with no chair**, choose your own
+      chair site as the home site.
+- [ ] Send one CEO interview request on ceo-advisory-group.com. It asks your
+      city and state, you are emailed, and it is on your site's Guests & leads
+      board under **General site**, apart from your own people.
 
-To undo:
+To undo: put the two Worker routes back, and set the home site to None.
 
-```bash
-npm run main-domain:move -- --back --go
-```
+## 5. Your own three addresses
 
-The script moves the two names together or not at all. It refuses a site
-that is suspended, has no published front page, or has no room for another
-domain. Both moves are written to the audit log.
+Your chair site is `clarence-williams.ceo-advisory-group.com` today. This
+part gives the group its own name and each chair theirs:
+
+| Address | Shows |
+| --- | --- |
+| `alpharetta.ceo-advisory-group.com` | The whole site, as its main address |
+| `clarence-williams.ceo-advisory-group.com` | Your own page |
+| `laird-carmichael.ceo-advisory-group.com` | Laird's own page |
+
+- [ ] On All chair sites, switch on **Group and chair addresses** for your
+      site. Chair page must be on, and you and Laird each need a page saved
+      as "A page on my own site".
+- [ ] On Profile & integrations, **More addresses**: add the name
+      `alpharetta`, then choose **Make main** beside it.
+- [ ] Press **Add laird-carmichael.ceo-advisory-group.com for Laird
+      Carmichael's page**.
+- [ ] Beside `clarence-williams.ceo-advisory-group.com`, under What it shows,
+      choose your own page.
+- [ ] Open all three addresses. Each page names its own address as its real
+      one. A link you shared before, such as a meeting page at
+      `clarence-williams.`, leads on to the same page at `alpharetta.`.
+
+To undo: set `clarence-williams.` back to The whole site, choose Make main
+beside it, and remove the two names.
+
+## 6. Account levels, free pages and areas
+
+Nothing here has to happen on the day. Each is ready when you want it.
+
+- [ ] **Levels.** Every chair already on the platform is Complimentary. A
+      chair who joins from Chair Dashboard starts Free. Change a level under
+      Account levels on All chair sites.
+- [ ] **A free chair's page.** Make one test site with a Free account, give
+      its chair a name and a group with a city and state, and open the
+      address Chair page shows, such as
+      `ceo-advisory-group.com/of/ga/alpharetta/chief-executive/jane-doe`.
+      Send its form: the request is on that chair's board, and a copy is on
+      yours under **Other chairs' pages**.
+- [ ] **Area pages.** On Areas, add an area, put chairs on it in the order
+      you want, and publish it. Then, if you want the main site's front page
+      to link to your area pages, switch that on at the top of Areas.
 
 ## After the day
 
-- [ ] In the README, mark step 30 done, and bring "The main site" up to date.
-- [ ] In `AGENTS.md`, bring the "Main domain" and "Requests on the main site"
-      decisions up to date with what you decided in part 4.
-- [ ] Submit the page list of chair-dashboard.com and of
-      ceo-advisory-group.com in Google Search Console.
+- [ ] Submit the page lists (`/sitemap.xml`) of chair-dashboard.com,
+      ceo-advisory-group.com and alpharetta.ceo-advisory-group.com in Google
+      Search Console.
+- [ ] Read the Chair Dashboard landing page once more. It says a chair's site
+      is live at `your-name.ceo-advisory-group.com`, which is now true of a
+      full account only: a free chair starts with one page.

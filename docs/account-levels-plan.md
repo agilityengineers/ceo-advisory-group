@@ -1,6 +1,6 @@
 # Account levels and addresses: the plan
 
-Approved by the owner. It replaces the last
+Approved by the owner, and built through step 37. It replaces the last
 part of the go-live step (moving the main domain) and changes three earlier
 decisions, listed at the end. It was agreed in conversation with the owner.
 

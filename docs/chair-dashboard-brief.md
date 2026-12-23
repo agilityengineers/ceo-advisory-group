@@ -1,5 +1,7 @@
 # Chair Dashboard build brief
 
+> **Since this brief was written:** the owner decided that ceo-advisory-group.com keeps the general site and does not become his own chair site. Where this brief says otherwise, [`account-levels-plan.md`](account-levels-plan.md) and [`go-live.md`](go-live.md) are the ones to follow.
+
 Dec 22, 2026 · Clarence Williams
 
 ## What we are building
