@@ -245,3 +245,34 @@ export const emailLog = pgTable(
     check("email_log_status_valid", sql`${t.status} in ('sent','failed','logged')`),
   ],
 );
+
+/**
+ * The address of a free chair's page on the main domain:
+ * `<main domain>/of/<path>`, such as `ga/alpharetta/chief-executive/jane-doe`
+ * (src/features/free-pages/rules.ts). One row is the site's current
+ * address. Earlier ones are kept, so a link already shared leads on to
+ * the page, and nobody else is ever given them. Written only by
+ * `settleFreeAddress` (src/server/free-pages.ts).
+ */
+export const freePageAddresses = pgTable(
+  "free_page_addresses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    /** The chair whose page it is. */
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => siteMembers.id, { onDelete: "cascade" }),
+    /** Without the "/of/" in front. */
+    path: text("path").notNull(),
+    isCurrent: boolean("is_current").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("free_page_addresses_path_key").on(t.path),
+    uniqueIndex("free_page_addresses_one_current").on(t.siteId).where(sql`${t.isCurrent}`),
+    check("free_page_addresses_path_format", sql`${t.path} ~ '^[a-z0-9-]+(/[a-z0-9-]+){3}$'`),
+  ],
+);

@@ -4,8 +4,10 @@ import { publishedLandingPages } from "@/features/landing-pages/store";
 import { meetingPath } from "@/features/meetings/rules";
 import { upcomingMeetings } from "@/features/meetings/store";
 import type { SiteFeatures } from "@/server/features";
-import { primaryAddress, type SiteRecord } from "@/server/tenancy/sites";
+import { isMainSite, primaryAddress, type SiteRecord } from "@/server/tenancy/sites";
 import { siteOrigin } from "./metadata";
+import { freePagePath } from "@/features/free-pages/rules";
+import { listFreePages } from "@/server/free-pages";
 
 /**
  * What a site tells search engines to read: its front page, its published
@@ -30,8 +32,11 @@ export async function sitemapEntries(site: SiteRecord, features: Pick<SiteFeatur
     features.isOn("ai_landing_pages") ? publishedLandingPages(site.id) : [],
     features.isOn("meetings") ? upcomingMeetings(site) : [],
   ]);
+  // Free chairs' pages live on the platform's own site, so its list is where a search engine finds them.
+  const free = isMainSite(site) ? await listFreePages() : [];
   return [
     { url: `${origin}/` },
+    ...free.map((page) => ({ url: `${origin}${freePagePath(page.path)}` })),
     ...landing.map((page) => ({ url: `${origin}${landingPath(page.slug)}`, lastModified: page.publishedAt ?? undefined })),
     ...meetings.map((meeting) => ({ url: `${origin}${meetingPath(meeting.slug)}` })),
   ];

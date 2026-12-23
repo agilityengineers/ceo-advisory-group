@@ -37,7 +37,7 @@ export const STARTING_QUESTIONS: { label: string; shortLabel: string; placeholde
 /* ---------- Group types ---------- */
 
 /** "Name visitors see", by meeting type, as drawn. None names the organization. */
-const VISITOR_NAME: Record<string, string> = {
+export const VISITOR_NAME: Record<string, string> = {
   ce: "Chief executive",
   sb: "Small business",
   ta: "Trusted advisor",

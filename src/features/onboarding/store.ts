@@ -13,7 +13,7 @@ import {
   type ProgramOption,
 } from "@/features/chair-page/store";
 import { changeFrontPage, publish as publishFrontPage, type Editor } from "@/features/front-page/edit";
-import { publicOrigin } from "@/features/front-page/metadata";
+import { originMaker, publicOrigin } from "@/features/front-page/metadata";
 import { loadFrontPage } from "@/features/front-page/store";
 import { sameSettings, type Template } from "@/features/front-page/settings";
 import { meetingPath, publishProblems, readDoc, startingDoc, suggestSlug, type MeetingDoc, type Program } from "@/features/meetings/rules";
@@ -25,6 +25,7 @@ import type { SiteContext } from "@/server/auth/guards";
 import { isChairRole } from "@/server/auth/permissions";
 import { schema, siteDb } from "@/server/db/client";
 import type { OnboardingStatus } from "@/server/db/schema";
+import { freeAddressFor } from "@/server/free-pages";
 import { isMainSite, primaryAddress } from "@/server/tenancy/sites";
 import {
   FIRST_MEETING,
@@ -157,6 +158,8 @@ export type OnboardingView = {
   /** The site's address, as visitors type it. */
   address: string;
   origin: string;
+  /** A free account has one page, on the main domain: where it is, or what it still needs. Null for a full account. */
+  freePage: { url: string; shown: string } | { missing: string } | null;
   /** The chair's profile. A name not saved yet starts from the one they signed up with. */
   profile: ProfileView;
   groups: GroupView[];
@@ -302,6 +305,8 @@ export async function loadOnboarding(context: SiteContext): Promise<OnboardingVi
     primaryAddress(site),
     publicOrigin(site),
   ]);
+  const free = site.accountLevel === "free" ? await freeAddressFor(site.id) : null;
+  const make = free && "path" in free ? await originMaker() : null;
 
   const draft = frontPage.draft;
   const today = todayIn(site.timeZone);
@@ -317,6 +322,7 @@ export async function loadOnboarding(context: SiteContext): Promise<OnboardingVi
     facts: { firstName: profile.firstName, lastName: profile.lastName, groupCount: groups.length },
     address,
     origin,
+    freePage: free ? ("path" in free && make ? { url: `${make(free.host)}${free.path}`, shown: `${free.host}${free.path}` } : "missing" in free ? free : null) : null,
     profile: known ? { ...profile, firstName: known.firstName, lastName: known.lastName } : profile,
     groups,
     groupTypes,

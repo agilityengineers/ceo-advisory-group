@@ -76,6 +76,11 @@ export function isMainSite(site: Pick<SiteRecord, "kind">): boolean {
   return site.kind === "main";
 }
 
+export async function findSiteById(id: string): Promise<SiteRecord | null> {
+  const rows = await platformDb().select().from(schema.sites).where(eq(schema.sites.id, id)).limit(1);
+  return rows[0] && rows[0].status === "active" ? rows[0] : null;
+}
+
 export async function findSiteBySlug(slug: string): Promise<SiteRecord | null> {
   const rows = await platformDb()
     .select()

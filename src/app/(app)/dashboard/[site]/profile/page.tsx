@@ -13,8 +13,8 @@ import { env } from "@/server/env";
 import { loadIntegrations } from "@/server/integrations";
 import { loadMoreDomains } from "@/server/more-domains";
 import { domainProvider } from "@/server/services/domains";
-import { primaryAddress } from "@/server/tenancy/sites";
 import { levelAllows } from "@/features/access/levels";
+import { dashboardAddress } from "@/server/free-pages";
 
 export const metadata = { title: "Profile & integrations" };
 
@@ -58,7 +58,7 @@ export default async function ProfilePage(props: {
     loadSiteDomain(site),
     loadEmailSettings(site.id),
     loadIntegrations(site.id, features),
-    primaryAddress(site),
+    dashboardAddress(site),
     loadSlack(site.id, features),
     loadMoreDomains(site, features),
   ]);

@@ -1,0 +1,83 @@
+import type { Metadata } from "next";
+import { notFound, permanentRedirect, redirect } from "next/navigation";
+import { cache } from "react";
+import { chairPagePath } from "@/features/chair-page/links";
+import { chairPageMetadata, PublicChairPageScreen } from "@/features/chair-page/public";
+import { loadPublicChairPageOf } from "@/features/chair-page/store";
+import { FREE_FORM, freePagePath, readFreePath } from "@/features/free-pages/rules";
+import { frontPageMetadata, originMaker, siteOrigin } from "@/features/front-page/metadata";
+import { bookingLink, InterviewPage } from "@/features/front-page/templates/pages";
+import { loadFrontPageView, PUBLIC_LINKS, type PageLinks } from "@/features/front-page/view";
+import { InterviewFormPage } from "@/features/interview/InterviewFormPage";
+import { INTERVIEW, interviewPath, webAddress } from "@/features/interview/rules";
+import { getSiteFeatures } from "@/server/features";
+import { findFreePage } from "@/server/free-pages";
+import { ownPageOf } from "@/server/tenancy/own-pages";
+import { findSiteByHost, findSiteById, isMainSite, primaryAddress } from "@/server/tenancy/sites";
+
+type Props = { params: Promise<{ host: string; path: string[] }> };
+
+/**
+ * A free chair's page, on the main domain:
+ * /of/<state>/<city>/<group type>/<name>, and its request form one step
+ * further, at /interview. Only the platform's own site answers here.
+ *
+ * The page is the chair's own page, and everything on it leads either to
+ * its own form or to the main site: a free account has no other page.
+ */
+const find = cache(async (host: string, words: string[]) => {
+  const main = await findSiteByHost(decodeURIComponent(host));
+  if (!main || !isMainSite(main)) return null;
+  const asked = readFreePath(`/of/${words.map((word) => decodeURIComponent(word)).join("/")}`);
+  if (!asked) return null;
+  const found = await findFreePage(asked.path);
+  if (!found) return null;
+  const site = await findSiteById(found.siteId);
+  if (!site) return null;
+  const features = await getSiteFeatures(site.id);
+  const page = features.isOn("chair_page") ? await loadPublicChairPageOf(site.id, found.memberId) : null;
+  return page ? { main, site, features, page, asked, found } : null;
+});
+
+/** Where everything on the page leads: its own form, and the main site for the rest. */
+function linksFor(path: string): PageLinks {
+  return { ...PUBLIC_LINKS, interview: `${freePagePath(path)}/${FREE_FORM}` };
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { host, path } = await params;
+  const found = await find(host, path);
+  if (!found || found.found.movedTo || found.found.fullAccount) return { title: "Not found" };
+  const address = siteOrigin(await primaryAddress(found.main));
+  if (found.asked.form) return { ...(await frontPageMetadata(found.site, INTERVIEW.heading)), metadataBase: new URL(address), robots: { index: false } };
+  return chairPageMetadata(found.site, found.page, { origin: address, path: freePagePath(found.asked.path) });
+}
+
+export default async function FreeChairPage({ params }: Props) {
+  const { host, path } = await params;
+  const found = await find(host, path);
+  if (!found) notFound();
+  const { site, features, page, asked } = found;
+  const tail = asked.form ? `/${FREE_FORM}` : "";
+
+  // An earlier address of the page leads on to the one it has now, for good.
+  if (found.found.movedTo) permanentRedirect(`${freePagePath(found.found.movedTo)}${tail}`);
+  // The chair moved up: their page is at an address of their own, for good.
+  if (found.found.fullAccount) {
+    const origin = await originMaker();
+    const own = await ownPageOf(site.id, page.memberId);
+    if (own) permanentRedirect(`${origin(own.address)}/${asked.form ? `${FREE_FORM}?from=chair` : ""}`);
+    permanentRedirect(`${origin(await primaryAddress(site))}${asked.form ? interviewPath(PUBLIC_LINKS.interview, "chair") : chairPagePath(page.slug)}`);
+  }
+
+  const links = linksFor(asked.path);
+  if (!asked.form) return <PublicChairPageScreen site={site} features={features} page={page} links={links} />;
+
+  const { view } = await loadFrontPageView(site, "published", links, { articles: false });
+  if (!features.isOn("leads")) {
+    const booking = webAddress(bookingLink(view) ?? "");
+    if (booking) redirect(booking);
+    return <InterviewPage view={view} />;
+  }
+  return <InterviewFormPage view={view} from="chair" />;
+}

@@ -42,7 +42,8 @@ The build brief holds the rules the screens cannot show.
 | 29 | More than one domain for a chair: up to three, with two switches that start off, and the chair's own screen | Done, for the owner's review. There is no drawing: the More domains card is built from the Domain card's parts. Both switches start off, so no chair sees it yet |
 | 30 | Go live: connect chair-dashboard.com, send one request and invitation from end to end, connect chairdashboard.com, then move ceo-advisory-group.com to the owner's chair site | Prepared, not done. The running order is [`docs/go-live.md`](docs/go-live.md), and the last move is one guarded command that can be undone. Each part needs the owner's go-ahead on the day |
 | 31 | Account levels and addresses, the plan: Free, Paid and Complimentary accounts; a free chair's page at a path on the main domain; names of their own for paid chairs; the home site's board; area pages. The main domain keeps the general site | Proposed in [`docs/account-levels-plan.md`](docs/account-levels-plan.md), with steps 32 to 38. Approved by the owner |
-| 32 | Account levels: Free, Paid and Complimentary on each chair site, set by the super admin; one place that says what a level allows; the short dashboard of a free account; "Ask about upgrading" | Done. There is no drawing: the Account levels card and the chair's "Your account" card are built from the shared parts. No price is shown and nothing is charged. A free chair's page moves to the main domain in step 33: until then their address leads to it |
+| 32 | Account levels: Free, Paid and Complimentary on each chair site, set by the super admin; one place that says what a level allows; the short dashboard of a free account; "Ask about upgrading" | Done. There is no drawing: the Account levels card and the chair's "Your account" card are built from the shared parts. No price is shown and nothing is charged. |
+| 33 | A free chair's page on the main domain: its address from the state, city, group type and name; the page and its own request form; its details for search engines; and where old links lead when a chair's name, group or level changes | Done. There is no drawing: the page is the chair page, and the address card is built from the shared parts |
 
 ## How it is put together
 
@@ -907,6 +908,32 @@ lights in it. Moving a chair to a smaller room turns no light off: what does
 not fit is out of sight, and it is all there again when they move back. So a
 feature shows when its switch is on **and** the level allows it, and Feature
 access says "Not in Free" where a free account cannot have something.
+
+**A free chair's page** lives on the main domain, at an address made from
+where their group meets, what kind of group it is, and their name:
+
+```
+ceo-advisory-group.com/of/ga/alpharetta/chief-executive/jane-doe
+```
+
+Think of a desk in the lobby of the building: the street address is the
+building's, and the desk has the chair's name on it.
+
+- The address is worked out from the chair's name and the first group they
+  lead that has a city and a state. Chair page shows it, with Copy and View
+  page, or says what is still missing. The name always comes last, so two
+  chairs in one city and group type never clash; the same name twice in the
+  same place gets a number.
+- The page is the chair's own page. Its button opens a request form at the
+  same address with `/interview` after it, and the request lands on that
+  chair's own board. It has its own title, description and picture for
+  shared links, and is in the main domain's page list for search engines.
+  Nothing on the main site's own pages names or links to it.
+- Old links keep working. When the name or the group changes, the earlier
+  address leads on to the new one for good, and is never given to anyone
+  else. The name kept for a free chair under the main domain (such as
+  `jane-doe.ceo-advisory-group.com`) leads to their page. When a chair moves
+  up, the page's address on the main domain leads on for good to their own.
 
 - A chair who joins by a link from Chair outreach starts Free. "Add a chair
   site" asks for the level. Sites made before levels existed are

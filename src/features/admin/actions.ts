@@ -262,7 +262,10 @@ export async function createChairSiteAction(_prev: FormState, formData: FormData
     }
     return {
       ok: true,
-      message: `${site.name} was created at ${address}. An invitation is on its way to ${input.chairEmail}.`,
+      message:
+        site.accountLevel === "free"
+          ? `${site.name} was created with a free account. An invitation is on its way to ${input.chairEmail}.`
+          : `${site.name} was created at ${address}. An invitation is on its way to ${input.chairEmail}.`,
     };
   } catch (error) {
     if (error instanceof ChairSiteError && error.field) return { ok: false, errors: { [error.field]: error.message } };

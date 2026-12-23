@@ -8,7 +8,9 @@ import { groupChairsOf } from "@/features/groups/public";
 import { landingGroup, landingInterviewSource } from "@/features/landing-pages/store";
 import { speakerNameForSource } from "@/features/speakers/store";
 import { getSiteFeatures } from "@/server/features";
-import { findSiteByHost, isMainSite } from "@/server/tenancy/sites";
+import { readFreePath } from "@/features/free-pages/rules";
+import { findFreePage } from "@/server/free-pages";
+import { findSiteByHost, findSiteById, isMainSite, type SiteRecord } from "@/server/tenancy/sites";
 import { bookingHandOff, interviewSchema, interviewSource, mainInterviewSchema, type InterviewRequest } from "./rules";
 import { logError } from "@/server/log";
 
@@ -32,6 +34,22 @@ export type InterviewFormState = {
   values?: Record<string, string>;
 };
 
+/**
+ * Whose form this is. The site is the one at the address the visitor
+ * used; on the platform's own site, a free chair's page has a form of its
+ * own, and the request is theirs. Never read from a field.
+ */
+async function siteAskedOf(host: string, asked: string): Promise<SiteRecord | null> {
+  const site = await findSiteByHost(host);
+  if (!site || !isMainSite(site)) return site;
+  const page = readFreePath(asked.split("?")[0]);
+  if (!page) return site;
+  const found = await findFreePage(page.path);
+  // An address that is no longer a free chair's page takes no request: its form has moved with it.
+  if (!found || found.movedTo || found.fullAccount) return null;
+  return findSiteById(found.siteId);
+}
+
 const FIELDS = ["name", "email", "phone", "company", "title", "city", "state", "employees", "revenue", "message", "consent"] as const;
 const UNAVAILABLE = "This form is not taking requests right now. Please call instead.";
 const SOMETHING_WRONG = "Something went wrong and your request was not sent. Please try again.";
@@ -39,12 +57,16 @@ const SOMETHING_WRONG = "Something went wrong and your request was not sent. Ple
 /**
  * Takes one request. `host` is the address the visitor used and `address`
  * is where the request came from, both as the front desk reported them.
+ * `asked` is the page the form was sent from, also as the front desk saw
+ * it: on the main domain, a free chair's page has its own form, and the
+ * request is that chair's.
  * `handOff` is where to send the visitor next, when the chair has a booking link.
  */
 export async function submitInterviewRequest(
   host: string,
   address: string,
   formData: FormData,
+  asked = "",
 ): Promise<{ state: InterviewFormState; handOff: string | null }> {
   const typed = (name: string) => {
     const value = formData.get(name);
@@ -58,7 +80,7 @@ export async function submitInterviewRequest(
 
   let handOff: string | null = null;
   try {
-    const site = await findSiteByHost(host);
+    const site = await siteAskedOf(host, asked);
     if (!site) return refused(UNAVAILABLE);
     const features = await getSiteFeatures(site.id);
     if (!features.isOn("leads")) return refused(UNAVAILABLE);

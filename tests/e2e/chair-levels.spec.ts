@@ -77,10 +77,9 @@ test("the free chair has a short dashboard, and can ask about upgrading", async 
   expect(sent.find((mail) => mail.subject === "Nora Novak asked about upgrading")).toMatchObject({ to: "owner@e2e.test", replyTo: "nora@e2e.test" });
 });
 
-test("a visitor finds the chair's one page, and nothing else", async ({ page }) => {
-  expect(await visit(page, "/")).toMatchObject({ status: 307, location: expect.stringMatching(/\/chair\/nora-novak$/) });
-  expect((await visit(page, "/chair/nora-novak")).status).toBe(200);
-  for (const path of ["/meetings/any", "/events/any", "/trusted-advisors"]) expect((await visit(page, path)).status, path).toBe(404);
+test("a visitor finds nothing at the name held for a free chair until their page has an address", async ({ page }) => {
+  // Nora has no group yet, so her page has no address on the main site (free-pages.spec.ts follows one that has).
+  for (const path of ["/", "/chair/nora-novak", "/meetings/any", "/events/any", "/trusted-advisors"]) expect((await visit(page, path)).status, path).toBe(404);
 });
 
 test.describe("on a phone", () => {

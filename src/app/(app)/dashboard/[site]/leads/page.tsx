@@ -4,7 +4,8 @@ import { loadBoard, loadPerson } from "@/features/leads/store";
 import type { SlackBoardView } from "@/features/slack/SlackBoardCard";
 import { loadSlack } from "@/features/slack/store";
 import { requireSiteAccess } from "@/server/auth/guards";
-import { isMainSite, primaryAddress } from "@/server/tenancy/sites";
+import { isMainSite } from "@/server/tenancy/sites";
+import { dashboardAddress } from "@/server/free-pages";
 
 export const metadata = { title: "Guests & leads" };
 
@@ -23,7 +24,7 @@ export default async function LeadsPage(props: { params: Promise<{ site: string 
   const sendsToChairs = main && context.viewer.isSuperAdmin && context.features.isOn("send_to_chair");
   const [board, address, person, chairs, slackView] = await Promise.all([
     loadBoard(site.id),
-    primaryAddress(site),
+    dashboardAddress(site),
     wanted && UUID.test(wanted) ? loadPerson(site.id, wanted) : null,
     sendsToChairs ? loadChairChoices(context.viewer) : null,
     // Null while Slack is switched off for the site: then the board shows nothing of it.

@@ -19,7 +19,8 @@ const find = cache(async (host: string, slug: string) => {
   const site = await findSiteByHost(decodeURIComponent(host));
   if (!site) return null;
   const features = await getSiteFeatures(site.id);
-  if (!features.isOn("chair_page")) return null;
+  // A free account's page is on the main domain, and nowhere else.
+  if (!features.isOn("chair_page") || !features.isOn("front_page")) return null;
   const page = await loadPublicChairPage(site.id, decodeURIComponent(slug));
   return page ? { site, features, page } : null;
 });

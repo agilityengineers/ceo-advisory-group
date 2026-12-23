@@ -6,6 +6,7 @@ import type { SiteContext } from "@/server/auth/guards";
 import { ROLE_LABEL } from "@/server/auth/permissions";
 import { platformDb, schema } from "@/server/db/client";
 import { superAdminEmails } from "@/server/env";
+import { forgetFreePages, settleFreeAddress } from "@/server/free-pages";
 import { sendEmail } from "@/server/services/email";
 import { forgetSiteCache, primaryAddress } from "@/server/tenancy/sites";
 
@@ -49,6 +50,9 @@ export async function setAccountLevel(input: {
   });
   // The level decides what every address of the site answers with.
   forgetSiteCache();
+  // A free account's page takes its place on the main domain, or leaves it.
+  await settleFreeAddress(input.siteId);
+  forgetFreePages();
   return changed;
 }
 

@@ -4,6 +4,7 @@ import { pageAddressAsked } from "@/features/addresses/rules";
 import { movedPagePath } from "@/features/addresses/moved";
 import { dashboardPageAt, spareAddressTarget } from "@/server/dashboards";
 import { logError } from "@/server/log";
+import { freeTargetFor } from "@/server/free-pages";
 import { siteAddressFor } from "@/server/tenancy/own-pages";
 import { clerkFrontendApi, contentSecurityPolicy, makeNonce } from "@/server/security-headers";
 import {
@@ -16,6 +17,7 @@ import {
   PATH_HEADER,
   redirectedStarterUrl,
   RESOLVED_HOST_HEADER,
+  stripPort,
   trustedEdgePublicUrl,
   VISITOR_HEADER,
   visitorAddressFor,
@@ -34,6 +36,8 @@ import { SLUG_REDIRECTS } from "@/server/tenancy/slugs";
  *   A dashboard's spare address           ->  go to its main address, for good.
  *   A chair's domain that shows only      ->  show that page, and send every
  *   their own page                            other page to the site's main address.
+ *
+ *   A free account's own address          ->  go to its one page, on the main domain.
  *
  * A dashboard that is switched off answers on none of its addresses: no
  * site holds them, so they are "not found" like any address the platform
@@ -205,6 +209,29 @@ async function wholeSitePage(request: NextRequest, host: string, viaEdge: boolea
   }
 }
 
+/**
+ * A free account has one page, on the main domain. A request to the name
+ * held for it, or to a domain it connected while it was a full account,
+ * goes there: to the page, or to its form. Not for good: the chair may
+ * move up, and the address is then their own again. Null for any other
+ * request, and whenever the lookup fails.
+ */
+async function freeAccountPage(request: NextRequest, host: string, viaEdge: boolean): Promise<NextResponse | null> {
+  const { pathname } = request.nextUrl;
+  if ((request.method !== "GET" && request.method !== "HEAD") || /^\/(?:api|files|__clerk)\//.test(pathname) || classifyHost(host, appHosts()) === "app") return null;
+  try {
+    const target = await freeTargetFor(host);
+    if (!target) return null;
+    // On a developer machine the sites answer on the port the page was asked on.
+    const port = /:/.test(target.host) ? "" : host.slice(stripPort(host).length);
+    const form = pathname === "/interview" ? "/interview" : "";
+    return NextResponse.redirect(`${viaEdge ? "https:" : request.nextUrl.protocol}//${target.host}${port}${target.path}${form}`, 307);
+  } catch (error) {
+    logError("Looking up a free account's page", error);
+    return null;
+  }
+}
+
 export default async function proxy(request: NextRequest, event: NextFetchEvent) {
   const edgeSecret = process.env.EDGE_SHARED_SECRET;
   const { host, viaEdge } = effectiveHost(request.headers, edgeSecret);
@@ -249,11 +276,15 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
   const elsewhere = await wholeSitePage(request, host, viaEdge);
   if (elsewhere) return elsewhere;
 
-  // 5. An old address of a page that was published under a new one leads to it.
+  // 5. A free account's own addresses lead to its one page, on the main domain.
+  const free = await freeAccountPage(request, host, viaEdge);
+  if (free) return free;
+
+  // 6. An old address of a page that was published under a new one leads to it.
   const moved = await movedPage(request, host, viaEdge);
   if (moved) return moved;
 
-  // 6. When the request came through the Cloudflare Worker with a valid secret,
+  // 7. When the request came through the Cloudflare Worker with a valid secret,
   //    restore the verified forwarded headers BEFORE Clerk runs (keeping
   //    request.url on Next.js's own origin so rewrites stay internal).
   const effectiveRequest = viaEdge ? rebuildRequestForEdgeHost(request, edgeSecret) : request;

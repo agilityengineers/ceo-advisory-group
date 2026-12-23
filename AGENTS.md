@@ -347,6 +347,24 @@ outline of every design file.
   `ownPageOf` (`src/server/tenancy/own-pages.ts`). Only the paths listed
   there stay on such an address; the proxy sends the rest to the main one
   with a 307. A new page that must stay is added to that list.
+- A free account's one page is on the main domain, at
+  `/of/<state>/<city>/<group type>/<name>` (`src/features/free-pages/rules.ts`).
+  Its address is kept in `free_page_addresses` and written only by
+  `settleFreeAddress` (`src/server/free-pages.ts`), which every save of a
+  chair's name or groups, and every change of level, calls. An earlier
+  address is never deleted or given to another site: it leads on to the
+  current one. Ask `findFreePage` which page an address is, `freePathOf`
+  for a site's address, and `dashboardAddress` for what a chair's screen
+  names at its top.
+- Only the platform's own site answers under `/of/`. The page there is the
+  chair page (`PublicChairPageScreen` with `links`), and everything on it
+  leads to its own form or to the main site. Its form is the interview
+  form: `submitInterviewRequest` takes the page the form was sent from as
+  the proxy saw it (`PATH_HEADER`), never from a field, and the request is
+  that chair's. A free account's own addresses lead to its page through
+  the proxy (`freeTargetFor`); call `forgetFreePages` after a change.
+- Nothing on the main site's own pages names or links to a free chair's
+  page. Its page list for search engines does.
 - `leads.arrived_on` is the address a person sent a public form from. A new
   public form passes it to `createLead`.
 
@@ -523,6 +541,7 @@ outline of every design file.
 | A dashboard's landing page | The suite's descriptions are the ones on Add-ons, so they are written once. Smart Scheduler is on Add-ons and starts hidden from chairs. The page starts with the drawn wording. The "Trusted Advisors" card keeps its name. One picture switch per dark section. Terms and Privacy are the platform's own pages. The build's own until the owner says otherwise: the addresses the page names are ones a chair can really have (`your-domain.com` and `your-name.<root domain>`, not the drawn `app.your-domain.com`, which the platform does not give); the on switch sits under Name and addresses and needs a published page; the request form's questions are live on Save |
 | Requests for an invitation | Answered by hand, one at a time: nothing is sent until the super admin presses Send invitation. The build's own until the owner says otherwise: the invitation's wording thanks them for asking and does not name Vistage; an unsubscribed person who asks gets that one email; the Slack channel is the dashboard's own, connected by pasting a webhook address on the Requests tab |
 | Account levels | Free, Paid and Complimentary, chosen by the super admin for each chair site. Free is one page with its request form and a short dashboard: Get started, Profile & integrations, Chair page, Guests & leads, Add-ons and "Ask about upgrading". Paid and Complimentary have everything switched on, an address of their own and their own domains. A chair who joins by themselves starts Free; chairs already on the platform are Complimentary. Taking payment (Stripe) is the last step, after the rest of `docs/account-levels-plan.md` is built. Asked for by the owner; not in the drawings |
+| A free chair's page | On the main domain, at `/of/<state>/<city>/<group type>/<name>`: the state first, as area pages are usually written, and the name last, so nobody owns an area by themselves. The page is the chair's own page with its own request form, and requests land on that chair's board. The build's own until the owner says otherwise: the address follows the chair's name and the first group they lead that has a city and state; group types are named as on the Chair Dashboard form, never by Vistage's names; an address already shared leads on to the new one for good; the same name in the same place gets a number |
 | Domains per chair | Up to three, behind two switches that start off (More than one domain, Different pages per domain). There is no drawing. The build's own until the owner says otherwise: the main domain always shows the whole site; a chair's page has one address, so other pages on that domain lead to the main one and the CEO interview form stays; a switch that goes off keeps the domains answering with the whole site |
 | Database and files | PostgreSQL; any S3-compatible store (AWS S3 or Cloudflare R2). A file may also be kept as a link, such as a Google Drive link |
 | Call Flow Tracker | Switch plus the Not available and Coming soon states only. No connection yet |

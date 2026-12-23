@@ -23,6 +23,7 @@ import {
   type Mode,
   type PhotoShape,
 } from "./rules";
+import { settleFreeAddress } from "@/server/free-pages";
 
 /**
  * A chair's page: what the Chair page screen shows and saves, and what
@@ -371,6 +372,8 @@ export async function saveChairPage(input: {
     }
     throw error;
   }
+  // A free account's page is addressed by its chair's name and group: both may have just changed.
+  await settleFreeAddress(siteId);
 }
 
 function isUniqueViolation(error: unknown, constraint: string): boolean {
@@ -403,7 +406,7 @@ export async function saveChairGroups(input: {
   coChairsOn: boolean;
 }): Promise<GroupView[]> {
   const { siteId, memberId, groups, actorUserId } = input;
-  return siteDb(siteId, async (tx) => {
+  const stored = await siteDb(siteId, async (tx) => {
     const row = await chairRow(tx, memberId);
     if (!row) throw new ChairPageError("That chair is not part of this site.");
     let saved: GroupView[];
@@ -419,6 +422,8 @@ export async function saveChairGroups(input: {
     );
     return saved;
   });
+  await settleFreeAddress(siteId);
+  return stored;
 }
 
 /* ------------------------------------------------------------------ what visitors see */
@@ -455,23 +460,6 @@ export type PublicChairPage = {
   /** The chair's photo at the top: a framed square, or round. */
   photoShape: PhotoShape;
 };
-
-/**
- * The page name of the site's first chair with a page of their own, or
- * null. A free account is this one page.
- */
-export async function firstChairPageSlug(siteId: string): Promise<string | null> {
-  const rows = await siteDb(siteId, (tx) =>
-    tx
-      .select({ slug: schema.chairPages.slug })
-      .from(schema.chairPages)
-      .innerJoin(schema.siteMembers, eq(schema.siteMembers.id, schema.chairPages.memberId))
-      .where(and(eq(schema.chairPages.mode, "own"), eq(schema.siteMembers.status, "active"), inArray(schema.siteMembers.role, ["chair", "co_chair"])))
-      .orderBy(asc(schema.siteMembers.createdAt))
-      .limit(1),
-  );
-  return rows[0]?.slug ?? null;
-}
 
 /** The same page, for a domain that shows it in place of the site. */
 export async function loadPublicChairPageOf(siteId: string, memberId: string): Promise<PublicChairPage | null> {

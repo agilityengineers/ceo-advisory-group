@@ -389,6 +389,11 @@ const VISITS: Visit[] = [
   { route: "dashboard:/[...path]", state: "an address that does not exist", as: "visitor", url: `${DASHBOARD_ADDRESS}/no-such-page`, status: 404 },
 
   /* -------------------------------------------------------------- the platform's own site */
+  { route: "site:/of/[...path]", state: "a free chair's page, on the main site", as: "visitor", url: at("main", "/of/ga/savannah/chief-executive/vesna-free") },
+  { route: "site:/of/[...path]", state: "a free chair's request form", as: "visitor", url: at("main", "/of/ga/savannah/chief-executive/vesna-free/interview") },
+  { route: "site:/of/[...path]", state: "a free chair's request form, with mistakes", as: "visitor", url: at("main", "/of/ga/savannah/chief-executive/vesna-free/interview"), then: sendEmpty("Continue to pick a time") },
+  { route: "site:/of/[...path]", state: "an address nobody has: not found", as: "visitor", url: at("main", "/of/ga/savannah/chief-executive/nobody"), status: 404 },
+  { route: "app:/dashboard/[site]/chair-page", state: "a free account: the page's address on the main site", as: "vesna", url: "/dashboard/vega/chair-page" },
   { route: "site:/", state: "the main site: Classic, with no chair on it", as: "visitor", url: at("main"), keep: CLASSIC_AS_DRAWN },
   { route: "site:/[...path]", state: "the main site has no list of chairs: not found", as: "visitor", url: at("main", "/chairs"), status: 404 },
   { route: "site:/interview", state: "the main site's form, asking for city and state", as: "visitor", url: at("main", "/interview") },

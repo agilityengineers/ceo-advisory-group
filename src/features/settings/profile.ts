@@ -4,6 +4,7 @@ import { z } from "zod";
 import { recordAudit } from "@/server/audit";
 import { schema, siteDb } from "@/server/db/client";
 import { saveUpload } from "@/server/files";
+import { settleFreeAddress } from "@/server/free-pages";
 
 /**
  * Saving one chair's profile. A profile belongs to one chair or co-chair
@@ -104,4 +105,6 @@ export async function saveProfile(input: {
       tx,
     );
   });
+  // A free account's page is addressed by its chair's name, which may have just changed.
+  await settleFreeAddress(siteId);
 }
