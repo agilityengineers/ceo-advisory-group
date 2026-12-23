@@ -113,7 +113,7 @@ export const FEATURES = [
     key: "site_names",
     name: "Group and chair addresses",
     description: "The chair can add a name under the main domain for a group or a city, and one for each chair's own page.",
-    startsWith: "on",
+    startsWith: "off",
   },
 ] as const satisfies readonly FeatureDef[];
 

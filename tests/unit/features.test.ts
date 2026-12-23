@@ -30,6 +30,7 @@ describe("feature switches", () => {
       onboarding: true,
       more_domains: false,
       domain_pages: false,
+      site_names: false,
       // The main site's own switch: off, and it means nothing on a chair's site.
       send_to_chair: false,
       "integration:sendgrid": false,
@@ -56,6 +57,7 @@ describe("feature switches", () => {
       "Get started",
       "More than one domain",
       "Different pages per domain",
+      "Group and chair addresses",
     ]);
   });
 

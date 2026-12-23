@@ -44,6 +44,7 @@ The build brief holds the rules the screens cannot show.
 | 31 | Account levels and addresses, the plan: Free, Paid and Complimentary accounts; a free chair's page at a path on the main domain; names of their own for paid chairs; the home site's board; area pages. The main domain keeps the general site | Proposed in [`docs/account-levels-plan.md`](docs/account-levels-plan.md), with steps 32 to 38. Approved by the owner |
 | 32 | Account levels: Free, Paid and Complimentary on each chair site, set by the super admin; one place that says what a level allows; the short dashboard of a free account; "Ask about upgrading" | Done. There is no drawing: the Account levels card and the chair's "Your account" card are built from the shared parts. No price is shown and nothing is charged. |
 | 33 | A free chair's page on the main domain: its address from the state, city, group type and name; the page and its own request form; its details for search engines; and where old links lead when a chair's name, group or level changes | Done. There is no drawing: the page is the chair page, and the address card is built from the shared parts |
+| 34 | Names under the main domain for paid and complimentary chairs: one for a group or a city, one for each chair's own page, which one is the main address, and the super admin's list for moving a name | Done, for the owner's review. There is no drawing: the names are on the More addresses card, built from the Domain card's parts. The switch starts off, so no chair sees it yet |
 
 ## How it is put together
 
@@ -890,6 +891,35 @@ the Domain card.
   it keeps answering, with the whole site, and the chair can remove it.
 - With two or more domains, a person's card on Guests & leads says which
   address they used.
+
+### Names under the main domain
+
+A full account can also have names in front of the main domain, with nothing
+to set up at a domain host. The switch is **Group and chair addresses** on
+All chair sites, and it starts off.
+
+| Name | Example | Shows |
+| --- | --- | --- |
+| For a group or a city | `alpharetta.ceo-advisory-group.com` | The whole site. Up to three |
+| For a chair's own page | `laird-carmichael.ceo-advisory-group.com` | That chair's page. One each |
+
+They are on the same card as the domains, now called **More addresses**
+(`src/server/more-domains.ts`).
+
+- A name works as soon as it is added, and belongs to the first site that
+  takes it. No name is ever the same as a site's own address or another
+  name: the database holds to it.
+- The card offers each chair their own name with one press. If another site
+  holds it, it offers the name with their city.
+- A name for the whole site can be made the main address. It then stays the
+  main one, even when a domain connects later, until the chair chooses
+  again. The site's starter address can show a chair's page while a name or
+  a domain is the main address.
+- Only the super admin moves a name from one site to another, under **Names
+  on (the main domain)** on All chair sites. It arrives showing the whole
+  site, and the site it left goes back to its own address.
+- A free account has no names. If a chair moves down, their names lead to
+  their page on the main domain, and are theirs again when they move up.
 
 ## Account levels
 

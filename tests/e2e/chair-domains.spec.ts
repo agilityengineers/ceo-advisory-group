@@ -11,7 +11,7 @@ import { acceptDialogs, addDnsRecord, e2eDb, expectAccessible, expectNoSidewaysS
 test.describe.configure({ mode: "serial" });
 
 const PROFILE = "/dashboard/maple/profile";
-const card = (page: Page) => page.getByRole("region", { name: "More domains", exact: true });
+const card = (page: Page) => page.getByRole("region", { name: "More addresses", exact: true });
 const row = (page: Page, name: string) => card(page).locator(`[data-address="${name}"]`);
 
 test.beforeAll(async () => {

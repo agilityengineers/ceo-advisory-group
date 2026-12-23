@@ -378,11 +378,13 @@ export async function removeSiteName(input: { site: { id: string; slug: string }
     const [address] = await tx.select().from(schema.siteAddresses).where(and(eq(schema.siteAddresses.siteId, site.id), eq(schema.siteAddresses.id, addressId)));
     if (!address?.label) throw new DomainError("That name is no longer on your site.");
     await tx.delete(schema.siteAddresses).where(eq(schema.siteAddresses.id, address.id));
+    // A site always has a main address: with its main name gone, its starter address, showing the whole site.
+    if (address.isMain) await setMainAddress(tx, site.id, null);
     await recordAudit({ siteId: site.id, actorUserId, action: "name.removed", targetType: "name", targetId: address.label }, tx);
   });
   forgetSiteCache();
   forgetFreePages();
-  // With its main name gone the site is at its own domain again, or its starter address.
+  // A connected domain of its own takes over from the starter address.
   await settleMain(site.id, actorUserId);
 }
 

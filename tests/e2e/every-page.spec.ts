@@ -238,7 +238,7 @@ const VISITS: Visit[] = [
   { route: "app:/dashboard/[site]/get-started", state: "an assistant: not found", as: "zack", url: "/dashboard/zulu/get-started", status: 404 },
   { route: "app:/dashboard/[site]/get-started", state: "switched off: not found", as: "wes", url: "/dashboard/whiskey/get-started", status: 404 },
   { route: "app:/dashboard/[site]/profile", state: "filled, with Slack connected and its last post failed", as: "zed", url: "/dashboard/zulu/profile" },
-  { route: "app:/dashboard/[site]/profile", state: "more domains, with one domain's records open", as: "zed", url: "/dashboard/zulu/profile", then: async (page) => {
+  { route: "app:/dashboard/[site]/profile", state: "more addresses: domains and names, with one domain's records open", as: "zed", url: "/dashboard/zulu/profile", then: async (page) => {
     await page.getByRole("button", { name: "Show records for zulu-group.test" }).click();
     await expect(page.getByRole("group", { name: "Records for zulu-group.test" })).toBeVisible();
   } },

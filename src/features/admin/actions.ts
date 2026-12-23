@@ -10,7 +10,8 @@ import { recordAudit } from "@/server/audit";
 import { assertSuperAdmin, NotAllowedError } from "@/server/auth/guards";
 import { ChairSiteError, createChairSite, freshChairInviteLink, sendChairInviteEmail } from "@/server/chair-sites";
 import { platformDb, schema } from "@/server/db/client";
-import { refreshSiteDomain } from "@/server/domains";
+import { DomainError, refreshSiteDomain } from "@/server/domains";
+import { moveSiteName } from "@/server/more-domains";
 import { FeatureSwitchError, setSiteFeature } from "@/server/features";
 import { saveLink, saveUpload, UploadError } from "@/server/files";
 import { logInvite } from "@/server/invite-links";
@@ -47,6 +48,7 @@ function friendly(error: unknown): string {
   if (error instanceof NotAllowedError) return error.message;
   if (error instanceof FeatureSwitchError) return error.message;
   if (error instanceof AccountLevelError) return error.message;
+  if (error instanceof DomainError) return error.message;
   if (error instanceof UploadError) return error.message;
   logError("An All chair sites action failed", error);
   return "Something went wrong. Nothing was changed. Try again.";
@@ -79,6 +81,20 @@ export async function setAccountLevelAction(siteId: string, level: string): Prom
     const { to } = await setAccountLevel({ ...parsed, actorUserId: viewer.userId, how: "by_hand" });
     revalidatePath(PAGE);
     return { ok: true, message: `Saved: ${LEVEL_LABEL[to]}.` };
+  } catch (error) {
+    revalidatePath(PAGE);
+    return { ok: false, message: friendly(error) };
+  }
+}
+
+/** Names under the main domain: the super admin moves one from the site that holds it to another. */
+export async function moveSiteNameAction(addressId: string, toSiteId: string): Promise<{ ok: boolean; message: string }> {
+  try {
+    const viewer = await assertSuperAdmin();
+    const parsed = z.object({ addressId: z.uuid(), toSiteId: z.uuid() }).parse({ addressId, toSiteId });
+    const moved = await moveSiteName(viewer, parsed);
+    revalidatePath(PAGE);
+    return { ok: true, message: `Moved ${moved.label} from ${moved.from} to ${moved.to}.` };
   } catch (error) {
     revalidatePath(PAGE);
     return { ok: false, message: friendly(error) };

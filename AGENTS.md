@@ -343,6 +343,15 @@ outline of every design file.
   switches (`more_domains`, `domain_pages`) itself. The main address always
   shows the whole site: the database holds to it. A switch that goes off
   leaves the domains answering, with the whole site.
+- A name under the root domain (`site_addresses.label`, places 4 to 9) is
+  an address like the starter one, with nothing to connect. `findSiteByHost`
+  knows it and `nameAddress` writes it. It belongs to the first site that
+  takes it, is never equal to a site's slug or another name (database
+  triggers), and changes hands only through `moveSiteName`, which checks
+  for the super admin itself. Names are added, removed and made the main
+  address only through `src/server/more-domains.ts`, behind `site_names`.
+  A name the chair made the main address stays the main one: nothing that
+  settles domains takes it away.
 - Which address shows a chair's own page is asked through `ownPageAt` and
   `ownPageOf` (`src/server/tenancy/own-pages.ts`). Only the paths listed
   there stay on such an address; the proxy sends the rest to the main one
@@ -543,6 +552,7 @@ outline of every design file.
 | Account levels | Free, Paid and Complimentary, chosen by the super admin for each chair site. Free is one page with its request form and a short dashboard: Get started, Profile & integrations, Chair page, Guests & leads, Add-ons and "Ask about upgrading". Paid and Complimentary have everything switched on, an address of their own and their own domains. A chair who joins by themselves starts Free; chairs already on the platform are Complimentary. Taking payment (Stripe) is the last step, after the rest of `docs/account-levels-plan.md` is built. Asked for by the owner; not in the drawings |
 | A free chair's page | On the main domain, at `/of/<state>/<city>/<group type>/<name>`: the state first, as area pages are usually written, and the name last, so nobody owns an area by themselves. The page is the chair's own page with its own request form, and requests land on that chair's board. The build's own until the owner says otherwise: the address follows the chair's name and the first group they lead that has a city and state; group types are named as on the Chair Dashboard form, never by Vistage's names; an address already shared leads on to the new one for good; the same name in the same place gets a number |
 | Domains per chair | Up to three, behind two switches that start off (More than one domain, Different pages per domain). There is no drawing. The build's own until the owner says otherwise: the main domain always shows the whole site; a chair's page has one address, so other pages on that domain lead to the main one and the CEO interview form stays; a switch that goes off keeps the domains answering with the whole site |
+| Names under the main domain | A paid or complimentary chair can have names in front of the main domain: up to three for a group or a city (such as `alpharetta.`), and one for each chair's own page (such as `laird-carmichael.`). A name belongs to the first site that takes it, and only the super admin moves it. A person's name is offered first; if another site holds it, the name with their city. Behind the switch "Group and chair addresses", which starts off. The owner's own site is meant to be `alpharetta.` for the group, with each chair's name for their own page. Asked for by the owner; not in the drawings |
 | Database and files | PostgreSQL; any S3-compatible store (AWS S3 or Cloudflare R2). A file may also be kept as a link, such as a Google Drive link |
 | Call Flow Tracker | Switch plus the Not available and Coming soon states only. No connection yet |
 | After sign-in | Get started while a chair's first set-up is open: until they finish it or choose Finish later. Otherwise as before: Front page once the chair's profile has a first and last name; before that, Profile & integrations |

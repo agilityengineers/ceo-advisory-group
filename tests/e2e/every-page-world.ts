@@ -165,7 +165,7 @@ export async function seedEveryPageWorld(pool: Pool) {
   /* ---------------------------------------------------------------- zulu: everything */
   const zulu = await site("zulu", "Zulu CEO Group");
   await pool.query(`update sites set chairs_mode = 'co' where id = $1`, [zulu]);
-  for (const feature of ["events", "event_partners", "speaker_prework", "ai_landing_pages", "trusted_advisors", "more_domains", "domain_pages"]) {
+  for (const feature of ["events", "event_partners", "speaker_prework", "ai_landing_pages", "trusted_advisors", "more_domains", "domain_pages", "site_names"]) {
     await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, $2, true)`, [zulu, feature]);
   }
   const settings = { ...withTwoRowsOfVideos(defaultSettings()), template: "modern", chairsMode: "co", customSections: customSections() };
@@ -202,6 +202,8 @@ Between meetings, I meet one-to-one with each member.', $3, true, 'Zed made our 
     `insert into site_addresses (site_id, position, base_domain, shows, member_id) values ($1, 1, 'zia-cochair.localhost', 'chair_page', $2) returning id`,
     [zulu, zia.memberId],
   );
+  // And a name under the main domain, for the group.
+  await pool.query(`insert into site_addresses (site_id, position, label) values ($1, 4, 'zulu-ridge')`, [zulu]);
   const waiting = await one<{ id: string }>(`insert into site_addresses (site_id, position, base_domain) values ($1, 2, 'zulu-group.test') returning id`, [zulu]);
   await pool.query(`insert into site_domains (site_id, site_address_id, hostname, status, activated_at) values ($1, $2, 'zia-cochair.localhost', 'active', now())`, [zulu, ziaDomain.id]);
   for (const [hostname, name] of [["www.zulu-group.test", "www"], ["zulu-group.test", "@"]]) {
