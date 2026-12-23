@@ -141,7 +141,7 @@ function Requests({ dashboard, requests, send }: { dashboard: DashboardView; req
                 <th scope="row">
                   <div className="row-title">{request.name}</div>
                   <div className="row-note">
-                    {request.email} · {request.phone}
+                    {request.email} · <span className="db-phone">{request.phone}</span>
                   </div>
                 </th>
                 <td>

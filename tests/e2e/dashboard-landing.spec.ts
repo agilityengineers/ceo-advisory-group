@@ -12,6 +12,38 @@ test.afterAll(resetDashboard);
 const SCREEN = "/admin/dashboards/chair";
 const card = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 
+/**
+ * The addresses the page promises are the ones the platform gives. The
+ * drawing says "app.your-domain.com", which no chair can have: a chair's
+ * site is on their own domain, and the dashboard on the app's address.
+ */
+const TRUE_ADDRESSES: [selector: string, drawn: string, shown: string][] = [
+  ["section:nth-of-type(1)", "app.your-domain.com", "app.ceo-advisory-group.com"],
+  ["#how", "app.your-domain.com", "your-domain.com"],
+  ["#domain", "app.ceo-advisory-group.com", "your-name.ceo-advisory-group.com"],
+  ["#domain", "app.your-domain.com", "your-domain.com"],
+  ["#domain", "Your dashboard and your pages live on a subdomain of the domain you already own.", "Your site, your meeting pages and your events live on the domain you already own."],
+];
+
+async function withTrueAddresses(drawing: Page) {
+  const missing = await drawing.evaluate((changes) => {
+    const left: string[] = [];
+    for (const [selector, drawn, shown] of changes) {
+      const walker = document.createTreeWalker(document.querySelector(selector)!, NodeFilter.SHOW_TEXT);
+      let done = false;
+      for (let node = walker.nextNode(); node && !done; node = walker.nextNode()) {
+        const text = node.textContent!.replace(/\s+/g, " ");
+        if (!text.includes(drawn)) continue;
+        node.textContent = text.replace(drawn, shown);
+        done = true;
+      }
+      if (!done) left.push(`${selector}: ${drawn}`);
+    }
+    return left;
+  }, TRUE_ADDRESSES);
+  expect(missing).toEqual([]);
+}
+
 /** Every line of text on the page: its words, its type and colour, and where it stands. */
 async function lines(page: Page): Promise<string[]> {
   await page.evaluate(() => document.fonts.ready);
@@ -50,6 +82,7 @@ test("every line of the page stands where it is drawn, in the size and color dra
   await drawing.waitForSelector("h1");
   // The drawing wraps the dashboard's name in a tag of its own, inside its sentence.
   await drawing.locator("#suite p").nth(1).evaluate((sentence) => (sentence.textContent = sentence.textContent));
+  await withTrueAddresses(drawing);
   const drawn = await lines(drawing);
   // The suite's names and words come from Add-ons: from there on, places differ. The form is checked on its own (dashboard-invitation.spec.ts).
   const upTo = (all: string[]) => all.slice(0, all.findIndex((line) => line.startsWith("The Authority Desk |")));

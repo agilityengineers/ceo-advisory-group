@@ -404,3 +404,6 @@ ol.db-rows .db-row {
 .db-slack-buttons {
   margin-top: 8px;
 }
+.db-phone {
+  white-space: nowrap;
+}

@@ -38,7 +38,7 @@ The build brief holds the rules the screens cannot show.
 | 25 | Search engines for a dashboard: one listed address, page title, description, picture for shared links, page list and robots file, and a switch that starts off | Done. The description is the build's wording, for the owner to approve. Not checked with a real search engine |
 | 26 | The invitation form and its tab: four fixed questions, each dashboard's own questions, group types that start from the meeting types, and the public form | Done |
 | 27 | Requests and their tab: the list and its stages, Send invitation through Chair outreach, the email and Slack notices, and the thank-you message | Done |
-| 28 | The Dashboards screens together: a last check of every tab against its drawing, on a phone and at WCAG AA. The tabs themselves are built with the step each one controls | Not started |
+| 28 | The Dashboards screens together: a last check of every tab against its drawing, on a phone and at WCAG AA. The tabs themselves are built with the step each one controls | Done. The page now promises only addresses the platform gives: the drawing's "app.your-domain.com" was taken out |
 | 29 | More than one domain for a chair: up to three, with two switches that start off, and the chair's own screen | Not started. The chair's screen needs a drawing first |
 | 30 | Go live: connect chair-dashboard.com, send one request and invitation from end to end, connect chairdashboard.com, then move ceo-advisory-group.com to the owner's chair site | Not started. Needs the owner's go-ahead on the day |
 

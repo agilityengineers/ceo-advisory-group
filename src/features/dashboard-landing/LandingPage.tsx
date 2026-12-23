@@ -108,7 +108,7 @@ function Preview({ name }: { name: string }) {
       <div className="dl-mock-bar">
         <span>
           <span className="dl-mock-live" />
-          app.your-domain.com
+          app.ceo-advisory-group.com
         </span>
       </div>
       <div className="dl-mock-cols">
@@ -296,7 +296,7 @@ function HowItWorks() {
             <span className="dl-how-number">2</span>
             <h3>Connect your domain</h3>
             <p>
-              Point <strong>app.your-domain.com</strong> at the platform and send email in your own name. Or start on a ready-made address and switch later.
+              Point <strong>your-domain.com</strong> at the platform and send email in your own name. Or start on a ready-made address and switch later.
             </p>
           </div>
           <div>
@@ -325,7 +325,7 @@ function YourDomain({ picture }: { picture: string | null }) {
         <div className="dl-min">
           <p className="dl-kicker">Your domain</p>
           <h2 id="dl-domain-h">Your name on the door, not ours</h2>
-          <p className="dl-lead">Your dashboard and your pages live on a subdomain of the domain you already own. Visitors see your brand from the address bar down.</p>
+          <p className="dl-lead">Your site, your meeting pages and your events live on the domain you already own. Visitors see your brand from the address bar down.</p>
           <ul className="dl-promises">
             {PROMISES.map((promise) => (
               <li key={promise}>
@@ -340,12 +340,12 @@ function YourDomain({ picture }: { picture: string | null }) {
         <div className="dl-addresses">
           <div className="dl-address">
             <span className="dl-address-dot" />
-            <span>app.ceo-advisory-group.com</span>
+            <span>your-name.ceo-advisory-group.com</span>
             <span className="dl-live">Live</span>
           </div>
           <div className="dl-address dl-address-next">
             <span className="dl-address-dot" />
-            <span>app.your-domain.com</span>
+            <span>your-domain.com</span>
             <span className="dl-next">Yours next</span>
           </div>
         </div>
