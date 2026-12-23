@@ -188,6 +188,9 @@ describe("site isolation", () => {
     impersonations: "who the super admin viewed as, and when, with each token kept as a hash",
     dashboards: "the dashboards the super admin keeps",
     dashboard_addresses: "each dashboard's addresses, with the records that connect them",
+    dashboard_questions: "what each dashboard's invitation form asks",
+    dashboard_group_types: "the group types each invitation form offers",
+    dashboard_requests: "people who asked for an invitation to a dashboard",
     hostname_claims: "one register of every connected address, kept by the database itself",
   };
 
