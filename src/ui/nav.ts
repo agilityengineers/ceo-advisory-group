@@ -130,6 +130,8 @@ export function buildNav(input: NavInput): NavGroup[] {
         { href: "/admin/dashboards", label: "Dashboards" },
         // The platform's own site: its requests, and from there its front page.
         { href: "/admin/main-site", label: "Main site" },
+        // Pages on the main site that list the chairs in one place.
+        { href: "/admin/areas", label: "Areas" },
         // Everyone who has signed in, and View as.
         { href: "/admin/people", label: "People" },
       ],

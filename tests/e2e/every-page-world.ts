@@ -548,6 +548,12 @@ Between meetings, I meet one-to-one with each member.', $3, true, 'Zed made our 
   const vegaGroup = await one<{ id: string }>(`insert into groups (site_id, city, state, program_id) values ($1, 'Savannah', 'GA', 'ce') returning id`, [vega]);
   await pool.query(`insert into group_chairs (site_id, group_id, member_id) values ($1, $2, $3)`, [vega, vegaGroup.id, vesna.memberId]);
   await pool.query(`insert into free_page_addresses (site_id, member_id, path) values ($1, $2, 'ga/savannah/chief-executive/vesna-free')`, [vega, vesna.memberId]);
+  // An area page the super admin published, with a free chair and a chair with a site of their own on it.
+  const savannah = await one<{ id: string }>(
+    `insert into area_pages (path, title, intro, published) values ('ga/savannah', 'CEO peer groups in Savannah, Georgia', 'Meet the chairs who lead peer groups in Savannah.', true) returning id`,
+  );
+  await pool.query(`insert into area_page_chairs (area_page_id, chair_site_id, member_id, sort) values ($1, $2, $3, 0), ($1, $4, $5, 1)`, [savannah.id, vega, vesna.memberId, zulu, zed.memberId]);
+  await pool.query(`insert into area_pages (path, title) values ('ga/savannah/chief-executive', 'Chief executive groups in Savannah, Georgia')`);
 
   /* ---------------------------------------------------------------- main: the platform's own site */
   const main = (await one<{ id: string }>(`insert into sites (slug, name, kind) values ('main', 'CEO Advisory Group', 'main') returning id`)).id;

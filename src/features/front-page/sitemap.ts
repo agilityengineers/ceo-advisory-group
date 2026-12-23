@@ -7,6 +7,7 @@ import type { SiteFeatures } from "@/server/features";
 import { isMainSite, primaryAddress, type SiteRecord } from "@/server/tenancy/sites";
 import { siteOrigin } from "./metadata";
 import { freePagePath } from "@/features/free-pages/rules";
+import { listPublishedAreas } from "@/server/area-pages";
 import { listFreePages } from "@/server/free-pages";
 
 /**
@@ -34,8 +35,11 @@ export async function sitemapEntries(site: SiteRecord, features: Pick<SiteFeatur
   ]);
   // Free chairs' pages live on the platform's own site, so its list is where a search engine finds them.
   const free = isMainSite(site) ? await listFreePages() : [];
+  // And the area pages the super admin has published.
+  const areas = isMainSite(site) ? await listPublishedAreas() : [];
   return [
     { url: `${origin}/` },
+    ...areas.map((page) => ({ url: `${origin}${freePagePath(page.path)}`, lastModified: page.updatedAt })),
     ...free.map((page) => ({ url: `${origin}${freePagePath(page.path)}` })),
     ...landing.map((page) => ({ url: `${origin}${landingPath(page.slug)}`, lastModified: page.publishedAt ?? undefined })),
     ...meetings.map((meeting) => ({ url: `${origin}${meetingPath(meeting.slug)}` })),

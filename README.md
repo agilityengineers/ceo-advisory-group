@@ -46,6 +46,7 @@ The build brief holds the rules the screens cannot show.
 | 33 | A free chair's page on the main domain: its address from the state, city, group type and name; the page and its own request form; its details for search engines; and where old links lead when a chair's name, group or level changes | Done. There is no drawing: the page is the chair page, and the address card is built from the shared parts |
 | 34 | Names under the main domain for paid and complimentary chairs: one for a group or a city, one for each chair's own page, which one is the main address, and the super admin's list for moving a name | Done, for the owner's review. There is no drawing: the names are on the More addresses card, built from the Domain card's parts. The switch starts off, so no chair sees it yet |
 | 35 | The home site's board: the chair site the super admin names takes what people ask on the general site, and a copy of each request sent from a free chair's page, on tabs of their own | Done. There is no drawing: the tabs and the "Requests with no chair" card are built from the shared parts. No home site is named until the owner chooses one |
+| 36 | Area pages: pages on the main site that list the chairs in one place, which only the super admin makes, fills and publishes; the Areas screen; and optional links to them from the main site's front page | Done. There is no drawing: the Areas screen and the area page are built from the shared parts. No area page exists until the owner makes one, and the front page links start off |
 
 ## How it is put together
 
@@ -977,6 +978,36 @@ building's, and the desk has the chair's name on it.
   A level changes through one function, `setAccountLevel`
   (`src/server/account-levels.ts`), so a payment service can be added later
   without touching anything else.
+
+### Area pages
+
+An area page lists the chairs in one place, on the main site, at a shorter
+address than a chair's own:
+
+```
+ceo-advisory-group.com/of/ga/alpharetta
+ceo-advisory-group.com/of/ga/alpharetta/chief-executive
+```
+
+Think of the directory board in the lobby of the building: the owner decides
+whose name goes on it, and in what order.
+
+- Only the super admin makes one, on **Areas** in the sidebar: choose the
+  state, the city and, for a narrower page, the group type. Then put chairs on
+  it, set their order, write its heading and opening, and tick Published.
+- Nobody is ever added by itself, and a page with no chair cannot be
+  published. A chair of any level can be on a page, as long as they have a
+  page of their own for their name to lead to: a free chair's on the main
+  site, a full account's at their own address.
+- A chair who leaves the platform, or whose page goes, drops off by
+  themselves. A page with nobody left on it is not shown.
+- A published page is in the main site's page list for search engines, with
+  its own title and description. "Link to the area pages from the main site's
+  front page" adds a short list of them above the front page's footer. It
+  starts off. Those links are what help a free chair's page rank: a page
+  nothing links to is found by search engines but ranks poorly.
+- The website still matches nobody to a chair. An area page is a list a
+  visitor reads.
 
 ### The home site's board
 

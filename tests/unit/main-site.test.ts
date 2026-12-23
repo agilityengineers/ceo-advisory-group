@@ -462,7 +462,10 @@ describe("Send to a chair is switched off until the super admin's site has it sw
     const [card] = (await loadBoard(main.id)).cards;
     resetFakeWorld();
 
-    expect(MAIN_SITE_SWITCHES.map((feature) => [feature.key, feature.startsWith])).toEqual([["send_to_chair", "off"]]);
+    expect(MAIN_SITE_SWITCHES.map((feature) => [feature.key, feature.startsWith])).toEqual([
+      ["send_to_chair", "off"],
+      ["area_links", "off"],
+    ]);
     expect((await getSiteFeatures(main.id)).isOn("send_to_chair")).toBe(false);
 
     // The super admin themselves is refused, by the store and through the action.

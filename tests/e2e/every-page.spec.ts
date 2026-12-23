@@ -164,6 +164,8 @@ const VISITS: Visit[] = [
     await expect(page.getByText("Nobody matches that.")).toBeVisible();
   } },
   { route: "app:/admin/people", state: "a chair: not found", as: "zed", url: "/admin/people", status: 404 },
+  { route: "app:/admin/areas", state: "area pages, one published and one not", as: "owner", url: "/admin/areas" },
+  { route: "app:/admin/areas", state: "a chair: not found", as: "zed", url: "/admin/areas", status: 404 },
   { route: "app:/dashboard/[site]/meetings", state: "the super admin viewing as an assistant, with the bar across the top", as: "owner", url: "/admin/people", then: async (page) => {
     await page.waitForLoadState("networkidle");
     await page.getByLabel("Find a person").fill("zack@e2e.test");
@@ -402,6 +404,8 @@ const VISITS: Visit[] = [
   { route: "site:/of/[...path]", state: "a free chair's page, on the main site", as: "visitor", url: at("main", "/of/ga/savannah/chief-executive/vesna-free") },
   { route: "site:/of/[...path]", state: "a free chair's request form", as: "visitor", url: at("main", "/of/ga/savannah/chief-executive/vesna-free/interview") },
   { route: "site:/of/[...path]", state: "a free chair's request form, with mistakes", as: "visitor", url: at("main", "/of/ga/savannah/chief-executive/vesna-free/interview"), then: sendEmpty("Continue to pick a time") },
+  { route: "site:/of/[...path]", state: "an area page: the chairs the super admin put on it", as: "visitor", url: at("main", "/of/ga/savannah") },
+  { route: "site:/of/[...path]", state: "an area page that is not published: not found", as: "visitor", url: at("main", "/of/ga/savannah/chief-executive"), status: 404 },
   { route: "site:/of/[...path]", state: "an address nobody has: not found", as: "visitor", url: at("main", "/of/ga/savannah/chief-executive/nobody"), status: 404 },
   { route: "app:/dashboard/[site]/chair-page", state: "a free account: the page's address on the main site", as: "vesna", url: "/dashboard/vega/chair-page" },
   { route: "site:/", state: "the main site: Classic, with no chair on it", as: "visitor", url: at("main"), keep: CLASSIC_AS_DRAWN },

@@ -193,6 +193,8 @@ describe("site isolation", () => {
     dashboard_requests: "people who asked for an invitation to a dashboard",
     dashboard_slack: "the Slack channel each dashboard's requests are posted in",
     hostname_claims: "one register of every connected address, kept by the database itself",
+    area_pages: "pages on the platform's own site that list the chairs in one place, made by the super admin",
+    area_page_chairs: "the chairs the super admin put on each area page, in order",
   };
 
   it("has every table either locked to a site or listed as the platform's own", async () => {

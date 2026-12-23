@@ -1,0 +1,63 @@
+/* An area page, inside the site's smaller-page frame (site-page.css). Not drawn. */
+.ap-list {
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 16px;
+}
+.ap-card {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  padding: 20px;
+  border: 1px solid #dde6ec;
+  border-radius: 12px;
+  background: #fff;
+}
+.ap-photo {
+  flex: 0 0 auto;
+  display: block;
+}
+.ap-photo img {
+  display: block;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.ap-body {
+  min-width: 0;
+}
+.ap-card .ap-name {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.25;
+  color: var(--sp-ink);
+}
+.ap-line {
+  margin: 4px 0 0;
+  font-size: 15px;
+  color: var(--sp-body);
+}
+.ap-bio {
+  margin: 10px 0 0;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--sp-body);
+}
+.ap-more {
+  margin: 10px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.ap-more a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+@media (max-width: 520px) {
+  .ap-card {
+    flex-direction: column;
+  }
+}

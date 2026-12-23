@@ -282,3 +282,33 @@
     padding: 28px 24px;
   }
 }
+
+/* The main site's links to its area pages. Not drawn: the owner's addition. */
+.cs-areas {
+  background: #f4f7f9;
+}
+.cs-areas-h {
+  margin: 0 0 16px;
+  font-size: 28px;
+  line-height: 1.2;
+  color: #12283a;
+  text-align: center;
+}
+.cs-areas-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 22px;
+}
+.cs .cs-areas-list a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 17px;
+  font-weight: 600;
+  color: #0a5a8a;
+  text-decoration: underline;
+}

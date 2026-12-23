@@ -140,6 +140,12 @@ export const MAIN_SITE_SWITCHES = [
     description: "On the main site's board, the super admin can pass a person on to the board of a chair on this platform.",
     startsWith: "off",
   },
+  {
+    key: "area_links",
+    name: "Areas on the front page",
+    description: "The main site's front page links to the area pages the super admin has published.",
+    startsWith: "off",
+  },
 ] as const satisfies readonly FeatureDef[];
 
 export function isMainSiteSwitch(key: string): boolean {

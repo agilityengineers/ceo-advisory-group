@@ -386,6 +386,13 @@
       "when": 1798064203208,
       "tag": "0054_step35_home_board",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1798066080332,
+      "tag": "0055_step36_area_pages",
+      "breakpoints": true
     }
   ]
 }

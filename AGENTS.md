@@ -400,10 +400,20 @@ outline of every design file.
   both forms together and can put them back: run it only on the owner's
   go-ahead. The main site stays a site of its own either way, so ask
   `isMainSite`, never whether an address is the main domain.
-- No chair appears on the main site, and nothing on it links to a chair
-  or to a list of chairs. Do not add a chair directory, a "find a chair"
-  page or any automatic matching of a person to a chair: the owner has
-  said no to each.
+- The main site's own pages (its front page, its form, Contact Us and
+  the legal pages) name no chair. Chairs appear under `/of/` only: a free
+  chair's own page, and the area pages the super admin makes. Do not add
+  any automatic matching of a person to a chair, or a page that lists
+  chairs by itself: the owner has said no to each.
+- Area pages (`area_pages`, `area_page_chairs`) are the platform's own
+  data: no `site_id`, granted to no role but the owner. The super admin's
+  side is `src/features/admin/areas/`, where every function checks for
+  the super admin itself; everything else asks `src/server/area-pages.ts`.
+  A chair is on a page only because the super admin put them there, in
+  the order they chose: never add, suggest onto, or reorder a page in
+  code. `chairsWithPlaces` is the one place that says who can be shown
+  and where their own page is. The front page's links to area pages are
+  the main site's alone (`view.areas`, behind `area_links`).
 - A person who asks on the main site has no chair. The form there asks
   their city and state (`mainInterviewSchema`; a chair's form does not),
   they land on the main site's board, and the super admin is told. The
@@ -552,9 +562,10 @@ outline of every design file.
 | Topic | Decision |
 | --- | --- |
 | Starter address | A subdomain per chair: `<slug>.<root domain>`. Reserved names in `src/server/tenancy/slugs.ts` |
-| Main domain | Shows a generic CEO Advisory Group site that names no chair. Each chair, the owner included, has their own site on its starter address. There is no list of chairs: nobody is taken to one |
+| Main domain | Shows a generic CEO Advisory Group site, and stays there: it does not move to the owner's chair site. Its own pages name no chair. It is also the base address for every chair: a free chair's one page lives under it at `/of/...`, and a full account takes names in front of it. Chairs are listed only on the area pages the owner makes |
 | Requests on the main site | The form asks the person's city and state (a list of US states). They go to the super admin, on the main site's Guests & leads board and by email. The super admin gets in touch personally and introduces the person to a chair in their area, or submits them on Vistage's own site. Nothing is done automatically by the website |
 | The home site's board | The owner's own chair site is the master dashboard: what people ask on the general site, where no chair is named, lands on its Guests & leads board, and so does a copy of each request sent from a free chair's page. Each kind has a tab of its own (Our group, General site, Other chairs' pages), so the owner's own area is never confused with the rest. The super admin names the home site; none is named until then. The build's own until the owner says otherwise: copies are a list to read and nobody is emailed about them; the form on a free chair's page says the request also goes to CEO Advisory Group; people already on the main site's board stay there. Asked for by the owner; not in the drawings |
+| Area pages | Pages on the main site that list the chairs in one place, such as `/of/ga/alpharetta`, with a narrower one per group type. Only the super admin makes one, chooses which chairs are on it and their order, and publishes it: nothing is added by itself, and the website still matches nobody to a chair. This replaces "no list of chairs anywhere": lists exist where the owner makes them. The main site's front page can link to them, with a switch that starts off. The build's own until the owner says otherwise: a chair needs a page of their own to be shown; a chair who leaves drops off by themselves; a page with nobody on it is not shown. Asked for by the owner; not in the drawings |
 | Send to a chair | Liked, but not ready: built, switched off by default, and not shown in the super admin's dashboard. Not every lead goes to a chair on the platform |
 | The owner's chair site | `clarence-williams.<root domain>`. The owner is a Vistage chair there: his public email and the reply address are his Vistage address |
 | Many domains on one app | Cloudflare for SaaS plus the Worker in `worker/`. Sign-in and dashboards live on the app host only; chair domains are public only |

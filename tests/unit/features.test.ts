@@ -33,6 +33,7 @@ describe("feature switches", () => {
       site_names: false,
       // The main site's own switch: off, and it means nothing on a chair's site.
       send_to_chair: false,
+      area_links: false,
       "integration:sendgrid": false,
       "integration:cloudflare": false,
       "integration:slack": false,

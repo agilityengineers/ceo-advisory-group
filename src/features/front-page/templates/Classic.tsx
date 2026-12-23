@@ -22,6 +22,7 @@ import {
 } from "./wording";
 import "./video.css";
 import "./classic.css";
+import { AreaLinks } from "./AreaLinks";
 
 /* eslint-disable @next/next/no-img-element */
 
@@ -269,6 +270,7 @@ export function ClassicTemplate({ view }: { view: FrontPageView }) {
             }
           }
         })}
+        <AreaLinks areas={view.areas} />
       </main>
 
       {/* SECTION 7: footer */}
