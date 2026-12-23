@@ -46,6 +46,13 @@ export const sites = pgTable(
      * everything switched on. Changed only through setAccountLevel.
      */
     accountLevel: text("account_level").$type<AccountLevel>().notNull().default("complimentary"),
+    /**
+     * The home site: the one chair site whose board takes the requests
+     * that belong to no chair (from the platform's own site), and a copy
+     * of each request sent from a free chair's page. One at most, chosen
+     * by the super admin (`setHomeSite`).
+     */
+    isHome: boolean("is_home").notNull().default(false),
     /** Front page setting: one chair, or chair and co-chair shown together. */
     chairsMode: text("chairs_mode").$type<"single" | "co">().notNull().default("single"),
     /** The time zone meeting times are written in, and every date on the dashboard is shown in. */
@@ -59,6 +66,8 @@ export const sites = pgTable(
   (t) => [
     uniqueIndex("sites_slug_key").on(t.slug),
     uniqueIndex("sites_one_main").on(t.kind).where(sql`${t.kind} = 'main'`),
+    uniqueIndex("sites_one_home").on(t.isHome).where(sql`${t.isHome}`),
+    check("sites_home_is_a_chair_site", sql`not (${t.isHome} and ${t.kind} <> 'chair')`),
     check("sites_kind_valid", sql`${t.kind} in ('chair','main')`),
     check("sites_slug_format", sql`${t.slug} ~ '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'`),
     check("sites_status_valid", sql`${t.status} in ('active','suspended')`),

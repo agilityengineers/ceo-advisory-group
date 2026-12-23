@@ -50,6 +50,10 @@ export const leadBoardSettings = pgTable(
 export const LEAD_KINDS = ["guest", "lead", "event", "introduction"] as const;
 export type LeadKind = (typeof LEAD_KINDS)[number];
 
+/** How a person reached a board: see `leads.came_through`. */
+export const CAME_THROUGH = ["own", "general", "other_chair"] as const;
+export type CameThrough = (typeof CAME_THROUGH)[number];
+
 /** The page a person came from. "manual" is somebody added by hand on the board. */
 export const LEAD_SOURCES = ["meeting", "landing", "speaker", "event", "advisors", "chair", "front", "manual"] as const;
 export type LeadSource = (typeof LEAD_SOURCES)[number];
@@ -102,6 +106,17 @@ export const leads = pgTable(
     sourceLabel: text("source_label").notNull(),
     /** The address of the site the person sent the form from. Empty for somebody added by hand. */
     arrivedOn: text("arrived_on"),
+    /**
+     * How the person reached this board. "own": from the site's own pages,
+     * or added by hand. The other two are only ever on the home site's
+     * board: "general" is a request from the platform's own site, which
+     * has no chair, and "other_chair" is a copy of a request sent from a
+     * free chair's page, kept apart from the board's stages.
+     */
+    cameThrough: text("came_through").$type<CameThrough>().notNull().default("own"),
+    /** For a copy: the free chair's site, and their name as it was that day. */
+    viaSiteId: uuid("via_site_id").references(() => sites.id, { onDelete: "set null" }),
+    viaChair: text("via_chair"),
     /** The program the request was about, for the Group filter. */
     programId: text("program_id").references(() => programs.id, { onDelete: "set null" }),
     /** The meeting a guest asked about. */
@@ -120,6 +135,7 @@ export const leads = pgTable(
     index("leads_site_stage_idx").on(t.siteId, t.stageId),
     index("leads_meeting_idx").on(t.meetingPageId),
     check("leads_kind_valid", sql`${t.kind} in ('guest','lead','event','introduction')`),
+    check("leads_came_through_valid", sql`${t.cameThrough} in ('own','general','other_chair')`),
     check("leads_source_valid", sql`${t.source} in ('meeting','landing','speaker','event','advisors','chair','front','manual')`),
   ],
 );

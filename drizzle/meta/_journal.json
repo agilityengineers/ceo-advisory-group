@@ -379,6 +379,13 @@
       "when": 1798062016769,
       "tag": "0053_step34_chair_names",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1798064203208,
+      "tag": "0054_step35_home_board",
+      "breakpoints": true
     }
   ]
 }

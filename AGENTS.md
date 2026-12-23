@@ -165,6 +165,17 @@ outline of every design file.
 - A person reaches the Guests & leads board through `createLead`
   (`src/features/leads/store.ts`) and nothing else, and the team is told
   with `notifyNewLead` (`notify.ts`). Do not insert into `leads` by hand.
+- The home site (`sites.is_home`, one at most, named only through
+  `setHomeSite`) is the chair site whose board takes requests that belong
+  to no chair. Ask `findHomeSite`; never look for it by slug or name. A
+  request on the platform's own site lands there as `came_through =
+  'general'`, and a request on a free chair's page leaves a copy there as
+  `'other_chair'` (`submitInterviewRequest`): the chair still gets their
+  own, the copy is never emailed or posted about, and the form says who is
+  given the request. This copy is the one place a site holds what was
+  asked of another site: do not add a second. The board shows the three
+  kinds on tabs of their own (`Card.cameThrough`), so a new list or count
+  of people says which kind it means.
 - Stages belong to the site and can be renamed: find the "not a fit" stage
   by `lead_stages.is_not_a_fit`, never by its name. New people start in
   `firstStage(...)`.
@@ -543,6 +554,7 @@ outline of every design file.
 | Starter address | A subdomain per chair: `<slug>.<root domain>`. Reserved names in `src/server/tenancy/slugs.ts` |
 | Main domain | Shows a generic CEO Advisory Group site that names no chair. Each chair, the owner included, has their own site on its starter address. There is no list of chairs: nobody is taken to one |
 | Requests on the main site | The form asks the person's city and state (a list of US states). They go to the super admin, on the main site's Guests & leads board and by email. The super admin gets in touch personally and introduces the person to a chair in their area, or submits them on Vistage's own site. Nothing is done automatically by the website |
+| The home site's board | The owner's own chair site is the master dashboard: what people ask on the general site, where no chair is named, lands on its Guests & leads board, and so does a copy of each request sent from a free chair's page. Each kind has a tab of its own (Our group, General site, Other chairs' pages), so the owner's own area is never confused with the rest. The super admin names the home site; none is named until then. The build's own until the owner says otherwise: copies are a list to read and nobody is emailed about them; the form on a free chair's page says the request also goes to CEO Advisory Group; people already on the main site's board stay there. Asked for by the owner; not in the drawings |
 | Send to a chair | Liked, but not ready: built, switched off by default, and not shown in the super admin's dashboard. Not every lead goes to a chair on the platform |
 | The owner's chair site | `clarence-williams.<root domain>`. The owner is a Vistage chair there: his public email and the reply address are his Vistage address |
 | Many domains on one app | Cloudflare for SaaS plus the Worker in `worker/`. Sign-in and dashboards live on the app host only; chair domains are public only |

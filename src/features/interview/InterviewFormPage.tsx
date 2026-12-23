@@ -17,6 +17,8 @@ export function InterviewFormPage(props: {
   preview?: boolean;
   /** In the preview: where visitors go once the form is sent, if the chair has a booking link. */
   previewBooking?: string | null;
+  /** Who else is given the request, said beside the consent box: on a free chair's page, the platform's own team. */
+  alsoGoesTo?: string;
 }) {
   const { view } = props;
   const names = view.chairs.map((chair) => chair.name);
@@ -57,6 +59,7 @@ export function InterviewFormPage(props: {
         button={view.main ? INTERVIEW_MAIN.button : INTERVIEW.button}
         sent={view.main ? `${view.siteName} ${INTERVIEW_MAIN.sent}` : undefined}
         askPlace={view.main}
+        alsoGoesTo={props.alsoGoesTo}
         preview={props.preview}
       />
     </SitePage>

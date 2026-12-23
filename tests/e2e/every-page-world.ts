@@ -338,6 +338,15 @@ Between meetings, I meet one-to-one with each member.', $3, true, 'Zed made our 
     [zulu, stages[0], advisorsMeeting.id],
   );
 
+  // Two people who did not come from Zulu's own pages, as the home site's board holds them: one who asked on
+  // the platform's own site, and a copy of a request sent from a free chair's page.
+  await pool.query(
+    `insert into leads (site_id, kind, stage_id, name, email, company, city, state, source, source_label, came_through, via_chair, consent_at) values
+       ($1, 'lead', $2, 'Gail General', 'gail@example.com', 'General Co', 'Atlanta', 'GA', 'front', 'Front page · main.localhost', 'general', null, now()),
+       ($1, 'lead', $2, 'Otis Other', 'otis@example.com', 'Other Co', 'Savannah', 'GA', 'chair', 'Chair page · Vesna Free', 'other_chair', 'Vesna Free', now())`,
+    [zulu, stages[0]],
+  );
+
   // Trusted Advisors: verified, on, published, with one advisor invited.
   await pool.query(
     `insert into group_verifications (group_id, site_id, status, requested_at, verified_at, how_verified) values ($1, $2, 'verified', now(), now(), 'Confirmed with Vistage')`,

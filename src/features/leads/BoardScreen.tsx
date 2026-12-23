@@ -86,7 +86,19 @@ type Props = {
    * switched off (as it starts) or the viewer is not the super admin.
    */
   mainSite?: { sendTo: ChairChoice[] | null } | null;
+  /**
+   * Set on the home site's board only: the name of the platform's own
+   * site. Its board keeps three kinds of people apart, on three tabs.
+   */
+  home?: { mainName: string } | null;
 };
+
+/** The home site's three tabs, by how a person reached the board. */
+const THROUGH: { value: Card["cameThrough"]; label: string }[] = [
+  { value: "own", label: "Our group" },
+  { value: "general", label: "General site" },
+  { value: "other_chair", label: "Other chairs' pages" },
+];
 
 /**
  * Dashboard, Guests & leads. Design file: GuestsLeads.dc.html.
@@ -103,6 +115,9 @@ export function BoardScreen(props: Props) {
   const [source, setSource] = useState<"" | Source>("");
   const [group, setGroup] = useState("");
   const [profession, setProfession] = useState("");
+  // Which of the home site's three tabs is open. Every other board has only its own people.
+  const [through, setThrough] = useState<Card["cameThrough"]>("own");
+  const tabs = Boolean(props.home) || props.board.cards.some((card) => card.cameThrough !== "own");
   const [drag, setDrag] = useState<Drag | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [person, setPerson] = useState<Person | null>(props.openPerson);
@@ -239,12 +254,13 @@ export function BoardScreen(props: Props) {
     const words = find.trim().toLowerCase();
     return board.cards.filter(
       (card) =>
+        (!tabs || card.cameThrough === through) &&
         (!words || card.name.toLowerCase().includes(words) || card.company.toLowerCase().includes(words) || card.place.toLowerCase().includes(words)) &&
         (!source || card.source === source) &&
         (!group || card.programId === group) &&
         (!profession || card.profession.toLowerCase() === profession.toLowerCase()),
     );
-  }, [board.cards, find, source, group, profession]);
+  }, [board.cards, find, source, group, profession, tabs, through]);
   const filtering = Boolean(find.trim() || source || group || profession);
 
   /* ---------------------------------------------------------------- the person view */
@@ -306,6 +322,25 @@ export function BoardScreen(props: Props) {
         </p>
       )}
 
+      {tabs ? (
+        <>
+          <div className="gl-tabs" role="group" aria-label="Whose people to show">
+            {THROUGH.map((tab) => (
+              <button key={tab.value} type="button" className="gl-tab" aria-pressed={through === tab.value} onClick={() => setThrough(tab.value)}>
+                {tab.label} <span className="gl-tab-count">{board.cards.filter((card) => card.cameThrough === tab.value).length}</span>
+              </button>
+            ))}
+          </div>
+          <p className="help gl-tab-note">
+            {through === "own"
+              ? "People who asked on your own pages, and people you added."
+              : through === "general"
+                ? `People who asked on ${props.home?.mainName ?? "the general site"}, where no chair is named. They gave their city and state. Work with them here like anyone else.`
+                : "A copy of each request sent from a free chair's page. The chair has the request on their own board and follows it up: these are for you to read."}
+          </p>
+        </>
+      ) : null}
+
       <div className="gl-filters">
         <div style={{ flex: "1 1 220px" }}>
           <label className="lbl" htmlFor="gl-find">
@@ -361,8 +396,59 @@ export function BoardScreen(props: Props) {
         {notice?.text ?? ""}
       </div>
 
+      {tabs && through === "other_chair" ? (
+        <section className="card" aria-labelledby="oc-h" style={{ marginTop: 18 }}>
+          <h2 className="h2" id="oc-h">
+            Requests to other chairs
+          </h2>
+          {shown.length === 0 ? (
+            <p className="help">{filtering ? "Nobody matches what you are looking for." : "Nothing yet. A request sent from a free chair's page shows here."}</p>
+          ) : (
+            <div className="t-scroll">
+              <table className="t" style={{ minWidth: 640 }}>
+                <thead>
+                  <tr>
+                    <th scope="col">Person</th>
+                    <th scope="col">Chair they asked</th>
+                    <th scope="col">Where the group meets</th>
+                    <th scope="col">Asked</th>
+                    <th scope="col">
+                      <span className="sr-only">Open</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((card) => (
+                    <tr key={card.id}>
+                      <th scope="row">
+                        <div className="row-title">{card.name}</div>
+                        {card.company ? <div className="row-note">{card.company}</div> : null}
+                      </th>
+                      <td>
+                        <div className="cell-text">{card.viaChair}</div>
+                      </td>
+                      <td>
+                        <div className="cell-text">{card.place}</div>
+                      </td>
+                      <td>
+                        <div className="cell-text">{formatStamp(card.arrivedAt, props.timeZone)}</div>
+                      </td>
+                      <td>
+                        <button type="button" className="btn btn-small" aria-label={`Open ${card.name}`} onClick={() => open(card.id)}>
+                          Open
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      ) : null}
+
       {/* SECTION: the board. One column per stage; the chair sets the stages below */}
-      <div className="gl-board" ref={boardRef}>
+      <div className="gl-board" ref={boardRef} hidden={tabs && through === "other_chair"}>
         {board.stages.map((stage, index) => {
           const cards = shown.filter((card) => card.stageId === stage.id);
           const hot = Boolean(draggedCard && drag?.over === stage.id && draggedCard.stageId !== stage.id);

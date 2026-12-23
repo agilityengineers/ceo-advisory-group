@@ -81,6 +81,20 @@ export async function findFirstChairSite(): Promise<SiteRecord | null> {
   return rows[0] ?? null;
 }
 
+/**
+ * The home site: the chair site whose board takes the requests that
+ * belong to no chair, and a copy of each request sent from a free chair's
+ * page. Null until the super admin names one.
+ */
+export async function findHomeSite(): Promise<SiteRecord | null> {
+  const rows = await platformDb()
+    .select()
+    .from(schema.sites)
+    .where(and(eq(schema.sites.isHome, true), eq(schema.sites.kind, "chair"), eq(schema.sites.status, "active")))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
 /** True for the platform's own site. Every other site is one chair's. */
 export function isMainSite(site: Pick<SiteRecord, "kind">): boolean {
   return site.kind === "main";

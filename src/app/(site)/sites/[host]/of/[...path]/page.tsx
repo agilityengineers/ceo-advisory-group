@@ -13,7 +13,7 @@ import { INTERVIEW, interviewPath, webAddress } from "@/features/interview/rules
 import { getSiteFeatures } from "@/server/features";
 import { findFreePage } from "@/server/free-pages";
 import { ownPageOf } from "@/server/tenancy/own-pages";
-import { findSiteByHost, findSiteById, isMainSite, primaryAddress } from "@/server/tenancy/sites";
+import { findHomeSite, findSiteByHost, findSiteById, isMainSite, primaryAddress } from "@/server/tenancy/sites";
 
 type Props = { params: Promise<{ host: string; path: string[] }> };
 
@@ -79,5 +79,8 @@ export default async function FreeChairPage({ params }: Props) {
     if (booking) redirect(booking);
     return <InterviewPage view={view} />;
   }
-  return <InterviewFormPage view={view} from="chair" />;
+  // The home site's board keeps a copy of what is asked here, so the form says who is given the request.
+  const home = await findHomeSite();
+  const alsoGoesTo = home && home.id !== site.id ? `Your request goes to ${page.name} and to ${found.main.name}.` : undefined;
+  return <InterviewFormPage view={view} from="chair" alsoGoesTo={alsoGoesTo} />;
 }

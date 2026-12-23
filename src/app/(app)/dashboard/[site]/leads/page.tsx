@@ -4,7 +4,7 @@ import { loadBoard, loadPerson } from "@/features/leads/store";
 import type { SlackBoardView } from "@/features/slack/SlackBoardCard";
 import { loadSlack } from "@/features/slack/store";
 import { requireSiteAccess } from "@/server/auth/guards";
-import { isMainSite } from "@/server/tenancy/sites";
+import { findMainSite, isMainSite } from "@/server/tenancy/sites";
 import { dashboardAddress } from "@/server/free-pages";
 
 export const metadata = { title: "Guests & leads" };
@@ -48,6 +48,7 @@ export default async function LeadsPage(props: { params: Promise<{ site: string 
       canOpenTeam={context.can("site.team")}
       canEditMeetings={context.can("meetings.edit")}
       mainSite={main ? { sendTo: chairs } : null}
+      home={site.isHome ? { mainName: (await findMainSite())?.name ?? "the general site" } : null}
       slack={slack}
     />
   );

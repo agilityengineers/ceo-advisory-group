@@ -12,6 +12,7 @@ import { ChairSiteError, createChairSite, freshChairInviteLink, sendChairInviteE
 import { platformDb, schema } from "@/server/db/client";
 import { DomainError, refreshSiteDomain } from "@/server/domains";
 import { moveSiteName } from "@/server/more-domains";
+import { SendToChairError, setHomeSite } from "./main-site/store";
 import { FeatureSwitchError, setSiteFeature } from "@/server/features";
 import { saveLink, saveUpload, UploadError } from "@/server/files";
 import { logInvite } from "@/server/invite-links";
@@ -49,6 +50,7 @@ function friendly(error: unknown): string {
   if (error instanceof FeatureSwitchError) return error.message;
   if (error instanceof AccountLevelError) return error.message;
   if (error instanceof DomainError) return error.message;
+  if (error instanceof SendToChairError) return error.message;
   if (error instanceof UploadError) return error.message;
   logError("An All chair sites action failed", error);
   return "Something went wrong. Nothing was changed. Try again.";
@@ -95,6 +97,19 @@ export async function moveSiteNameAction(addressId: string, toSiteId: string): P
     const moved = await moveSiteName(viewer, parsed);
     revalidatePath(PAGE);
     return { ok: true, message: `Moved ${moved.label} from ${moved.from} to ${moved.to}.` };
+  } catch (error) {
+    revalidatePath(PAGE);
+    return { ok: false, message: friendly(error) };
+  }
+}
+
+/** The home site: whose board takes requests that belong to no chair. "" for none. */
+export async function setHomeSiteAction(siteId: string): Promise<{ ok: boolean; message: string }> {
+  try {
+    const viewer = await assertSuperAdmin();
+    const { name } = await setHomeSite(viewer, siteId === "" ? null : z.uuid().parse(siteId));
+    revalidatePath(PAGE);
+    return { ok: true, message: name ? `Saved. New requests with no chair go to ${name}.` : "Saved. Requests on the main site stay on its own board." };
   } catch (error) {
     revalidatePath(PAGE);
     return { ok: false, message: friendly(error) };

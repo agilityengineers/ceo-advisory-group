@@ -5,6 +5,8 @@ import { DashboardPrefsTable } from "@/features/admin/DashboardPrefsTable";
 import { FeatureAccessTable } from "@/features/admin/FeatureAccessTable";
 import { GuestFormsTable } from "@/features/admin/GuestFormsTable";
 import { HeldNamesTable } from "@/features/admin/HeldNamesTable";
+import { HomeSiteCard } from "@/features/admin/HomeSiteCard";
+import { loadHomeSite } from "@/features/admin/main-site/store";
 import { loadGuestForms, loadIndustries } from "@/features/admin/guest-forms";
 import { IndustryList } from "@/features/admin/IndustryList";
 import { ProgramPdfs } from "@/features/admin/ProgramPdfs";
@@ -30,7 +32,7 @@ export const metadata = { title: "All chair sites" };
 export default async function AllChairSitesPage() {
   const viewer = await requireSuperAdmin();
   const sites = await loadAdminSites();
-  const heldNames = await listHeldNames(viewer);
+  const [heldNames, home] = await Promise.all([listHeldNames(viewer), loadHomeSite(viewer)]);
   const [featureRows, taRows, programPdfs, domainRows, waitingChairs, guestForms, industries] = await Promise.all([
     loadFeatureAccess(sites),
     loadTaRows(sites),
@@ -77,6 +79,20 @@ export default async function AllChairSitesPage() {
             is saved at once.
           </p>
           <AccountLevelsTable sites={sites} />
+        </section>
+      ) : null}
+
+      {sites.length > 0 ? (
+        <section className="card card-gap" aria-labelledby="hs-h">
+          <h2 className="h2" id="hs-h">
+            Requests with no chair
+          </h2>
+          <p className="help" style={{ maxWidth: 860 }}>
+            The main site names no chair. Choose the chair site whose Guests &amp; leads board takes what people ask there: it shows them on a tab of their own,
+            apart from that site&apos;s own people, and its team is emailed. The same board keeps a copy of each request sent from a free chair&apos;s page, on a
+            third tab. People already on a board stay where they are.
+          </p>
+          <HomeSiteCard homeId={home.homeId} choices={home.choices} />
         </section>
       ) : null}
 

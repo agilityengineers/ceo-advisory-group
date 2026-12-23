@@ -63,6 +63,12 @@ async function factsOf(db: Reader, siteId: string): Promise<{ memberId: string; 
   };
 }
 
+/** The chair whose page a free account's is, and where their group meets: what a copy of a request to them says. */
+export async function freeChairOf(siteId: string): Promise<{ name: string; city: string; state: string } | null> {
+  const chair = await factsOf(platformDb(), siteId);
+  return chair ? { name: chair.facts.name, city: chair.facts.city, state: chair.facts.state } : null;
+}
+
 /**
  * Gives a free account's page its address, or changes it to match the
  * chair's name and group. Safe to call at any time and for any site: a

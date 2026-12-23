@@ -45,6 +45,7 @@ The build brief holds the rules the screens cannot show.
 | 32 | Account levels: Free, Paid and Complimentary on each chair site, set by the super admin; one place that says what a level allows; the short dashboard of a free account; "Ask about upgrading" | Done. There is no drawing: the Account levels card and the chair's "Your account" card are built from the shared parts. No price is shown and nothing is charged. |
 | 33 | A free chair's page on the main domain: its address from the state, city, group type and name; the page and its own request form; its details for search engines; and where old links lead when a chair's name, group or level changes | Done. There is no drawing: the page is the chair page, and the address card is built from the shared parts |
 | 34 | Names under the main domain for paid and complimentary chairs: one for a group or a city, one for each chair's own page, which one is the main address, and the super admin's list for moving a name | Done, for the owner's review. There is no drawing: the names are on the More addresses card, built from the Domain card's parts. The switch starts off, so no chair sees it yet |
+| 35 | The home site's board: the chair site the super admin names takes what people ask on the general site, and a copy of each request sent from a free chair's page, on tabs of their own | Done. There is no drawing: the tabs and the "Requests with no chair" card are built from the shared parts. No home site is named until the owner chooses one |
 
 ## How it is put together
 
@@ -976,6 +977,29 @@ building's, and the desk has the chair's name on it.
   A level changes through one function, `setAccountLevel`
   (`src/server/account-levels.ts`), so a payment service can be added later
   without touching anything else.
+
+### The home site's board
+
+The main site names no chair, so somebody has to pick up what people ask
+there. Under **Requests with no chair** on All chair sites, the super admin
+names one chair site as the **home site**. Until then nothing changes: the
+main site keeps its own board.
+
+Think of one post room with three trays, so the home site's own post is never
+mixed with the rest. Its Guests & leads board gets three tabs:
+
+| Tab | Who is on it | Worked like any other card |
+| --- | --- | --- |
+| Our group | People who asked on the home site's own pages, or were added by hand | Yes |
+| General site | People who asked on the main site. They gave their city and state | Yes. The home site's team is emailed |
+| Other chairs' pages | A copy of each request sent from a free chair's page, with the chair's name and where their group meets | No: a list to read. Nobody is emailed |
+
+- A request on a free chair's page is that chair's: it lands on their own
+  board and they are emailed, like any chair. The copy is extra. The form on
+  such a page says the request goes to the chair and to CEO Advisory Group.
+- Nobody is matched to a chair by the website. What happens to a person from
+  the general site is still the owner's to decide.
+- People already on a board stay there when the home site changes.
 
 ## People and View as
 

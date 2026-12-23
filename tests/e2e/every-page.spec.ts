@@ -283,6 +283,16 @@ const VISITS: Visit[] = [
   { route: "app:/dashboard/[site]/meetings/[id]", state: "a Trusted Advisor page: a firm, a profession and the industries served", as: "zed", url: async () => `/dashboard/zulu/meetings/${await idOf("meeting_pages", "zulu", "zulu-advisors")}` },
   { route: "app:/dashboard/[site]/leads", state: "empty", as: "yara", url: "/dashboard/yankee/leads" },
   { route: "app:/dashboard/[site]/leads", state: "with people on it, and Also post to Slack", as: "zed", url: "/dashboard/zulu/leads" },
+  { route: "app:/dashboard/[site]/leads", state: "people from the general site, on their own tab", as: "zed", url: "/dashboard/zulu/leads", then: async (page) => {
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: /^General site/ }).click();
+    await expect(page.getByRole("link", { name: "Open Gail General" })).toBeVisible();
+  } },
+  { route: "app:/dashboard/[site]/leads", state: "copies of requests to other chairs, on their own tab", as: "zed", url: "/dashboard/zulu/leads", then: async (page) => {
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: /^Other chairs' pages/ }).click();
+    await expect(page.getByRole("region", { name: "Requests to other chairs" }).getByRole("row", { name: /Otis Other/ })).toBeVisible();
+  } },
   { route: "app:/dashboard/[site]/leads", state: "Also post to Slack, with Slack not connected yet", as: "wes", url: "/dashboard/whiskey/leads" },
   { route: "app:/dashboard/[site]/leads", state: "a Trusted Advisor guest open: profession and industries served", as: "zed", url: "/dashboard/zulu/leads", then: async (page) => {
     await page.waitForLoadState("networkidle");

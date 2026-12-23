@@ -18,6 +18,8 @@ export function InterviewForm(props: {
   from: string;
   /** "Clarence Williams" or "Clarence Williams or Dana Lee". */
   inTouch: string;
+  /** Who the request goes to besides the chair, in a sentence. */
+  alsoGoesTo?: string;
   /** What the button says: the visitor goes on to pick a time, or just sends the request. */
   button: string;
   /** What the visitor is told once the form is sent. Left out, that the chair will set up the call. */
@@ -182,6 +184,7 @@ export function InterviewForm(props: {
           />{" "}
           {INTERVIEW.consent}
         </label>
+        {props.alsoGoesTo ? <p className="iv-note">{props.alsoGoesTo}</p> : null}
         {problem("consent")}
       </div>
       <button type="submit" className="iv-button" disabled={pending}>
