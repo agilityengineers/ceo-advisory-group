@@ -10,6 +10,7 @@ import { LandingPage } from "@/features/landing-pages/LandingPage";
 import { landingPath, looksLikeBot } from "@/features/landing-pages/rules";
 import { countVisit, isDeletedLandingSlug, loadPublicLanding } from "@/features/landing-pages/store";
 import { landingStructuredData, structuredDataText } from "@/features/landing-pages/structured-data";
+import { nonceOf } from "@/server/security-headers";
 import { loadLandingView } from "@/features/landing-pages/view";
 import { getSiteFeatures } from "@/server/features";
 import { findSiteByHost, primaryAddress } from "@/server/tenancy/sites";
@@ -56,11 +57,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     openGraph: { ...base.openGraph, title, description, url: path },
     twitter: { ...base.twitter, title, description },
   };
-}
-
-/** This answer's nonce, from the policy the proxy gave the request: every script tag on a page carries it. */
-function nonceOf(policy: string | null): string | undefined {
-  return policy?.match(/'nonce-([^']+)'/)?.[1];
 }
 
 /**

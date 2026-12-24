@@ -1,4 +1,5 @@
 import { landingPath } from "@/features/settings/landing";
+import { PLATFORM } from "@/features/platform/identity";
 import { requireSiteAccess, requireViewer } from "@/server/auth/guards";
 import { loadCoHosting } from "@/server/event-hosts";
 import { DashboardShell } from "@/ui/DashboardShell";
@@ -29,7 +30,7 @@ export default async function CoHostLayout({ children }: { children: React.React
   ];
   if (own && home) nav.push({ label: "Your site", links: [{ href: home, label: own.siteName }] });
   return (
-    <DashboardShell viewer={viewer} roleLabel="Co-host" brandName="CEO Advisory Group" nav={nav}>
+    <DashboardShell viewer={viewer} roleLabel="Co-host" brandName={PLATFORM.name} nav={nav}>
       {children}
     </DashboardShell>
   );

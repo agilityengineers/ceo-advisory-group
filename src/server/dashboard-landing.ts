@@ -7,6 +7,8 @@ import { siteOrigin } from "@/features/front-page/metadata";
 import { listAddOnRows } from "@/server/add-ons";
 import { loadPublicForm } from "@/server/dashboard-invitations";
 import { platformDb, schema } from "@/server/db/client";
+import { PLATFORM, platformCredit, platformIcons } from "@/features/platform/identity";
+import { appHosts, env } from "@/server/env";
 import { appOrigin } from "@/server/invite-links";
 
 /**
@@ -17,14 +19,18 @@ import { appOrigin } from "@/server/invite-links";
 
 async function viewOf(row: { id: string; name: string }, settings: LandingSettings): Promise<LandingView> {
   const app = appOrigin();
+  const year = new Date().getFullYear();
   const [products, form] = await Promise.all([listAddOnRows(), loadPublicForm(row.id)]);
   return landingView({
     name: row.name,
     settings,
     products,
     form: { questions: form.questions.map(toPublicQuestion), thankYou: form.thankYou },
-    year: new Date().getFullYear(),
-    links: { signIn: `${app}/sign-in`, terms: `${app}/terms`, privacy: `${app}/privacy` },
+    year,
+    // Terms and Privacy are pages of this same address (and of the app's, where the preview is read).
+    links: { signIn: `${app}/sign-in`, terms: "/terms", privacy: "/privacy" },
+    addresses: { app: appHosts()[0] ?? "", starter: `your-name.${env().PLATFORM_ROOT_DOMAIN}` },
+    credit: platformCredit(year),
   });
 }
 
@@ -67,15 +73,39 @@ export async function landingMetadata(key: string): Promise<Metadata> {
   if (!row || !listing || row.landingPublished === null) return { title: "Not found", robots: hidden };
   const { search } = readLandingSettings(row.landingPublished);
   const { title, description } = shownSearch(search, row.name);
-  const picture = search.picture ? [{ url: search.picture }] : undefined;
+  // A shared link always has a picture: the super admin's, or the platform's own.
+  const picture = [{ url: search.picture || PLATFORM.sharePicture }];
   return {
     metadataBase: new URL(listing.origin),
     title,
     description,
     alternates: { canonical: "/" },
     robots: listing.listed ? { index: true, follow: true } : hidden,
+    icons: platformIcons(),
     openGraph: { type: "website", siteName: row.name, title, description, url: listing.origin, images: picture },
-    twitter: { card: picture ? "summary_large_image" : "summary", title, description, images: picture },
+    twitter: { card: "summary_large_image", title, description, images: picture },
+  };
+}
+
+/**
+ * What the landing page tells search engines about itself, in the
+ * schema.org vocabulary: the site, who keeps it, and the product. It says
+ * only what the page shows. Null while visitors have no page.
+ */
+export async function landingStructuredData(key: string): Promise<Record<string, unknown> | null> {
+  const [[row], listing] = await Promise.all([platformDb().select().from(schema.dashboards).where(eq(schema.dashboards.key, key)).limit(1), dashboardListing(key)]);
+  if (!row || !listing || row.landingPublished === null) return null;
+  const { search } = readLandingSettings(row.landingPublished);
+  const { title, description } = shownSearch(search, row.name);
+  const { origin } = listing;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "Organization", "@id": `${origin}/#organization`, name: row.name, url: origin, logo: `${origin}${PLATFORM.logo}`, parentOrganization: { "@type": "Organization", name: PLATFORM.company } },
+      { "@type": "WebSite", "@id": `${origin}/#website`, name: row.name, url: origin, publisher: { "@id": `${origin}/#organization` } },
+      { "@type": "WebPage", "@id": `${origin}/`, url: `${origin}/`, name: title, description, isPartOf: { "@id": `${origin}/#website` }, about: { "@id": `${origin}/#product` } },
+      { "@type": "SoftwareApplication", "@id": `${origin}/#product`, name: row.name, applicationCategory: "BusinessApplication", operatingSystem: "Web", description, url: origin, publisher: { "@id": `${origin}/#organization` } },
+    ],
   };
 }
 

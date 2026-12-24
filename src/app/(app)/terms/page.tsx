@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { PlatformLegalPage } from "@/features/front-page/templates/PlatformLegalPage";
+import { legalMetadata, platformContact } from "@/server/platform-pages";
 
-export const metadata: Metadata = {
-  title: "Terms of Service",
-  description: "Terms of Service for CEO Advisory Group websites and application.",
-  robots: { index: true, follow: true },
-};
+export function generateMetadata(): Promise<Metadata> {
+  return legalMetadata("terms", "app");
+}
 
-export default function AppTermsPage() {
-  return <PlatformLegalPage page="terms" />;
+/** The platform's Terms of Service, on the address sign-in lives at. Anyone may read it. */
+export default async function AppTermsPage() {
+  return <PlatformLegalPage page="terms" links={{ home: "/sign-in", signIn: "/sign-in", terms: "/terms", privacy: "/privacy" }} contact={await platformContact()} />;
 }

@@ -36,6 +36,13 @@ const schema = z.object({
   AUTH_PROVIDER: z.enum(["clerk", "test"]).default("clerk"),
   AUTH_TEST_SECRET: z.string().optional(),
 
+  /**
+   * Where a chair writes to the platform's team, such as
+   * support@chair-dashboard.com. Shown on the platform's Terms and Privacy
+   * pages. Unset, those pages point at the general site's Contact Us page.
+   */
+  PLATFORM_CONTACT_EMAIL: z.string().optional(),
+
   SENDGRID_API_KEY: z.string().optional(),
   EMAIL_CHAIR_INVITE_FROM: z.string().optional(),
   EMAIL_INVITE_FROM: z.string().optional(),

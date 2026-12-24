@@ -1,6 +1,7 @@
 import "server-only";
 import { MailService } from "@sendgrid/mail";
 import { lastFour } from "@/server/crypto";
+import { PLATFORM } from "@/features/platform/identity";
 import { env } from "@/server/env";
 import { fakeAddDns, fakeHasDns, fakeId, fakeWorld } from "./fake-world";
 
@@ -308,7 +309,7 @@ class LiveChairDns implements ChairDns {
       ttl: 1,
       // Unproxied: the record must be visible for the other service to confirm it.
       proxied: false,
-      comment: "Added by the CEO Advisory Group platform",
+      comment: `Added by ${PLATFORM.name}`,
     });
     if (!created.data.success) {
       throw new ChairServiceError(

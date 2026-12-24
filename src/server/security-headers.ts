@@ -80,6 +80,11 @@ export function contentSecurityPolicy(input: PolicyInput): string {
 }
 
 /** A fresh, unguessable nonce for one request. */
+/** A request's nonce, from the policy the proxy gave it: every script tag on a page carries it. */
+export function nonceOf(policy: string | null): string | undefined {
+  return policy?.match(/'nonce-([^']+)'/)?.[1];
+}
+
 export function makeNonce(): string {
   const bytes = new Uint8Array(18);
   crypto.getRandomValues(bytes);

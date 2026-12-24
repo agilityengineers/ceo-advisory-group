@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { DEFAULT_LOGO } from "@/features/front-page/settings";
+import { PLATFORM } from "@/features/platform/identity";
 import "./auth.css";
 
 export type AuthPanel = {
@@ -11,13 +13,15 @@ export type AuthPanel = {
   vistage?: boolean;
   /** Where the brand leads, such as the site's Trusted Advisors page. */
   brandHref?: string;
+  /** The mark beside the name. Left out, the platform's own. */
+  logo?: string;
 };
 
 /** The chair sign-in panel. */
 export const CHAIR_PANEL: AuthPanel = {
-  brandName: "CEO Advisory Group",
+  brandName: PLATFORM.name,
   heading: "Your chair site",
-  lead: "For Vistage chairs, co-chairs and their assistants.",
+  lead: "For chairs, co-chairs and their assistants.",
   points: [
     "Keep your front page, chair page and meeting pages up to date.",
     "See every guest and lead in one place.",
@@ -31,11 +35,13 @@ export const CHAIR_PANEL: AuthPanel = {
  * empty: never its Vistage name or number.
  */
 export function advisorPanel(input: { groupName: string; chairNames: string; vistage: boolean; brandName: string; brandHref?: string } | null): AuthPanel {
-  const kind = !input || input.vistage ? "Vistage Trusted Advisor group" : "Trusted Advisor group";
+  // A link that names a site speaks for that chair's group, Vistage name and all. With no site, this is the platform's own screen.
+  const kind = input?.vistage ? "Vistage Trusted Advisor group" : "Trusted Advisor group";
   return {
-    brandName: input?.brandName ?? "CEO Advisory Group",
+    brandName: input?.brandName ?? PLATFORM.name,
     brandHref: input?.brandHref,
-    vistage: input ? input.vistage : true,
+    logo: input ? DEFAULT_LOGO : undefined,
+    vistage: input ? input.vistage : false,
     heading: "Your Trusted Advisor profile",
     lead: !input
       ? `For members of a ${kind}.`
@@ -69,13 +75,13 @@ export function AuthFrame({ panel, children }: { panel: AuthPanel; children: Rea
           {panel.brandHref ? (
             <a className="auth-brand" href={panel.brandHref}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/brand/cag-logo.png" alt="" />
+              <img src={panel.logo ?? PLATFORM.logoOnDark} alt="" />
               <span>{panel.brandName}</span>
             </a>
           ) : (
             <div className="auth-brand">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/brand/cag-logo.png" alt="" />
+              <img src={panel.logo ?? PLATFORM.logoOnDark} alt="" />
               <span>{panel.brandName}</span>
             </div>
           )}

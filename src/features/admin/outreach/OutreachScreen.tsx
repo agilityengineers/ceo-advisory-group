@@ -28,7 +28,7 @@ export function OutreachScreen(props: {
         }
       />
       <p className="co-lead">
-        Tell other Vistage chairs about this platform, invite them to try it and ask for their feedback. Only you see this screen. Chairs and co-chairs do not have this link in their dashboard.
+        Tell other chairs about this platform, invite them to try it and ask for their feedback. Only you see this screen. Chairs and co-chairs do not have this link in their dashboard.
       </p>
 
       <section aria-labelledby="st-h" className="co-stages-section">

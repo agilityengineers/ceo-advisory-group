@@ -50,6 +50,7 @@ The build brief holds the rules the screens cannot show.
 | 37 | Go live, revised: Chair Dashboard's two domains, the general site on the main domain with the home site named, and the owner's own three addresses | Prepared, not done. The running order is [`docs/go-live.md`](docs/go-live.md). Each part needs the owner's go-ahead on the day, and no live address has been touched |
 | 38 | Taking payment with Stripe: plans and add-ons the super admin puts on offer, a chair paying on Stripe's own page, the account following what Stripe says, and the super admin's controls for any one chair | Built and tested against a stand-in for Stripe. Not yet tried with a real Stripe account: that needs the two keys in Replit Secrets and a webhook, in [`docs/go-live.md`](docs/go-live.md), part 7. There is no drawing: Plans & billing and the "Your account" card are built from the shared parts |
 | 39 | Search engines can read every site: each address gets its own robots file through the Worker, a page asked for without https is sent to the one with it, and a free chair's welcome email no longer says a site is live at a name | Built and tested. The Worker has to be deployed again after the app is published, or nothing changes for visitors (`worker/README.md`) |
+| 40 | The platform is named Chair Dashboard: one place says its name, and sign-in, the dashboards' titles, the join pages, the platform's emails, its icons and its Terms and Privacy all read it. Terms and Privacy on chair-dashboard.com itself, the page described to search engines, a picture for shared links, and legal wording that covers plans and payment | Built and tested. The legal wording is a draft for the owner to approve. There is no drawing for the new pages: they are built from the parts the site pages are drawn with |
 
 ## How it is put together
 
@@ -174,6 +175,59 @@ measured with the same letters on any machine.
 - **The log.** Every line goes through `src/server/log.ts`, which leaves out
   emails, phone numbers, keys, codes and the values of a failed query. A
   lint rule refuses `console` anywhere else. Error pages show plain words.
+
+## Two names: Chair Dashboard and CEO Advisory Group
+
+The platform has two names, for two different readers.
+
+| Name | Who meets it | Where |
+| --- | --- | --- |
+| **Chair Dashboard** | A chair, and the people who work for one | chair-dashboard.com (the landing page), the sign-in screens, every dashboard's page title, the join and outreach pages, the platform's emails, its Terms and Privacy, and its bills |
+| **CEO Advisory Group** | A visitor | ceo-advisory-group.com (the general site), and the addresses in front of it and under it where each chair's public pages live |
+
+Think of a franchise. Chair Dashboard is head office, where an owner signs
+in, gets their post and pays. CEO Advisory Group is the high street, where
+each shopfront faces the public. A shopper never sees head office, and
+head office never puts its own name over a shop door.
+
+**One place says the platform's name**: `src/features/platform/identity.ts`
+(`PLATFORM`). It holds the name, "The Chair Dashboard team", the company
+that keeps it, the two logos, the icons and the picture for shared links.
+Nothing else types the name: a test (`tests/unit/platform-identity.test.ts`)
+reads the platform's own files and fails if one of them says "CEO Advisory
+Group". A chair's site, and the general site, take their names from
+`sites.name` as before.
+
+**The icons** have paths of their own (`/brand/dashboard-icon.png` and its
+two companions), because one address must not answer with two different
+pictures at the same path: Cloudflare may keep one copy and hand it to
+every address.
+
+**Vistage** is not named on the platform's own screens or in the starting
+wording of its emails. A chair meets those before they have a site, and
+the landing page never names it. Each chair's public pages name Vistage
+exactly as before.
+
+**Terms and Privacy** are read at chair-dashboard.com/terms and /privacy,
+beside the landing page, and at the same paths on the address sign-in
+lives at. Both copies name the dashboard's address as the real one once
+the landing page is listed, so a search engine counts them as one page.
+Where to write is `PLATFORM_CONTACT_EMAIL` when it is set, and the general
+site's Contact Us page until then.
+
+**The standard legal text** (`src/features/front-page/legal-defaults.ts`)
+now says how payment works (section 7 of the Terms), names Stripe in the
+Privacy Policy, calls the application Chair Dashboard, and names Agility
+Engineers, LLC as the operator. Each new site is given the standard text
+as its own, so most sites hold a copy of the earlier one. A site that
+still holds it word for word is shown today's; a chair who changed even
+one word keeps their own. The wording is a draft: read it, or have your
+lawyer read it, before it goes live.
+
+**For search engines**, the landing page describes itself in the
+schema.org vocabulary (the site, who keeps it, and the product), and a
+shared link always has a picture: the one chosen on the Search engines
+card, or the platform's own.
 
 ## The main site
 

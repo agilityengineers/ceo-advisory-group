@@ -222,8 +222,8 @@ describe("sending a message", () => {
   });
 
   it("starts each kind from the drawn wording, and an add-on introduction from that add-on", () => {
-    expect(startingMessage("invitation", "Olive Owner")).toMatchObject({ subject: "A website platform built for Vistage chairs" });
-    expect(startingMessage("invitation", "Olive Owner").body).toMatch(/^Hi \[First name\],\n\nI'm a Vistage Chair in Alpharetta/);
+    expect(startingMessage("invitation", "Olive Owner")).toMatchObject({ subject: "A website platform built for chairs" });
+    expect(startingMessage("invitation", "Olive Owner").body).toMatch(/^Hi \[First name\],\n\nI'm a chair in Alpharetta, and I have built Chair Dashboard,/);
     expect(startingMessage("invitation", "Olive Owner").body.endsWith("\n\nOlive Owner")).toBe(true);
     expect(startingMessage("feedback", "O").subject).toBe("How is your site working for you?");
     const desk = { seedKey: "authority_desk", name: "The Authority Desk", description: "d", link: "https://authority-desk.com/" };

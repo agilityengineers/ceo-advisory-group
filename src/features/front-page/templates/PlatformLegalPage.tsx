@@ -1,5 +1,5 @@
-import Link from "next/link";
 import type { CSSProperties } from "react";
+import { PLATFORM } from "@/features/platform/identity";
 import { STANDARD_PRIVACY_POLICY, STANDARD_TERMS_OF_SERVICE } from "../legal-defaults";
 import { StructuredText } from "./SitePage";
 import "./site-page.css";
@@ -16,12 +16,18 @@ const APP_THEME = {
   "--sp-foot-text": "#c9d6de",
 } as CSSProperties;
 
+export type PlatformLegalLinks = { home: string; signIn: string; terms: string; privacy: string };
+
 /**
- * Public Privacy Policy and Terms of Service rendered on the platform app host
- * (e.g. app.ceo-advisory-group.com/privacy and /terms) without requiring sign-in,
- * so visitors and OAuth verification checks (including Google) can read them.
+ * The platform's own Privacy Policy and Terms of Service, read without
+ * signing in: on the dashboard's address (chair-dashboard.com/terms) and
+ * on the one sign-in lives at, so visitors and the checks Google makes
+ * before it allows sign-in with Google can read them.
+ *
+ * `links` are the page's own, because the two addresses lead to different
+ * places. `contact` is where to write, or null when there is nowhere yet.
  */
-export function PlatformLegalPage({ page }: { page: "privacy" | "terms" }) {
+export function PlatformLegalPage({ page, links, contact }: { page: "privacy" | "terms"; links: PlatformLegalLinks; contact: { href: string; label: string } | null }) {
   const title = page === "privacy" ? "Privacy Policy" : "Terms of Service";
   const text = page === "privacy" ? STANDARD_PRIVACY_POLICY : STANDARD_TERMS_OF_SERVICE;
   const year = new Date().getFullYear();
@@ -30,38 +36,39 @@ export function PlatformLegalPage({ page }: { page: "privacy" | "terms" }) {
     <div className="sp" style={APP_THEME} data-template="classic">
       <header className="sp-head">
         <div className="sp-wrap">
-          <Link href="/sign-in" className="sp-brand">
+          <a href={links.home} className="sp-brand">
             <span className="sp-logo">
-              <img src="/brand/cag-logo.png" alt="" className="sp-logo-default" />
+              <img src={PLATFORM.logoOnDark} alt="" />
             </span>
-            <span>CEO Advisory Group</span>
-          </Link>
+            <span>{PLATFORM.name}</span>
+          </a>
         </div>
       </header>
       <main className="sp-main" id="main">
         <div className="sp-wrap sp-narrow">
           <h1>{title}</h1>
           <StructuredText text={text} />
-          <aside className="sp-contact-box" aria-label="Contact information">
-            <h2>Questions or requests</h2>
-            <p className="sp-text">
-              For questions about{" "}
-              {page === "privacy"
-                ? "this Privacy Policy, Google Sign-In data, or to request access to or deletion of your personal data"
-                : "these Terms of Service"}
-              , please visit{" "}
-              <a href="https://ceo-advisory-group.com/contact">ceo-advisory-group.com/contact</a>.
-            </p>
-          </aside>
+          {contact ? (
+            <aside className="sp-contact-box" aria-label="Contact information">
+              <h2>Questions or requests</h2>
+              <p className="sp-text">
+                For questions about{" "}
+                {page === "privacy"
+                  ? "this Privacy Policy, Google Sign-In data, or to request access to or deletion of your personal data"
+                  : "these Terms of Service"}
+                , please {contact.href.startsWith("mailto:") ? "write to" : "use"} <a href={contact.href}>{contact.label}</a>.
+              </p>
+            </aside>
+          ) : null}
         </div>
       </main>
       <footer className="sp-foot">
-        © {year} CEO Advisory Group. All Rights Reserved.{" "}
-        <a href="https://ceo-advisory-group.com/contact">Contact Us</a>.{" "}
-        <Link href="/terms">Terms of Service</Link> . <Link href="/privacy">Privacy Policy</Link>
-        <Link className="sp-foot-login" href="/sign-in">
+        © {year} {PLATFORM.name}, a platform of {PLATFORM.company}. All Rights Reserved. {contact ? <a href={contact.href}>Contact Us</a> : null}
+        {contact ? ". " : null}
+        <a href={links.terms}>Terms of Service</a> . <a href={links.privacy}>Privacy Policy</a>
+        <a className="sp-foot-login" href={links.signIn}>
           Sign in
-        </Link>
+        </a>
       </footer>
     </div>
   );

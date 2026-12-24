@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { PLATFORM } from "@/features/platform/identity";
 import type { Viewer } from "@/server/auth/viewer";
 import { env } from "@/server/env";
 import { DEFAULT_DASHBOARD_PREFERENCES, type DashboardPreferences } from "./dashboard-prefs";
@@ -30,7 +31,7 @@ export function DashboardShell(props: {
     <div className="dash">
       <Sidebar
         brandName={props.brandName}
-        logo={props.logo ?? { src: "/brand/cag-logo.png", show: true, whiteBackground: false, isDefault: true }}
+        logo={props.logo ?? { src: PLATFORM.logoOnDark, show: true, whiteBackground: false, isDefault: false }}
         nav={props.nav}
         collapseMode={prefs.menuCollapse}
         scrollMode={prefs.menuScroll}

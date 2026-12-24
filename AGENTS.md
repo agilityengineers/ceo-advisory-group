@@ -365,6 +365,35 @@ outline of every design file.
   canonical address, page list and robots file name the main address only.
   A robots file never forbids reading an unlisted page: the page itself
   says not to list it.
+- The platform is Chair Dashboard: the product a chair signs in to. Its
+  name, team, company, logos and icons are said in one place,
+  `src/features/platform/identity.ts` (`PLATFORM`), and every screen of
+  the platform's own reads them from there: sign-in, the dashboards' page
+  titles, the join and outreach pages, error pages, the platform's emails
+  and its Terms and Privacy. Never type the name. CEO Advisory Group is
+  what a visitor sees (the general site and the chairs' sites): those
+  names come from `sites.name`. `tests/unit/platform-identity.test.ts`
+  reads the platform's own files and refuses the other name in them.
+- The platform's own screens, and the starting wording of its emails, do
+  not name Vistage: a chair meets them before they have a site. A chair's
+  public pages keep naming Vistage as they do, and so does a screen that
+  speaks for one chair's group (a Trusted Advisor sign-in link that names
+  the site). A field that holds a chair's Vistage link or group number
+  keeps its name.
+- The platform's Terms and Privacy answer at two addresses: the
+  dashboard's own (`/dashboard-pages/chair/terms`, reached as
+  chair-dashboard.com/terms) and the one sign-in lives at. `legalMetadata`
+  (`src/server/platform-pages.ts`) names the dashboard's as the real one
+  once its landing page is listed. `platformContact` says where to write.
+- The standard legal text is given to each new site as its own, so most
+  sites hold a copy. When it changes, add the mark of the text it
+  replaces to `EARLIER_STANDARD_LEGAL` (`legal-defaults.ts`), with a copy
+  in `tests/unit/fixtures/`, or those sites keep the old text. A chair's
+  own words are never replaced. The wording is the owner's to approve.
+- Platform email with no sender named carries the platform's name
+  (`sendEmail`). An example address a page prints (the landing page's
+  dashboard address and starter address) is read from the settings
+  (`LandingView.addresses`), never typed.
 - The landing page never names Vistage. A product's name, words and link in
   the suite are read from Add-ons as the page is read: never keep a copy
   with the page. A dashboard held for later has no landing page, and none
@@ -616,6 +645,7 @@ outline of every design file.
 | Send to a chair | Liked, but not ready: built, switched off by default, and not shown in the super admin's dashboard. Not every lead goes to a chair on the platform |
 | The owner's chair site | `clarence-williams.<root domain>` today, chaired by Clarence Williams and Laird Carmichael. Meant to become `alpharetta.<root domain>` for the group, with `clarence-williams.` and `laird-carmichael.` each showing that chair's own page (`docs/go-live.md`, part 5). It is the home site: the master dashboard for requests that belong to no chair. The owner is a Vistage chair there: his public email and the reply address are his Vistage address |
 | Many domains on one app | Cloudflare for SaaS plus the Worker in `worker/`. Sign-in and dashboards live on the app host only; chair domains are public only |
+| The platform's name | Chair Dashboard is the platform: where a chair signs in, the name on the platform's emails and on its Terms and Privacy, and what a chair pays for. CEO Advisory Group stays the name of the general site on the main domain and the family of addresses chairs' public pages live under: nothing a visitor sees was renamed. The platform's own screens and starting emails do not name Vistage; chairs' public sites still do. Sign-in is to live at `app.chair-dashboard.com` (`docs/go-live.md`, part 8). Asked for by the owner before setting up Stripe. The build's own until the owner says otherwise: the company line reads "an Agility Engineers, LLC Platform"; the landing page says "Free to start, no credit card" where the drawing said "No pricing page"; the payments wording in the Terms and the Stripe lines in the Privacy Policy are a draft for the owner to approve; a question about the platform goes to `PLATFORM_CONTACT_EMAIL` when set, and to the general site's Contact Us page until then |
 | Dashboards | Asked for as the platform under names of its own, each with its own addresses. Chair Dashboard is the only one made; others are added with "Add a dashboard" when wanted. Each tab of the Dashboards screen is built with the step it controls. No live address changes hands until the go-live step (`docs/go-live.md`), on the owner's go-ahead |
 | A dashboard's landing page | The suite's descriptions are the ones on Add-ons, so they are written once. Smart Scheduler is on Add-ons and starts hidden from chairs. The page starts with the drawn wording. The "Trusted Advisors" card keeps its name. One picture switch per dark section. Terms and Privacy are the platform's own pages. The build's own until the owner says otherwise: the addresses the page names are ones a chair can really have (`your-domain.com` and `your-name.<root domain>`, not the drawn `app.your-domain.com`, which the platform does not give); the on switch sits under Name and addresses and needs a published page; the request form's questions are live on Save |
 | Requests for an invitation | Answered by hand, one at a time: nothing is sent until the super admin presses Send invitation. The build's own until the owner says otherwise: the invitation's wording thanks them for asking and does not name Vistage; an unsubscribed person who asks gets that one email; the Slack channel is the dashboard's own, connected by pasting a webhook address on the Requests tab |

@@ -411,6 +411,11 @@ const VISITS: Visit[] = [
     await expect(page.getByText("Your request was not sent yet. Check the fields marked below.")).toBeVisible();
   } },
   { route: "dashboard:/[...path]", state: "an address that does not exist", as: "visitor", url: `${DASHBOARD_ADDRESS}/no-such-page`, status: 404 },
+  { route: "dashboard:/terms", state: "the platform's Terms of Service, beside the landing page", as: "visitor", url: `${DASHBOARD_ADDRESS}/terms`, then: async (page) => {
+    await expect(page.getByRole("heading", { level: 1, name: "Terms of Service" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "7. Plans, Add-Ons, and Payments" })).toBeVisible();
+  } },
+  { route: "dashboard:/privacy", state: "the platform's Privacy Policy, beside the landing page", as: "visitor", url: `${DASHBOARD_ADDRESS}/privacy` },
 
   /* -------------------------------------------------------------- the platform's own site */
   { route: "site:/of/[...path]", state: "a free chair's page, on the main site", as: "visitor", url: at("main", "/of/ga/savannah/chief-executive/vesna-free") },

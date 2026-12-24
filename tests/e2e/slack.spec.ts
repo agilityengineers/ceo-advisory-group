@@ -98,11 +98,11 @@ test("a chair connects Slack on Slack's own screen, and an assistant sees it wit
   await expect(row.getByText("Posting to #new-guests in Fake Workspace.")).toBeVisible();
   await expect(row.locator(".integration-key")).toHaveText(/^Webhook ending in \w{4} · connected on /);
   const hello = (await fakeServices(request)).slackPosts.at(-1);
-  expect(hello?.text).toContain("CEO Advisory Group is connected to this channel. New people on Alpharetta CEO Group's Guests &amp; leads board will be posted here.");
+  expect(hello?.text).toContain("Chair Dashboard is connected to this channel. New people on Alpharetta CEO Group's Guests &amp; leads board will be posted here.");
 
   await row.getByRole("button", { name: "Send a test message" }).click();
   await expect(row.getByRole("status")).toHaveText("The test message was posted. Check the channel in Slack.");
-  expect((await fakeServices(request)).slackPosts.at(-1)?.text).toContain("This is a test message from CEO Advisory Group.");
+  expect((await fakeServices(request)).slackPosts.at(-1)?.text).toContain("This is a test message from Chair Dashboard.");
   await expect(row.locator("[data-slack-last-post=sent]")).toBeVisible();
   await expectAccessible(page);
 

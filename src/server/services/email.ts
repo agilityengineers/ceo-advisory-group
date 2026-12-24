@@ -1,5 +1,6 @@
 import "server-only";
 import sendgrid from "@sendgrid/mail";
+import { PLATFORM } from "@/features/platform/identity";
 import { platformDb, schema } from "@/server/db/client";
 import { resolveSiteSender } from "@/server/email-settings";
 import { env, platformSenders } from "@/server/env";
@@ -181,11 +182,15 @@ async function deliver(message: Omit<OutgoingEmail, "sender" | "fromName" | "rep
   return result;
 }
 
-/** Platform email: from one of the platform's own addresses, with the platform's key. */
+/**
+ * Platform email: from one of the platform's own addresses, with the
+ * platform's key. A message that names nobody as its sender carries the
+ * platform's name, so an inbox never shows a bare address.
+ */
 export async function sendEmail(message: OutgoingEmail): Promise<SendResult> {
   return deliver(message, {
     fromEmail: platformSenders()[message.sender],
-    fromName: message.fromName,
+    fromName: message.fromName ?? PLATFORM.name,
     replyTo: message.replyTo,
   });
 }

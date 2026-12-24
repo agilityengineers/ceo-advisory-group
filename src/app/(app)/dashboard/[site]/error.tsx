@@ -1,12 +1,13 @@
 "use client";
 
+import { PLATFORM } from "@/features/platform/identity";
 import { StatusPage } from "@/ui/StatusPage";
 
 /** A dashboard screen failed: the sidebar stays, so the person can go elsewhere. */
 export default function DashboardError({ retry }: { error: unknown; retry: () => void }) {
   return (
     <>
-      <title>Something went wrong · CEO Advisory Group</title>
+      <title>{`Something went wrong · ${PLATFORM.name}`}</title>
       <StatusPage
         inside
         title="Something went wrong"
