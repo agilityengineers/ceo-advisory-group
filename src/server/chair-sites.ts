@@ -1,5 +1,6 @@
 import "server-only";
 import { and, desc, eq, inArray } from "drizzle-orm";
+import type { AccountLevel } from "@/features/access/levels";
 import { recordAudit } from "@/server/audit";
 import { platformDb, schema, type SiteTx } from "@/server/db/client";
 import { createInvitation } from "@/server/invitations";
@@ -11,7 +12,8 @@ import { forgetSiteCache, starterAddress, type SiteRecord } from "@/server/tenan
 /**
  * Making a chair site. The super admin's "Add a chair site" and a chair's
  * own join link from Chair outreach both come here, so a site starts the
- * same way whichever door it came through: the launch defaults in the
+ * same way whichever door it came through: its account level (Free
+ * unless the super admin chose another), the launch defaults in the
  * feature registry (no switch rows), its email settings, its Trusted
  * Advisor verification record, and an invitation for its chair.
  */
@@ -34,6 +36,8 @@ export type NewChairSite = {
   slug: string;
   chairName: string;
   chairEmail: string;
+  /** What the account starts with. A chair who joins by themselves starts Free. */
+  level?: AccountLevel;
   /** Who set it up: the super admin, or the one whose outreach link was used. */
   createdByUserId: string | null;
   /** The chair's starting profile, which becomes theirs when they first sign in. */
@@ -47,7 +51,10 @@ export type NewChairSite = {
 /** True when no site has this address yet. */
 export async function slugIsFree(slug: string): Promise<boolean> {
   const taken = await platformDb().select({ id: schema.sites.id }).from(schema.sites).where(eq(schema.sites.slug, slug)).limit(1);
-  return !taken[0];
+  if (taken[0]) return false;
+  // Nor may it be a name another site holds under the root domain.
+  const named = await platformDb().select({ id: schema.siteAddresses.id }).from(schema.siteAddresses).where(eq(schema.siteAddresses.label, slug)).limit(1);
+  return !named[0];
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -69,7 +76,7 @@ export async function createChairSite(input: NewChairSite): Promise<{ site: Site
     const made = await platformDb().transaction(async (tx) => {
       const created = await tx
         .insert(schema.sites)
-        .values({ slug: input.slug, name: input.siteName, createdByUserId: input.createdByUserId })
+        .values({ slug: input.slug, name: input.siteName, accountLevel: input.level ?? "free", createdByUserId: input.createdByUserId })
         .returning();
       const site = created[0];
       await tx.insert(schema.siteEmailSettings).values({ siteId: site.id });
@@ -91,7 +98,7 @@ export async function createChairSite(input: NewChairSite): Promise<{ site: Site
           action: "site.created",
           targetType: "site",
           targetId: site.id,
-          metadata: { slug: site.slug, chairEmail: input.chairEmail, ...input.auditMetadata },
+          metadata: { slug: site.slug, chairEmail: input.chairEmail, level: site.accountLevel, ...input.auditMetadata },
         },
         tx,
       );
@@ -147,6 +154,8 @@ export async function sendChairInviteEmail(input: {
   siteId: string;
   siteName: string;
   siteSlug: string;
+  /** A free account has no site to point at yet: its chair writes their one page first. */
+  freeAccount?: boolean;
   to: string;
   firstName: string;
   link: string;
@@ -168,7 +177,7 @@ export async function sendChairInviteEmail(input: {
       `Hi ${input.firstName || "there"},`,
       "",
       `Your site is ready: ${input.siteName}.`,
-      `It is live at ${address} and you can connect your own domain later.`,
+      ...(input.freeAccount ? [] : [`It is live at ${address} and you can connect your own domain later.`]),
       "",
       "Use this link to set your password and sign in:",
       input.link,

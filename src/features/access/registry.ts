@@ -95,6 +95,26 @@ export const FEATURES = [
     description: "A guided first set-up for a new chair: their profile, groups, first meeting page and website.",
     startsWith: "on",
   },
+  // From the brief for more than one domain. Not in the drawings.
+  {
+    key: "more_domains",
+    name: "More than one domain",
+    description: "The chair can add a second and third domain.",
+    startsWith: "off",
+  },
+  {
+    key: "domain_pages",
+    name: "Different pages per domain",
+    description: "The chair can choose what each domain shows: the whole site, or one chair's own page.",
+    startsWith: "off",
+  },
+  // From the plan for account levels. Not in the drawings.
+  {
+    key: "site_names",
+    name: "Group and chair addresses",
+    description: "The chair can add a name under the main domain for a group or a city, and one for each chair's own page.",
+    startsWith: "off",
+  },
 ] as const satisfies readonly FeatureDef[];
 
 export type FeatureKey = (typeof FEATURES)[number]["key"];
@@ -118,6 +138,12 @@ export const MAIN_SITE_SWITCHES = [
     key: "send_to_chair",
     name: "Send to a chair",
     description: "On the main site's board, the super admin can pass a person on to the board of a chair on this platform.",
+    startsWith: "off",
+  },
+  {
+    key: "area_links",
+    name: "Areas on the front page",
+    description: "The main site's front page links to the area pages the super admin has published.",
     startsWith: "off",
   },
 ] as const satisfies readonly FeatureDef[];

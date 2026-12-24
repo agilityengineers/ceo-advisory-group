@@ -29,6 +29,7 @@ import {
 } from "./rules";
 import type { ChairPageSetup, GroupView, ProgramOption } from "./store";
 import "./chair-page-setup.css";
+import { CopyButton } from "@/ui/CopyButton";
 
 /* eslint-disable @next/next/no-img-element */
 
@@ -124,6 +125,8 @@ type Props = {
   address: string;
   /** The site's address with its scheme, for "Preview page". */
   siteOrigin: string;
+  /** A free account's page is on the main domain: where, or what it still needs. Null for a full account. */
+  freePage?: { url: string; shown: string; host: string } | { missing: string } | null;
   chairs: ChairOption[];
   /** True when there is more than one chair page the viewer could be editing. */
   showChairSelect: boolean;
@@ -757,44 +760,71 @@ function Editor(props: Props & { state: ChairPageState; pending: boolean; save: 
           </div>
 
           <div className="col col-side">
-            <section className="card" aria-labelledby="pa-h">
-              <h2 className="h2" id="pa-h">
-                Page address
-              </h2>
-              <div className="cp-address">
-                <span className="cp-address-prefix">{props.address}/chair/</span>
-                <input
-                  aria-label="Page name"
-                  className="field"
-                  type="text"
-                  autoCapitalize="none"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={values.slug}
-                  onChange={(event) => set("slug", event.target.value.toLowerCase())}
-                  aria-invalid={errors.slug ? true : undefined}
-                  aria-describedby={errors.slug ? "cp-slug-error" : undefined}
-                />
-              </div>
-              {errorLine("slug", "cp-slug-error")}
-              <p className="help">On your own domain, in the same design as the rest of your site.</p>
-              <div style={{ marginTop: 12 }}>
-                {live ? (
-                  <a href={`${props.siteOrigin}/chair/${page.slug}`} className="btn" target="_blank" rel="noopener">
-                    <Eye /> Preview page
-                  </a>
-                ) : (
+            {props.freePage ? (
+              <section className="card" aria-labelledby="pa-h">
+                <h2 className="h2" id="pa-h">
+                  Page address
+                </h2>
+                {"url" in props.freePage ? (
                   <>
-                    <button type="button" className="btn" disabled aria-describedby="cp-preview-help">
-                      <Eye /> Preview page
-                    </button>
-                    <p className="help" id="cp-preview-help">
-                      Save to see your page.
+                    <p className="cp-free-address">
+                      <span className="break-all">{props.freePage.shown}</span>
+                      <CopyButton value={props.freePage.url} label="your page's address" />
                     </p>
+                    <p className="help">
+                      Your page is on {props.freePage.host}, with your state, city, group type and name in its address. It follows your name and your first
+                      group. An address you have already shared keeps working.
+                    </p>
+                    <div style={{ marginTop: 12 }}>
+                      <a href={props.freePage.url} className="btn" target="_blank" rel="noopener">
+                        <Eye /> View page
+                      </a>
+                    </div>
                   </>
+                ) : (
+                  <p className="help">Your page has no address yet. {props.freePage.missing}</p>
                 )}
-              </div>
-            </section>
+              </section>
+            ) : (
+              <section className="card" aria-labelledby="pa-h">
+                <h2 className="h2" id="pa-h">
+                  Page address
+                </h2>
+                <div className="cp-address">
+                  <span className="cp-address-prefix">{props.address}/chair/</span>
+                  <input
+                    aria-label="Page name"
+                    className="field"
+                    type="text"
+                    autoCapitalize="none"
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={values.slug}
+                    onChange={(event) => set("slug", event.target.value.toLowerCase())}
+                    aria-invalid={errors.slug ? true : undefined}
+                    aria-describedby={errors.slug ? "cp-slug-error" : undefined}
+                  />
+                </div>
+                {errorLine("slug", "cp-slug-error")}
+                <p className="help">On your own domain, in the same design as the rest of your site.</p>
+                <div style={{ marginTop: 12 }}>
+                  {live ? (
+                    <a href={`${props.siteOrigin}/chair/${page.slug}`} className="btn" target="_blank" rel="noopener">
+                      <Eye /> Preview page
+                    </a>
+                  ) : (
+                    <>
+                      <button type="button" className="btn" disabled aria-describedby="cp-preview-help">
+                        <Eye /> Preview page
+                      </button>
+                      <p className="help" id="cp-preview-help">
+                        Save to see your page.
+                      </p>
+                    </>
+                  )}
+                </div>
+              </section>
+            )}
 
             <section className="card" aria-labelledby="op-h">
               <h2 className="h2" id="op-h">

@@ -3,13 +3,16 @@ import {
   bigserial,
   boolean,
   check,
+  foreignKey,
   index,
   integer,
   jsonb,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -61,9 +64,59 @@ export type DnsRecord = {
 };
 
 /**
- * Addresses a chair owns. The starter address is not stored: it is always
- * `<site slug>.<platform root domain>`.
+ * The addresses of one chair's account: the starter address (position 0)
+ * and up to three domains of their own (positions 1 to 3). The database
+ * holds it to that: each position once, and one main address at most.
+ *
+ * A domain is one row here and one or two in `site_domains`, its `www` and
+ * bare forms. The starter row is made by the database with the site.
+ *
+ * The first domain is the one on the Domain card. A second and third, the
+ * choice of the main one and what each one shows are offered under "More
+ * domains", behind the switches `more_domains` and `domain_pages`. The main
+ * address always shows the whole site.
  */
+export const siteAddresses = pgTable(
+  "site_addresses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    position: smallint("position").notNull(),
+    /** The domain without "www". Empty for the starter address, which is `<site slug>.<platform root domain>`, and for a name. */
+    baseDomain: text("base_domain"),
+    /**
+     * A name under the platform's root domain, such as "alpharetta" for
+     * `alpharetta.<root domain>`: a group's or a city's, or a chair's own.
+     * Places 4 to 9. No site's slug and no other name is ever the same
+     * (the database holds to it), and only the super admin moves one to
+     * another site.
+     */
+    label: text("label"),
+    /** The address every page names as its real one. */
+    isMain: boolean("is_main").notNull().default(false),
+    /** The whole site, or one chair's own page (`memberId`). With no member left, the whole site. */
+    shows: text("shows").$type<"site" | "chair_page">().notNull().default("site"),
+    memberId: uuid("member_id").references(() => siteMembers.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("site_addresses_site_position_key").on(t.siteId, t.position),
+    uniqueIndex("site_addresses_one_main").on(t.siteId).where(sql`${t.isMain}`),
+    // Lets a hostname name its address together with its site, so it can never point at another site's.
+    unique("site_addresses_site_id_key").on(t.siteId, t.id),
+    uniqueIndex("site_addresses_label_key").on(t.label).where(sql`${t.label} is not null`),
+    check("site_addresses_position_valid", sql`${t.position} between 0 and 9`),
+    // Place 0 is the starter address, 1 to 3 are domains, 4 to 9 are names.
+    check("site_addresses_kind_by_position", sql`(${t.position} between 1 and 3) = (${t.baseDomain} is not null) and (${t.position} >= 4) = (${t.label} is not null)`),
+    check("site_addresses_label_format", sql`${t.label} is null or ${t.label} ~ '^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$'`),
+    check("site_addresses_shows_valid", sql`${t.shows} in ('site','chair_page')`),
+    check("site_addresses_main_shows_site", sql`not (${t.isMain} and ${t.shows} = 'chair_page')`),
+  ],
+);
+
+/** The hostnames a chair owns: one row for each form of a domain, with its record and status. */
 export const siteDomains = pgTable(
   "site_domains",
   {
@@ -71,11 +124,14 @@ export const siteDomains = pgTable(
     siteId: uuid("site_id")
       .notNull()
       .references(() => sites.id, { onDelete: "cascade" }),
+    /** Which of the account's addresses this is a form of. */
+    siteAddressId: uuid("site_address_id"),
     hostname: text("hostname").notNull(),
     status: text("status")
       .$type<"pending" | "active" | "failed" | "removed">()
       .notNull()
       .default("pending"),
+    /** The form of the main address the site answers on first, once every record is connected. */
     isPrimary: boolean("is_primary").notNull().default(false),
     /** Cloudflare's id for the custom hostname, once it has been created. */
     cloudflareHostnameId: text("cloudflare_hostname_id"),
@@ -87,6 +143,11 @@ export const siteDomains = pgTable(
   (t) => [
     uniqueIndex("site_domains_hostname_key").on(t.hostname),
     index("site_domains_site_idx").on(t.siteId),
+    foreignKey({
+      name: "site_domains_address_fk",
+      columns: [t.siteId, t.siteAddressId],
+      foreignColumns: [siteAddresses.siteId, siteAddresses.id],
+    }).onDelete("cascade"),
     check("site_domains_hostname_lowercase", sql`${t.hostname} = lower(${t.hostname})`),
     check("site_domains_status_valid", sql`${t.status} in ('pending','active','failed','removed')`),
   ],
@@ -193,5 +254,36 @@ export const emailLog = pgTable(
   (t) => [
     index("email_log_site_idx").on(t.siteId, t.createdAt),
     check("email_log_status_valid", sql`${t.status} in ('sent','failed','logged')`),
+  ],
+);
+
+/**
+ * The address of a free chair's page on the main domain:
+ * `<main domain>/of/<path>`, such as `ga/alpharetta/chief-executive/jane-doe`
+ * (src/features/free-pages/rules.ts). One row is the site's current
+ * address. Earlier ones are kept, so a link already shared leads on to
+ * the page, and nobody else is ever given them. Written only by
+ * `settleFreeAddress` (src/server/free-pages.ts).
+ */
+export const freePageAddresses = pgTable(
+  "free_page_addresses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    /** The chair whose page it is. */
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => siteMembers.id, { onDelete: "cascade" }),
+    /** Without the "/of/" in front. */
+    path: text("path").notNull(),
+    isCurrent: boolean("is_current").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("free_page_addresses_path_key").on(t.path),
+    uniqueIndex("free_page_addresses_one_current").on(t.siteId).where(sql`${t.isCurrent}`),
+    check("free_page_addresses_path_format", sql`${t.path} ~ '^[a-z0-9-]+(/[a-z0-9-]+){3}$'`),
   ],
 );

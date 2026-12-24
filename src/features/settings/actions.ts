@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { assertSiteAccess, NotAllowedError, type SiteContext } from "@/server/auth/guards";
+import { addSiteDomain, addSiteName, makeMainDomain, removeSiteName, setAddressShows } from "@/server/more-domains";
 import {
   addDomainRecordsForSite,
   checkSiteDomain,
@@ -73,6 +74,8 @@ const text = (formData: FormData, name: string) => {
 };
 
 const slugSchema = z.string().min(1).max(63);
+/** One of the site's addresses. The store looks for it among this site's own. */
+const addressSchema = z.uuid().optional();
 
 /** The one "Save changes" button: profile, domain choice and email. A half-filled page saves. */
 export async function saveSettingsAction(
@@ -137,7 +140,9 @@ export async function saveSettingsAction(
     const mode = text(formData, "domainMode");
     const typed = text(formData, "domain").trim();
     const current = await loadSiteDomain(site);
-    if (mode === "ours" && current.domain && !current.managedByPlatform) {
+    if (mode === "ours" && current.otherDomains.length > 0) {
+      throw new DomainError("Remove your domains first to use only the address we give you.");
+    } else if (mode === "ours" && current.domain && !current.managedByPlatform) {
       await removeSiteDomain({ site, actorUserId: viewer.userId });
     } else if (mode === "own" && typed && !current.managedByPlatform) {
       const same = typed.toLowerCase().replace(/^www\./, "") === current.domain;
@@ -177,12 +182,12 @@ export async function saveSettingsAction(
   return { ok: true, message: "Saved.", savedAt: Date.now() };
 }
 
-/** "Check my domain". */
-export async function checkDomainAction(slug: string, domain: string): Promise<DomainResult> {
+/** "Check my domain", and "Check again" for one of several. */
+export async function checkDomainAction(slug: string, domain: string, addressId?: string): Promise<DomainResult> {
   try {
     const context = await assertSiteAccess(slugSchema.parse(slug), "site.settings");
     const input = z.string().max(300).parse(domain);
-    const view = await checkSiteDomain({ site: context.site, domain: input, actorUserId: context.viewer.userId });
+    const view = await checkSiteDomain({ site: context.site, domain: input, actorUserId: context.viewer.userId, addressId: addressSchema.parse(addressId) });
     revalidatePath(pagePath(context.site.slug), "layout");
     const waiting = view.records.filter((r) => r.status !== "connected").length;
     return {
@@ -190,9 +195,11 @@ export async function checkDomainAction(slug: string, domain: string): Promise<D
       view,
       message: view.switched
         ? `Every record is live. Your site now lives at ${view.domain}.`
-        : waiting === view.records.length
-          ? "Add these records where your domain is managed, then check again."
-          : "Some records are live. The rest are still being checked.",
+        : waiting === 0
+          ? `Every record is live. Visitors can use ${view.domain}.`
+          : waiting === view.records.length
+            ? "Add these records where your domain is managed, then check again."
+            : "Some records are live. The rest are still being checked.",
     };
   } catch (error) {
     return { ok: false, message: friendly(error) };
@@ -219,15 +226,15 @@ export async function refreshDomainStatusAction(slug: string): Promise<DomainRes
 }
 
 /** Removes the chair's custom domain and deletes the custom hostname in Cloudflare. */
-export async function removeDomainAction(slug: string): Promise<DomainResult> {
+export async function removeDomainAction(slug: string, addressId?: string): Promise<DomainResult> {
   try {
     const context = await assertSiteAccess(slugSchema.parse(slug), "site.settings");
-    const view = await removeSiteDomain({ site: context.site, actorUserId: context.viewer.userId });
+    const view = await removeSiteDomain({ site: context.site, actorUserId: context.viewer.userId, addressId: addressSchema.parse(addressId) });
     revalidatePath(pagePath(context.site.slug), "layout");
     return {
       ok: true,
       view,
-      message: `Domain removed. Your site is back at ${view.starterAddress}.`,
+      message: view.mainAddress === view.starterAddress ? `Domain removed. Your site is back at ${view.starterAddress}.` : `Domain removed. Your site lives at ${view.mainAddress}.`,
     };
   } catch (error) {
     return { ok: false, message: friendly(error) };
@@ -239,17 +246,20 @@ export async function addDomainRecordsAction(
   slug: string,
   domain: string,
   replaceExisting: boolean,
+  addressId?: string,
 ): Promise<DomainResult> {
   try {
     const context = await assertSiteAccess(slugSchema.parse(slug), "site.settings");
     const input = z.string().max(300).parse(domain);
     const actorUserId = context.viewer.userId;
     // Make sure the records exist for what is in the box before adding them.
-    if (input.trim()) await checkSiteDomain({ site: context.site, domain: input, actorUserId });
+    const which = addressSchema.parse(addressId);
+    if (input.trim()) await checkSiteDomain({ site: context.site, domain: input, actorUserId, addressId: which });
     const result = await addDomainRecordsForSite({
       site: context.site,
       actorUserId,
       replaceExisting: replaceExisting === true,
+      addressId: which,
     });
     revalidatePath(pagePath(context.site.slug), "layout");
     if (result.conflicts.length > 0) {
@@ -269,6 +279,66 @@ export async function addDomainRecordsAction(
           ? "The records were added. They can take a little while to show as Connected."
           : "The records were already there. They can take a little while to show as Connected.",
     };
+  } catch (error) {
+    return { ok: false, message: friendly(error) };
+  }
+}
+
+/** "Add domain": a second or third one. */
+export async function addDomainAction(slug: string, domain: string): Promise<ActionResult> {
+  try {
+    const { site, viewer } = await assertSiteAccess(slugSchema.parse(slug), "site.settings");
+    await addSiteDomain({ site, domain: z.string().max(300).parse(domain), actorUserId: viewer.userId });
+    revalidatePath(pagePath(site.slug), "layout");
+    return { ok: true, message: "Added. Show its records and add them where the domain is managed." };
+  } catch (error) {
+    return { ok: false, message: friendly(error) };
+  }
+}
+
+/** "Make main". */
+export async function makeMainDomainAction(slug: string, addressId: string): Promise<ActionResult> {
+  try {
+    const { site, viewer } = await assertSiteAccess(slugSchema.parse(slug), "site.settings");
+    await makeMainDomain({ site, addressId: z.uuid().parse(addressId), actorUserId: viewer.userId });
+    revalidatePath(pagePath(site.slug), "layout");
+    return { ok: true, message: "Your main address has changed. Your other domains keep working." };
+  } catch (error) {
+    return { ok: false, message: friendly(error) };
+  }
+}
+
+/** What one address shows: "" for the whole site, or the chair whose own page it shows. */
+export async function setAddressShowsAction(slug: string, addressId: string, memberId: string): Promise<ActionResult> {
+  try {
+    const { site, viewer } = await assertSiteAccess(slugSchema.parse(slug), "site.settings");
+    await setAddressShows({ site, addressId: z.uuid().parse(addressId), memberId: memberId === "" ? null : z.uuid().parse(memberId), actorUserId: viewer.userId });
+    revalidatePath(pagePath(site.slug), "layout");
+    return { ok: true, message: "Saved. Visitors see the change now." };
+  } catch (error) {
+    return { ok: false, message: friendly(error) };
+  }
+}
+
+/** "Add name": a name under the main domain, for the whole site ("" for the chair) or for one chair's own page. */
+export async function addNameAction(slug: string, label: string, memberId: string): Promise<ActionResult> {
+  try {
+    const { site, viewer } = await assertSiteAccess(slugSchema.parse(slug), "site.settings");
+    const address = await addSiteName({ site, label: z.string().max(120).parse(label), memberId: memberId === "" ? null : z.uuid().parse(memberId), actorUserId: viewer.userId });
+    revalidatePath(pagePath(site.slug), "layout");
+    return { ok: true, message: `Added. ${address} works now.` };
+  } catch (error) {
+    return { ok: false, message: friendly(error) };
+  }
+}
+
+/** "Remove" beside a name. */
+export async function removeNameAction(slug: string, addressId: string): Promise<ActionResult> {
+  try {
+    const { site, viewer } = await assertSiteAccess(slugSchema.parse(slug), "site.settings");
+    await removeSiteName({ site, addressId: z.uuid().parse(addressId), actorUserId: viewer.userId });
+    revalidatePath(pagePath(site.slug), "layout");
+    return { ok: true, message: "Removed. That name no longer shows your site." };
   } catch (error) {
     return { ok: false, message: friendly(error) };
   }

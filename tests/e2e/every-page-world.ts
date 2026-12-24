@@ -33,7 +33,8 @@ import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/r
  *            own videos and articles below, and the co-chairs side by
  *            side), and one custom section of each kind and two rows of
  *            member videos on its Modern front page. Slack is connected,
- *            and its last post failed
+ *            and its last post failed. Two domains beside its starter
+ *            address: one shows zia's own page, one waits for its records
  *   yankee   chair yara; the features a new site starts with, and nothing
  *            made yet: the empty states, the screens and pages of the
  *            features that start off, and the Classic front page with its
@@ -49,6 +50,9 @@ import { startingDoc as speakerStartingDoc } from "../../src/features/speakers/r
  *            of each kind and two rows of member videos. His guided set-up
  *            is open, and Get started is switched off for the site. Slack
  *            is switched on and not connected yet
+ *   vega     chair vesna, on a free account: one page of her own, at its
+ *            address on the main site, and a short dashboard with "Ask
+ *            about upgrading"
  *   main     the platform's own site, as a first publish makes it: the
  *            Classic front page with no chair, only its front page and its
  *            board switched on, Send to a chair off, and two people who
@@ -161,7 +165,7 @@ export async function seedEveryPageWorld(pool: Pool) {
   /* ---------------------------------------------------------------- zulu: everything */
   const zulu = await site("zulu", "Zulu CEO Group");
   await pool.query(`update sites set chairs_mode = 'co' where id = $1`, [zulu]);
-  for (const feature of ["events", "event_partners", "speaker_prework", "ai_landing_pages", "trusted_advisors"]) {
+  for (const feature of ["events", "event_partners", "speaker_prework", "ai_landing_pages", "trusted_advisors", "more_domains", "domain_pages", "site_names"]) {
     await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, $2, true)`, [zulu, feature]);
   }
   const settings = { ...withTwoRowsOfVideos(defaultSettings()), template: "modern", chairsMode: "co", customSections: customSections() };
@@ -193,6 +197,23 @@ Between meetings, I meet one-to-one with each member.', $3, true, 'Zed made our 
     [zulu, zed.memberId, JSON.stringify(["Ran a distribution company", "Vistage Chair since 2015"])],
   );
   await pool.query(`insert into chair_pages (site_id, member_id, mode, slug) values ($1, $2, 'own', 'zia')`, [zulu, zia.memberId]);
+  // Two domains beside the starter address: one that shows Zia's page alone, and one still waiting for its records.
+  const ziaDomain = await one<{ id: string }>(
+    `insert into site_addresses (site_id, position, base_domain, shows, member_id) values ($1, 1, 'zia-cochair.localhost', 'chair_page', $2) returning id`,
+    [zulu, zia.memberId],
+  );
+  // And a name under the main domain, for the group.
+  await pool.query(`insert into site_addresses (site_id, position, label) values ($1, 4, 'zulu-ridge')`, [zulu]);
+  const waiting = await one<{ id: string }>(`insert into site_addresses (site_id, position, base_domain) values ($1, 2, 'zulu-group.test') returning id`, [zulu]);
+  await pool.query(`insert into site_domains (site_id, site_address_id, hostname, status, activated_at) values ($1, $2, 'zia-cochair.localhost', 'active', now())`, [zulu, ziaDomain.id]);
+  for (const [hostname, name] of [["www.zulu-group.test", "www"], ["zulu-group.test", "@"]]) {
+    await pool.query(`insert into site_domains (site_id, site_address_id, hostname, records) values ($1, $2, $3, $4)`, [
+      zulu,
+      waiting.id,
+      hostname,
+      JSON.stringify([{ type: "CNAME", name, value: "customers.localhost", status: "waiting", stage: "pending_dns" }]),
+    ]);
+  }
   // Zulu's groups: the Chief Executive group led by both chairs, the Trusted Advisor group by Zed alone.
   // Each has a Vistage number that must never reach a visitor (`EVERY_PAGE.privateNumbers`).
   const zuluCe = await one<{ id: string }>(
@@ -315,6 +336,15 @@ Between meetings, I meet one-to-one with each member.', $3, true, 'Zed made our 
        ($1, 'guest', $2, 'Tara Advisor', 'tara@example.com', '(404) 555-0185', 'Ledger and Co', 'Managing partner', 'Accounting and tax', '["Manufacturing","Construction","Healthcare","Real estate"]',
         'Family-owned manufacturers', 'Sam Member', '{"firm":true}', 'meeting', 'Group meeting page · Trusted Advisor', 'ta', $3, now())`,
     [zulu, stages[0], advisorsMeeting.id],
+  );
+
+  // Two people who did not come from Zulu's own pages, as the home site's board holds them: one who asked on
+  // the platform's own site, and a copy of a request sent from a free chair's page.
+  await pool.query(
+    `insert into leads (site_id, kind, stage_id, name, email, company, city, state, source, source_label, came_through, via_chair, consent_at) values
+       ($1, 'lead', $2, 'Gail General', 'gail@example.com', 'General Co', 'Atlanta', 'GA', 'front', 'Front page · main.localhost', 'general', null, now()),
+       ($1, 'lead', $2, 'Otis Other', 'otis@example.com', 'Other Co', 'Savannah', 'GA', 'chair', 'Chair page · Vesna Free', 'other_chair', 'Vesna Free', now())`,
+    [zulu, stages[0]],
   );
 
   // Trusted Advisors: verified, on, published, with one advisor invited.
@@ -509,6 +539,22 @@ Between meetings, I meet one-to-one with each member.', $3, true, 'Zed made our 
   await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, 'onboarding', false)`, [whiskey]);
   await pool.query(`insert into site_features (site_id, feature_key, enabled) values ($1, 'integration:slack', true)`, [whiskey]);
 
+  /* ---------------------------------------------------------------- vega: a free account */
+  const vega = await site("vega", "Vega CEO Group");
+  await pool.query(`update sites set account_level = 'free' where id = $1`, [vega]);
+  const vesna = await member(vega, "vesna@e2e.test", "Vesna", "Free", "chair");
+  await pool.query(`insert into chair_pages (site_id, member_id, mode, slug, story) values ($1, $2, 'own', 'vesna-free', 'Vesna has chaired a group for ten years.')`, [vega, vesna.memberId]);
+  // Where her group meets, and the address on the main domain that it gives her page.
+  const vegaGroup = await one<{ id: string }>(`insert into groups (site_id, city, state, program_id) values ($1, 'Savannah', 'GA', 'ce') returning id`, [vega]);
+  await pool.query(`insert into group_chairs (site_id, group_id, member_id) values ($1, $2, $3)`, [vega, vegaGroup.id, vesna.memberId]);
+  await pool.query(`insert into free_page_addresses (site_id, member_id, path) values ($1, $2, 'ga/savannah/chief-executive/vesna-free')`, [vega, vesna.memberId]);
+  // An area page the super admin published, with a free chair and a chair with a site of their own on it.
+  const savannah = await one<{ id: string }>(
+    `insert into area_pages (path, title, intro, published) values ('ga/savannah', 'CEO peer groups in Savannah, Georgia', 'Meet the chairs who lead peer groups in Savannah.', true) returning id`,
+  );
+  await pool.query(`insert into area_page_chairs (area_page_id, chair_site_id, member_id, sort) values ($1, $2, $3, 0), ($1, $4, $5, 1)`, [savannah.id, vega, vesna.memberId, zulu, zed.memberId]);
+  await pool.query(`insert into area_pages (path, title) values ('ga/savannah/chief-executive', 'Chief executive groups in Savannah, Georgia')`);
+
   /* ---------------------------------------------------------------- main: the platform's own site */
   const main = (await one<{ id: string }>(`insert into sites (slug, name, kind) values ('main', 'CEO Advisory Group', 'main') returning id`)).id;
   await pool.query(`insert into site_email_settings (site_id) values ($1)`, [main]);
@@ -640,4 +686,28 @@ export async function addOutreachLinks(pool: Pool) {
 export async function removeOutreachLinks(pool: Pool) {
   await pool.query(`delete from outreach_tokens where chair_id in (select id from outreach_chairs where email = 'olga@chairs.test')`);
   await pool.query(`delete from outreach_chairs where email = 'olga@chairs.test'`);
+}
+
+/**
+ * What chairs can pay for, for the walk alone: two plans, one add-on with
+ * a price of its own, and a subscription that zulu pays. Made before the
+ * walk and taken away after it, so no other file sees a plan on offer.
+ */
+export async function addBilling(pool: Pool) {
+  await removeBilling(pool);
+  const addOn = async (name: string) => ((await pool.query(`select id from add_ons where name = $1`, [name])).rows[0] as { id: string }).id;
+  const plan = async (name: string, price: string, amount: number, sort: number) =>
+    ((await pool.query(`insert into plans (name, note, stripe_price_id, amount, currency, every, sort) values ($1, 'For the walk.', $2, $3, 'usd', 'month', $4) returning id`, [name, price, amount, sort])).rows[0] as { id: string }).id;
+  await plan("Growth Track", "price_walkGrowth", 79500, 0);
+  const authority = await plan("Authority Track", "price_walkAuthority", 149700, 1);
+  await pool.query(`insert into plan_add_ons (plan_id, add_on_id) values ($1, $2)`, [authority, await addOn("Insta Newsletter")]);
+  await pool.query(`insert into add_on_prices (add_on_id, stripe_price_id, amount, currency, every) values ($1, 'price_walkLeads', 19700, 'usd', 'month')`, [await addOn("Premium Leads")]);
+  await pool.query(
+    `insert into site_subscriptions (stripe_subscription_id, owner_site_id, stripe_customer_id, status, price_ids, period_end)
+     select 'sub_walk_zulu', id, 'cus_walk_zulu', 'active', '["price_walkAuthority"]'::jsonb, now() + interval '20 days' from sites where slug = 'zulu'`,
+  );
+}
+
+export async function removeBilling(pool: Pool) {
+  await pool.query(`truncate table payment_events, site_add_on_choices, site_subscriptions, add_on_prices, plan_add_ons, plans`);
 }

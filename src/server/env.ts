@@ -59,6 +59,15 @@ const schema = z.object({
   SLACK_CLIENT_SECRET: z.string().optional(),
 
   /**
+   * Stripe, for chairs who pay for a plan or an add-on. The secret key
+   * starts "sk_"; the webhook signing secret starts "whsec_" and comes
+   * from the endpoint https://<first APP_HOSTS>/api/stripe/webhook. Unset
+   * means nothing can be bought: levels are set by hand, as before.
+   */
+  STRIPE_SECRET_KEY: z.string().optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().optional(),
+
+  /**
    * "fake" swaps SendGrid and Cloudflare for stand-ins that never leave the
    * machine, for automated tests. Refused in production.
    */

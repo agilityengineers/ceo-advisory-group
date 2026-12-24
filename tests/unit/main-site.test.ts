@@ -176,7 +176,7 @@ describe("setting up the main site", () => {
     await switchOn(main.id, "meetings", true);
     await siteDb(main.id, (tx) => tx.update(schema.siteFrontPages).set({ published: { ...mainSiteSettings(), template: "midnight" } }));
     // The super admin gives the www form to another site on purpose.
-    await platformDb().update(schema.siteDomains).set({ siteId: first.id }).where(eq(schema.siteDomains.hostname, `www.${ROOT}`));
+    await platformDb().update(schema.siteDomains).set({ siteId: first.id, siteAddressId: null }).where(eq(schema.siteDomains.hostname, `www.${ROOT}`));
 
     const again = await ensureMainSite({ name: "CEO Advisory Group" });
     await ensureFirstSite({ slug: "clarence-williams", name: "CEO Advisory Group" });
@@ -462,7 +462,10 @@ describe("Send to a chair is switched off until the super admin's site has it sw
     const [card] = (await loadBoard(main.id)).cards;
     resetFakeWorld();
 
-    expect(MAIN_SITE_SWITCHES.map((feature) => [feature.key, feature.startsWith])).toEqual([["send_to_chair", "off"]]);
+    expect(MAIN_SITE_SWITCHES.map((feature) => [feature.key, feature.startsWith])).toEqual([
+      ["send_to_chair", "off"],
+      ["area_links", "off"],
+    ]);
     expect((await getSiteFeatures(main.id)).isOn("send_to_chair")).toBe(false);
 
     // The super admin themselves is refused, by the store and through the action.

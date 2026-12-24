@@ -93,6 +93,10 @@ function summariesFor(slug: string, view: OnboardingView): StepSummary[] {
 }
 
 function publishLinesFor(view: OnboardingView, plan: PublishPlan): string[] {
+  // A free account has one page, and it is live as it is saved: there is nothing to publish.
+  if (view.freePage) {
+    return ["url" in view.freePage ? `Your page is live at ${view.freePage.shown}. It changes as you save your profile, your groups and Chair page.` : `Your page has no address yet. ${view.freePage.missing}`];
+  }
   const lines: string[] = [];
   const { changed } = view.website;
   const design = `Your front page at ${view.address} changes to the ${TEMPLATE_LABEL[view.website.template]} design`;
@@ -197,12 +201,22 @@ function Done(props: { slug: string; view: OnboardingView; next: NextScreens; dr
     { href: `${base}/leads`, label: "Guests & leads", note: "Everyone who asks for a seat or a CEO interview lands on this board.", show: props.next.leads },
     { href: `${base}/landing-pages`, label: "Landing pages", note: "Make a page for one industry in your area and send it to prospects.", show: props.next.landingPages },
     { href: `${base}/team`, label: "Team & access", note: props.next.coChairs ? "Invite your assistant or a co-chair." : "Invite your assistant.", show: props.next.team },
-    { href: `${base}/profile`, label: "Profile & integrations", note: "Connect your own domain and choose how your email is sent.", show: true },
+    {
+      href: `${base}/profile`,
+      label: "Profile & integrations",
+      note: props.view.freePage ? "Add your photo, and how people reach you." : "Connect your own domain and choose how your email is sent.",
+      show: true,
+    },
+    { href: `${base}/add-ons`, label: "Add-ons", note: "See what a full account adds, and ask about upgrading.", show: Boolean(props.view.freePage) },
   ];
   const { view } = props;
   const chairPage = view.website.chairPage;
   // What visitors can open today, each at its own address.
-  const live: { href: string; label: string }[] = [
+  const live: { href: string; label: string }[] = view.freePage
+    ? "url" in view.freePage
+      ? [{ href: view.freePage.url, label: "Your page" }]
+      : []
+    : [
     { href: view.origin, label: "Your front page" },
     ...(chairPage?.saved && chairPage.mode === "own" ? [{ href: `${view.origin}/chair/${chairPage.slug}`, label: "Your chair page" }] : []),
     ...view.meetingRows.flatMap((row) =>
@@ -218,7 +232,11 @@ function Done(props: { slug: string; view: OnboardingView; next: NextScreens; dr
         You are set up
       </h2>
       <p className="prose gs-wrap">
-        Your site is live at {view.address}. Your profile, your groups, your meeting pages and your front page can each be changed on their own screen, from the menu.
+        {view.freePage
+          ? "url" in view.freePage
+            ? `Your page is live at ${view.freePage.shown}. Your profile, your groups and your page can each be changed on their own screen, from the menu.`
+            : `Your page has no address yet. ${view.freePage.missing}`
+          : `Your site is live at ${view.address}. Your profile, your groups, your meeting pages and your front page can each be changed on their own screen, from the menu.`}
       </p>
       <h3 className="gs-h3" style={{ marginTop: 22 }}>
         Live now

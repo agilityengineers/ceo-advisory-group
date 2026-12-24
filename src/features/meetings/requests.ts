@@ -81,6 +81,7 @@ export async function submitGuestRequest(host: string, address: string, formData
     const { doc, program } = meeting;
     const lead = await createLead({
       siteId: site.id,
+      arrivedOn: host,
       kind: "guest",
       source: "meeting",
       sourceDetail: program.short,

@@ -4,6 +4,7 @@ import { useId, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { slugify } from "@/server/tenancy/slugs";
 import { createChairSiteAction, type FormState } from "./actions";
+import { ACCOUNT_LEVELS, LEVEL_LABEL } from "@/features/access/levels";
 
 const idle: FormState = { ok: false };
 
@@ -26,6 +27,8 @@ export function AddChairSite({ rootDomain }: { rootDomain: string }) {
   const [slugTouched, setSlugTouched] = useState(false);
   const [chairName, setChairName] = useState("");
   const [chairEmail, setChairEmail] = useState("");
+  // Kept here, like the boxes above, so a mistake elsewhere in the form does not put it back to Free.
+  const [level, setLevel] = useState("free");
   const titleId = useId();
   const shownSlug = slugTouched ? slug : slugify(name);
 
@@ -39,6 +42,7 @@ export function AddChairSite({ rootDomain }: { rootDomain: string }) {
       setSlugTouched(false);
       setChairName("");
       setChairEmail("");
+      setLevel("free");
     }
   }
 
@@ -162,6 +166,21 @@ export function AddChairSite({ rootDomain }: { rootDomain: string }) {
                 aria-describedby={described("chairEmail")}
               />
               {error("chairEmail")}
+            </div>
+            <div className="wide">
+              <label className="lbl" htmlFor={`${titleId}-level`}>
+                Account level
+              </label>
+              <select id={`${titleId}-level`} name="level" className="field" value={level} onChange={(e) => setLevel(e.target.value)} aria-describedby={`${titleId}-level-help`}>
+                {ACCOUNT_LEVELS.map((level) => (
+                  <option key={level} value={level}>
+                    {LEVEL_LABEL[level]}
+                  </option>
+                ))}
+              </select>
+              <p className="help" id={`${titleId}-level-help`}>
+                Free is one page with its request form. Paid and Complimentary have everything switched on in Feature access. You can change it later under Account levels.
+              </p>
             </div>
           </div>
 

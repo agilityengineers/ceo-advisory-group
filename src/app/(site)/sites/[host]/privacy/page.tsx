@@ -11,7 +11,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { host } = await params;
   const site = await findSiteByHost(decodeURIComponent(host));
   if (!site) return { title: "Not found" };
-  return frontPageMetadata(site, LEGAL_PAGES.privacy);
+  return { ...(await frontPageMetadata(site, LEGAL_PAGES.privacy)), alternates: { canonical: "/privacy" } };
 }
 
 /** A chair site's Privacy Policy page, with the published text. */

@@ -90,6 +90,7 @@ export async function submitIntroduction(
     const message = [request.need, request.group ? `Vistage group: ${request.group}` : ""].filter(Boolean).join("\n\n");
     const lead = await createLead({
       siteId: site.id,
+      arrivedOn: host,
       kind: "introduction",
       source: "advisors",
       sourceDetail: advisor?.name ?? null,

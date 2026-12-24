@@ -3,8 +3,8 @@ import { expect, test, type Browser, type BrowserContext, type Page } from "@pla
 import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { E2E_PORT } from "../../playwright.config";
-import { addOutreachLinks, EVERY_PAGE, removeOutreachLinks } from "./every-page-world";
-import { e2eDb, phoneAt } from "./helpers";
+import { addOutreachLinks, EVERY_PAGE, removeOutreachLinks, addBilling, removeBilling } from "./every-page-world";
+import { DASHBOARD_ADDRESS, e2eDb, phoneAt, resetDashboard, showDashboard } from "./helpers";
 
 /**
  * Every page, on a phone and on a wide screen.
@@ -21,14 +21,14 @@ import { e2eDb, phoneAt } from "./helpers";
  *   - one main heading, and a page title.
  *
  * The inventory fails when a page is added under src/app and left out.
- * It walks zulu, yankee, xray, whiskey and main, which no other test touches
+ * It walks zulu, yankee, xray, whiskey, vega and main, which no other test touches
  * (every-page-world.ts); a page of another site would fetch and keep its
  * articles before that site's own tests set them up.
  */
 
 const at = (slug: string, pathname = "/") => `http://${slug}.localhost:${E2E_PORT}${pathname}`;
 
-type Person = "visitor" | "zed" | "yara" | "zack" | "cora" | "abe" | "xena" | "xia" | "xan" | "wes" | "owner";
+type Person = "visitor" | "zed" | "yara" | "zack" | "cora" | "abe" | "xena" | "xia" | "xan" | "wes" | "vesna" | "owner";
 const EMAILS: Record<Exclude<Person, "visitor">, string> = {
   zed: "zed@e2e.test",
   yara: "yara@e2e.test",
@@ -40,6 +40,7 @@ const EMAILS: Record<Exclude<Person, "visitor">, string> = {
   xia: "xia@e2e.test",
   xan: "xan@e2e.test",
   wes: "wes@e2e.test",
+  vesna: "vesna@e2e.test",
   owner: "owner@e2e.test",
 };
 
@@ -47,7 +48,7 @@ const EMAILS: Record<Exclude<Person, "visitor">, string> = {
 const OUTSIDERS: Person[] = ["visitor", "abe", "cora"];
 
 type Visit = {
-  /** The page as src/app names it: "app:/dashboard/[site]/leads" or "site:/meetings/[slug]". */
+  /** The page as src/app names it: "app:/dashboard/[site]/leads" or "site:/meetings/[slug]", or "dashboard:/" for a dashboard's own address. */
   route: string;
   /** Which of the page's states this is. */
   state: string;
@@ -118,6 +119,43 @@ const VISITS: Visit[] = [
   { route: "app:/[...missing]", state: "signed in, an address that does not exist", as: "zed", url: "/dashboard/zulu/no-such-screen", status: 404 },
   { route: "app:/admin/sites", state: "the super admin, every site", as: "owner", url: "/admin/sites" },
   { route: "app:/admin/outreach", state: "the super admin, with a chair on the list", as: "owner", url: "/admin/outreach" },
+  { route: "app:/admin/dashboards", state: "the super admin, with the records of an address and the form to add another", as: "owner", url: "/admin/dashboards", then: async (page) => {
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: "Show records for chairdashboard.com" }).click();
+    await expect(page.getByRole("region", { name: "Records for chairdashboard.com" })).toBeVisible();
+    await page.getByRole("button", { name: "Add an address" }).click();
+    await expect(page.getByLabel("New address")).toBeVisible();
+  } },
+  { route: "app:/admin/dashboards", state: "the super admin, adding a dashboard", as: "owner", url: "/admin/dashboards", then: async (page) => {
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: "Add a dashboard" }).click();
+    await expect(page.getByRole("dialog", { name: "Add a dashboard" })).toBeVisible();
+  } },
+  { route: "app:/admin/dashboards", state: "a chair: not found", as: "zed", url: "/admin/dashboards", status: 404 },
+  { route: "app:/admin/dashboards/[key]", state: "the super admin, one of them open", as: "owner", url: "/admin/dashboards/chair" },
+  { route: "app:/admin/dashboards/[key]/invitation-form", state: "the super admin, with a question open and a group type being added", as: "owner", url: "/admin/dashboards/chair/invitation-form", then: async (page) => {
+    await page.getByRole("button", { name: "Edit Do you have a co-chair?" }).click();
+    await expect(page.getByRole("textbox", { name: "Question", exact: true })).toHaveValue("Do you have a co-chair?");
+    await page.getByRole("button", { name: "Copy questions from another dashboard" }).click();
+    await page.getByRole("button", { name: "Add a group type" }).click();
+    await page.getByRole("button", { name: "Save group type" }).click();
+    await expect(page.getByText("Write the name visitors see.")).toBeVisible();
+  } },
+  { route: "app:/admin/dashboards/[key]/invitation-form", state: "a chair: not found", as: "zed", url: "/admin/dashboards/chair/invitation-form", status: 404 },
+  { route: "app:/admin/dashboards/[key]/requests", state: "the super admin, with somebody waiting, their request open", as: "owner", url: "/admin/dashboards/chair/requests", then: async (page) => {
+    await e2eDb().query(`insert into dashboard_requests (dashboard_id, name, company, email, phone, arrived_on, answers) select id, 'Walk Person', 'Walk and Company', 'walk@walk.test', '(404) 555-0100', 'chair-dashboard.localhost', '[{"question":"Area you serve","shortLabel":"Area","kind":"short","purpose":"area","answers":["Macon, GA"]}]' from dashboards where key = 'chair'`);
+    await page.reload();
+    await page.getByRole("button", { name: "Connect a channel" }).click();
+    await page.getByRole("button", { name: "Test and save" }).click();
+    await expect(page.getByText("That is not a Slack webhook address.")).toBeVisible();
+    await page.getByRole("button", { name: "More for Walk Person" }).first().click();
+    await expect(page.getByRole("dialog", { name: "Walk Person" })).toBeVisible();
+  } },
+  { route: "app:/admin/dashboards/[key]/requests", state: "a chair: not found", as: "zed", url: "/admin/dashboards/chair/requests", status: 404 },
+  { route: "app:/preview/dashboard/[key]", state: "a dashboard's landing page, for the super admin", as: "owner", url: "/preview/dashboard/chair" },
+  { route: "app:/preview/dashboard/[key]", state: "a chair: not found", as: "zed", url: "/preview/dashboard/chair", status: 404 },
+  { route: "app:/admin/dashboards/[key]", state: "one that does not exist", as: "owner", url: "/admin/dashboards/no-such-dashboard", status: 404 },
+  { route: "app:/admin/dashboards/[key]", state: "a chair: not found", as: "zed", url: "/admin/dashboards/chair", status: 404 },
   { route: "app:/admin/sites", state: "a chair: not found", as: "zed", url: "/admin/sites", status: 404 },
   { route: "app:/admin/people", state: "the super admin, everyone who has signed in", as: "owner", url: "/admin/people" },
   { route: "app:/admin/people", state: "nobody matches what was typed", as: "owner", url: "/admin/people", then: async (page) => {
@@ -126,6 +164,14 @@ const VISITS: Visit[] = [
     await expect(page.getByText("Nobody matches that.")).toBeVisible();
   } },
   { route: "app:/admin/people", state: "a chair: not found", as: "zed", url: "/admin/people", status: 404 },
+  { route: "app:/admin/areas", state: "area pages, one published and one not", as: "owner", url: "/admin/areas" },
+  { route: "app:/admin/areas", state: "a chair: not found", as: "zed", url: "/admin/areas", status: 404 },
+  { route: "app:/admin/billing", state: "plans, add-on prices, and one chair's account open", as: "owner", url: "/admin/billing", then: async (page) => {
+    const zulu = page.locator("details.bl-site", { hasText: "Authority Track" });
+    await zulu.locator("summary").click();
+    await expect(zulu.locator(".bl-subs li")).toHaveCount(1);
+  } },
+  { route: "app:/admin/billing", state: "a chair: not found", as: "zed", url: "/admin/billing", status: 404 },
   { route: "app:/dashboard/[site]/meetings", state: "the super admin viewing as an assistant, with the bar across the top", as: "owner", url: "/admin/people", then: async (page) => {
     await page.waitForLoadState("networkidle");
     await page.getByLabel("Find a person").fill("zack@e2e.test");
@@ -200,6 +246,10 @@ const VISITS: Visit[] = [
   { route: "app:/dashboard/[site]/get-started", state: "an assistant: not found", as: "zack", url: "/dashboard/zulu/get-started", status: 404 },
   { route: "app:/dashboard/[site]/get-started", state: "switched off: not found", as: "wes", url: "/dashboard/whiskey/get-started", status: 404 },
   { route: "app:/dashboard/[site]/profile", state: "filled, with Slack connected and its last post failed", as: "zed", url: "/dashboard/zulu/profile" },
+  { route: "app:/dashboard/[site]/profile", state: "more addresses: domains and names, with one domain's records open", as: "zed", url: "/dashboard/zulu/profile", then: async (page) => {
+    await page.getByRole("button", { name: "Show records for zulu-group.test" }).click();
+    await expect(page.getByRole("group", { name: "Records for zulu-group.test" })).toBeVisible();
+  } },
   { route: "app:/dashboard/[site]/profile", state: "with mistakes", as: "zed", url: "/dashboard/zulu/profile", then: async (page) => {
     await page.waitForLoadState("networkidle");
     await page.getByLabel("Booking link").fill("not a link");
@@ -241,6 +291,16 @@ const VISITS: Visit[] = [
   { route: "app:/dashboard/[site]/meetings/[id]", state: "a Trusted Advisor page: a firm, a profession and the industries served", as: "zed", url: async () => `/dashboard/zulu/meetings/${await idOf("meeting_pages", "zulu", "zulu-advisors")}` },
   { route: "app:/dashboard/[site]/leads", state: "empty", as: "yara", url: "/dashboard/yankee/leads" },
   { route: "app:/dashboard/[site]/leads", state: "with people on it, and Also post to Slack", as: "zed", url: "/dashboard/zulu/leads" },
+  { route: "app:/dashboard/[site]/leads", state: "people from the general site, on their own tab", as: "zed", url: "/dashboard/zulu/leads", then: async (page) => {
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: /^General site/ }).click();
+    await expect(page.getByRole("link", { name: "Open Gail General" })).toBeVisible();
+  } },
+  { route: "app:/dashboard/[site]/leads", state: "copies of requests to other chairs, on their own tab", as: "zed", url: "/dashboard/zulu/leads", then: async (page) => {
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: /^Other chairs' pages/ }).click();
+    await expect(page.getByRole("region", { name: "Requests to other chairs" }).getByRole("row", { name: /Otis Other/ })).toBeVisible();
+  } },
   { route: "app:/dashboard/[site]/leads", state: "Also post to Slack, with Slack not connected yet", as: "wes", url: "/dashboard/whiskey/leads" },
   { route: "app:/dashboard/[site]/leads", state: "a Trusted Advisor guest open: profession and industries served", as: "zed", url: "/dashboard/zulu/leads", then: async (page) => {
     await page.waitForLoadState("networkidle");
@@ -272,7 +332,16 @@ const VISITS: Visit[] = [
   { route: "app:/dashboard/[site]/trusted-advisors/[id]", state: "an advisor open for editing", as: "zed", url: async () => `/dashboard/zulu/trusted-advisors/${await idOf("advisors", "zulu", "abe-abbott")}` },
   { route: "app:/dashboard/[site]/landing-pages", state: "no AI key: the form is greyed out", as: "zed", url: "/dashboard/zulu/landing-pages" },
   { route: "app:/dashboard/[site]/landing-pages/[id]", state: "a published page, with its own videos ticked", as: "zed", url: async () => `/dashboard/zulu/landing-pages/${await idOf("landing_pages", "zulu", "manufacturing-north-atlanta")}` },
-  { route: "app:/dashboard/[site]/add-ons", state: "the add-ons on offer", as: "zed", url: "/dashboard/zulu/add-ons" },
+  { route: "app:/dashboard/[site]/add-ons", state: "the add-ons on offer, the plan the site pays for and what it includes", as: "zed", url: "/dashboard/zulu/add-ons", then: async (page) => {
+    await expect(page.getByRole("region", { name: "Your account" })).toContainText("Authority Track, $1,497 a month");
+    await expect(page.locator('[data-add-on="Insta Newsletter"]')).toContainText("Included in your plan");
+  } },
+  { route: "app:/dashboard/[site]/add-ons", state: "a free account, with the plans on offer and Ask about upgrading", as: "vesna", url: "/dashboard/vega/add-ons", then: async (page) => {
+    await expect(page.getByRole("region", { name: "Your account" }).locator("[data-plan]")).toHaveCount(2);
+    await expect(page.locator('[data-add-on="Premium Leads"]')).toContainText("$197 a month");
+  } },
+  { route: "app:/dashboard/[site]/profile", state: "a free account: no domain of its own", as: "vesna", url: "/dashboard/vega/profile" },
+  { route: "app:/dashboard/[site]/front-page", state: "a free account has no front page: not found", as: "vesna", url: "/dashboard/vega/front-page", status: 404 },
   { route: "app:/dashboard/[site]/meetings", state: "an assistant", as: "zack", url: "/dashboard/zulu/meetings" },
   { route: "app:/outreach/join/[token]", state: "a link that works", as: "visitor", url: `/outreach/join/${EVERY_PAGE.joinToken}` },
   { route: "app:/outreach/join/[token]", state: "with mistakes", as: "visitor", url: `/outreach/join/${EVERY_PAGE.joinToken}`, then: sendEmpty("Create my site") },
@@ -298,7 +367,7 @@ const VISITS: Visit[] = [
   { route: "site:/", state: "Midnight, with one custom section of each kind and two rows of member videos", as: "visitor", url: at("xray") },
   { route: "site:/chair/[slug]", state: "a full chair page, in its own Classic design, with a picture beside the story", as: "visitor", url: at("zulu", "/chair/zed-chair") },
   { route: "site:/chair/[slug]", state: "on Midnight, with a round photo and the chair's video beside the story", as: "visitor", url: at("xray", "/chair/xia-cochair") },
-  { route: "site:/chair/[slug]", state: "a chair page with little on it", as: "visitor", url: at("zulu", "/chair/zia") },
+  { route: "site:/", state: "a domain that shows one chair's own page, with little on it", as: "visitor", url: at("zia-cochair") },
   { route: "site:/contact", state: "the site's own", as: "visitor", url: at("zulu", "/contact") },
   { route: "site:/terms", state: "the site's own", as: "visitor", url: at("zulu", "/terms") },
   { route: "site:/privacy", state: "the site's own", as: "visitor", url: at("zulu", "/privacy") },
@@ -334,7 +403,23 @@ const VISITS: Visit[] = [
   { route: "site:/admin", state: "Login on a chair's site: sent on to sign in on the app's own address", as: "visitor", url: at("zulu", "/admin") },
   { route: "site:/[...path]", state: "an address that does not exist", as: "visitor", url: at("zulu", "/no-such-page"), status: 404 },
 
+  /* -------------------------------------------------------------- a dashboard's own address */
+  { route: "dashboard:/", state: "Chair Dashboard's landing page", as: "visitor", url: `${DASHBOARD_ADDRESS}/` },
+  { route: "dashboard:/", state: "the request form, with mistakes", as: "visitor", url: `${DASHBOARD_ADDRESS}/`, then: async (page) => {
+    await page.getByRole("checkbox", { name: "Other", exact: true }).check();
+    await page.locator("form").getByRole("button", { name: "Request an invitation" }).click();
+    await expect(page.getByText("Your request was not sent yet. Check the fields marked below.")).toBeVisible();
+  } },
+  { route: "dashboard:/[...path]", state: "an address that does not exist", as: "visitor", url: `${DASHBOARD_ADDRESS}/no-such-page`, status: 404 },
+
   /* -------------------------------------------------------------- the platform's own site */
+  { route: "site:/of/[...path]", state: "a free chair's page, on the main site", as: "visitor", url: at("main", "/of/ga/savannah/chief-executive/vesna-free") },
+  { route: "site:/of/[...path]", state: "a free chair's request form", as: "visitor", url: at("main", "/of/ga/savannah/chief-executive/vesna-free/interview") },
+  { route: "site:/of/[...path]", state: "a free chair's request form, with mistakes", as: "visitor", url: at("main", "/of/ga/savannah/chief-executive/vesna-free/interview"), then: sendEmpty("Continue to pick a time") },
+  { route: "site:/of/[...path]", state: "an area page: the chairs the super admin put on it", as: "visitor", url: at("main", "/of/ga/savannah") },
+  { route: "site:/of/[...path]", state: "an area page that is not published: not found", as: "visitor", url: at("main", "/of/ga/savannah/chief-executive"), status: 404 },
+  { route: "site:/of/[...path]", state: "an address nobody has: not found", as: "visitor", url: at("main", "/of/ga/savannah/chief-executive/nobody"), status: 404 },
+  { route: "app:/dashboard/[site]/chair-page", state: "a free account: the page's address on the main site", as: "vesna", url: "/dashboard/vega/chair-page" },
   { route: "site:/", state: "the main site: Classic, with no chair on it", as: "visitor", url: at("main"), keep: CLASSIC_AS_DRAWN },
   { route: "site:/[...path]", state: "the main site has no list of chairs: not found", as: "visitor", url: at("main", "/chairs"), status: 404 },
   { route: "site:/interview", state: "the main site's form, asking for city and state", as: "visitor", url: at("main", "/interview") },
@@ -359,7 +444,8 @@ function pageRoutes(): string[] {
       if (statSync(full).isDirectory()) walk(full);
       else if (name === "page.tsx") {
         const parts = path.relative(root, dir).split(path.sep).filter(Boolean);
-        if (parts[0] === "(site)") found.push(`site:/${parts.slice(3).join("/")}`);
+        if (parts[0] === "(site)" && parts[1] === "dashboard-pages") found.push(`dashboard:/${parts.slice(3).join("/")}`);
+        else if (parts[0] === "(site)") found.push(`site:/${parts.slice(3).join("/")}`);
         else found.push(`app:/${parts.filter((part) => !/^\(.*\)$/.test(part)).join("/")}`);
       }
     }
@@ -500,11 +586,17 @@ async function hiddenFocus(page: Page): Promise<string[]> {
 
 /* ------------------------------------------------------------------ the walk */
 
-test.beforeAll(async () => {
+test.beforeAll(async ({ request }) => {
   await removeOutreachLinks(e2eDb());
   await addOutreachLinks(e2eDb());
+  await addBilling(e2eDb());
+  await showDashboard(request);
 });
-test.afterAll(async () => removeOutreachLinks(e2eDb()));
+test.afterAll(async () => {
+  await removeOutreachLinks(e2eDb());
+  await removeBilling(e2eDb());
+  await resetDashboard();
+});
 
 const sessions = new Map<Person, Awaited<ReturnType<BrowserContext["storageState"]>>>();
 

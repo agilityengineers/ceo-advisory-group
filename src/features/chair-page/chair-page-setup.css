@@ -242,3 +242,14 @@
 .cp-picture .cp-photo-empty {
   border-radius: 0;
 }
+
+/* A free account's page address, with its copy button. */
+.cp-free-address {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}

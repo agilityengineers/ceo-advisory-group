@@ -253,7 +253,7 @@ test("the super admin adds a chair, imports a list and sends an invitation, one 
   expect(sent.map((mail) => mail.to).sort()).toEqual(["pat@prospect.test", "rae@prospect.test"]);
   for (const mail of sent) {
     expect(mail).toMatchObject({ from: "chair-invite@localhost", replyTo: "owner@e2e.test", subject: "A website platform built for Vistage chairs" });
-    expect(mail.text).toMatch(/To get no more of these emails, unsubscribe here: http:\/\/localhost:3100\/outreach\/unsubscribe\/[A-Za-z0-9_-]+$/);
+    expect(mail.text).toMatch(new RegExp(`To get no more of these emails, unsubscribe here: ${APP}/outreach/unsubscribe/[A-Za-z0-9_-]+$`));
     expect(mail.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
   }
   const patMail = await mailTo(page, "pat@prospect.test");
@@ -312,6 +312,9 @@ test("the chair joins through the join link, and gets a site of their own", asyn
   await expect(page.getByRole("columnheader", { name: /patgroup\.localhost/ })).toBeVisible();
 });
 
+/** What the page itself says. The development server shows a "Rendering" badge of its own, now and then, with the same role. */
+const saidTo = (chair: Page) => chair.locator("p[role='status']");
+
 test("a feedback request and an add-on introduction go to the chairs picked, and feedback moves the chair", async ({ page, browser }) => {
   await signIn(page, "owner@e2e.test");
   await open(page, OUTREACH);
@@ -343,7 +346,7 @@ test("a feedback request and an add-on introduction go to the chairs picked, and
   await chair.getByLabel("What made you decide to try the platform?").fill("A friend <b>told</b> me.");
   await chair.getByLabel("Which part have you used most?").fill("The meeting pages.");
   await chair.getByRole("button", { name: "Send" }).click();
-  await expect(chair.getByRole("status")).toHaveText("Thank you. Your answers were sent. You can use the same link to change them.");
+  await expect(saidTo(chair)).toHaveText("Thank you. Your answers were sent. You can use the same link to change them.");
   await chair.context().close();
 
   await page.reload();
@@ -371,7 +374,7 @@ test("unsubscribe works, from the page or the one-click address, and stops furth
   await expect(chair.getByRole("heading", { name: "Unsubscribe" })).toBeVisible();
   await expectAccessible(chair);
   await chair.getByRole("button", { name: "Unsubscribe" }).click();
-  await expect(chair.getByRole("status")).toHaveText("You are unsubscribed. You will get no more emails about this platform.");
+  await expect(saidTo(chair)).toHaveText("You are unsubscribed. You will get no more emails about this platform.");
   await chair.context().close();
 
   // A mail program's own button posts to the one-click address.

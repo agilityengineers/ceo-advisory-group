@@ -23,6 +23,7 @@ import {
   type Mode,
   type PhotoShape,
 } from "./rules";
+import { settleFreeAddress } from "@/server/free-pages";
 
 /**
  * A chair's page: what the Chair page screen shows and saves, and what
@@ -371,6 +372,8 @@ export async function saveChairPage(input: {
     }
     throw error;
   }
+  // A free account's page is addressed by its chair's name and group: both may have just changed.
+  await settleFreeAddress(siteId);
 }
 
 function isUniqueViolation(error: unknown, constraint: string): boolean {
@@ -403,7 +406,7 @@ export async function saveChairGroups(input: {
   coChairsOn: boolean;
 }): Promise<GroupView[]> {
   const { siteId, memberId, groups, actorUserId } = input;
-  return siteDb(siteId, async (tx) => {
+  const stored = await siteDb(siteId, async (tx) => {
     const row = await chairRow(tx, memberId);
     if (!row) throw new ChairPageError("That chair is not part of this site.");
     let saved: GroupView[];
@@ -419,6 +422,8 @@ export async function saveChairGroups(input: {
     );
     return saved;
   });
+  await settleFreeAddress(siteId);
+  return stored;
 }
 
 /* ------------------------------------------------------------------ what visitors see */
@@ -455,6 +460,12 @@ export type PublicChairPage = {
   /** The chair's photo at the top: a framed square, or round. */
   photoShape: PhotoShape;
 };
+
+/** The same page, for a domain that shows it in place of the site. */
+export async function loadPublicChairPageOf(siteId: string, memberId: string): Promise<PublicChairPage | null> {
+  const [row] = await siteDb(siteId, (tx) => tx.select({ slug: schema.chairPages.slug }).from(schema.chairPages).where(eq(schema.chairPages.memberId, memberId)).limit(1));
+  return row ? loadPublicChairPage(siteId, row.slug) : null;
+}
 
 /**
  * The chair page at /chair/<page name>, or null when there is none: no

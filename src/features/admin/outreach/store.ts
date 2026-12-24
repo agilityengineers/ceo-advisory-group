@@ -474,6 +474,69 @@ async function joinLinkFor(chair: Recipient, link: (purpose: LinkPurpose) => Pro
   return linkAddress("join", await link("join"));
 }
 
+/** One message to one chair, with its links and its unsubscribe line, written down against them. */
+async function deliver(actor: Viewer, chair: Recipient, message: Pick<SendInput, "kind" | "subject" | "body">, addOnId: string | null, now: Date) {
+  const needs = linksNeeded(message);
+  const link = (purpose: LinkPurpose) => issueLink({ chairId: chair.id, purpose, sentByUserId: actor.userId, now });
+  const unsubscribe = await link("unsubscribe");
+  const fill = {
+    firstName: firstNameOf(chair.name),
+    joinLink: needs.join ? await joinLinkFor(chair, link) : undefined,
+    feedbackLink: needs.feedback ? linkAddress("feedback", await link("feedback")) : undefined,
+  };
+  const subject = fillPlaceholders(message.subject, fill);
+  const result = await sendEmail({
+    kind: EMAIL_KIND[message.kind],
+    to: chair.email,
+    sender: "chairInvite",
+    fromName: actor.name,
+    replyTo: actor.email,
+    subject,
+    text: withUnsubscribe(fillPlaceholders(message.body, fill), linkAddress("unsubscribe", unsubscribe)),
+    headers: unsubscribeHeaders(oneClickAddress(unsubscribe)),
+    // Outreach is the one kind of mail that counts opens. Its links are
+    // never rewritten: the join link is a chair's invitation.
+    trackOpens: true,
+  });
+  await platformDb().insert(schema.outreachMessages).values({
+    chairId: chair.id,
+    kind: message.kind,
+    addOnId,
+    status: result.status,
+    subject: subject.slice(0, 200),
+    sentByUserId: actor.userId,
+    createdAt: now,
+  });
+  return result;
+}
+
+/**
+ * The invitation to somebody who asked for one on a dashboard's page: they
+ * join the list at Invited if they are not on it, and get the usual join
+ * link. Unlike outreach nobody asked for, it may go to a person who had
+ * unsubscribed before they asked: once, as the answer to their request
+ * (`answersUnsubscribed`). They stay unsubscribed.
+ */
+export async function inviteWhoAsked(
+  actor: Viewer,
+  person: { name: string; email: string; city: string | null; state: string | null },
+  message: { subject: string; body: string },
+  options: { answersUnsubscribed: (unsubscribedAt: Date) => boolean; now?: Date },
+) {
+  superAdminOnly(actor);
+  const now = options.now ?? new Date();
+  const db = platformDb();
+  await db
+    .insert(schema.outreachChairs)
+    .values({ ...person, name: person.name.slice(0, 120), addedByUserId: actor.userId })
+    .onConflictDoNothing({ target: schema.outreachChairs.email });
+  const [chair] = await db.select().from(schema.outreachChairs).where(eq(schema.outreachChairs.email, person.email));
+  if (chair.unsubscribedAt && !options.answersUnsubscribed(chair.unsubscribedAt)) {
+    throw new OutreachError("They have unsubscribed, so no invitation can be sent to them.");
+  }
+  return deliver(actor, { ...chair, name: chair.name ?? person.name }, { kind: "invitation", ...message }, null, now);
+}
+
 /**
  * Sends one message to each chair it goes to, so nobody sees another
  * chair's address. Unsubscribed chairs are skipped whatever the form
@@ -499,41 +562,11 @@ export async function sendOutreach(actor: Viewer, input: SendInput, now: Date = 
     all.push(...inserted);
   }
 
-  const needs = linksNeeded(input);
   let sent = 0;
   let failed = 0;
   const problems: string[] = [];
   const one = async (chair: Recipient) => {
-    const link = (purpose: LinkPurpose) => issueLink({ chairId: chair.id, purpose, sentByUserId: actor.userId, now });
-    const unsubscribe = await link("unsubscribe");
-    const fill = {
-      firstName: firstNameOf(chair.name),
-      joinLink: needs.join ? await joinLinkFor(chair, link) : undefined,
-      feedbackLink: needs.feedback ? linkAddress("feedback", await link("feedback")) : undefined,
-    };
-    const subject = fillPlaceholders(input.subject, fill);
-    const result = await sendEmail({
-      kind: EMAIL_KIND[input.kind],
-      to: chair.email,
-      sender: "chairInvite",
-      fromName: actor.name,
-      replyTo: actor.email,
-      subject,
-      text: withUnsubscribe(fillPlaceholders(input.body, fill), linkAddress("unsubscribe", unsubscribe)),
-      headers: unsubscribeHeaders(oneClickAddress(unsubscribe)),
-      // Outreach is the one kind of mail that counts opens. Its links are
-      // never rewritten: the join link is a chair's invitation.
-      trackOpens: true,
-    });
-    await db.insert(schema.outreachMessages).values({
-      chairId: chair.id,
-      kind: input.kind,
-      addOnId: addOn?.id ?? null,
-      status: result.status,
-      subject: subject.slice(0, 200),
-      sentByUserId: actor.userId,
-      createdAt: now,
-    });
+    const result = await deliver(actor, chair, input, addOn?.id ?? null, now);
     if (result.status === "failed") {
       failed += 1;
       const reason = result.error ?? "No reason was given.";

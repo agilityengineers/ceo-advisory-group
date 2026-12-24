@@ -456,3 +456,42 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The home site's three tabs. Not drawn: the owner's addition. */
+.gl-tabs {
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gl-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--field-line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.gl-tab[aria-pressed="true"] {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+.gl-tab-count {
+  font-weight: 600;
+  opacity: 0.85;
+}
+.gl-tab-note {
+  margin-top: 8px;
+  max-width: 860px;
+}
+.gl-board[hidden] {
+  display: none;
+}

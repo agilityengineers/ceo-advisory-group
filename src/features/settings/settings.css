@@ -164,3 +164,64 @@
   color: var(--ink);
   word-break: break-all;
 }
+
+/* More domains: the records of one domain, and the box that adds another. */
+.md-records {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line, #e2e6ec);
+}
+.md-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.md-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 16px;
+}
+.md-add > div {
+  flex: 1 1 280px;
+}
+.md-address {
+  overflow-wrap: anywhere;
+}
+.md-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.md-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.md-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+/* Names under the main domain, on the More addresses card. */
+.md-names {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line, #e2e6ec);
+}
+.md-name-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.md-name-box span {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}

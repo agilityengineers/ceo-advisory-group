@@ -4,9 +4,11 @@ import { useRouter } from "next/navigation";
 import { useActionState, type ReactNode } from "react";
 import type { SiteDomainView } from "@/server/domains";
 import type { EmailSettingsView } from "@/server/email-settings";
+import type { MoreDomainsView } from "@/server/more-domains";
 import { saveSettingsAction, type SettingsState } from "./actions";
 import { DomainCard } from "./DomainCard";
 import { EmailCard } from "./EmailCard";
+import { MoreDomainsCard } from "./MoreDomainsCard";
 import { ProfileCard } from "./ProfileCard";
 import type { ChairOption, ProfileView } from "./queries";
 import "./settings.css";
@@ -30,6 +32,10 @@ export function SettingsScreen(props: {
   profile: ProfileView | null;
   chairPageHref: string | null;
   domain: SiteDomainView;
+  /** False for a free account: it has no address or domain of its own, so the Domain card is left out. */
+  ownDomain: boolean;
+  /** The second and third domain. Null while nothing about them is switched on for the site. */
+  moreDomains: MoreDomainsView | null;
   cnameTarget: string;
   cloudflare: "off" | "not_connected" | "connected";
   email: EmailSettingsView;
@@ -82,15 +88,27 @@ export function SettingsScreen(props: {
       <div className="cols">
         <form id={FORM_ID} action={formAction} className="col col-main" noValidate>
           <ProfileCard key={`p:${version}`} profile={props.profile} chairPageHref={props.chairPageHref} errors={state.errors} />
-          <DomainCard
-            key={`d:${version}`}
-            slug={props.slug}
-            rootDomain={props.rootDomain}
-            domain={props.domain}
-            cnameTarget={props.cnameTarget}
-            cloudflare={props.cloudflare}
-            error={state.errors?.domain}
-          />
+          {props.ownDomain ? (
+            <DomainCard
+              key={`d:${version}`}
+              slug={props.slug}
+              rootDomain={props.rootDomain}
+              domain={props.domain}
+              cnameTarget={props.cnameTarget}
+              cloudflare={props.cloudflare}
+              error={state.errors?.domain}
+            />
+          ) : (
+            <section className="card" aria-labelledby="addr-h">
+              <h2 className="h2" id="addr-h">
+                Your address
+              </h2>
+              <p className="help">
+                An address of your own, and your own domain, come with a full account. <a href={`/dashboard/${props.slug}/add-ons`}>Ask about upgrading on Add-ons</a>.
+              </p>
+            </section>
+          )}
+          {props.ownDomain && props.moreDomains ? <MoreDomainsCard slug={props.slug} view={props.moreDomains} cloudflare={props.cloudflare === "connected"} /> : null}
           <EmailCard key={`e:${version}`} slug={props.slug} email={props.email} errors={state.errors} />
         </form>
         <div className="col col-side">{props.side}</div>

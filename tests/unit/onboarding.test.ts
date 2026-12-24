@@ -265,18 +265,18 @@ beforeEach(async () => {
 });
 
 describe("Get started rules, on their own", () => {
-  const all = stepsFor({ chairPage: true, meetings: true });
-  const short = stepsFor({ chairPage: false, meetings: false });
+  const all = stepsFor({ chairPage: true, meetings: true, frontPage: true });
+  const short = stepsFor({ chairPage: false, meetings: false, frontPage: true });
 
   it("shows only the steps whose screens are switched on for the site, in order", () => {
     expect(STEP_KEYS).toEqual(["about", "groups", "logistics", "website", "review"]);
     expect(STEP_KEYS.map((key) => STEP_INFO[key].title)).toEqual(["About you", "Your groups", "When and where you meet", "Your website", "Review and publish"]);
-    expect(stepsFor({ chairPage: true, meetings: true })).toEqual(["about", "groups", "logistics", "website", "review"]);
+    expect(stepsFor({ chairPage: true, meetings: true, frontPage: true })).toEqual(["about", "groups", "logistics", "website", "review"]);
     // Groups are listed on the chair page, so that step needs Chair page.
-    expect(stepsFor({ chairPage: false, meetings: true })).toEqual(["about", "logistics", "website", "review"]);
+    expect(stepsFor({ chairPage: false, meetings: true, frontPage: true })).toEqual(["about", "logistics", "website", "review"]);
     // The time zone and the first meeting pages need Group meeting pages.
-    expect(stepsFor({ chairPage: true, meetings: false })).toEqual(["about", "groups", "website", "review"]);
-    expect(stepsFor({ chairPage: false, meetings: false })).toEqual(["about", "website", "review"]);
+    expect(stepsFor({ chairPage: true, meetings: false, frontPage: true })).toEqual(["about", "groups", "website", "review"]);
+    expect(stepsFor({ chairPage: false, meetings: false, frontPage: true })).toEqual(["about", "website", "review"]);
 
     expect(isStepKey("logistics")).toBe(true);
     for (const other of ["billing", "", "About", undefined, null, 3]) expect(isStepKey(other), String(other)).toBe(false);

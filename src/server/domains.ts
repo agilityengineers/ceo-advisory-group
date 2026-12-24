@@ -1,7 +1,9 @@
 import "server-only";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { levelAllows } from "@/features/access/levels";
+import { and, asc, eq, gt, inArray, isNotNull, lte, sql } from "drizzle-orm";
 import { recordAudit } from "@/server/audit";
-import { platformDb, schema, siteDb } from "@/server/db/client";
+import { platformDb, schema, siteDb, type SiteTx } from "@/server/db/client";
+import { isUniqueViolation } from "@/server/db/errors";
 import type { DnsRecord, DnsRecordStatus } from "@/server/db/schema";
 import { appHosts, env } from "@/server/env";
 import { getIntegrationSecret } from "@/server/integrations";
@@ -9,7 +11,7 @@ import { chairDns, ChairServiceError } from "@/server/services/chair-services";
 import { domainProvider, DomainProviderError, type DomainStage, type ProviderHostname } from "@/server/services/domains";
 import { sendEmail } from "@/server/services/email";
 import { isHostingAddress, stripPort } from "@/server/tenancy/host";
-import { forgetSiteCache, starterAddress } from "@/server/tenancy/sites";
+import { forgetSiteCache, primaryAddress, starterAddress } from "@/server/tenancy/sites";
 import { logWarning } from "@/server/log";
 
 /**
@@ -20,6 +22,13 @@ import { logWarning } from "@/server/log";
  * host, and each starts answering as soon as its own record is connected.
  * The site switches to the domain (it becomes the site's main address)
  * once every record is connected.
+ *
+ * The domain is one of the account's addresses (`site_addresses`), and its
+ * one or two hostnames are rows of `site_domains` that name it. An account
+ * may hold three domains. The functions here work on one of them: the
+ * first, which is the one the Domain card shows, unless told which. Typing
+ * a different domain there replaces it. Adding a second and third, choosing
+ * the main one and what each one shows are in `more-domains.ts`.
  */
 
 export class DomainError extends Error {}
@@ -47,9 +56,19 @@ export type SiteDomainView = {
   managedByPlatform: boolean;
   /** ISO timestamp of the most recent status check, or null if never checked. */
   lastCheckedAt: string | null;
+  /** The site's other domains, when it has more than this one. */
+  otherDomains: string[];
+  /** The address the site answers on first now. */
+  mainAddress: string;
 };
 
 type DomainRow = typeof schema.siteDomains.$inferSelect;
+type AddressRow = typeof schema.siteAddresses.$inferSelect;
+/** One domain of the account, with its one or two hostnames. */
+export type OwnDomain = { address: AddressRow | null; rows: DomainRow[]; base: string };
+
+/** The starter address, and three domains beside it. The database holds to it. */
+export const MOST_DOMAINS = 3;
 
 /** Country endings where the registrable name has three parts, such as example.co.uk. */
 const TWO_PART_ENDINGS = new Set([
@@ -64,46 +83,67 @@ export type ParsedDomain = {
   hostnames: { hostname: string; name: string }[];
 };
 
-/**
- * Tidies what was typed into "Your domain" and works out which addresses
- * it means. Throws a DomainError with a plain message when it cannot be used.
- */
-export function parseDomain(input: string): ParsedDomain {
-  let value = input.trim().toLowerCase();
-  value = value.replace(/^[a-z]+:\/\//, "").replace(/[/?#].*$/, "").replace(/\.$/, "");
-  if (value.startsWith("www.")) value = value.slice(4);
-  if (!value) throw new DomainError("Enter your domain, such as yourdomain.com.");
+/** The label of a hostname's record at the domain host: "@" for the bare domain. Null when it is not a whole domain. */
+function recordName(hostname: string): string | null {
+  const labels = hostname.split(".");
+  const registrableParts = TWO_PART_ENDINGS.has(labels.slice(-2).join(".")) ? 3 : 2;
+  if (labels.length < registrableParts) return null;
+  return labels.slice(0, labels.length - registrableParts).join(".") || "@";
+}
+
+/** What was typed as an address, tidied. Throws when it is not one, or belongs to the platform itself. */
+function readHostname(input: string, words: { empty: string; invalid: string; platform: string }, tidy = (value: string) => value): { hostname: string; name: string } {
+  const value = tidy(input.trim().toLowerCase().replace(/^[a-z]+:\/\//, "").replace(/[/?#].*$/, "").replace(/\.$/, ""));
+  if (!value) throw new DomainError(words.empty);
   if (value.length > 253 || !/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(value)) {
-    throw new DomainError("That does not look like a domain. Enter it like yourdomain.com.");
+    throw new DomainError(words.invalid);
   }
 
   const root = stripPort(env().PLATFORM_ROOT_DOMAIN.toLowerCase());
   const reserved = appHosts().map(stripPort);
   if (value === root || value.endsWith(`.${root}`) || reserved.includes(value) || isHostingAddress(value)) {
-    throw new DomainError("That address belongs to the platform. Enter a domain you own.");
+    throw new DomainError(words.platform);
   }
-
-  const labels = value.split(".");
-  const ending = labels.slice(-2).join(".");
-  const registrableParts = TWO_PART_ENDINGS.has(ending) ? 3 : 2;
-  if (labels.length < registrableParts) {
-    throw new DomainError("That does not look like a domain. Enter it like yourdomain.com.");
-  }
-  if (labels.length === registrableParts) {
-    return {
-      base: value,
-      hostnames: [
-        { hostname: `www.${value}`, name: "www" },
-        { hostname: value, name: "@" },
-      ],
-    };
-  }
-  // A subdomain, such as group.yourcompany.com: one address, one record.
-  const name = labels.slice(0, labels.length - registrableParts).join(".");
-  return { base: value, hostnames: [{ hostname: value, name }] };
+  const name = recordName(value);
+  if (!name) throw new DomainError(words.invalid);
+  return { hostname: value, name };
 }
 
-function isPlatformManaged(row: DomainRow): boolean {
+/**
+ * Tidies what was typed into "Your domain" and works out which addresses
+ * it means. Throws a DomainError with a plain message when it cannot be used.
+ */
+export function parseDomain(input: string): ParsedDomain {
+  const { hostname, name } = readHostname(
+    input,
+    {
+      empty: "Enter your domain, such as yourdomain.com.",
+      invalid: "That does not look like a domain. Enter it like yourdomain.com.",
+      platform: "That address belongs to the platform. Enter a domain you own.",
+    },
+    (value) => value.replace(/^www\./, ""),
+  );
+  // A subdomain, such as group.yourcompany.com, is one address with one record.
+  if (name !== "@") return { base: hostname, hostnames: [{ hostname, name }] };
+  return {
+    base: hostname,
+    hostnames: [
+      { hostname: `www.${hostname}`, name: "www" },
+      { hostname, name: "@" },
+    ],
+  };
+}
+
+/** One address of a dashboard, exactly as typed: its `www` form is an address of its own. */
+export function parseDashboardAddress(input: string): { hostname: string; name: string } {
+  return readHostname(input, {
+    empty: "Enter an address, such as chair-dashboard.com.",
+    invalid: "That does not look like an address. Enter it like chair-dashboard.com.",
+    platform: "That address already belongs to the platform. Enter another one.",
+  });
+}
+
+export function isPlatformManaged(row: DomainRow): boolean {
   const root = stripPort(env().PLATFORM_ROOT_DOMAIN.toLowerCase());
   return !row.cloudflareHostnameId && (row.hostname === root || row.hostname === `www.${root}`);
 }
@@ -114,16 +154,21 @@ function baseOf(rows: DomainRow[]): string | null {
   return names.find((n) => !n.startsWith("www.") || !names.includes(n.slice(4))) ?? names[0];
 }
 
-function stageForRecord(record: Pick<DnsRecord, "status" | "stage">): DomainStage {
+export function stageForRecord(record: Pick<DnsRecord, "status" | "stage">): DomainStage {
   if (record.stage) return record.stage;
   if (record.status === "connected") return "live";
   if (record.status === "problem") return "failed";
   return "pending_dns";
 }
 
-function toView(siteSlug: string, rows: DomainRow[]): SiteDomainView {
+/** Every record of a domain is connected. */
+export function isConnected(domain: OwnDomain): boolean {
+  return domain.rows.every((row) => row.status === "active");
+}
+
+/** The records to add for one domain, as a screen shows them. */
+export function recordViews(rows: DomainRow[]): DomainRecordView[] {
   const base = baseOf(rows);
-  const managedByPlatform = rows.length > 0 && rows.every(isPlatformManaged);
   const records: DomainRecordView[] = rows.map((row) => {
     const record = row.records.find((r) => r.type === "CNAME");
     const txt = row.records.find((r) => r.type === "TXT");
@@ -156,6 +201,14 @@ function toView(siteSlug: string, rows: DomainRow[]): SiteDomainView {
   });
   // As drawn: www first, then the bare domain.
   records.sort((a, b) => Number(a.name === "@") - Number(b.name === "@"));
+  return records;
+}
+
+function toView(siteSlug: string, domains: OwnDomain[], shown: OwnDomain | null): SiteDomainView {
+  const rows = shown?.rows ?? [];
+  const base = baseOf(rows);
+  const managedByPlatform = rows.length > 0 && rows.every(isPlatformManaged);
+  const records = recordViews(rows);
   const checkedTimes = rows.map((r) => r.lastCheckedAt?.getTime() ?? 0).filter((t) => t > 0);
   const lastCheckedAt = checkedTimes.length > 0 ? new Date(Math.max(...checkedTimes)).toISOString() : null;
   return {
@@ -165,20 +218,46 @@ function toView(siteSlug: string, rows: DomainRow[]): SiteDomainView {
     switched: rows.some((r) => r.isPrimary && r.status === "active"),
     managedByPlatform,
     lastCheckedAt,
+    otherDomains: domains.filter((domain) => domain !== shown).map((domain) => domain.base),
+    mainAddress: domains.flatMap((domain) => domain.rows).find((r) => r.isPrimary && r.status === "active")?.hostname ?? starterAddress(siteSlug),
   };
 }
 
-async function loadRows(siteId: string): Promise<DomainRow[]> {
-  return siteDb(siteId, (tx) =>
-    tx.select().from(schema.siteDomains).orderBy(asc(schema.siteDomains.createdAt), asc(schema.siteDomains.hostname)),
-  );
+/** The account's domains, in their order. The first is the one the Domain card shows. */
+export async function loadDomains(siteId: string): Promise<OwnDomain[]> {
+  return siteDb(siteId, async (tx) => {
+    const addresses = await tx
+      .select()
+      .from(schema.siteAddresses)
+      .where(and(gt(schema.siteAddresses.position, 0), lte(schema.siteAddresses.position, MOST_DOMAINS)))
+      .orderBy(asc(schema.siteAddresses.position));
+    const rows = await tx.select().from(schema.siteDomains).orderBy(asc(schema.siteDomains.createdAt), asc(schema.siteDomains.hostname));
+    const domains: OwnDomain[] = [];
+    for (const address of [...addresses, null]) {
+      const mine = rows.filter((row) => row.siteAddressId === (address?.id ?? null));
+      if (mine.length > 0) domains.push({ address, rows: mine, base: address?.baseDomain ?? baseOf(mine)! });
+    }
+    return domains;
+  });
 }
 
-export async function loadSiteDomain(site: { id: string; slug: string }): Promise<SiteDomainView> {
-  return toView(site.slug, await loadRows(site.id));
+export async function loadSiteDomain(site: { id: string; slug: string }, addressId?: string): Promise<SiteDomainView> {
+  const domains = await loadDomains(site.id);
+  const view = toView(site.slug, domains, (addressId ? domains.find((d) => d.address?.id === addressId) : domains[0]) ?? null);
+  // The main address may be a name under the root domain, which no domain's row knows about.
+  return { ...view, mainAddress: await primaryAddress(site) };
 }
 
-function recordsFor(name: string, state: ProviderHostname, target: string): DnsRecord[] {
+/** The domain somebody means: the one named, or the first. Null when the site has none. */
+function pickDomain(domains: OwnDomain[], addressId: string | undefined): OwnDomain | null {
+  if (!addressId) return domains[0] ?? null;
+  const found = domains.find((domain) => domain.address?.id === addressId);
+  if (!found) throw new DomainError("That domain is no longer on your site.");
+  return found;
+}
+
+/** The records to add for one address, with where each one stands. */
+export function recordsFor(name: string, state: ProviderHostname, target: string): DnsRecord[] {
   const status: DnsRecordStatus = state.connected ? "connected" : state.problem ? "problem" : "waiting";
   const records: DnsRecord[] = [
     { type: "CNAME", name, value: target, status, stage: state.stage, ...(state.problem ? { detail: state.problem } : {}) },
@@ -243,39 +322,72 @@ async function notifyDomainLive(siteId: string, domain: string): Promise<void> {
 }
 
 /**
- * The site's main address follows the records: its own domain once every
- * record is connected, the starter address until then.
+ * Marks one of the account's addresses as the main one: the one given, or
+ * the starter address. The main address always shows the whole site.
  */
-async function settlePrimary(siteId: string, actorUserId: string | null): Promise<void> {
-  const rows = await loadRows(siteId);
-  if (rows.length === 0 || rows.every(isPlatformManaged)) return;
-  const base = baseOf(rows);
-  const allConnected = rows.every((r) => r.status === "active");
-  const wasSwitched = rows.some((r) => r.isPrimary);
+export async function setMainAddress(tx: SiteTx, siteId: string, addressId: string | null): Promise<void> {
+  const addresses = await tx.select().from(schema.siteAddresses).where(eq(schema.siteAddresses.siteId, siteId));
+  // With no address given: a name the chair made the main one stays; otherwise the starter address.
+  const main = addresses.find((a) => a.id === addressId) ?? addresses.find((a) => a.isMain && a.label) ?? addresses.find((a) => a.position === 0);
+  if (!main || main.isMain) return;
+  // One main address at a time: the old one lets go first.
+  await tx.update(schema.siteAddresses).set({ isMain: false }).where(and(eq(schema.siteAddresses.siteId, siteId), eq(schema.siteAddresses.isMain, true)));
+  await tx.update(schema.siteAddresses).set({ isMain: true, shows: "site", memberId: null }).where(eq(schema.siteAddresses.id, main.id));
+}
+
+/** Marks the hostname the site answers on first: the bare form of its main domain, or none for the starter address. */
+export async function setPrimaryHostname(tx: SiteTx, domains: OwnDomain[], main: OwnDomain | null): Promise<void> {
+  const rows = domains.flatMap((domain) => domain.rows);
+  const first = main ? main.rows.find((row) => row.hostname === baseOf(main.rows)) : undefined;
+  for (const row of rows.filter((r) => r.isPrimary && r.id !== first?.id)) {
+    await tx.update(schema.siteDomains).set({ isPrimary: false }).where(eq(schema.siteDomains.id, row.id));
+  }
+  if (first && !first.isPrimary) await tx.update(schema.siteDomains).set({ isPrimary: true }).where(eq(schema.siteDomains.id, first.id));
+}
+
+const connectedNow = (domains: OwnDomain[]) => new Set(domains.filter(isConnected).map((domain) => domain.base));
+
+/**
+ * The site's main address follows the records. A domain is ready once
+ * every one of its records is connected. The main one stays the main one
+ * while it is ready; otherwise the first ready domain that shows the whole
+ * site takes over, and the starter address when there is none.
+ *
+ * `before` is what was connected before this look, so a domain that has
+ * just connected is announced once.
+ */
+async function settlePrimary(siteId: string, actorUserId: string | null, before: Set<string>): Promise<void> {
+  const domains = await loadDomains(siteId);
+  if (domains.every((domain) => domain.rows.every(isPlatformManaged))) return;
+  const ready = domains.filter(isConnected);
+  // A name the chair chose as the main address stays the main one: only they change it.
+  const named = await siteDb(siteId, (tx) => tx.select({ id: schema.siteAddresses.id }).from(schema.siteAddresses).where(and(eq(schema.siteAddresses.isMain, true), isNotNull(schema.siteAddresses.label))).limit(1));
+  const main = ready.find((domain) => domain.address?.isMain) ?? (named[0] ? null : (ready.find((domain) => domain.address?.shows !== "chair_page") ?? null));
+  const arrived = ready.filter((domain) => !before.has(domain.base));
+  const lost = domains.filter((domain) => !isConnected(domain) && before.has(domain.base));
   await siteDb(siteId, async (tx) => {
-    for (const row of rows) {
-      const shouldBePrimary = allConnected && row.hostname === base;
-      if (row.isPrimary !== shouldBePrimary) {
-        await tx.update(schema.siteDomains).set({ isPrimary: shouldBePrimary }).where(eq(schema.siteDomains.id, row.id));
-      }
-    }
-    if (allConnected !== wasSwitched) {
+    await setPrimaryHostname(tx, domains, main);
+    if (main || !named[0]) await setMainAddress(tx, siteId, main?.address?.id ?? null);
+    for (const domain of [...arrived, ...lost]) {
       await recordAudit(
         {
           siteId,
           actorUserId,
-          action: allConnected ? "domain.connected" : "domain.disconnected",
+          action: arrived.includes(domain) ? "domain.connected" : "domain.disconnected",
           targetType: "domain",
-          targetId: base ?? undefined,
+          targetId: domain.base,
         },
         tx,
       );
     }
   });
   forgetSiteCache();
-  if (allConnected && !wasSwitched && base) {
-    await notifyDomainLive(siteId, base);
-  }
+  for (const domain of arrived) await notifyDomainLive(siteId, domain.base);
+}
+
+/** The same, after a change that is not about records. */
+export async function settleMain(siteId: string, actorUserId: string): Promise<void> {
+  await settlePrimary(siteId, actorUserId, connectedNow(await loadDomains(siteId)));
 }
 
 function friendlyProvider(error: unknown): never {
@@ -283,10 +395,16 @@ function friendlyProvider(error: unknown): never {
   throw error;
 }
 
+/**
+ * True when addresses can really be connected. The stand-in never connects
+ * anything real, so it must not hand out records on the live platform.
+ */
+export function domainsAvailable(): boolean {
+  return domainProvider().live || env().NODE_ENV !== "production";
+}
+
 function ensureAvailable() {
-  // The stand-in never connects anything real, so it must not hand out
-  // records on the live platform.
-  if (!domainProvider().live && env().NODE_ENV === "production") {
+  if (!domainsAvailable()) {
     throw new DomainError("Own domains are not set up on this platform yet. Ask your super admin.");
   }
 }
@@ -294,54 +412,46 @@ function ensureAvailable() {
 /**
  * "Check my domain". The first time, registers the addresses and returns
  * the records to add. After that, asks for them to be checked again and
- * switches the site over once every record is connected.
+ * switches the site over once every record is connected. `addressId` names
+ * one of several domains; without it, it is the first.
  */
 export async function checkSiteDomain(input: {
   site: { id: string; slug: string };
   domain: string;
   actorUserId: string;
+  addressId?: string;
 }): Promise<SiteDomainView> {
-  const { site, actorUserId } = input;
   const parsed = parseDomain(input.domain);
   ensureAvailable();
-  const provider = domainProvider();
-  const target = provider.cnameTarget();
-
-  let rows = await loadRows(site.id);
-  if (rows.some(isPlatformManaged)) {
+  const current = pickDomain(await loadDomains(input.site.id), input.addressId);
+  if (current?.rows.some(isPlatformManaged)) {
     throw new DomainError("This site uses the platform's main domain. It cannot be changed here.");
   }
+  return registerDomain(input.site, parsed, input.actorUserId, { inPlaceOf: current });
+}
 
-  // A different domain than before: let the old one go first.
-  const wanted = new Set(parsed.hostnames.map((h) => h.hostname));
-  const stale = rows.filter((r) => !wanted.has(r.hostname));
-  if (stale.length > 0) {
-    await dropRows(site.id, stale, actorUserId);
-    rows = rows.filter((r) => wanted.has(r.hostname));
-  }
+/** Makes a domain the site's own and asks for each of its hostnames to be checked. */
+const NO_OWN_DOMAIN = "Your own domain comes with a full account. Ask about upgrading on Add-ons.";
+
+export async function registerDomain(
+  site: { id: string; slug: string },
+  parsed: ParsedDomain,
+  actorUserId: string,
+  how: { inPlaceOf: OwnDomain | null } | { beside: true },
+): Promise<SiteDomainView> {
+  ensureAvailable();
+  // Asked here, whatever the screen showed: a free account brings no domain.
+  const [account] = await platformDb().select({ level: schema.sites.accountLevel }).from(schema.sites).where(eq(schema.sites.id, site.id)).limit(1);
+  if (!account || !levelAllows(account.level, "own_domain")) throw new DomainError(NO_OWN_DOMAIN);
+  const provider = domainProvider();
+  const target = provider.cnameTarget();
+  const before = connectedNow(await loadDomains(site.id));
+
+  const claimed = await claimDomain(site.id, parsed, actorUserId, how);
+  await removeFromProvider(claimed.released);
 
   for (const { hostname, name } of parsed.hostnames) {
-    let row = rows.find((r) => r.hostname === hostname);
-    if (!row) {
-      // Claim the name here first: another site may already have it.
-      try {
-        [row] = await siteDb(site.id, (tx) =>
-          tx.insert(schema.siteDomains).values({ siteId: site.id, hostname }).returning(),
-        );
-      } catch (error) {
-        if (isUniqueViolation(error)) {
-          throw new DomainError("Another site already uses that domain.");
-        }
-        throw error;
-      }
-      await recordAudit({
-        siteId: site.id,
-        actorUserId,
-        action: "domain.added",
-        targetType: "domain",
-        targetId: hostname,
-      });
-    }
+    const row = claimed.rows.find((r) => r.hostname === hostname)!;
     let state: ProviderHostname | null = null;
     try {
       if (row.cloudflareHostnameId) state = await provider.recheck(row.cloudflareHostnameId);
@@ -352,19 +462,68 @@ export async function checkSiteDomain(input: {
     await applyState(site.id, row, name, state, target);
   }
 
-  await settlePrimary(site.id, actorUserId);
-  return loadSiteDomain(site);
+  await settlePrimary(site.id, actorUserId, before);
+  return loadSiteDomain(site, claimed.addressId);
 }
 
-function isUniqueViolation(error: unknown): boolean {
-  const seen = new Set<unknown>();
-  let current: unknown = error;
-  while (current && typeof current === "object" && !seen.has(current)) {
-    seen.add(current);
-    if ((current as { code?: string }).code === "23505") return true;
-    current = (current as { cause?: unknown }).cause;
+/**
+ * Makes a domain the site's own, in place of the one before or beside it:
+ * its address, and a row for each of its hostnames. All of it or none:
+ * when another site or a dashboard holds any of them, the site keeps what
+ * it had. Returns the domain's rows now, and the ones the site let go.
+ */
+async function claimDomain(
+  siteId: string,
+  parsed: ParsedDomain,
+  actorUserId: string,
+  how: { inPlaceOf: OwnDomain | null } | { beside: true },
+): Promise<{ addressId: string; rows: DomainRow[]; released: DomainRow[] }> {
+  try {
+    const result = await siteDb(siteId, async (tx) => {
+      // Two people adding a domain at once take turns, so the count below stays true.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${siteId}, 0))`);
+      const wanted = parsed.hostnames.map((h) => h.hostname);
+      const every = await tx.select().from(schema.siteDomains);
+      const own = (await tx.select().from(schema.siteAddresses)).filter((a) => a.position > 0 && a.position <= MOST_DOMAINS);
+      const replaced = "beside" in how ? null : how.inPlaceOf;
+      const same = own.find((a) => a.baseDomain === parsed.base);
+      if (same && ("beside" in how || (replaced && replaced.address?.id !== same.id)) && every.some((r) => r.siteAddressId === same.id)) {
+        throw new DomainError(`${parsed.base} is already one of your domains.`);
+      }
+      if ("beside" in how && own.length >= MOST_DOMAINS) throw new DomainError("Your site has three domains, which is the most it can have. Remove one first.");
+
+      const released = every.filter((r) => replaced?.rows.some((old) => old.id === r.id) && !wanted.includes(r.hostname));
+      for (const row of released) await releaseRow(tx, siteId, row, actorUserId);
+      const old = replaced?.address && replaced.address.id !== same?.id ? replaced.address : null;
+      if (old) {
+        await tx.delete(schema.siteAddresses).where(eq(schema.siteAddresses.id, old.id));
+        await setMainAddress(tx, siteId, own.find((a) => a.isMain && a.id !== old.id)?.id ?? null);
+      }
+
+      let addressId = same?.id;
+      if (!addressId) {
+        const taken = own.filter((a) => a.id !== old?.id).map((a) => a.position);
+        const position = old?.position ?? [1, 2, 3].find((place) => !taken.includes(place))!;
+        const [made] = await tx.insert(schema.siteAddresses).values({ siteId, position, baseDomain: parsed.base }).returning({ id: schema.siteAddresses.id });
+        addressId = made.id;
+      }
+      for (const hostname of wanted) {
+        const row = every.find((r) => r.hostname === hostname);
+        if (!row) {
+          await tx.insert(schema.siteDomains).values({ siteId, hostname, siteAddressId: addressId });
+          await recordAudit({ siteId, actorUserId, action: "domain.added", targetType: "domain", targetId: hostname }, tx);
+        } else if (row.siteAddressId !== addressId) {
+          await tx.update(schema.siteDomains).set({ siteAddressId: addressId }).where(eq(schema.siteDomains.id, row.id));
+        }
+      }
+      return { addressId, rows: await tx.select().from(schema.siteDomains).where(eq(schema.siteDomains.siteAddressId, addressId)), released };
+    });
+    forgetSiteCache();
+    return result;
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new DomainError("Another site already uses that domain.");
+    throw error;
   }
-  return false;
 }
 
 /**
@@ -372,8 +531,9 @@ function isUniqueViolation(error: unknown): boolean {
  * Quiet on failure: the page still shows what was last known.
  */
 export async function refreshSiteDomain(site: { id: string; slug: string }, olderThanMs = 60_000): Promise<void> {
-  const rows = await loadRows(site.id);
-  const due = rows.filter(
+  const domains = await loadDomains(site.id);
+  const before = connectedNow(domains);
+  const due = domains.flatMap((domain) => domain.rows).filter(
     (r) =>
       r.cloudflareHostnameId &&
       r.status !== "active" &&
@@ -389,45 +549,56 @@ export async function refreshSiteDomain(site: { id: string; slug: string }, olde
       const name = row.records.find((r) => r.type === "CNAME")?.name ?? "@";
       await applyState(site.id, row, name, state, provider.cnameTarget());
     }
-    await settlePrimary(site.id, null);
+    await settlePrimary(site.id, null, before);
   } catch (error) {
     logWarning("Could not refresh the domain status", error);
   }
 }
 
-async function dropRows(siteId: string, rows: DomainRow[], actorUserId: string) {
-  const provider = domainProvider();
-  for (const row of rows) {
-    if (row.cloudflareHostnameId) {
-      try {
-        await provider.remove(row.cloudflareHostnameId);
-      } catch (error) {
-        // The row still goes: an address left behind at Cloudflare serves nothing without it.
-        logWarning("Could not remove a custom hostname", error);
-      }
-    }
-    await siteDb(siteId, async (tx) => {
-      await tx.delete(schema.siteDomains).where(eq(schema.siteDomains.id, row.id));
-      await recordAudit(
-        { siteId, actorUserId, action: "domain.removed", targetType: "domain", targetId: row.hostname },
-        tx,
-      );
-    });
-  }
-  forgetSiteCache();
+async function releaseRow(tx: SiteTx, siteId: string, row: DomainRow, actorUserId: string) {
+  await tx.delete(schema.siteDomains).where(eq(schema.siteDomains.id, row.id));
+  await recordAudit({ siteId, actorUserId, action: "domain.removed", targetType: "domain", targetId: row.hostname }, tx);
 }
 
-/** "Use the address we give you": lets the chair's domain go and returns to the starter address. */
+/** Tells Cloudflare to let go of addresses the platform no longer answers on. */
+export async function removeFromProvider(rows: { cloudflareHostnameId: string | null }[]) {
+  const provider = domainProvider();
+  for (const row of rows) {
+    if (!row.cloudflareHostnameId) continue;
+    try {
+      await provider.remove(row.cloudflareHostnameId);
+    } catch (error) {
+      // An address left behind at Cloudflare serves nothing without its row.
+      logWarning("Could not remove a custom hostname", error);
+    }
+  }
+}
+
+/**
+ * Lets one of the chair's domains go: the first, or the one named. The
+ * site returns to its starter address, or to another domain it still has.
+ */
 export async function removeSiteDomain(input: {
   site: { id: string; slug: string };
   actorUserId: string;
+  addressId?: string;
 }): Promise<SiteDomainView> {
-  const rows = await loadRows(input.site.id);
-  if (rows.some(isPlatformManaged)) {
+  const { site, actorUserId } = input;
+  const domains = await loadDomains(site.id);
+  const gone = pickDomain(domains, input.addressId);
+  if (gone?.rows.some(isPlatformManaged)) {
     throw new DomainError("This site uses the platform's main domain. It cannot be changed here.");
   }
-  await dropRows(input.site.id, rows, input.actorUserId);
-  return loadSiteDomain(input.site);
+  await siteDb(site.id, async (tx) => {
+    for (const row of gone?.rows ?? []) await releaseRow(tx, site.id, row, actorUserId);
+    if (gone?.address) await tx.delete(schema.siteAddresses).where(eq(schema.siteAddresses.id, gone.address.id));
+    if (!gone || gone.address?.isMain) await setMainAddress(tx, site.id, null);
+  });
+  forgetSiteCache();
+  if (gone) await removeFromProvider(gone.rows);
+  // Another domain that is ready takes over as the main one.
+  if (domains.length > 1) await settlePrimary(site.id, actorUserId, connectedNow(domains));
+  return loadSiteDomain(site);
 }
 
 export type AddRecordsResult = {
@@ -446,12 +617,14 @@ export async function addDomainRecordsForSite(input: {
   site: { id: string; slug: string };
   actorUserId: string;
   replaceExisting?: boolean;
+  addressId?: string;
 }): Promise<AddRecordsResult> {
   const { site, actorUserId } = input;
   const token = await getIntegrationSecret(site.id, "cloudflare");
   if (!token) throw new DomainError("Connect Cloudflare under Integrations first.");
 
-  const rows = (await loadRows(site.id)).filter((r) => !isPlatformManaged(r));
+  const domain = pickDomain(await loadDomains(site.id), input.addressId);
+  const rows = (domain?.rows ?? []).filter((r) => !isPlatformManaged(r));
   const base = baseOf(rows);
   if (!base) throw new DomainError("Check your domain first, so we know which records to add.");
 
@@ -502,6 +675,6 @@ export async function addDomainRecordsForSite(input: {
     metadata: { added, conflicts, replaced: Boolean(input.replaceExisting) },
   });
   // Look again straight away: with the records in place it may already be connected.
-  const view = await checkSiteDomain({ site, domain: base, actorUserId });
+  const view = await checkSiteDomain({ site, domain: base, actorUserId, addressId: input.addressId });
   return { view, added, conflicts };
 }

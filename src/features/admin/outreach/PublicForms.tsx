@@ -80,7 +80,7 @@ export function JoinForm(props: { token: string; rootDomain: string }) {
           <span>.{props.rootDomain}</span>
         </div>
         <p className="op-help" id="oj-slug-help">
-          Lowercase letters, numbers and hyphens. Your site works at this address from day one, and you can connect your own domain later.
+          Lowercase letters, numbers and hyphens. This name is kept for you. A free account starts with one page on {props.rootDomain}, and this address becomes your own with a full account.
         </p>
         {problem("slug")}
       </div>

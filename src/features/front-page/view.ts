@@ -19,6 +19,8 @@ import {
 } from "./settings";
 import { loadFrontPage } from "./store";
 import { dealVideos } from "./videos";
+import { freePagePath } from "@/features/free-pages/rules";
+import { listPublishedAreas } from "@/server/area-pages";
 
 /**
  * Everything a template needs to draw one site's front page, worked out
@@ -69,6 +71,12 @@ export type FrontPageView = {
   sections: AnySectionId[];
   /** Custom sections keyed by their id (custom:<uuid>), with links validated. */
   customSections: Record<string, CustomSection>;
+  /**
+   * On the platform's own site only, and only while the super admin has
+   * the links switched on: the area pages they have published. A chair's
+   * site never has any.
+   */
+  areas: { title: string; href: string }[];
   /** Optional overrides for the hero's label, headline and intro text. */
   heroCopy: HeroCopy;
   logo: { show: boolean; src: string; whiteBackground: boolean; isDefault: boolean };
@@ -156,6 +164,8 @@ export function buildView(input: {
   now?: Date;
   /** Picks which member videos this visit shows. Left out means a fresh pick each time. */
   random?: () => number;
+  /** The area pages to link to. Left out, none. */
+  areas?: { title: string; href: string }[];
 }): FrontPageView {
   const { settings, articles } = input;
   const main = input.main === true;
@@ -212,6 +222,7 @@ export function buildView(input: {
     everyChair,
     sections,
     customSections,
+    areas: input.areas ?? [],
     heroCopy: settings.heroCopy,
     logo: {
       show: settings.logo.show,
@@ -271,6 +282,8 @@ export async function loadFrontPageView(
       coChairsOn: features.isOn("co_chairs"),
       chairPageOn: features.isOn("chair_page"),
       main: site.kind === "main",
+      // The links are the main site's alone, on its real front page and its preview, while its switch is on.
+      areas: site.kind === "main" && options.articles !== false && features.isOn("area_links") ? (await listPublishedAreas()).map((area) => ({ title: area.title, href: freePagePath(area.path) })) : [],
     }),
     settings,
     staleFeeds: loaded.stale,

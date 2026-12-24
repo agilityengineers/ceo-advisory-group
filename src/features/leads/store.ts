@@ -5,7 +5,9 @@ import { recordAudit } from "@/server/audit";
 import { siteProfessions } from "@/features/advisors/store";
 import { readIndustries } from "@/features/industries/rules";
 import { schema, siteDb, type SiteTx } from "@/server/db/client";
-import type { SiteRole } from "@/server/db/schema";
+import type { CameThrough, SiteRole } from "@/server/db/schema";
+import { hasSeveralDomains } from "@/server/more-domains";
+import { stripPort } from "@/server/tenancy/host";
 import {
   DEFAULT_NOT_A_FIT_DAYS,
   DEFAULT_STAGES,
@@ -116,6 +118,17 @@ export type NewLead = {
   meetingPageId?: string | null;
   /** Extras a later step attaches, such as the event or the advisor asked for. */
   details?: Record<string, unknown>;
+  /** The address of the site they sent the form from. */
+  arrivedOn?: string | null;
+  /**
+   * How they reached this board, when not from the site's own pages. Only
+   * the home site's board has the other two: a request from the platform's
+   * own site, or a copy of one sent from a free chair's page.
+   */
+  cameThrough?: CameThrough;
+  /** For a copy: the free chair's site, and their name. */
+  viaSiteId?: string | null;
+  viaChair?: string | null;
   /** The person ticked the consent box on a public form. */
   consent?: boolean;
   /** When they ticked it, for a person who arrives here from another board. Left out, now. */
@@ -175,6 +188,10 @@ export async function createLead(input: NewLead): Promise<CreatedLead> {
         referredBy: clean(input.referredBy, 160),
         source: input.source,
         sourceLabel: label,
+        arrivedOn: clean(stripPort(input.arrivedOn ?? ""), 253),
+        cameThrough: input.cameThrough ?? "own",
+        viaSiteId: input.viaSiteId ?? null,
+        viaChair: clean(input.viaChair, 160),
         programId: input.programId ?? null,
         meetingPageId: input.meetingPageId ?? null,
         details: input.firm ? { ...input.details, firm: true } : (input.details ?? {}),
@@ -252,6 +269,12 @@ export type Card = {
   industries: string[];
   /** Days until the person leaves the board, for someone in the "not a fit" stage. */
   leavesInDays: number | null;
+  /** How they reached the board: from the site's own pages, the platform's own site, or another chair's page. */
+  cameThrough: CameThrough;
+  /** For a copy from a free chair's page: that chair's name. */
+  viaChair: string;
+  /** When they asked. */
+  arrivedAt: string;
 };
 
 export type LeftPerson = {
@@ -312,6 +335,9 @@ const toCard = (lead: LeadRow, stage: StageRow | undefined, days: number, now: D
   profession: lead.profession ?? "",
   industries: readIndustries(lead.industries),
   leavesInDays: stage?.isNotAFit ? daysUntilLeaving(lead.stageEnteredAt, days, now) : null,
+  cameThrough: lead.cameThrough,
+  viaChair: lead.viaChair ?? "",
+  arrivedAt: lead.createdAt.toISOString(),
 });
 
 /** The chairs, co-chairs and assistants of a site, with whether each is told about new people. */
@@ -453,6 +479,8 @@ export type Person = {
   firm: boolean;
   source: Source;
   sourceLabel: string;
+  /** Which of the site's addresses they sent the form on. Empty while the site has one domain at most. */
+  arrivedOn: string;
   /** The program the request was about, by its short name. */
   group: string;
   /** The meeting a guest asked about, when that page still exists. */
@@ -474,6 +502,7 @@ const docText = (doc: Record<string, unknown> | null | undefined, key: string): 
 
 /** Everything the person view shows: their answers, where they came from, and their history. */
 export async function loadPerson(siteId: string, leadId: string, now: Date = new Date()): Promise<Person | null> {
+  const severalDomains = await hasSeveralDomains(siteId);
   return siteDb(siteId, async (tx) => {
     const rows = await tx
       .select({ lead: schema.leads, stage: schema.leadStages, program: schema.programs.short, meeting: schema.meetingPages })
@@ -515,6 +544,7 @@ export async function loadPerson(siteId: string, leadId: string, now: Date = new
       firm: lead.details?.firm === true,
       source: lead.source,
       sourceLabel: lead.sourceLabel,
+      arrivedOn: severalDomains ? (lead.arrivedOn ?? "") : "",
       group: found.program ?? "",
       meeting: meeting
         ? { id: meeting.id, headline: docText(shown, "headline"), date: docText(shown, "date"), slug: meeting.slug, published: meeting.status === "published" }

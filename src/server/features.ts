@@ -9,8 +9,10 @@ import {
   INTEGRATION_PREFIX,
   MAIN_SITE_SWITCHES,
 } from "@/features/access/registry";
+import { levelAllowsFeature, type AccountLevel } from "@/features/access/levels";
 import { recordAudit } from "@/server/audit";
 import { platformDb, schema } from "@/server/db/client";
+import { forgetSiteCache } from "@/server/tenancy/sites";
 
 /**
  * The feature switch engine.
@@ -18,6 +20,9 @@ import { platformDb, schema } from "@/server/db/client";
  * `getSiteFeatures` answers "is this on for this site?" for every feature
  * and integration. Everything that shows a link, renders a page or accepts
  * a write asks here, so a feature that is off is off everywhere at once.
+ *
+ * The site's account level is a ceiling over the switches: a feature is
+ * on when its switch is on and the level allows it.
  */
 
 export type SiteFeatures = {
@@ -26,7 +31,16 @@ export type SiteFeatures = {
   /** Trusted Advisor group verified by the super admin. */
   taVerified: boolean;
   all: Record<string, boolean>;
+  /** The switches as the super admin set them, before the account level. For the super admin's own table. */
+  switched: Record<string, boolean>;
+  level: AccountLevel;
 };
+
+/** What a site with every switch at its start and nothing held back would answer. For code that builds one by hand. */
+export function featuresFrom(switched: Record<string, boolean>, taVerified: boolean, level: AccountLevel = "complimentary"): SiteFeatures {
+  const all = Object.fromEntries(Object.entries(switched).map(([key, on]) => [key, on && levelAllowsFeature(level, key)]));
+  return { all, switched, taVerified, level, isOn: (key) => all[key] === true };
+}
 
 export type IntegrationRecord = typeof schema.integrations.$inferSelect;
 
@@ -64,9 +78,10 @@ function resolve(
 
 export async function getSiteFeatures(siteId: string): Promise<SiteFeatures> {
   const db = platformDb();
-  const [rows, catalogue, verification] = await Promise.all([
+  const [rows, catalogue, account, verification] = await Promise.all([
     db.select().from(schema.siteFeatures).where(eq(schema.siteFeatures.siteId, siteId)),
     db.select({ key: schema.integrations.key }).from(schema.integrations),
+    db.select({ level: schema.sites.accountLevel }).from(schema.sites).where(eq(schema.sites.id, siteId)).limit(1),
     db
       .select({ status: schema.groupVerifications.status })
       .from(schema.groupVerifications)
@@ -76,12 +91,12 @@ export async function getSiteFeatures(siteId: string): Promise<SiteFeatures> {
   // The Trusted Advisors page unlocks once one of the site's Trusted Advisor groups is verified.
   const taVerified = verification.length > 0;
   const overrides = new Map(rows.map((r) => [r.featureKey, r.enabled]));
-  const all = resolve(
+  const switched = resolve(
     overrides,
     catalogue.map((c) => c.key),
     taVerified,
   );
-  return { all, taVerified, isOn: (key) => all[key] === true };
+  return featuresFrom(switched, taVerified, account[0]?.level ?? "complimentary");
 }
 
 /** Features for many sites at once, for the super admin's table. */
@@ -89,10 +104,11 @@ export async function getFeaturesForSites(siteIds: string[]): Promise<Map<string
   const result = new Map<string, SiteFeatures>();
   if (siteIds.length === 0) return result;
   const db = platformDb();
-  const [rows, catalogue, verifications] = await Promise.all([
+  const [rows, catalogue, verifications, accounts] = await Promise.all([
     db.select().from(schema.siteFeatures),
     db.select({ key: schema.integrations.key }).from(schema.integrations),
     db.select({ siteId: schema.groupVerifications.siteId, status: schema.groupVerifications.status }).from(schema.groupVerifications),
+    db.select({ id: schema.sites.id, level: schema.sites.accountLevel }).from(schema.sites),
   ]);
   const keys = catalogue.map((c) => c.key);
   for (const siteId of siteIds) {
@@ -100,8 +116,7 @@ export async function getFeaturesForSites(siteIds: string[]): Promise<Map<string
       rows.filter((r) => r.siteId === siteId).map((r) => [r.featureKey, r.enabled]),
     );
     const taVerified = verifications.some((v) => v.siteId === siteId && v.status === "verified");
-    const all = resolve(overrides, keys, taVerified);
-    result.set(siteId, { all, taVerified, isOn: (key) => all[key] === true });
+    result.set(siteId, featuresFrom(resolve(overrides, keys, taVerified), taVerified, accounts.find((a) => a.id === siteId)?.level ?? "complimentary"));
   }
   return result;
 }
@@ -188,4 +203,5 @@ export async function setSiteFeature(input: {
       tx,
     );
   });
+  forgetSiteCache();
 }

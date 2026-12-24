@@ -1,0 +1,1 @@
+ALTER TABLE "site_addresses" ADD CONSTRAINT "site_addresses_main_shows_site" CHECK (not ("site_addresses"."is_main" and "site_addresses"."shows" = 'chair_page'));

@@ -217,3 +217,45 @@ export async function sendToChair(
   });
   return sent;
 }
+
+
+/* ---------- the home site ---------- */
+
+export type HomeChoice = { siteId: string; name: string; address: string };
+
+/** The chair sites that can be the home site (a full account), and which one is. */
+export async function loadHomeSite(viewer: Pick<Viewer, "isSuperAdmin">): Promise<{ homeId: string | null; choices: HomeChoice[] }> {
+  assertSuperAdmin(viewer);
+  const sites = await platformDb()
+    .select()
+    .from(schema.sites)
+    .where(and(eq(schema.sites.kind, "chair"), eq(schema.sites.status, "active")))
+    .orderBy(asc(schema.sites.name));
+  return {
+    homeId: sites.find((site) => site.isHome)?.id ?? null,
+    choices: await Promise.all(sites.filter((site) => site.accountLevel !== "free" || site.isHome).map(async (site) => ({ siteId: site.id, name: site.name, address: await primaryAddress(site) }))),
+  };
+}
+
+/**
+ * Names the home site: the chair site whose board takes what is asked on
+ * the platform's own site, where no chair is named, and a copy of each
+ * request sent from a free chair's page. Null for none: the platform's own
+ * board takes its own requests again, and no copy is kept. People already
+ * on a board stay where they are.
+ */
+export async function setHomeSite(viewer: Pick<Viewer, "userId" | "isSuperAdmin">, siteId: string | null): Promise<{ name: string | null }> {
+  assertSuperAdmin(viewer);
+  return platformDb().transaction(async (tx) => {
+    const [chosen] = siteId ? await tx.select().from(schema.sites).where(eq(schema.sites.id, siteId)).for("update") : [null];
+    if (siteId && (!chosen || chosen.kind !== "chair" || chosen.status !== "active")) throw new SendToChairError("Choose a chair site.");
+    if (chosen && chosen.accountLevel === "free") throw new SendToChairError(`${chosen.name} has a free account. Choose a site with a full account.`);
+    const [before] = await tx.select({ id: schema.sites.id }).from(schema.sites).where(eq(schema.sites.isHome, true));
+    if (before?.id === (chosen?.id ?? null)) return { name: chosen?.name ?? null };
+    // One at a time: the old one lets go first.
+    await tx.update(schema.sites).set({ isHome: false }).where(eq(schema.sites.isHome, true));
+    if (chosen) await tx.update(schema.sites).set({ isHome: true }).where(eq(schema.sites.id, chosen.id));
+    await recordAudit({ siteId: chosen?.id ?? before?.id ?? null, actorUserId: viewer.userId, action: "home_site.changed", targetType: "site", targetId: chosen?.id ?? "none", metadata: { from: before?.id ?? null, to: chosen?.id ?? null } }, tx);
+    return { name: chosen?.name ?? null };
+  });
+}

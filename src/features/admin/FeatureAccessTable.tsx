@@ -1,5 +1,6 @@
 "use client";
 
+import { levelAllowsFeature } from "@/features/access/levels";
 import { Switch } from "@/ui/Switch";
 import { switchFeatureAction } from "./actions";
 import type { AdminSite, FeatureRow, TaRow } from "./queries";
@@ -51,6 +52,14 @@ export function FeatureAccessTable(props: {
                 </div>
               </td>
               {sites.map((site) => {
+                // A free account has one page: what it cannot have says so, whatever the switch holds.
+                if (!levelAllowsFeature(site.level, row.key)) {
+                  return (
+                    <td key={site.id}>
+                      <div className="cell-center">Not in Free</div>
+                    </td>
+                  );
+                }
                 if (row.startsWith === "always_on") {
                   return (
                     <td key={site.id}>

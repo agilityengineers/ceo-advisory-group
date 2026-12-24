@@ -15,3 +15,6 @@ export * from "./outreach";
 export * from "./onboarding";
 export * from "./recipients";
 export * from "./slack";
+export * from "./dashboards";
+export * from "./areas";
+export * from "./billing";

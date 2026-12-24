@@ -1,8 +1,12 @@
+import { AccountLevelsTable } from "@/features/admin/AccountLevelsTable";
 import { AddChairSite } from "@/features/admin/AddChairSite";
 import { AdminDomainsTable } from "@/features/admin/AdminDomainsTable";
 import { DashboardPrefsTable } from "@/features/admin/DashboardPrefsTable";
 import { FeatureAccessTable } from "@/features/admin/FeatureAccessTable";
 import { GuestFormsTable } from "@/features/admin/GuestFormsTable";
+import { HeldNamesTable } from "@/features/admin/HeldNamesTable";
+import { HomeSiteCard } from "@/features/admin/HomeSiteCard";
+import { loadHomeSite } from "@/features/admin/main-site/store";
 import { loadGuestForms, loadIndustries } from "@/features/admin/guest-forms";
 import { IndustryList } from "@/features/admin/IndustryList";
 import { ProgramPdfs } from "@/features/admin/ProgramPdfs";
@@ -18,6 +22,7 @@ import {
 import { WaitingChairsTable } from "@/features/admin/WaitingChairsTable";
 import { TaGroupsTable } from "@/features/admin/TaGroupsTable";
 import { requireSuperAdmin } from "@/server/auth/guards";
+import { listHeldNames } from "@/server/more-domains";
 import { env } from "@/server/env";
 import { PageHeader } from "@/ui/DashboardShell";
 
@@ -25,8 +30,9 @@ export const metadata = { title: "All chair sites" };
 
 /** Super admin: All chair sites. Design file: SuperAdmin.dc.html. */
 export default async function AllChairSitesPage() {
-  await requireSuperAdmin();
+  const viewer = await requireSuperAdmin();
   const sites = await loadAdminSites();
+  const [heldNames, home] = await Promise.all([listHeldNames(viewer), loadHomeSite(viewer)]);
   const [featureRows, taRows, programPdfs, domainRows, waitingChairs, guestForms, industries] = await Promise.all([
     loadFeatureAccess(sites),
     loadTaRows(sites),
@@ -62,6 +68,34 @@ export default async function AllChairSitesPage() {
         <FeatureAccessTable sites={sites} rows={featureRows} taRows={taRows} />
       </section>
 
+      {sites.length > 0 ? (
+        <section className="card card-gap" aria-labelledby="al-h">
+          <h2 className="h2" id="al-h">
+            Account levels
+          </h2>
+          <p className="help" style={{ maxWidth: 860 }}>
+            What each chair&apos;s account has. A free account is one page with its request form, and a short dashboard. Paid and Complimentary have
+            everything switched on above. Moving a chair down loses none of their work: it is hidden, and comes back when they move up. A change
+            is saved at once.
+          </p>
+          <AccountLevelsTable sites={sites} />
+        </section>
+      ) : null}
+
+      {sites.length > 0 ? (
+        <section className="card card-gap" aria-labelledby="hs-h">
+          <h2 className="h2" id="hs-h">
+            Requests with no chair
+          </h2>
+          <p className="help" style={{ maxWidth: 860 }}>
+            The main site names no chair. Choose the chair site whose Guests &amp; leads board takes what people ask there: it shows them on a tab of their own,
+            apart from that site&apos;s own people, and its team is emailed. The same board keeps a copy of each request sent from a free chair&apos;s page, on a
+            third tab. People already on a board stay where they are.
+          </p>
+          <HomeSiteCard homeId={home.homeId} choices={home.choices} />
+        </section>
+      ) : null}
+
       {waitingChairs.length > 0 ? (
         <section className="card card-gap" aria-labelledby="wc-h">
           <h2 className="h2" id="wc-h">
@@ -84,6 +118,19 @@ export default async function AllChairSitesPage() {
         </p>
         <AdminDomainsTable rows={domainRows} />
       </section>
+
+      {heldNames.length > 0 ? (
+        <section className="card card-gap" aria-labelledby="hn-h">
+          <h2 className="h2" id="hn-h">
+            Names on {env().PLATFORM_ROOT_DOMAIN}
+          </h2>
+          <p className="help" style={{ maxWidth: 860 }}>
+            The names chairs have taken in front of {env().PLATFORM_ROOT_DOMAIN}, for a group, a city or a chair&apos;s own page. A name belongs to the first site
+            that takes it. Only you can move one to another site: it arrives showing the whole site, and the site it left goes back to its own address.
+          </p>
+          <HeldNamesTable names={heldNames} sites={sites} />
+        </section>
+      ) : null}
 
       <section className="card card-gap" aria-labelledby="dm-h">
         <h2 className="h2" id="dm-h">

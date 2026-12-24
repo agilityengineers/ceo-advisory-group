@@ -4,11 +4,15 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { ASK_FIELDS, guestFormSchema } from "@/features/meetings/rules";
+import { ACCOUNT_LEVELS, LEVEL_LABEL } from "@/features/access/levels";
+import { AccountLevelError, setAccountLevel } from "@/server/account-levels";
 import { recordAudit } from "@/server/audit";
 import { assertSuperAdmin, NotAllowedError } from "@/server/auth/guards";
 import { ChairSiteError, createChairSite, freshChairInviteLink, sendChairInviteEmail } from "@/server/chair-sites";
 import { platformDb, schema } from "@/server/db/client";
-import { refreshSiteDomain } from "@/server/domains";
+import { DomainError, refreshSiteDomain } from "@/server/domains";
+import { moveSiteName } from "@/server/more-domains";
+import { SendToChairError, setHomeSite } from "./main-site/store";
 import { FeatureSwitchError, setSiteFeature } from "@/server/features";
 import { saveLink, saveUpload, UploadError } from "@/server/files";
 import { logInvite } from "@/server/invite-links";
@@ -44,6 +48,9 @@ export type FormState = {
 function friendly(error: unknown): string {
   if (error instanceof NotAllowedError) return error.message;
   if (error instanceof FeatureSwitchError) return error.message;
+  if (error instanceof AccountLevelError) return error.message;
+  if (error instanceof DomainError) return error.message;
+  if (error instanceof SendToChairError) return error.message;
   if (error instanceof UploadError) return error.message;
   logError("An All chair sites action failed", error);
   return "Something went wrong. Nothing was changed. Try again.";
@@ -62,6 +69,47 @@ export async function switchFeatureAction(
     await setSiteFeature({ ...parsed, actorUserId: viewer.userId });
     revalidatePath(PAGE);
     return { ok: true };
+  } catch (error) {
+    revalidatePath(PAGE);
+    return { ok: false, message: friendly(error) };
+  }
+}
+
+/** Account levels: the super admin gives a chair site Free, Paid or Complimentary. */
+export async function setAccountLevelAction(siteId: string, level: string): Promise<{ ok: boolean; message: string }> {
+  try {
+    const viewer = await assertSuperAdmin();
+    const parsed = z.object({ siteId: z.uuid(), level: z.enum(ACCOUNT_LEVELS) }).parse({ siteId, level });
+    const { to } = await setAccountLevel({ ...parsed, actorUserId: viewer.userId, how: "by_hand" });
+    revalidatePath(PAGE);
+    return { ok: true, message: `Saved: ${LEVEL_LABEL[to]}.` };
+  } catch (error) {
+    revalidatePath(PAGE);
+    return { ok: false, message: friendly(error) };
+  }
+}
+
+/** Names under the main domain: the super admin moves one from the site that holds it to another. */
+export async function moveSiteNameAction(addressId: string, toSiteId: string): Promise<{ ok: boolean; message: string }> {
+  try {
+    const viewer = await assertSuperAdmin();
+    const parsed = z.object({ addressId: z.uuid(), toSiteId: z.uuid() }).parse({ addressId, toSiteId });
+    const moved = await moveSiteName(viewer, parsed);
+    revalidatePath(PAGE);
+    return { ok: true, message: `Moved ${moved.label} from ${moved.from} to ${moved.to}.` };
+  } catch (error) {
+    revalidatePath(PAGE);
+    return { ok: false, message: friendly(error) };
+  }
+}
+
+/** The home site: whose board takes requests that belong to no chair. "" for none. */
+export async function setHomeSiteAction(siteId: string): Promise<{ ok: boolean; message: string }> {
+  try {
+    const viewer = await assertSuperAdmin();
+    const { name } = await setHomeSite(viewer, siteId === "" ? null : z.uuid().parse(siteId));
+    revalidatePath(PAGE);
+    return { ok: true, message: name ? `Saved. New requests with no chair go to ${name}.` : "Saved. Requests on the main site stay on its own board." };
   } catch (error) {
     revalidatePath(PAGE);
     return { ok: false, message: friendly(error) };
@@ -169,6 +217,7 @@ const newSiteSchema = z.object({
   slug: z.string().trim().toLowerCase(),
   chairName: z.string().trim().min(2, "Enter the chair's name.").max(120),
   chairEmail: z.email("Enter the chair's email address.").trim().toLowerCase(),
+  level: z.enum(ACCOUNT_LEVELS, "Choose an account level."),
 });
 
 /**
@@ -188,6 +237,7 @@ export async function createChairSiteAction(_prev: FormState, formData: FormData
     slug: formData.get("slug"),
     chairName: formData.get("chairName"),
     chairEmail: formData.get("chairEmail"),
+    level: formData.get("level") ?? "free",
   });
   if (!parsed.success) {
     const errors: Record<string, string> = {};
@@ -202,6 +252,7 @@ export async function createChairSiteAction(_prev: FormState, formData: FormData
       slug: input.slug,
       chairName: input.chairName,
       chairEmail: input.chairEmail,
+      level: input.level,
       createdByUserId: viewer.userId,
     });
 
@@ -219,7 +270,8 @@ export async function createChairSiteAction(_prev: FormState, formData: FormData
         `Hi ${firstName},`,
         "",
         `${viewer.name} has set up a site for you: ${site.name}.`,
-        `It is live at ${address} and you can connect your own domain later.`,
+        // A free account has one page, which its chair writes first.
+        ...(site.accountLevel === "free" ? [] : [`It is live at ${address} and you can connect your own domain later.`]),
         "",
         "Use this link to set your password and sign in:",
         acceptUrl,
@@ -241,7 +293,10 @@ export async function createChairSiteAction(_prev: FormState, formData: FormData
     }
     return {
       ok: true,
-      message: `${site.name} was created at ${address}. An invitation is on its way to ${input.chairEmail}.`,
+      message:
+        site.accountLevel === "free"
+          ? `${site.name} was created with a free account. An invitation is on its way to ${input.chairEmail}.`
+          : `${site.name} was created at ${address}. An invitation is on its way to ${input.chairEmail}.`,
     };
   } catch (error) {
     if (error instanceof ChairSiteError && error.field) return { ok: false, errors: { [error.field]: error.message } };
@@ -275,6 +330,7 @@ export async function resendChairInviteAction(_prev: FormState, formData: FormDa
       siteId: row.site.id,
       siteName: row.site.name,
       siteSlug: row.site.slug,
+      freeAccount: row.site.accountLevel === "free",
       to: invitation.email,
       firstName,
       link,

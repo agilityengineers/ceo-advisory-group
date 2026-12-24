@@ -25,7 +25,7 @@ export async function ensureStartingAddOns() {
         description: addOn.description,
         link: addOn.link,
         picturePath: addOn.picturePath,
-        promoted: true,
+        promoted: addOn.promoted,
         audience: "joined",
         sort: addOn.sort,
       })
@@ -137,12 +137,15 @@ export async function addOnCards(rows: AddOnRow[]): Promise<AddOnCard[]> {
 }
 
 /** What one site's Add-ons page lists: the add-ons switched on whose audience includes the site. */
-export async function addOnsForSite(siteId: string): Promise<AddOnCard[]> {
-  const rows = (await listAddOnRows()).filter((row) => row.promoted);
+export async function addOnsForSite(siteId: string, has: readonly string[] = []): Promise<AddOnCard[]> {
+  // `has` is the add-ons this site already has (src/server/billing.ts): those are always listed,
+  // even one that is hidden from chairs or kept for chairs who gave feedback.
+  const all = await listAddOnRows();
+  const rows = all.filter((row) => row.promoted || has.includes(row.id));
   if (rows.length === 0) return [];
   const needsFeedback = rows.some((row) => row.audience === "feedback");
   const gaveFeedback = needsFeedback ? await siteGaveFeedback(siteId) : false;
-  return addOnCards(rows.filter((row) => addOnShown(row, gaveFeedback)));
+  return addOnCards(rows.filter((row) => has.includes(row.id) || addOnShown(row, gaveFeedback)));
 }
 
 /** One add-on, only if the site's Add-ons page lists it. */

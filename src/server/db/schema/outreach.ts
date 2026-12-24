@@ -28,12 +28,12 @@ import { sites, users } from "./platform";
 /**
  * The add-ons every chair's Add-ons page lists. The super admin edits
  * these and adds more; nothing about an add-on is drawn in code apart
- * from the four it starts with. `promoted` is the "Promote to chairs"
+ * from the five it starts with. `promoted` is the "Promote to chairs"
  * switch; `audience` is who sees it.
  *
  * A picture is an uploaded file, or one of the pictures shipped with the
  * app (`picture_path`, under /add-ons/) for the add-ons it starts with.
- * `seed_key` marks those four, so seeding again never adds them twice or
+ * `seed_key` marks those five, so seeding again never adds them twice or
  * undoes an edit.
  */
 export const addOns = pgTable(

@@ -32,11 +32,28 @@ The build brief holds the rules the screens cannot show.
 | 19 | Slack alerts: a second, optional way to hear about somebody new on Guests & leads, switched on per site by the super admin | Done. Tested with stand-ins only. Connect Slack on Slack's own screen needs the platform's Slack app (see "Slack alerts"); until then chairs paste a webhook address |
 | 20 | Groups as the site's own records: each with its chairs, a private Vistage name or number, the name visitors see and its own Trusted Advisor verification. Pages name, and send requests to, only their group's chairs | Done. After deploying, run `npm run groups:report` and give each group its public name |
 | 21 | Chair pages and designs: the About section split into the chair's story and "How I run my group", with an optional picture or video beside it; Classic, Modern and Midnight for the front page, the chair page and each landing page, each shown with a snapshot, from one registry of designs; and Full access for an assistant who works on every chair's behalf, in place of making them a co-chair | Done. After deploying, run `npm run chair-pages:report` to see which chairs' stories repeat their group's format, with a suggested shorter story for each. To add a design, see "Designs" in AGENTS.md |
+| 22 | Dashboards, the plan: the platform under names of its own, starting with Chair Dashboard. Five design files, the brief in [`docs/chair-dashboard-brief.md`](docs/chair-dashboard-brief.md), and these steps | Designs in the repo. Plan approved by the owner |
+| 23 | Dashboards and their addresses: the dashboard record, its addresses with one marked main, the proxy knowing a dashboard's address from a site's, and spare addresses sent on to the main one. The super admin's Dashboards screen, with the list, Add a dashboard, and Name and addresses. Also the records that let a chair's account hold up to three domains, with no screen yet, and the address each request came in on. Chair Dashboard is made, switched off | Done. Tested with stand-ins only. Nothing is public until step 24 |
+| 24 | The dashboard's landing page, its tab on the Dashboards screen and the switch that turns a dashboard on: draft, preview and publish, the five sections with their switches and order, wording for the top of the page, background pictures, and the suite read from Add-ons, with Smart Scheduler added there | Done. The request form waits for step 26: until then the page says it opens soon. Nothing is published |
+| 25 | Search engines for a dashboard: one listed address, page title, description, picture for shared links, page list and robots file, and a switch that starts off | Done. The description is the build's wording, for the owner to approve. Not checked with a real search engine |
+| 26 | The invitation form and its tab: four fixed questions, each dashboard's own questions, group types that start from the meeting types, and the public form | Done |
+| 27 | Requests and their tab: the list and its stages, Send invitation through Chair outreach, the email and Slack notices, and the thank-you message | Done |
+| 28 | The Dashboards screens together: a last check of every tab against its drawing, on a phone and at WCAG AA. The tabs themselves are built with the step each one controls | Done. The page now promises only addresses the platform gives: the drawing's "app.your-domain.com" was taken out |
+| 29 | More than one domain for a chair: up to three, with two switches that start off, and the chair's own screen | Done, for the owner's review. There is no drawing: the More domains card is built from the Domain card's parts. Both switches start off, so no chair sees it yet |
+| 30 | Go live, first plan: the running order for the day, with a command to move the main domain to the owner's chair site | Replaced by step 37. The owner decided the main domain keeps the general site, so the move and its command were taken out |
+| 31 | Account levels and addresses, the plan: Free, Paid and Complimentary accounts; a free chair's page at a path on the main domain; names of their own for paid chairs; the home site's board; area pages. The main domain keeps the general site | Proposed in [`docs/account-levels-plan.md`](docs/account-levels-plan.md), with steps 32 to 38. Approved by the owner |
+| 32 | Account levels: Free, Paid and Complimentary on each chair site, set by the super admin; one place that says what a level allows; the short dashboard of a free account; "Ask about upgrading" | Done. There is no drawing: the Account levels card and the chair's "Your account" card are built from the shared parts. No price is shown and nothing is charged. |
+| 33 | A free chair's page on the main domain: its address from the state, city, group type and name; the page and its own request form; its details for search engines; and where old links lead when a chair's name, group or level changes | Done. There is no drawing: the page is the chair page, and the address card is built from the shared parts |
+| 34 | Names under the main domain for paid and complimentary chairs: one for a group or a city, one for each chair's own page, which one is the main address, and the super admin's list for moving a name | Done, for the owner's review. There is no drawing: the names are on the More addresses card, built from the Domain card's parts. The switch starts off, so no chair sees it yet |
+| 35 | The home site's board: the chair site the super admin names takes what people ask on the general site, and a copy of each request sent from a free chair's page, on tabs of their own | Done. There is no drawing: the tabs and the "Requests with no chair" card are built from the shared parts. No home site is named until the owner chooses one |
+| 36 | Area pages: pages on the main site that list the chairs in one place, which only the super admin makes, fills and publishes; the Areas screen; and optional links to them from the main site's front page | Done. There is no drawing: the Areas screen and the area page are built from the shared parts. No area page exists until the owner makes one, and the front page links start off |
+| 37 | Go live, revised: Chair Dashboard's two domains, the general site on the main domain with the home site named, and the owner's own three addresses | Prepared, not done. The running order is [`docs/go-live.md`](docs/go-live.md). Each part needs the owner's go-ahead on the day, and no live address has been touched |
+| 38 | Taking payment with Stripe: plans and add-ons the super admin puts on offer, a chair paying on Stripe's own page, the account following what Stripe says, and the super admin's controls for any one chair | Built and tested against a stand-in for Stripe. Not yet tried with a real Stripe account: that needs the two keys in Replit Secrets and a webhook, in [`docs/go-live.md`](docs/go-live.md), part 7. There is no drawing: Plans & billing and the "Your account" card are built from the shared parts |
 
 ## How it is put together
 
 ```
-design/        the 28 design files and assets, kept as reference
+design/        the 33 design files and assets, kept as reference
 drizzle/       database changes, as SQL files applied in order
 src/app/       pages: (app) is sign-in and dashboards, (site) is what visitors see
 src/features/  one folder per feature: its data, rules, actions and screens
@@ -160,9 +177,10 @@ measured with the same letters on any machine.
 ## The main site
 
 The platform has one site of its own, on the main domain
-(`ceo-advisory-group.com` and its `www` form). It names no chair, and
-nothing on it leads to a chair or to a list of chairs: there is no such
-list anywhere. Where a chair's site prints the chair's name, bio, phone
+(`ceo-advisory-group.com` and its `www` form), and it stays there: the
+main domain does not move to a chair's site. Its own pages name no chair.
+Chairs appear under `/of/` only: a free chair's own page, and the area
+pages the super admin makes (see "Account levels"). Where a chair's site prints the chair's name, bio, phone
 number and links, it prints "Group Facilitators, Vistage Chairs" and the
 words two chairs share, and "More Information About Vistage" leads to
 vistage.com. It is a row in `sites` like any other, marked
@@ -172,17 +190,21 @@ site: All chair sites leaves it out, and only its front page and its
 Guests & leads board are switched on. The super admin reaches it from
 Main site in the sidebar.
 
-Each chair keeps a site of their own on its starter address, such as
-`clarence-williams.ceo-advisory-group.com`.
+Each chair with a full account keeps a site of their own on its starter
+address, such as `clarence-williams.ceo-advisory-group.com`, and can take
+more names in front of the main domain. A free chair has one page on the
+main domain itself.
 
 "Book a CEO Interview" on the main site is the same short form with two
 more questions: the city the person is in, and their state, from a list
 of the fifty states and the District of Columbia. Both are needed. A
 chair's own form asks for neither. Nobody's calendar comes next: the
 person is told CEO Advisory Group will be in touch to introduce them to a
-Vistage Chair in their area, lands on the main site's Guests & leads
-board with their city and state, and the `SUPER_ADMIN_EMAILS` addresses
-are emailed.
+Vistage Chair in their area. Once the super admin has named a home site
+(see "The home site's board"), the person lands on that site's Guests &
+leads board, on its General site tab, and its team is emailed. Until
+then they land on the main site's own board with their city and state,
+and the `SUPER_ADMIN_EMAILS` addresses are emailed.
 
 From there the super admin works by hand. They get in touch with the
 person and introduce them to a chair in their area, who may not be on
@@ -687,12 +709,18 @@ cookies, and programs that read pages (by their user agent) are left out.
 
 Dashboard, Add-ons lists the products the super admin promotes to chairs
 (`src/features/add-ons/`): a picture, a logo, a name, a description, a
-link to the add-on's own site, and Ask about this. An add-on is sold
-outside the platform; nothing here has a price. The list is the
+link to the add-on's own site, and Ask about this. An add-on is listed
+only until the super admin gives it a price on Plans & billing; then a
+chair can add it to their account from this screen (see
+[Plans and billing](#plans-and-billing)). An add-on a chair has says so on
+its card, and is listed for that chair even when it is hidden from
+others. The list is the
 platform's own data (`add_ons`), not a site's: the super admin edits it
 on Chair outreach, and a chair's page reads it through the narrow
-functions in `src/server/add-ons.ts`. The four the platform starts with
-are seeded once (`catalogue.data.ts`) and never overwritten.
+functions in `src/server/add-ons.ts`. The five the platform starts with
+are seeded once (`catalogue.data.ts`) and never overwritten. The fifth,
+Smart Scheduler, starts with "Promote to chairs" off: it is there for the
+suite on a dashboard's landing page.
 
 Each add-on has its own switch, "Promote to chairs", and its own
 audience: every chair site, or only sites one of whose chairs is at the
@@ -742,6 +770,362 @@ The links live on the app's own address, never a chair's domain:
 Each token is random, kept only as a hash, and stops working after 60
 days. The join and feedback forms carry the hidden robot field and the
 same limit as every public form.
+
+## Dashboards
+
+A dashboard is this same platform under a name that fits the people it is
+for, with addresses of its own. Think of one building with a front door on
+each street: the rooms are the same, and the sign over the door is made for
+whoever walks up to it. Chair Dashboard is the first. The plan is in
+[`docs/chair-dashboard-brief.md`](docs/chair-dashboard-brief.md).
+
+The super admin keeps them on Dashboards, below Chair outreach
+(`src/features/admin/dashboards/`). A dashboard has a name, who it is made
+for, and its addresses. One added with "Add a dashboard" is held for later:
+it says "Later", and it cannot be switched on, because nobody's screens are
+behind it.
+
+**Addresses.** "Show records" sets an address up at Cloudflare and lists the
+records to add where the domain's DNS is kept. "Check again" asks how it
+stands. Each address is exactly as typed, so `www.` is an address of its own.
+One is the main one. You cannot make an unconnected address the main one
+while the current one is connected, because its visitors would find nothing.
+
+**What a visitor gets** (`src/proxy.ts`, `src/server/dashboards.ts`):
+
+| Address | Dashboard off | Dashboard on |
+| --- | --- | --- |
+| The main address | Not found | Its landing page. Any other path is not found |
+| A spare address | Not found | Sent on for good (301) to the same page on the main address, once that one is connected |
+
+The browser is told not to keep the 301, so a change of main address cannot
+send anybody in a circle. `/api/edge-check` on a dashboard's address says
+which dashboard it reaches.
+
+**The landing page** (`src/features/dashboard-landing/`, and
+`src/features/admin/dashboards/landing.ts` for the super admin's side). It
+works like a chair's front page. Think of a shop window with the blind down:
+you dress it, look at it in Preview, and passers-by see it only when you
+press Publish changes. On the Landing page tab you can:
+
+- write the top of the page (Small heading, Headline, Opening paragraph). An
+  empty box keeps the usual wording;
+- switch the sections on or off and put them in order. "Ask for your
+  invitation" is always on;
+- put a picture behind each of the three dark sections, one switch each,
+  always under its blue tint;
+- choose which steps of the suite show, and in what order. Each product's
+  name, words and link are read from Add-ons as the page is read, so an edit
+  there shows here at once, without Publish.
+
+"Show this dashboard to visitors", under Name and addresses, turns the
+dashboard on. It needs a published page first. The page never names Vistage,
+and its Terms and Privacy are the platform's own.
+
+**The invitation form** (`src/features/dashboard-landing/invitation.ts` holds
+its rules). Every dashboard asks four things: name, company, email and phone.
+The Invitation form tab holds the rest. You can add a question, reword it,
+move it, make it one people must answer, or switch it off. There is no draft
+here: a change is on the form as soon as you save it. "Type of group" offers
+the platform's own meeting types under names that never mention Vistage, plus
+any you add. Think of each request as a signed paper form: it keeps the
+questions as they were worded that day, whatever you change later. The form
+has the same hidden robot field and the same limit (five in ten minutes from
+one connection) as every other public form, and works with scripts off.
+
+**Requests** (`src/features/dashboard-landing/request-rules.ts`). Each person
+who asks is New until you answer. **Send invitation** puts them on Chair
+outreach at Invited and emails them the usual join link, in wording of its
+own that thanks them for asking. They become Joined when they sign in. Not
+now sets a request aside and sends nothing; Remove deletes it. Nobody types
+a stage: it is worked out each time the list is read, so an invitation sent
+from Chair outreach counts too. Someone who had unsubscribed and then asks
+gets that one invitation and stays unsubscribed.
+
+You hear about each request by email at the `SUPER_ADMIN_EMAILS` addresses,
+and, once you connect a channel on this tab, in Slack. The channel is the
+dashboard's own, separate from any chair site's. A post says who, their
+company and where they came from, never a phone number, an email address or
+their answers.
+
+**Search engines.** The Search engines card on the same tab holds the page
+title, the description and the picture for shared links. They wait for
+Publish changes like the rest. An empty box keeps the usual wording, which
+follows the dashboard's name. "Let search engines list this page" is live: it
+starts off, needs a published page and a connected main address, and can
+always be turned off. The page is listed under its main address only, with
+its own `/robots.txt` and `/sitemap.xml` there. Whether it is listed is worked
+out as it is read, so an address that stops working is never offered to a
+search engine.
+
+The proxy shows it from `/dashboard-pages/<key>`, which nobody can type. The
+draft is at `/preview/dashboard/<key>`, for the super admin only.
+
+**One address, one owner.** A chair's domains and the dashboards' addresses
+are in tables of their own, so `hostname_claims` is one register of both. The
+database keeps it with triggers, and refuses the second claim.
+
+Chair Dashboard is made once by `npm run db:migrate`, switched off, with
+`chair-dashboard.com` and `chairdashboard.com`. Nothing is set up at
+Cloudflare until you choose Show records, and a later publish undoes nothing
+you changed.
+
+**A chair's addresses.** Each site also has its own list
+(`site_addresses`): its starter address and up to three domains, one of them
+the main one. A domain that is refused leaves the chair's current one as it
+was.
+
+### More than one domain for a chair
+
+Think of a shop with three doors. They all open into the same shop, and one
+of them is the address on the letterhead. Two switches on All chair sites
+decide what a chair may do, and both start off:
+
+| Switch | What the chair can do |
+| --- | --- |
+| More than one domain | Add a second and third domain, and choose the main one |
+| Different pages per domain | Let one address show a chair's own page in place of the whole site |
+
+With either on, a **More domains** card appears under the Domain card on
+Profile & integrations (`src/features/settings/MoreDomainsCard.tsx`, with
+`src/server/more-domains.ts` behind it). The first domain is still set up on
+the Domain card.
+
+- Every connected address shows the site and names the main one as its real
+  address, so search engines list one copy.
+- The main address always shows the whole site. If the main domain is removed
+  or stops working, the next connected one that shows the whole site takes
+  over, and with none the starter address does.
+- An address that shows a chair's page keeps that page, the CEO interview
+  form and its own page list and robots file. Every other page there leads
+  to the main address, and the chair's page on the main address leads to it,
+  so each page has one address (`src/server/tenancy/own-pages.ts`).
+- Switching either one off never takes a domain away from people who know it:
+  it keeps answering, with the whole site, and the chair can remove it.
+- With two or more domains, a person's card on Guests & leads says which
+  address they used.
+
+### Names under the main domain
+
+A full account can also have names in front of the main domain, with nothing
+to set up at a domain host. The switch is **Group and chair addresses** on
+All chair sites, and it starts off.
+
+| Name | Example | Shows |
+| --- | --- | --- |
+| For a group or a city | `alpharetta.ceo-advisory-group.com` | The whole site. Up to three |
+| For a chair's own page | `laird-carmichael.ceo-advisory-group.com` | That chair's page. One each |
+
+They are on the same card as the domains, now called **More addresses**
+(`src/server/more-domains.ts`).
+
+- A name works as soon as it is added, and belongs to the first site that
+  takes it. No name is ever the same as a site's own address or another
+  name: the database holds to it.
+- The card offers each chair their own name with one press. If another site
+  holds it, it offers the name with their city.
+- A name for the whole site can be made the main address. It then stays the
+  main one, even when a domain connects later, until the chair chooses
+  again. The site's starter address can show a chair's page while a name or
+  a domain is the main address.
+- Only the super admin moves a name from one site to another, under **Names
+  on (the main domain)** on All chair sites. It arrives showing the whole
+  site, and the site it left goes back to its own address.
+- A free account has no names. If a chair moves down, their names lead to
+  their page on the main domain, and are theirs again when they move up.
+
+## Account levels
+
+Every chair site has a level, which the super admin chooses under **Account
+levels** on All chair sites. The plan behind it is in
+[`docs/account-levels-plan.md`](docs/account-levels-plan.md).
+
+| Level | What the account has |
+| --- | --- |
+| Free | One page about the chair and their group, with its request form. In the dashboard: Get started, Profile & integrations, Chair page, Guests & leads and Add-ons |
+| Paid | Everything switched on for the site in Feature access, an address of its own and its own domains |
+| Complimentary | The same as Paid, given by the super admin |
+
+Think of the level as the size of the room, and the feature switches as the
+lights in it. Moving a chair to a smaller room turns no light off: what does
+not fit is out of sight, and it is all there again when they move back. So a
+feature shows when its switch is on **and** the level allows it, and Feature
+access says "Not in Free" where a free account cannot have something.
+
+A Free chair moves up in one of two ways: the super admin changes the level
+by hand, or the chair enrols in a plan and pays, which makes the account
+Paid by itself (see [Plans and billing](#plans-and-billing)).
+
+**A free chair's page** lives on the main domain, at an address made from
+where their group meets, what kind of group it is, and their name:
+
+```
+ceo-advisory-group.com/of/ga/alpharetta/chief-executive/jane-doe
+```
+
+Think of a desk in the lobby of the building: the street address is the
+building's, and the desk has the chair's name on it.
+
+- The address is worked out from the chair's name and the first group they
+  lead that has a city and a state. Chair page shows it, with Copy and View
+  page, or says what is still missing. The name always comes last, so two
+  chairs in one city and group type never clash; the same name twice in the
+  same place gets a number.
+- The page is the chair's own page. Its button opens a request form at the
+  same address with `/interview` after it, and the request lands on that
+  chair's own board. It has its own title, description and picture for
+  shared links, and is in the main domain's page list for search engines.
+  Nothing on the main site's own pages names or links to it.
+- Old links keep working. When the name or the group changes, the earlier
+  address leads on to the new one for good, and is never given to anyone
+  else. The name kept for a free chair under the main domain (such as
+  `jane-doe.ceo-advisory-group.com`) leads to their page. When a chair moves
+  up, the page's address on the main domain leads on for good to their own.
+
+- A chair who joins by a link from Chair outreach starts Free. "Add a chair
+  site" asks for the level. Sites made before levels existed are
+  Complimentary.
+- A free chair sees "Your account" on Add-ons, with what a full account adds
+  and **Ask about upgrading**. It emails the super admin, once a day at most,
+  with replies going to the chair. No price is shown anywhere and the platform
+  takes no payment: the super admin changes the level by hand.
+- What a level allows is said in one file, `src/features/access/levels.ts`.
+  A level changes through one function, `setAccountLevel`
+  (`src/server/account-levels.ts`), so a payment service can be added later
+  without touching anything else.
+
+### Area pages
+
+An area page lists the chairs in one place, on the main site, at a shorter
+address than a chair's own:
+
+```
+ceo-advisory-group.com/of/ga/alpharetta
+ceo-advisory-group.com/of/ga/alpharetta/chief-executive
+```
+
+Think of the directory board in the lobby of the building: the owner decides
+whose name goes on it, and in what order.
+
+- Only the super admin makes one, on **Areas** in the sidebar: choose the
+  state, the city and, for a narrower page, the group type. Then put chairs on
+  it, set their order, write its heading and opening, and tick Published.
+- Nobody is ever added by itself, and a page with no chair cannot be
+  published. A chair of any level can be on a page, as long as they have a
+  page of their own for their name to lead to: a free chair's on the main
+  site, a full account's at their own address.
+- A chair who leaves the platform, or whose page goes, drops off by
+  themselves. A page with nobody left on it is not shown.
+- A published page is in the main site's page list for search engines, with
+  its own title and description. "Link to the area pages from the main site's
+  front page" adds a short list of them above the front page's footer. It
+  starts off. Those links are what help a free chair's page rank: a page
+  nothing links to is found by search engines but ranks poorly.
+- The website still matches nobody to a chair. An area page is a list a
+  visitor reads.
+
+### The home site's board
+
+The main site names no chair, so somebody has to pick up what people ask
+there. Under **Requests with no chair** on All chair sites, the super admin
+names one chair site as the **home site**. Until then nothing changes: the
+main site keeps its own board.
+
+Think of one post room with three trays, so the home site's own post is never
+mixed with the rest. Its Guests & leads board gets three tabs:
+
+| Tab | Who is on it | Worked like any other card |
+| --- | --- | --- |
+| Our group | People who asked on the home site's own pages, or were added by hand | Yes |
+| General site | People who asked on the main site. They gave their city and state | Yes. The home site's team is emailed |
+| Other chairs' pages | A copy of each request sent from a free chair's page, with the chair's name and where their group meets | No: a list to read. Nobody is emailed |
+
+- A request on a free chair's page is that chair's: it lands on their own
+  board and they are emailed, like any chair. The copy is extra. The form on
+  such a page says the request goes to the chair and to CEO Advisory Group.
+- Nobody is matched to a chair by the website. What happens to a person from
+  the general site is still the owner's to decide.
+- People already on a board stay there when the home site changes.
+
+## Plans and billing
+
+A chair pays for two kinds of thing, and nothing else: a **plan**, which
+makes a free account a full one, and an **add-on**. Paying happens on
+Stripe's own page. No card number ever reaches this platform.
+
+Think of Stripe as the bank and this platform as the club that reads the
+bank statement. The club never holds the money or the card. It keeps a
+list of what is on offer, sends a member to the bank to pay, and then
+believes only what the bank itself says: who is paid up, until when, and
+who has stopped.
+
+**What is on offer** is the super admin's, on **Plans & billing**
+(`src/features/admin/billing/`):
+
+- **Plans.** Add one by pasting the id of a price made in Stripe (it
+  starts with `price_`). The platform asks Stripe what that price is
+  before keeping it, so the amount shown is always Stripe's own and is
+  never typed in here. Each plan has a name, a sentence, "Gives a full
+  account", "On offer to chairs", and a tick for each add-on it includes.
+  A price in Stripe never changes: to charge a different amount, make a
+  new price in Stripe and add it as a plan, then take the old one off
+  offer. Chairs already on the old one keep it.
+- **Add-on prices.** An add-on with a price can be bought by itself. One
+  with no price is listed only, with Ask about this, as before.
+- **Chair accounts.** For each chair site: its level and who set it, what
+  it pays for, and one choice per add-on, which comes before everything
+  else: *As they pay for it*, *Included, at no cost*, or *Held back*.
+
+**A chair's side** is the "Your account" card at the top of Add-ons
+(`src/features/add-ons/UpgradeCard.tsx`). A free chair sees the plans on
+offer with their prices and what each includes, and chooses one. A chair
+with a plan sees its name, when the next payment is, and **Manage
+billing**, which opens Stripe's own page for the card, the invoices and
+cancelling. Only a chair, a co-chair or an assistant with Full access can
+pay, signed in as themselves.
+
+**How the account follows the payment** (`src/server/billing.ts`):
+
+| What happens in Stripe | What the account does |
+| --- | --- |
+| A chair pays for a plan that gives a full account | A Free account becomes Paid, at once. The super admin is emailed |
+| A chair pays for an add-on | The add-on shows "Added to your account". The level does not change |
+| A payment fails, and Stripe is trying the card again | Nothing is taken away. The chair's screen says so |
+| The chair cancels | The plan runs to the end of the time already paid for, and the screen says when it ends |
+| The plan ends | The account becomes Free again. Everything the chair made is kept for the day they come back |
+
+Two things a payment never does. It never gives a Complimentary account,
+and it never takes away a level the super admin set by hand: only a level
+a payment gave goes back to Free when the payment ends
+(`sites.account_level_by`). And while a chair pays for a plan, their
+account is never left on Free: to take a paying chair's full account
+away, cancel the subscription in Stripe or detach it.
+
+**A chair who paid another way** (an invoice, Authority Desk's own
+checkout, a deal made by email) is tied to the platform by hand. On
+Plans & billing, open their account and paste their Stripe subscription
+id (`sub_...`) or customer id (`cus_...`) into **Attach**. The platform
+asks Stripe for it, and from then on the account follows it like any
+other. **Check with Stripe** asks again on the spot. **Detach** lets go
+of a subscription here and changes nothing in Stripe. With no Stripe
+record at all, set the level by hand on All chair sites and choose
+*Included, at no cost* for each add-on.
+
+Stripe tells the platform about changes at `/api/stripe/webhook`. Anyone
+can post there, so nothing is believed that Stripe did not sign: the
+request is checked against the endpoint's signing secret before anything
+else, a message older than five minutes is refused, and each message is
+acted on once. Even then the platform takes only the subscription's id
+from the message and asks Stripe itself how things stand, because
+messages can arrive late or out of order.
+
+What this does not do yet: having an add-on is recorded and shown, and
+the super admin is told, but nothing is switched on inside the add-on's
+own product. Each add-on is still its own website.
+
+Without the two Stripe keys nothing can be bought, and everything works
+as it did before: the card shows Ask about upgrading, and levels are set
+by hand.
 
 ## People and View as
 
@@ -1184,3 +1568,4 @@ to. Open it on any hostname that points at the app.
 | Files | Any S3-compatible store: AWS S3 or Cloudflare R2 |
 | AI landing pages | The chair's own Anthropic or OpenAI key, per site |
 | Slack alerts | An incoming webhook per site, through the platform's Slack app or pasted by the chair |
+| Payments | Stripe: Checkout for paying, the customer portal for cards and cancelling, one webhook. Prices are made in Stripe |

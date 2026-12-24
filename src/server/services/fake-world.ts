@@ -75,6 +75,13 @@ export type FakeWorld = {
   slackPosts: FakeSlackPost[];
   /** Slack's error code for every post, while set. */
   slackRefuse: string | null;
+  /** The stand-in Stripe: the prices it knows, the checkouts it made, and the subscriptions customers hold. */
+  stripe: {
+    prices: Record<string, { id: string; active: boolean; amount: number | null; currency: string; every: "day" | "week" | "month" | "year" | null; everyCount: number }>;
+    checkouts: Record<string, { id: string; priceIds: string[]; reference: string; email: string; customerId: string | null; subscriptionId: string | null; successUrl: string }>;
+    subscriptions: Record<string, { id: string; customerId: string; status: string; priceIds: string[]; periodEnd: Date | null; cancelAtPeriodEnd: boolean }>;
+    customers: string[];
+  };
   /** Every call a fake service received, for tests that assert "was not called". */
   calls: string[];
   nextId: number;
@@ -83,7 +90,7 @@ export type FakeWorld = {
 const holder = globalThis as unknown as { cagFakeWorld?: FakeWorld };
 
 function empty(): FakeWorld {
-  return { dns: [], customHostnames: [], sendgridDomains: [], sent: [], refuseMail: {}, feeds: {}, aiQueue: [], aiAsked: [], slackPosts: [], slackRefuse: null, calls: [], nextId: 1 };
+  return { dns: [], customHostnames: [], sendgridDomains: [], sent: [], refuseMail: {}, feeds: {}, aiQueue: [], aiAsked: [], slackPosts: [], slackRefuse: null, stripe: { prices: {}, checkouts: {}, subscriptions: {}, customers: [] }, calls: [], nextId: 1 };
 }
 
 export function fakeWorld(): FakeWorld {
@@ -128,4 +135,9 @@ export function fakeSetFeed(url: string, body: string) {
   const world = fakeWorld();
   if (body) world.feeds[url] = body;
   else delete world.feeds[url];
+}
+
+/** Gives the stand-in Stripe a price, as the owner would make one in Stripe's dashboard. */
+export function fakeAddPrice(id: string, amount: number, every: "month" | "year" | null = "month", active = true) {
+  fakeWorld().stripe.prices[id] = { id, active, amount, currency: "usd", every, everyCount: 1 };
 }

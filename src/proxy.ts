@@ -2,7 +2,10 @@ import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse, type NextFetchEvent } from "next/server";
 import { pageAddressAsked } from "@/features/addresses/rules";
 import { movedPagePath } from "@/features/addresses/moved";
+import { dashboardPageAt, spareAddressTarget } from "@/server/dashboards";
 import { logError } from "@/server/log";
+import { freeTargetFor } from "@/server/free-pages";
+import { siteAddressFor } from "@/server/tenancy/own-pages";
 import { clerkFrontendApi, contentSecurityPolicy, makeNonce } from "@/server/security-headers";
 import {
   classifyHost,
@@ -14,6 +17,7 @@ import {
   PATH_HEADER,
   redirectedStarterUrl,
   RESOLVED_HOST_HEADER,
+  stripPort,
   trustedEdgePublicUrl,
   VISITOR_HEADER,
   visitorAddressFor,
@@ -27,6 +31,17 @@ import { SLUG_REDIRECTS } from "@/server/tenancy/slugs";
  *   An app host (sign-in and dashboards)  ->  carry on as normal.
  *   Any other host (a chair's site)       ->  show that site's pages, which
  *                                             live under /sites/<host>/...
+ *   A dashboard's main address            ->  show its landing page, which
+ *                                             lives under /dashboard-pages/<key>
+ *   A dashboard's spare address           ->  go to its main address, for good.
+ *   A chair's domain that shows only      ->  show that page, and send every
+ *   their own page                            other page to the site's main address.
+ *
+ *   A free account's own address          ->  go to its one page, on the main domain.
+ *
+ * A dashboard that is switched off answers on none of its addresses: no
+ * site holds them, so they are "not found" like any address the platform
+ * does not know.
  *
  * It decides nothing about who may see what. Every page and action checks
  * that for itself on the server.
@@ -73,14 +88,14 @@ export function rebuildRequestForEdgeHost(request: NextRequest, edgeSecret: stri
   return new NextRequest(request.url, init as ConstructorParameters<typeof NextRequest>[1]);
 }
 
-function route(request: NextRequest): NextResponse {
+async function route(request: NextRequest): Promise<NextResponse> {
   const { host, viaEdge } = effectiveHost(request.headers, process.env.EDGE_SHARED_SECRET);
   const { pathname } = request.nextUrl;
   const rootDomain = process.env.PLATFORM_ROOT_DOMAIN ?? "localhost";
 
-  // /sites/... is an internal address. It is only ever reached by the
-  // rewrite below, never typed by a visitor.
-  if (pathname === "/sites" || pathname.startsWith("/sites/")) {
+  // /sites/... and /dashboard-pages/... are internal addresses. They are only
+  // ever reached by the rewrite below, never typed by a visitor.
+  if (/^\/(?:sites|dashboard-pages)(?:\/|$)/.test(pathname)) {
     return new NextResponse("Not found", { status: 404 });
   }
 
@@ -124,7 +139,9 @@ function route(request: NextRequest): NextResponse {
     response = NextResponse.next({ request: { headers } });
   } else {
     const url = request.nextUrl.clone();
-    url.pathname = `/sites/${shownSite ?? host}${pathname === "/" ? "" : pathname}`;
+    const dashboard = shownSite ? null : await dashboardPageAt(host);
+    const pages = dashboard ? `/dashboard-pages/${dashboard}` : `/sites/${shownSite ?? host}`;
+    url.pathname = `${pages}${pathname === "/" ? "" : pathname}`;
     response = NextResponse.rewrite(url, { request: { headers } });
   }
   if (policy) response.headers.set("content-security-policy", policy);
@@ -153,6 +170,64 @@ async function movedPage(request: NextRequest, host: string, viaEdge: boolean): 
     return NextResponse.redirect(`${scheme}//${host}${to}${search}`, 301);
   } catch (error) {
     logError("Looking up a moved page address", error);
+    return null;
+  }
+}
+
+/**
+ * A dashboard's spare address: a permanent (301) redirect to the same path
+ * on its main address. The app's own endpoints stay, so /api/edge-check
+ * can say what a spare address reaches. Null for every other address.
+ */
+async function spareAddress(request: NextRequest, host: string, viaEdge: boolean): Promise<NextResponse | null> {
+  const { pathname, search } = request.nextUrl;
+  if (pathname.startsWith("/api/") || classifyHost(host, appHosts()) === "app") return null;
+  const target = await spareAddressTarget(host);
+  if (!target) return null;
+  const response = NextResponse.redirect(`${viaEdge ? "https:" : request.nextUrl.protocol}//${target}${pathname}${search}`, 301);
+  // Search engines read 301 as "for good". Browsers would keep it for good too: told to ask
+  // each time, an old one cannot send them in a circle after the main address changes.
+  response.headers.set("cache-control", "no-cache");
+  return response;
+}
+
+/**
+ * A page of the whole site, asked for on a domain that shows one chair's
+ * own page: a redirect to it on the site's main address. Not for good: the
+ * chair may let the domain show the whole site again. Null for any other
+ * request, and whenever the lookup fails.
+ */
+async function wholeSitePage(request: NextRequest, host: string, viaEdge: boolean): Promise<NextResponse | null> {
+  const { pathname, search } = request.nextUrl;
+  if ((request.method !== "GET" && request.method !== "HEAD") || /^\/(?:api|files|__clerk)\//.test(pathname) || classifyHost(host, appHosts()) === "app") return null;
+  try {
+    const target = await siteAddressFor(host, pathname);
+    return target ? NextResponse.redirect(`${viaEdge ? "https:" : request.nextUrl.protocol}//${target}${pathname}${search}`, 307) : null;
+  } catch (error) {
+    logError("Looking up a page on a domain with its own page", error);
+    return null;
+  }
+}
+
+/**
+ * A free account has one page, on the main domain. A request to the name
+ * held for it, or to a domain it connected while it was a full account,
+ * goes there: to the page, or to its form. Not for good: the chair may
+ * move up, and the address is then their own again. Null for any other
+ * request, and whenever the lookup fails.
+ */
+async function freeAccountPage(request: NextRequest, host: string, viaEdge: boolean): Promise<NextResponse | null> {
+  const { pathname } = request.nextUrl;
+  if ((request.method !== "GET" && request.method !== "HEAD") || /^\/(?:api|files|__clerk)\//.test(pathname) || classifyHost(host, appHosts()) === "app") return null;
+  try {
+    const target = await freeTargetFor(host);
+    if (!target) return null;
+    // On a developer machine the sites answer on the port the page was asked on.
+    const port = /:/.test(target.host) ? "" : host.slice(stripPort(host).length);
+    const form = pathname === "/interview" ? "/interview" : "";
+    return NextResponse.redirect(`${viaEdge ? "https:" : request.nextUrl.protocol}//${target.host}${port}${target.path}${form}`, 307);
+  } catch (error) {
+    logError("Looking up a free account's page", error);
     return null;
   }
 }
@@ -193,11 +268,23 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
     return NextResponse.redirect(movedTo, 301);
   }
 
-  // 3. An old address of a page that was published under a new one leads to it.
+  // 3. A dashboard's spare address leads to its main one.
+  const spare = await spareAddress(request, host, viaEdge);
+  if (spare) return spare;
+
+  // 4. A domain that shows one chair's own page has no other page of the site.
+  const elsewhere = await wholeSitePage(request, host, viaEdge);
+  if (elsewhere) return elsewhere;
+
+  // 5. A free account's own addresses lead to its one page, on the main domain.
+  const free = await freeAccountPage(request, host, viaEdge);
+  if (free) return free;
+
+  // 6. An old address of a page that was published under a new one leads to it.
   const moved = await movedPage(request, host, viaEdge);
   if (moved) return moved;
 
-  // 4. When the request came through the Cloudflare Worker with a valid secret,
+  // 7. When the request came through the Cloudflare Worker with a valid secret,
   //    restore the verified forwarded headers BEFORE Clerk runs (keeping
   //    request.url on Next.js's own origin so rewrites stay internal).
   const effectiveRequest = viaEdge ? rebuildRequestForEdgeHost(request, edgeSecret) : request;

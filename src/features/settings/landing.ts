@@ -31,8 +31,10 @@ export async function landingPath(context: SiteContext): Promise<string | null> 
     const named = await profileHasName(context.site.id, membership.memberId);
     if (!named) return `/dashboard/${context.site.slug}/profile`;
     const { startPage } = normalizeDashboardPreferences(context.site.dashboardPrefs);
-    const target = context.can(START_PAGE_CAPABILITY[startPage]) ? startPage : "front-page";
-    return `/dashboard/${context.site.slug}/${target}`;
+    if (context.can(START_PAGE_CAPABILITY[startPage])) return `/dashboard/${context.site.slug}/${startPage}`;
+    // A free account has no front page: its chair starts on their own page.
+    if (context.can("front_page.edit")) return `/dashboard/${context.site.slug}/front-page`;
+    return context.can("chair_page.edit") ? `/dashboard/${context.site.slug}/chair-page` : firstScreen(context);
   }
   return firstScreen(context);
 }

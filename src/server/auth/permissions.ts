@@ -118,6 +118,8 @@ export function isChairRole(role: SiteRole): boolean {
 
 /** A capability only matters while the feature behind it is on for the site. */
 export const CAPABILITY_FEATURE: Partial<Record<Capability, string>> = {
+  // Always on, except where the account's level has no front page.
+  "front_page.edit": "front_page",
   "chair_page.edit": "chair_page",
   "meetings.edit": "meetings",
   "events.edit": "events",

@@ -4,6 +4,7 @@ import { FEATURES, LAUNCH_INTEGRATIONS, MAIN_SITE_FEATURES } from "@/features/ac
 import { FIRST_SITE_CHAIR, firstSiteSettings, mainSiteSettings } from "@/features/front-page/settings";
 import { PROGRAMS } from "@/features/programs/programs.data";
 import { ensureStartingAddOns } from "@/server/add-ons";
+import { ensureStartingDashboards } from "@/server/dashboards";
 import { platformDb, schema } from "@/server/db/client";
 import { env, superAdminEmails } from "@/server/env";
 import { forgetSiteCache, type SiteRecord } from "@/server/tenancy/sites";
@@ -14,7 +15,7 @@ import { MAIN_SITE_SLUGS } from "@/server/tenancy/slugs";
  * each step only adds what is missing and never overwrites an edit.
  */
 
-/** The programs, the three launch integrations and the add-ons the platform starts with. */
+/** The programs, the launch integrations, the add-ons and the dashboards the platform starts with. */
 export async function ensureReferenceData() {
   const db = platformDb();
   for (const [index, program] of PROGRAMS.entries()) {
@@ -45,6 +46,7 @@ export async function ensureReferenceData() {
       .onConflictDoNothing();
   }
   await ensureStartingAddOns();
+  await ensureStartingDashboards();
 }
 
 /**
@@ -125,16 +127,38 @@ export async function ensureMainSite(input: { name: string }): Promise<SiteRecor
     const settings = mainSiteSettings();
     await tx.insert(schema.siteFrontPages).values({ siteId: site.id, draft: settings, published: settings, publishedAt: new Date() });
 
-    // The main domain and its www form show this site from now on.
+    // The main domain and its www form show this site from now on. A site
+    // that held them goes back to its starter address.
     const now = new Date();
+    const hostnames = [root, `www.${root}`];
+    const held = await tx
+      .select({ addressId: schema.siteDomains.siteAddressId, siteId: schema.siteDomains.siteId })
+      .from(schema.siteDomains)
+      .where(inArray(schema.siteDomains.hostname, hostnames));
+    await tx.update(schema.siteAddresses).set({ isMain: false }).where(eq(schema.siteAddresses.siteId, site.id));
+    const [address] = await tx
+      .insert(schema.siteAddresses)
+      .values({ siteId: site.id, position: 1, baseDomain: root, isMain: true })
+      .returning({ id: schema.siteAddresses.id });
     for (const [hostname, isPrimary] of [
       [root, true],
       [`www.${root}`, false],
     ] as const) {
       await tx
         .insert(schema.siteDomains)
-        .values({ siteId: site.id, hostname, status: "active", isPrimary, activatedAt: now })
-        .onConflictDoUpdate({ target: schema.siteDomains.hostname, set: { siteId: site.id, status: "active", isPrimary } });
+        .values({ siteId: site.id, siteAddressId: address.id, hostname, status: "active", isPrimary, activatedAt: now })
+        .onConflictDoUpdate({
+          target: schema.siteDomains.hostname,
+          set: { siteId: site.id, siteAddressId: address.id, status: "active", isPrimary },
+        });
+    }
+    const left = held.flatMap((row) => (row.addressId ? [row.addressId] : []));
+    if (left.length > 0) {
+      await tx.delete(schema.siteAddresses).where(inArray(schema.siteAddresses.id, left));
+      await tx
+        .update(schema.siteAddresses)
+        .set({ isMain: true, shows: "site", memberId: null })
+        .where(and(inArray(schema.siteAddresses.siteId, held.map((row) => row.siteId)), eq(schema.siteAddresses.position, 0)));
     }
     return site;
   });

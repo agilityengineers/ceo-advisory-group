@@ -11,8 +11,10 @@ import { loadSiteDomain, refreshSiteDomain } from "@/server/domains";
 import { loadEmailSettings, refreshSendingDomain } from "@/server/email-settings";
 import { env } from "@/server/env";
 import { loadIntegrations } from "@/server/integrations";
+import { loadMoreDomains } from "@/server/more-domains";
 import { domainProvider } from "@/server/services/domains";
-import { primaryAddress } from "@/server/tenancy/sites";
+import { levelAllows } from "@/features/access/levels";
+import { dashboardAddress } from "@/server/free-pages";
 
 export const metadata = { title: "Profile & integrations" };
 
@@ -51,13 +53,14 @@ export default async function ProfilePage(props: {
   const own = chairs.find((c) => c.memberId === context.memberId);
   const editing = chairs.find((c) => c.memberId === requested) ?? own ?? chairs[0] ?? null;
 
-  const [profile, domain, email, integrations, kicker, slackView] = await Promise.all([
+  const [profile, domain, email, integrations, kicker, slackView, moreDomains] = await Promise.all([
     editing ? loadProfile(site.id, editing.memberId) : null,
     loadSiteDomain(site),
     loadEmailSettings(site.id),
     loadIntegrations(site.id, features),
-    primaryAddress(site),
+    dashboardAddress(site),
     loadSlack(site.id, features),
+    loadMoreDomains(site, features),
   ]);
 
   // Slack is shown only while it is switched on for the site: loadSlack is null otherwise.
@@ -111,6 +114,8 @@ export default async function ProfilePage(props: {
           : null
       }
       domain={domain}
+      ownDomain={levelAllows(site.accountLevel, "own_domain")}
+      moreDomains={moreDomains}
       cnameTarget={domainProvider().cnameTarget()}
       cloudflare={
         !cloudflare || cloudflare.state === "not_available"

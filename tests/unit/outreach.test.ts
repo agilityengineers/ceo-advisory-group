@@ -387,8 +387,10 @@ describe("the links in a message", () => {
     // Launch defaults: no switch set by hand.
     expect(await platformDb().select().from(schema.siteFeatures).where(eq(schema.siteFeatures.siteId, site.id))).toEqual([]);
     const features = await getSiteFeatures(site.id);
-    expect(features.isOn("meetings")).toBe(true);
-    expect(features.isOn("events")).toBe(false);
+    // A chair who joins by themselves starts with a free account: the switches wait for the day they move up.
+    expect(site.accountLevel).toBe("free");
+    expect([features.switched.meetings, features.switched.events]).toEqual([true, false]);
+    expect([features.isOn("meetings"), features.isOn("chair_page"), features.isOn("leads")]).toEqual([false, true, true]);
     const [invitation] = await platformDb().select().from(schema.invitations).where(eq(schema.invitations.siteId, site.id));
     expect(invitation).toMatchObject({ email: "pat@prospect.test", role: "chair", status: "pending", name: "Pat Prospect" });
     // Their name, and the mark that starts them on Get started when they first sign in.
@@ -528,8 +530,10 @@ describe("the add-ons", () => {
       ["Premium Leads", "premiumleads.ai", true, "joined"],
       ["Insta Newsletter", "insta-newsletter.com", true, "joined"],
       ["Call Flow Tracker", "callflowtracker.com", true, "joined"],
+      // For the suite on a dashboard's landing page: no chair is offered it yet.
+      ["Smart Scheduler", "smart-scheduler.ai", false, "joined"],
     ]);
-    expect(addOns.map((a) => a.pictureUrl)).toEqual(["/add-ons/the-authority-desk.jpg", "/add-ons/premium-leads.jpg", "/add-ons/insta-newsletter.jpg", null]);
+    expect(addOns.map((a) => a.pictureUrl)).toEqual(["/add-ons/the-authority-desk.jpg", "/add-ons/premium-leads.jpg", "/add-ons/insta-newsletter.jpg", null, null]);
     expect(addOns.every((a) => a.logoUrl === null)).toBe(true);
     expect(addOns[0].description).toBe(STARTING_ADD_ONS[0].description);
 
@@ -538,7 +542,7 @@ describe("the add-ons", () => {
     await ensureStartingAddOns();
     await ensureReferenceData();
     addOns = await loadAdminAddOns();
-    expect(addOns).toHaveLength(4);
+    expect(addOns).toHaveLength(5);
     expect(addOns[1]).toMatchObject({ name: "Premium Leads Pro", description: "New words.", pictureUrl: null });
     expect(addOns[2].promoted).toBe(false);
   });

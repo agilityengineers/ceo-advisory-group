@@ -27,7 +27,7 @@ test("the super admin finds a person on People", async ({ page }) => {
   await signIn(page, "owner@e2e.test");
   await open(page, "/admin/people");
   await expect(page.getByRole("heading", { level: 1, name: "People" })).toBeVisible();
-  expect(await sidebarLinks(page)).toEqual(["All chair sites", "Chair outreach", "Main site", "People"]);
+  expect(await sidebarLinks(page)).toEqual(["All chair sites", "Chair outreach", "Dashboards", "Main site", "Areas", "Plans & billing", "People"]);
 
   const table = page.getByRole("region", { name: "People" });
   // The super admin is not a person to view as.

@@ -1,0 +1,409 @@
+/* The Dashboards screen: what the shared parts in dashboard.css do not cover. */
+.dash .card.db-card {
+  margin-top: 22px;
+}
+.db-open {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+  flex-wrap: wrap;
+  margin-top: 30px;
+}
+.db-open-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.db-kicker {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mute);
+}
+.db-title {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.2;
+  font-weight: 800;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.db-help {
+  max-width: 860px;
+}
+.db-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.db-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+.db-table td {
+  font-size: 14px;
+}
+.db-table .row-title,
+.db-table .row-note,
+.db-table td {
+  overflow-wrap: anywhere;
+}
+.db-table .btn {
+  white-space: nowrap;
+}
+.db-records {
+  margin-top: 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.db-records h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.db-value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- the open dashboard's tabs, and its draft ---------- */
+
+.db-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dash .db-tab {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--field-line);
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: none;
+  color: var(--ink);
+}
+.dash .db-tab[aria-pressed="true"],
+.dash .db-tab[aria-current="page"] {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff;
+}
+.db-draft {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+  padding: 14px 18px;
+  border: 1px solid #e3cf95;
+  border-radius: 12px;
+  background: var(--warn-bg);
+  font-size: 14px;
+  color: var(--warn-fg);
+}
+.db-draft[data-changes="false"] {
+  border-color: var(--line);
+  background: #fff;
+  color: var(--body);
+}
+.db-draft > span:first-child {
+  flex: 1 1 320px;
+}
+.db-draft-buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ---------- rows: a name, a note, and what you can do with it ---------- */
+
+.db-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.db-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+ol.db-rows .db-row {
+  gap: 12px;
+}
+.db-shown {
+  margin-top: 14px;
+}
+.db-row-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.db-arrows {
+  display: inline-flex;
+}
+.db-arrows .iconbtn[disabled] {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.db-always {
+  flex: 0 0 auto;
+  width: 56px;
+  text-align: center;
+  font-size: 13px;
+}
+.db-number {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--brand);
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff;
+}
+.db-picture {
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 10px 8px 10px 10px;
+}
+.db-picture img {
+  flex: 0 0 auto;
+  width: 128px;
+  height: 64px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.db-picture .db-row-text {
+  flex: 1 1 200px;
+}
+.db-rows-after {
+  margin-top: 16px;
+}
+.db-row-wide {
+  gap: 12px;
+}
+.db-share {
+  gap: 12px;
+  padding-left: 14px;
+}
+.db-share img {
+  width: 122px;
+}
+.dash .db-fixed {
+  background: #f1f5f8;
+}
+/* On a phone the arrows and the switch go under the words, which then keep the whole width. */
+@media (max-width: 560px) {
+  .db-rows .db-row:not(.db-picture) {
+    flex-wrap: wrap;
+  }
+  .db-rows .db-row:not(.db-picture) .db-row-text {
+    flex-basis: calc(100% - 60px);
+  }
+  .db-arrows {
+    margin-left: auto;
+  }
+}
+
+/* ---------- the invitation form ---------- */
+
+.db-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.db-chips li {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f1f5f8;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.db-row-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.db-add {
+  margin-top: 16px;
+  padding: 18px;
+  border: 1px dashed var(--field-line);
+  border-radius: 12px;
+  background: #f8fafc;
+}
+.db-add h3 {
+  margin: 0;
+}
+.db-fields-close {
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  margin-top: 12px;
+}
+.db-add-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.db-switch-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.db-add-buttons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-left: auto;
+}
+.db-copy {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.db-copy[hidden] {
+  display: none;
+}
+.db-copy .field {
+  width: auto;
+  max-width: 100%;
+}
+.db-type-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 12px;
+}
+.db-type-form > div {
+  flex: 1 1 240px;
+}
+
+/* ---------- requests ---------- */
+
+.db-stages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 12px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.db-stages li {
+  box-sizing: border-box;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.db-stage-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.db-stage-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+}
+.db-stage-count {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.db-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.db-next {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.db-answers {
+  margin: 14px 0 0;
+  font-size: 14px;
+}
+.db-answers > div {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.db-answers dt {
+  font-size: 13px;
+  color: var(--body);
+}
+.db-answers dd {
+  margin: 0;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.db-more-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.db-slack {
+  margin-top: 12px;
+  padding: 0 0 0 14px;
+}
+.db-slack > .row-note {
+  display: block;
+}
+.db-slack-buttons {
+  margin-top: 8px;
+}
+.db-phone {
+  white-space: nowrap;
+}

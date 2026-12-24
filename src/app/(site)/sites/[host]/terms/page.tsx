@@ -11,7 +11,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { host } = await params;
   const site = await findSiteByHost(decodeURIComponent(host));
   if (!site) return { title: "Not found" };
-  return frontPageMetadata(site, LEGAL_PAGES.terms);
+  return { ...(await frontPageMetadata(site, LEGAL_PAGES.terms)), alternates: { canonical: "/terms" } };
 }
 
 /** A chair site's Terms of Service page, with the published text. */

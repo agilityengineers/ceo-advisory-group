@@ -9,6 +9,18 @@ import { KIND_LABEL, type OutreachStage } from "./rules";
 import { loadOutreachChairs, loadQuestions, stageCounts } from "./store";
 import type { AddOnRowView, AnswerView, ChairRowView } from "./types";
 
+/** The super admin's own time zone (their own site's), and the name their messages are signed with: the one on their chair profile, else their account's. */
+export async function ownVoice(viewer: Viewer) {
+  const own = viewer.memberships.find((m) => m.role === "chair" || m.role === "co_chair");
+  const ownSite = own ? await findSiteBySlug(own.siteSlug) : null;
+  const zone = ownSite?.timeZone ?? DEFAULT_TIME_ZONE;
+  const profile = own
+    ? (await platformDb().select().from(schema.chairProfiles).where(eq(schema.chairProfiles.memberId, own.memberId)).limit(1))[0]
+    : undefined;
+  const profileName = [profile?.firstName, profile?.lastName].filter(Boolean).join(" ").trim();
+  return { own, day: (at: Date) => formatShortDay(todayIn(zone, at)), signature: profileName || viewer.name };
+}
+
 /** Everything the Chair outreach screen shows, ready to print. Dates are in the super admin's own site's time zone. */
 export async function loadOutreachScreen(viewer: Viewer): Promise<{
   counts: Record<OutreachStage, number>;
@@ -20,15 +32,7 @@ export async function loadOutreachScreen(viewer: Viewer): Promise<{
   /** How messages are signed: the name on their own chair profile, else their account's. */
   signature: string;
 }> {
-  const own = viewer.memberships.find((m) => m.role === "chair" || m.role === "co_chair");
-  const ownSite = own ? await findSiteBySlug(own.siteSlug) : null;
-  const zone = ownSite?.timeZone ?? DEFAULT_TIME_ZONE;
-  const day = (at: Date) => formatShortDay(todayIn(zone, at));
-  const profile = own
-    ? (await platformDb().select().from(schema.chairProfiles).where(eq(schema.chairProfiles.memberId, own.memberId)).limit(1))[0]
-    : undefined;
-  const profileName = [profile?.firstName, profile?.lastName].filter(Boolean).join(" ").trim();
-
+  const { own, day, signature } = await ownVoice(viewer);
   const [chairs, questions, addOns] = await Promise.all([loadOutreachChairs(), loadQuestions(), loadAdminAddOns()]);
   const title = (chair: (typeof chairs)[number]) => chair.name || chair.email;
   return {
@@ -60,6 +64,6 @@ export async function loadOutreachScreen(viewer: Viewer): Promise<{
       audience: addOn.audience,
     })),
     ownAddOnsPage: own ? `/dashboard/${own.siteSlug}/add-ons` : null,
-    signature: profileName || viewer.name,
+    signature,
   };
 }

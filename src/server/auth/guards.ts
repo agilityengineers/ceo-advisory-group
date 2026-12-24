@@ -1,5 +1,6 @@
 import "server-only";
 import { notFound, redirect } from "next/navigation";
+import { levelAllowsCapability } from "@/features/access/levels";
 import type { SiteRole } from "@/server/db/schema";
 import { getSiteFeatures, type SiteFeatures } from "@/server/features";
 import { findSiteBySlug, type SiteRecord } from "@/server/tenancy/sites";
@@ -109,7 +110,8 @@ export function makeSiteContext(viewer: Viewer, site: SiteRecord, features: Site
   const role: SiteRole = viewer.isSuperAdmin ? "chair" : (membership?.role ?? "chair");
   // An assistant's screens are the ones their chair chose for them.
   const fullAccess = !viewer.isSuperAdmin && role === "assistant" && membership?.fullAccess === true;
-  const held = capabilitiesFor(role, membership?.capabilities, fullAccess);
+  // The account's level decides which screens exist at all, for everyone on the site.
+  const held = capabilitiesFor(role, membership?.capabilities, fullAccess).filter((capability) => levelAllowsCapability(site.accountLevel, capability));
   const holds = (capability: Capability) => held.includes(capability);
   const can = (capability: Capability) => {
     if (!holds(capability)) return false;

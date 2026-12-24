@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, eq, inArray } from "drizzle-orm";
+import type { AccountLevel } from "@/features/access/levels";
 import { FEATURES, integrationFeatureKey, type FeatureDefault } from "@/features/access/registry";
 import { platformDb, schema } from "@/server/db/client";
 import { platformSenders } from "@/server/env";
@@ -27,6 +28,8 @@ export type AdminSite = {
   hasChair: boolean;
   /** Per-site dashboard and left-hand menu preferences. */
   dashboardPrefs: DashboardPreferences;
+  /** Free, Paid or Complimentary. */
+  level: AccountLevel;
 };
 
 export type FeatureRow = {
@@ -194,6 +197,7 @@ export async function loadAdminSites(): Promise<AdminSite[]> {
       chairs: [...names, ...invited].join(" & ") || "No chair yet",
       hasChair: names.length + invited.length > 0,
       dashboardPrefs: normalizeDashboardPreferences(site.dashboardPrefs),
+      level: site.accountLevel,
     };
   });
 }
@@ -204,7 +208,8 @@ export async function loadFeatureAccess(sites: AdminSite[]): Promise<FeatureRow[
     listIntegrations(),
   ]);
   const states = (key: string) =>
-    Object.fromEntries(sites.map((s) => [s.id, bySite.get(s.id)?.all[key] === true]));
+    // The switch as it was set: the table says separately when a site's account level holds it back.
+    Object.fromEntries(sites.map((s) => [s.id, bySite.get(s.id)?.switched[key] === true]));
 
   const rows: FeatureRow[] = FEATURES.map((feature) => ({
     key: feature.key,

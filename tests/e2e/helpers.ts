@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { Pool } from "pg";
-import { DESIGN_PORT, E2E_DATABASE_URL } from "../../playwright.config";
+import { DESIGN_PORT, E2E_DATABASE_URL, E2E_PORT } from "../../playwright.config";
 
 let pool: Pool | null = null;
 
@@ -254,4 +254,34 @@ const MONTHS = ["january", "february", "march", "april", "may", "june", "july", 
 export function monthSlug(date: string): string {
   const [year, month] = date.split("-");
   return `${MONTHS[Number(month) - 1]}-${year}`;
+}
+
+/* ------------------------------------------------------------------ Chair Dashboard's own address */
+
+/** Under localhost, which every browser finds on this machine and the development server trusts. */
+const DASHBOARD_HOST = "chair-dashboard.localhost";
+export const DASHBOARD_ADDRESS = `http://${DASHBOARD_HOST}:${E2E_PORT}`;
+
+/** Gives Chair Dashboard a main address a browser can open here, connected. */
+export async function connectDashboard() {
+  await e2eDb().query("update dashboard_addresses set status = 'active', hostname = $1 where hostname = 'chair-dashboard.com'", [DASHBOARD_HOST]);
+}
+
+/**
+ * Chair Dashboard with its landing page published as it starts, switched on
+ * and connected, for a test that only reads the page. Give it back with
+ * `resetDashboard`, so the tests of the screen find it as the platform makes it.
+ */
+export async function showDashboard(request: APIRequestContext) {
+  await e2eDb().query("update dashboards set landing_draft = '{}', landing_published = '{}', enabled = true where key = 'chair'");
+  await connectDashboard();
+  // The app remembers the addresses for half a minute at most.
+  const path = `http://localhost:${E2E_PORT}/`;
+  await expect.poll(async () => (await request.get(path, { headers: { host: DASHBOARD_HOST } })).status(), { timeout: 45_000, intervals: [500] }).toBe(200);
+}
+
+export async function resetDashboard() {
+  await e2eDb().query("update dashboard_addresses set hostname = 'chair-dashboard.com' where hostname = $1", [DASHBOARD_HOST]);
+  await e2eDb().query("update dashboards set landing_draft = '{}', landing_published = null, landing_published_at = null, enabled = false, search_listed = false where key = 'chair'");
+  await e2eDb().query("update dashboard_addresses set status = 'pending', cloudflare_hostname_id = null, records = '[]' where dashboard_id = (select id from dashboards where key = 'chair')");
 }

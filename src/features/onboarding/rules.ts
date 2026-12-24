@@ -53,6 +53,8 @@ export type StepAccess = {
   chairPage: boolean;
   /** Group meeting pages is on: the time zone and the first meeting pages. */
   meetings: boolean;
+  /** The account has a front page: its design and footer. A free account has none. */
+  frontPage: boolean;
 };
 
 /** The steps for one chair, in order. A step whose feature is off is left out. */
@@ -60,6 +62,7 @@ export function stepsFor(access: StepAccess): StepKey[] {
   return STEP_KEYS.filter((key) => {
     if (key === "groups") return access.chairPage;
     if (key === "logistics") return access.meetings;
+    if (key === "website") return access.frontPage;
     return true;
   });
 }

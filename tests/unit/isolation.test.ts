@@ -186,6 +186,21 @@ describe("site isolation", () => {
     outreach_tokens: "the links in outreach messages, kept as hashes",
     platform_form_hits: "the limits on forms that belong to no site",
     impersonations: "who the super admin viewed as, and when, with each token kept as a hash",
+    dashboards: "the dashboards the super admin keeps",
+    dashboard_addresses: "each dashboard's addresses, with the records that connect them",
+    dashboard_questions: "what each dashboard's invitation form asks",
+    dashboard_group_types: "the group types each invitation form offers",
+    dashboard_requests: "people who asked for an invitation to a dashboard",
+    dashboard_slack: "the Slack channel each dashboard's requests are posted in",
+    hostname_claims: "one register of every connected address, kept by the database itself",
+    plans: "the packages a chair can enrol in, each with its Stripe price",
+    plan_add_ons: "the add-ons each plan includes",
+    add_on_prices: "what an add-on costs by itself",
+    site_subscriptions: "the platform's copy of each Stripe subscription a chair site pays",
+    site_add_on_choices: "the super admin's own word on an add-on for one chair site",
+    payment_events: "the events Stripe sent that were acted on, so none is acted on twice",
+    area_pages: "pages on the platform's own site that list the chairs in one place, made by the super admin",
+    area_page_chairs: "the chairs the super admin put on each area page, in order",
   };
 
   it("has every table either locked to a site or listed as the platform's own", async () => {
