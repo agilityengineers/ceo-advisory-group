@@ -3,7 +3,7 @@ import sendgrid from "@sendgrid/mail";
 import { PLATFORM } from "@/features/platform/identity";
 import { platformDb, schema } from "@/server/db/client";
 import { resolveSiteSender } from "@/server/email-settings";
-import { env, platformSenders } from "@/server/env";
+import { env, platformContactEmail, platformSenders } from "@/server/env";
 import { chairSendgrid } from "./chair-services";
 import { fakeWorld } from "./fake-world";
 import { logError, logInfo } from "@/server/log";
@@ -191,7 +191,8 @@ export async function sendEmail(message: OutgoingEmail): Promise<SendResult> {
   return deliver(message, {
     fromEmail: platformSenders()[message.sender],
     fromName: message.fromName ?? PLATFORM.name,
-    replyTo: message.replyTo,
+    // A reply goes to whoever the message names, or to the platform's team: never into an address nobody reads.
+    replyTo: message.replyTo ?? platformContactEmail() ?? undefined,
   });
 }
 

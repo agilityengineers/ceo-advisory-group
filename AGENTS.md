@@ -390,6 +390,16 @@ outline of every design file.
   replaces to `EARLIER_STANDARD_LEGAL` (`legal-defaults.ts`), with a copy
   in `tests/unit/fixtures/`, or those sites keep the old text. A chair's
   own words are never replaced. The wording is the owner's to approve.
+- The app lives at the first address in `APP_HOSTS`. An address after
+  it is one it used to live at, and `earlierAppHostUrl`
+  (`src/server/tenancy/host.ts`) sends a page asked for there to the
+  first, for good, in production only. `/api/`, `/files/` and `/__clerk/`
+  stay. Never build a link to the app from anything but `appOrigin()`.
+- `PLATFORM_ROOT_DOMAIN` is the family of addresses chairs' sites live
+  under, and does not move with the platform's name. The platform's email
+  comes from `PLATFORM_EMAIL_DOMAIN` (`platformSenders`), and a platform
+  message that names nobody to answer is answered to
+  `platformContactEmail()`.
 - Platform email with no sender named carries the platform's name
   (`sendEmail`). An example address a page prints (the landing page's
   dashboard address and starter address) is read from the settings

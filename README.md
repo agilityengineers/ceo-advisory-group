@@ -51,6 +51,7 @@ The build brief holds the rules the screens cannot show.
 | 38 | Taking payment with Stripe: plans and add-ons the super admin puts on offer, a chair paying on Stripe's own page, the account following what Stripe says, and the super admin's controls for any one chair | Built and tested against a stand-in for Stripe. Not yet tried with a real Stripe account: that needs the two keys in Replit Secrets and a webhook, in [`docs/go-live.md`](docs/go-live.md), part 7. There is no drawing: Plans & billing and the "Your account" card are built from the shared parts |
 | 39 | Search engines can read every site: each address gets its own robots file through the Worker, a page asked for without https is sent to the one with it, and a free chair's welcome email no longer says a site is live at a name | Built and tested. The Worker has to be deployed again after the app is published, or nothing changes for visitors (`worker/README.md`) |
 | 40 | The platform is named Chair Dashboard: one place says its name, and sign-in, the dashboards' titles, the join pages, the platform's emails, its icons and its Terms and Privacy all read it. Terms and Privacy on chair-dashboard.com itself, the page described to search engines, a picture for shared links, and legal wording that covers plans and payment | Built and tested. The legal wording is a draft for the owner to approve. There is no drawing for the new pages: they are built from the parts the site pages are drawn with |
+| 41 | Sign-in and email can move to chair-dashboard.com: an address the app used to live at leads to the one it lives at now, the platform's email can come from a domain of its own, and replies reach the platform's team | Built and tested. Nothing has moved: the switch-over is settings and account changes, in order, in [`docs/go-live.md`](docs/go-live.md), part 8. `app.chair-dashboard.com` already reaches the app and answers "not found" until then |
 
 ## How it is put together
 
@@ -214,6 +215,23 @@ lives at. Both copies name the dashboard's address as the real one once
 the landing page is listed, so a search engine counts them as one page.
 Where to write is `PLATFORM_CONTACT_EMAIL` when it is set, and the general
 site's Contact Us page until then.
+
+**Where the platform lives** is a setting, `APP_HOSTS`. The first address
+in it is where sign-in and the dashboards live, and where every link in an
+email leads. Any address after it is one the app used to live at: a page
+asked for there is sent to the same page at the first address, for good
+(`earlierAppHostUrl`). The app's own endpoints (`/api/...`) stay, because
+a payment or Slack message cannot follow a redirect. So moving sign-in to
+`app.chair-dashboard.com` is `APP_HOSTS=app.chair-dashboard.com,app.ceo-advisory-group.com`,
+after the sign-in service has been moved to the new domain.
+
+**Where the platform's email comes from** is a setting too,
+`PLATFORM_EMAIL_DOMAIN`: `chair-invite@`, `invite@` and `noreply@` that
+domain, once it is authenticated in SendGrid. A message that names nobody
+to answer is answered to `PLATFORM_CONTACT_EMAIL`, so a reply never goes
+to an address nobody reads. `PLATFORM_ROOT_DOMAIN` does not change: it is
+the family of addresses chairs' sites live under, and moving it would
+take every chair's address away.
 
 **The standard legal text** (`src/features/front-page/legal-defaults.ts`)
 now says how payment works (section 7 of the Terms), names Stripe in the

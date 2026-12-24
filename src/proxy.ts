@@ -10,6 +10,7 @@ import { clerkFrontendApi, contentSecurityPolicy, makeNonce } from "@/server/sec
 import {
   classifyHost,
   directReplitAppRedirectUrl,
+  earlierAppHostUrl,
   EDGE_HOST_HEADER,
   EDGE_SECRET_HEADER,
   effectiveHost,
@@ -267,6 +268,17 @@ export default async function proxy(incoming: NextRequest, event: NextFetchEvent
     );
     if (canonicalRedirect) {
       return NextResponse.redirect(canonicalRedirect, 307);
+    }
+  }
+
+  // 1b. An address the app used to live at leads to the one it lives at now.
+  if (request.method === "GET" || request.method === "HEAD") {
+    const now = earlierAppHostUrl(host, pathname, search, appHosts(), process.env.NODE_ENV);
+    if (now) {
+      const response = NextResponse.redirect(now, 301);
+      // For good as far as a search engine is concerned. A browser asks each time, so a later change cannot trap it.
+      response.headers.set("cache-control", "no-cache");
+      return response;
     }
   }
 

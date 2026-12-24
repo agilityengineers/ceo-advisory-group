@@ -44,6 +44,14 @@ const schema = z.object({
   PLATFORM_CONTACT_EMAIL: z.string().optional(),
 
   SENDGRID_API_KEY: z.string().optional(),
+  /**
+   * The domain the platform's own email is sent from, such as
+   * chair-dashboard.com: chair-invite@, invite@ and noreply@ that domain.
+   * It must be authenticated in the platform's SendGrid account first.
+   * Unset, the platform's root domain. The three settings below name one
+   * address outright and come first.
+   */
+  PLATFORM_EMAIL_DOMAIN: z.string().optional(),
   EMAIL_CHAIR_INVITE_FROM: z.string().optional(),
   EMAIL_INVITE_FROM: z.string().optional(),
   EMAIL_NOREPLY_FROM: z.string().optional(),
@@ -141,10 +149,18 @@ export function superAdminEmails(): string[] {
 
 /** Platform sender addresses, as set out in the brief. */
 export function platformSenders() {
-  const root = env().PLATFORM_ROOT_DOMAIN;
+  const settings = env();
+  const domain = settings.PLATFORM_EMAIL_DOMAIN?.trim().toLowerCase() || settings.PLATFORM_ROOT_DOMAIN;
+  // An empty setting is no setting: a secret left blank must not become an empty sender.
   return {
-    chairInvite: env().EMAIL_CHAIR_INVITE_FROM ?? `chair-invite@${root}`,
-    invite: env().EMAIL_INVITE_FROM ?? `invite@${root}`,
-    noreply: env().EMAIL_NOREPLY_FROM ?? `noreply@${root}`,
+    chairInvite: settings.EMAIL_CHAIR_INVITE_FROM?.trim() || `chair-invite@${domain}`,
+    invite: settings.EMAIL_INVITE_FROM?.trim() || `invite@${domain}`,
+    noreply: settings.EMAIL_NOREPLY_FROM?.trim() || `noreply@${domain}`,
   };
+}
+
+/** Where a chair writes to the platform's team, or null while no address is set. */
+export function platformContactEmail(): string | null {
+  const email = env().PLATFORM_CONTACT_EMAIL?.trim() ?? "";
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? email : null;
 }

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { siteOrigin } from "@/features/front-page/metadata";
 import { PLATFORM, platformIcons } from "@/features/platform/identity";
 import { dashboardListing } from "@/server/dashboard-landing";
-import { env } from "@/server/env";
+import { platformContactEmail } from "@/server/env";
 import { mainAddress } from "@/server/free-pages";
 import { appOrigin } from "@/server/invite-links";
 
@@ -23,8 +23,8 @@ export type PlatformContact = { href: string; label: string } | null;
 
 /** Where somebody writes to the platform's team: its own address when one is set, otherwise the general site's Contact Us page. */
 export async function platformContact(): Promise<PlatformContact> {
-  const email = env().PLATFORM_CONTACT_EMAIL?.trim();
-  if (email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { href: `mailto:${email}`, label: email };
+  const email = platformContactEmail();
+  if (email) return { href: `mailto:${email}`, label: email };
   const main = await mainAddress().catch(() => null);
   return main ? { href: `${siteOrigin(main)}/contact`, label: `${main}/contact` } : null;
 }

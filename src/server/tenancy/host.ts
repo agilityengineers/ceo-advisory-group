@@ -234,3 +234,23 @@ export function trustedEdgePublicUrl(
   if (!viaEdge || !host) return null;
   return { url: `https://${host}${pathname}${search}`, host };
 }
+
+/**
+ * The app has one address it lives at: the first of APP_HOSTS. Any other
+ * in that list is one it used to live at, kept so links in emails already
+ * sent, bookmarks and the sign-in page people remember still arrive. A
+ * page asked for there is the same page at the first address, for good.
+ *
+ * The app's own endpoints stay where they are: another service may still
+ * be calling one at the old address (a payment or Slack message cannot
+ * follow a redirect), and /api/edge-check says what an address reaches.
+ * In production only: on a developer's machine every listed address works.
+ */
+export function earlierAppHostUrl(host: string, pathname: string, search: string, configuredAppHosts: readonly string[], nodeEnv: string | undefined): string | null {
+  if (nodeEnv !== "production") return null;
+  const hosts = configuredAppHosts.map((one) => one.trim().toLowerCase()).filter(Boolean);
+  const [first, ...earlier] = hosts;
+  if (!first || !earlier.includes(host) || host === first) return null;
+  if (/^\/(?:api|files|__clerk)(?:\/|$)/.test(pathname)) return null;
+  return `https://${first}${pathname}${search}`;
+}
