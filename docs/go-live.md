@@ -248,9 +248,10 @@ domain Clerk is set to. Expect about half an hour without sign-in, and
 everybody signing in again once afterwards.
 
 - [ ] **Before the hour.** In Clerk, open the application's Domains page
-      and read what Change domain will ask for. If sign-in with Google
-      uses your own Google credentials, have the Google Cloud console
-      open too.
+      and read what Change domain will ask for. Sign-in with Google,
+      Microsoft and LinkedIn are all switched on with your own
+      credentials, so have those three consoles open too: Google Cloud,
+      Microsoft Entra (Azure) and LinkedIn Developers.
 - [ ] **Change the domain** in Clerk to `chair-dashboard.com` (Domains,
       Configure, Danger zone, Change domain). Clerk gives a new
       publishable key and a list of DNS records.
@@ -268,13 +269,20 @@ everybody signing in again once afterwards.
       Dashboard and signs you in.
       `https://app.ceo-advisory-group.com/sign-in` lands on the new
       address. So does an invitation link from an email sent last week.
-- [ ] **Sign-in with Google**, if you use it with your own credentials: in
-      the Google Cloud console add the redirect address Clerk now shows,
-      and change the consent screen's name and links to Chair Dashboard
-      and chair-dashboard.com/terms and /privacy.
+- [ ] **Sign-in with Google, Microsoft and LinkedIn.** Each of the three
+      sends people back to Clerk at an address on the old domain, and
+      refuses any other. In Clerk, open each connection and copy the
+      redirect address it now shows (it starts
+      `https://clerk.chair-dashboard.com/`). Add it in that provider's
+      console, beside the old one. Then sign in once with each. In the
+      Google Cloud console, also change the consent screen's name and
+      links to Chair Dashboard, chair-dashboard.com/terms and /privacy.
 - [ ] **In Clerk**, rename the application to Chair Dashboard: its name is
       on the sign-in box and on the emails Clerk sends (sign-in codes and
-      password resets).
+      password resets). Under legal consent, change the two links to
+      `https://chair-dashboard.com/terms` and
+      `https://chair-dashboard.com/privacy`: they point at
+      ceo-advisory-group.com today.
 - [ ] **In your Slack app**, add the redirect address
       `https://app.chair-dashboard.com/integrations/slack/callback`.
 
