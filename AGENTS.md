@@ -248,6 +248,16 @@ outline of every design file.
   own address (`src/features/front-page/sitemap.ts`). A page's
   description for search engines says only what the page shows
   (`structured-data.ts`), and its tag carries the request's nonce.
+- The hosting service answers `/robots.txt` itself on its own address and
+  tells every search engine to stay away. So the Worker asks the app for a
+  robots file as `ROBOTS_ALIAS` (`/robots-file`), and the proxy reads that
+  as `/robots.txt`: keep the name the same in `worker/src/index.ts` and
+  `src/server/tenancy/host.ts`. A robots file lets a page be read even
+  when it is not to be listed; the page says that for itself.
+- What an address answers with must not differ at one path from address
+  to address when the path ends like a picture or a file (`.png`, `.ico`,
+  `.txt`): Cloudflare may keep one address's copy and hand it to another.
+  Give each its own path.
 
 - Page addresses (meeting pages, events, landing pages) follow
   `src/features/addresses/rules.ts`. A suggestion is the group's public

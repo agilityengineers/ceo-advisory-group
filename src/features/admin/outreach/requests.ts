@@ -131,7 +131,8 @@ export async function submitJoin(
         `Hi ${input.firstName},`,
         "",
         `Your site is ready: ${made.site.name}.`,
-        `It is live at ${siteAddress} and you can connect your own domain later.`,
+        // A free account has one page, on the main domain, once the chair has filled it in: nothing is live at its name yet.
+        ...(made.site.accountLevel === "free" ? [] : [`It is live at ${siteAddress} and you can connect your own domain later.`]),
         "",
         "If you have not set your password yet, use this link to set it and sign in:",
         made.acceptUrl,

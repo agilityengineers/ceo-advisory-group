@@ -19,6 +19,16 @@ export const VISITOR_HEADER = "x-cag-visitor";
 export const PATH_HEADER = "x-cag-path";
 
 /**
+ * The name the Worker asks for a robots file under. The hosting service
+ * answers /robots.txt itself on its own address, with a file that tells
+ * every search engine to stay away, and the app never sees the request.
+ * Every address that comes through the Worker reaches the app on that
+ * address, so the Worker asks for this instead and the proxy reads it as
+ * /robots.txt. Keep it the same as ROBOTS_ALIAS in worker/src/index.ts.
+ */
+export const ROBOTS_ALIAS = "/robots-file";
+
+/**
  * Pages only a chair's site has. The platform's own site, on the main
  * domain, has none of them: the main domain used to show the first chair
  * site, so a link of this kind shared back then is sent on to that site.

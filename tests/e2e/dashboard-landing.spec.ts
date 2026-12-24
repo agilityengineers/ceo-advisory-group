@@ -268,6 +268,12 @@ test("search engines: the words wait for Publish, and the switch lists one addre
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /^http:\/\/chair-dashboard\.localhost\/files\//);
   const read = async (path: string) => (await request.get(`http://localhost:${E2E_PORT}${path}`, { headers: { host: "chair-dashboard.localhost" } })).text();
   expect(await read("/robots.txt")).toContain("Sitemap: http://chair-dashboard.localhost/sitemap.xml");
+  // Under the name the Worker asks for it by, too.
+  expect(await read("/robots-file")).toContain("Sitemap: http://chair-dashboard.localhost/sitemap.xml");
+  // The app's own address may be read: its pages say for themselves that they are not to be listed.
+  for (const path of ["/robots.txt", "/robots-file"]) {
+    expect(await (await request.get(`http://localhost:${E2E_PORT}${path}`)).text(), path).toBe("User-agent: *\nAllow: /\n");
+  }
   expect(await read("/sitemap.xml")).toContain("<loc>http://chair-dashboard.localhost/</loc>");
   await page.goto(`http://localhost:${E2E_PORT}/preview/dashboard/chair`);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");

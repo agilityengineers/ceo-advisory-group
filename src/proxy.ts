@@ -17,6 +17,7 @@ import {
   PATH_HEADER,
   redirectedStarterUrl,
   RESOLVED_HOST_HEADER,
+  ROBOTS_ALIAS,
   stripPort,
   trustedEdgePublicUrl,
   VISITOR_HEADER,
@@ -135,7 +136,10 @@ async function route(request: NextRequest): Promise<NextResponse> {
   if (policy) headers.set("content-security-policy", policy);
 
   let response: NextResponse;
-  if (!shownSite && (shared || appHost)) {
+  if (!shownSite && appHost && pathname === "/robots.txt") {
+    // Said outright, because the Worker asked for it under another name (ROBOTS_ALIAS).
+    response = NextResponse.rewrite(request.nextUrl.clone(), { request: { headers } });
+  } else if (!shownSite && (shared || appHost)) {
     response = NextResponse.next({ request: { headers } });
   } else {
     const url = request.nextUrl.clone();
@@ -232,7 +236,19 @@ async function freeAccountPage(request: NextRequest, host: string, viaEdge: bool
   }
 }
 
-export default async function proxy(request: NextRequest, event: NextFetchEvent) {
+/**
+ * A robots file the Worker asked for under its other name: the same
+ * request, for /robots.txt. Everything after this sees only that.
+ */
+function robotsAsked(request: NextRequest): NextRequest {
+  if (request.nextUrl.pathname !== ROBOTS_ALIAS || (request.method !== "GET" && request.method !== "HEAD")) return request;
+  const url = request.nextUrl.clone();
+  url.pathname = "/robots.txt";
+  return new NextRequest(url, { method: request.method, headers: request.headers });
+}
+
+export default async function proxy(incoming: NextRequest, event: NextFetchEvent) {
+  const request = robotsAsked(incoming);
   const edgeSecret = process.env.EDGE_SHARED_SECRET;
   const { host, viaEdge } = effectiveHost(request.headers, edgeSecret);
   const { pathname, search } = request.nextUrl;

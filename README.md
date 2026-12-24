@@ -49,6 +49,7 @@ The build brief holds the rules the screens cannot show.
 | 36 | Area pages: pages on the main site that list the chairs in one place, which only the super admin makes, fills and publishes; the Areas screen; and optional links to them from the main site's front page | Done. There is no drawing: the Areas screen and the area page are built from the shared parts. No area page exists until the owner makes one, and the front page links start off |
 | 37 | Go live, revised: Chair Dashboard's two domains, the general site on the main domain with the home site named, and the owner's own three addresses | Prepared, not done. The running order is [`docs/go-live.md`](docs/go-live.md). Each part needs the owner's go-ahead on the day, and no live address has been touched |
 | 38 | Taking payment with Stripe: plans and add-ons the super admin puts on offer, a chair paying on Stripe's own page, the account following what Stripe says, and the super admin's controls for any one chair | Built and tested against a stand-in for Stripe. Not yet tried with a real Stripe account: that needs the two keys in Replit Secrets and a webhook, in [`docs/go-live.md`](docs/go-live.md), part 7. There is no drawing: Plans & billing and the "Your account" card are built from the shared parts |
+| 39 | Search engines can read every site: each address gets its own robots file through the Worker, a page asked for without https is sent to the one with it, and a free chair's welcome email no longer says a site is live at a name | Built and tested. The Worker has to be deployed again after the app is published, or nothing changes for visitors (`worker/README.md`) |
 
 ## How it is put together
 
@@ -678,6 +679,22 @@ page, the published landing pages and the published meeting pages
 still to come: only pages a visitor can open, on the site's own
 address, and nothing of any other site. A landing page is linked from
 nowhere on the site, so the sitemap is how a search engine finds one.
+
+One thing stood in the way and is easy to bring back. Replit answers
+`/robots.txt` itself on the app's `replit.app` address, with a file that
+tells every search engine to stay away, and the app never sees the
+request. Every address behind the Worker reaches the app on that address,
+so every chair's site was handing out Replit's file. Think of a
+receptionist who answers one question for the whole building before the
+call is put through. The Worker now asks for `/robots-file` instead, and
+the proxy reads that as `/robots.txt` (`ROBOTS_ALIAS`, the same in
+`worker/src/index.ts` and `src/server/tenancy/host.ts`). To check a live
+site, open `/robots.txt` on it: it should name that site's own sitemap.
+
+The address sign-in and the dashboards live at has a robots file too. It
+lets everything be read, because each page there says for itself that it
+is not to be listed, and a search engine kept from reading a page never
+sees it say so.
 
 A published landing page also carries a description of itself in the
 schema.org vocabulary (`structured-data.ts`): the page, the group as a

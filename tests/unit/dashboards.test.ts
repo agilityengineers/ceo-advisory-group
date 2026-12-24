@@ -381,3 +381,25 @@ describe("the address a person came in on", () => {
     expect(leads.map((lead) => lead.arrivedOn)).toEqual(["alpha.platform.test"]);
   });
 });
+
+describe("the robots file, asked for under the Worker's own name for it", () => {
+  it("is each address's own: a chair site's, a dashboard's, and the app's", async () => {
+    await makeSite("alpha");
+    await connect("chair-dashboard.com");
+    await connect("chairdashboard.com");
+    await switchOnChair();
+    // The Worker asks for /robots-file, because the hosting service answers /robots.txt itself.
+    expect(await visit("alpha.platform.test", "/robots-file")).toMatchObject({ status: 200, rewrite: expect.stringMatching(/\/sites\/alpha\.platform\.test\/robots\.txt$/) });
+    expect(await visit("chair-dashboard.com", "/robots-file")).toMatchObject({ status: 200, rewrite: expect.stringMatching(/\/dashboard-pages\/chair\/robots\.txt$/) });
+    expect(await visit("app.platform.test", "/robots-file")).toMatchObject({ status: 200, rewrite: expect.stringMatching(/\/robots\.txt$/) });
+    // Asked for by its usual name, nothing changes.
+    expect(await visit("alpha.platform.test", "/robots.txt")).toMatchObject({ status: 200, rewrite: expect.stringMatching(/\/sites\/alpha\.platform\.test\/robots\.txt$/) });
+    // A spare address leads to the main one's file, as any of its pages does.
+    expect(await visit("chairdashboard.com", "/robots-file")).toMatchObject({ status: 301, location: "http://chair-dashboard.com/robots.txt" });
+  });
+
+  it("lets the app's own address be read: its pages say for themselves that they are not to be listed", async () => {
+    const { GET } = await import("@/app/(app)/robots.txt/route");
+    expect(await GET().text()).toBe("User-agent: *\nAllow: /\n");
+  });
+});
