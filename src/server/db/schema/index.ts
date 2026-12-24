@@ -17,3 +17,4 @@ export * from "./recipients";
 export * from "./slack";
 export * from "./dashboards";
 export * from "./areas";
+export * from "./billing";

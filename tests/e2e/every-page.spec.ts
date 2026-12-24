@@ -3,7 +3,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from "@pla
 import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { E2E_PORT } from "../../playwright.config";
-import { addOutreachLinks, EVERY_PAGE, removeOutreachLinks } from "./every-page-world";
+import { addOutreachLinks, EVERY_PAGE, removeOutreachLinks, addBilling, removeBilling } from "./every-page-world";
 import { DASHBOARD_ADDRESS, e2eDb, phoneAt, resetDashboard, showDashboard } from "./helpers";
 
 /**
@@ -166,6 +166,12 @@ const VISITS: Visit[] = [
   { route: "app:/admin/people", state: "a chair: not found", as: "zed", url: "/admin/people", status: 404 },
   { route: "app:/admin/areas", state: "area pages, one published and one not", as: "owner", url: "/admin/areas" },
   { route: "app:/admin/areas", state: "a chair: not found", as: "zed", url: "/admin/areas", status: 404 },
+  { route: "app:/admin/billing", state: "plans, add-on prices, and one chair's account open", as: "owner", url: "/admin/billing", then: async (page) => {
+    const zulu = page.locator("details.bl-site", { hasText: "Authority Track" });
+    await zulu.locator("summary").click();
+    await expect(zulu.locator(".bl-subs li")).toHaveCount(1);
+  } },
+  { route: "app:/admin/billing", state: "a chair: not found", as: "zed", url: "/admin/billing", status: 404 },
   { route: "app:/dashboard/[site]/meetings", state: "the super admin viewing as an assistant, with the bar across the top", as: "owner", url: "/admin/people", then: async (page) => {
     await page.waitForLoadState("networkidle");
     await page.getByLabel("Find a person").fill("zack@e2e.test");
@@ -326,8 +332,14 @@ const VISITS: Visit[] = [
   { route: "app:/dashboard/[site]/trusted-advisors/[id]", state: "an advisor open for editing", as: "zed", url: async () => `/dashboard/zulu/trusted-advisors/${await idOf("advisors", "zulu", "abe-abbott")}` },
   { route: "app:/dashboard/[site]/landing-pages", state: "no AI key: the form is greyed out", as: "zed", url: "/dashboard/zulu/landing-pages" },
   { route: "app:/dashboard/[site]/landing-pages/[id]", state: "a published page, with its own videos ticked", as: "zed", url: async () => `/dashboard/zulu/landing-pages/${await idOf("landing_pages", "zulu", "manufacturing-north-atlanta")}` },
-  { route: "app:/dashboard/[site]/add-ons", state: "the add-ons on offer", as: "zed", url: "/dashboard/zulu/add-ons" },
-  { route: "app:/dashboard/[site]/add-ons", state: "a free account, with Ask about upgrading", as: "vesna", url: "/dashboard/vega/add-ons" },
+  { route: "app:/dashboard/[site]/add-ons", state: "the add-ons on offer, the plan the site pays for and what it includes", as: "zed", url: "/dashboard/zulu/add-ons", then: async (page) => {
+    await expect(page.getByRole("region", { name: "Your account" })).toContainText("Authority Track, $1,497 a month");
+    await expect(page.locator('[data-add-on="Insta Newsletter"]')).toContainText("Included in your plan");
+  } },
+  { route: "app:/dashboard/[site]/add-ons", state: "a free account, with the plans on offer and Ask about upgrading", as: "vesna", url: "/dashboard/vega/add-ons", then: async (page) => {
+    await expect(page.getByRole("region", { name: "Your account" }).locator("[data-plan]")).toHaveCount(2);
+    await expect(page.locator('[data-add-on="Premium Leads"]')).toContainText("$197 a month");
+  } },
   { route: "app:/dashboard/[site]/profile", state: "a free account: no domain of its own", as: "vesna", url: "/dashboard/vega/profile" },
   { route: "app:/dashboard/[site]/front-page", state: "a free account has no front page: not found", as: "vesna", url: "/dashboard/vega/front-page", status: 404 },
   { route: "app:/dashboard/[site]/meetings", state: "an assistant", as: "zack", url: "/dashboard/zulu/meetings" },
@@ -577,10 +589,12 @@ async function hiddenFocus(page: Page): Promise<string[]> {
 test.beforeAll(async ({ request }) => {
   await removeOutreachLinks(e2eDb());
   await addOutreachLinks(e2eDb());
+  await addBilling(e2eDb());
   await showDashboard(request);
 });
 test.afterAll(async () => {
   await removeOutreachLinks(e2eDb());
+  await removeBilling(e2eDb());
   await resetDashboard();
 });
 

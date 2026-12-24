@@ -134,6 +134,53 @@ Nothing here has to happen on the day. Each is ready when you want it.
       you want, and publish it. Then, if you want the main site's front page
       to link to your area pages, switch that on at the top of Areas.
 
+## 7. Taking payment
+
+Nothing here has to happen on the day. Until it is done, nothing can be
+bought and levels are set by hand. Do it first with Stripe in **test
+mode**, where no real money moves, then again in live mode.
+
+- [ ] **Make the prices in Stripe.** Under Product catalogue, add a
+      product for each plan (Growth Track, Authority Track) and for each
+      add-on that is paid for by itself (Premium Leads), each with one
+      recurring monthly price. Copy each price's id: it starts with
+      `price_`.
+- [ ] **Switch on the customer portal.** In Stripe, under Settings,
+      Billing, Customer portal, save the settings once, and allow
+      customers to cancel at the end of the billing period. Manage billing
+      does not open until this is saved.
+- [ ] **Add the webhook.** Under Developers, Webhooks, add an endpoint
+      that sends to `https://<the app's address>/api/stripe/webhook`, with
+      four events: `checkout.session.completed`,
+      `customer.subscription.created`, `customer.subscription.updated`
+      and `customer.subscription.deleted`. Copy its signing secret: it
+      starts with `whsec_`.
+- [ ] **Add the two keys to Replit Secrets**, never to a chat or an email:
+      `STRIPE_SECRET_KEY` (Developers, API keys; it starts with `sk_`) and
+      `STRIPE_WEBHOOK_SECRET`. Publish again. Plans & billing now says
+      **Connected**.
+- [ ] **Put the plans on offer.** On Plans & billing, add each plan by its
+      price id. The amount shown should be the one you set in Stripe. Tick
+      the add-ons Authority Track includes. Give Premium Leads its price.
+- [ ] **Buy one, in test mode.** Make a test site with a Free account,
+      sign in as its chair, choose a plan on Add-ons, and pay with
+      Stripe's test card `4242 4242 4242 4242`. Back on Add-ons the plan
+      shows and the menu is the full one. You should get the email that a
+      chair enrolled.
+- [ ] **Cancel it.** Use Manage billing to cancel. The screen says when
+      the plan ends. In Stripe, cancel the subscription immediately: the
+      account is Free again within a minute, and its pages are still in
+      the dashboard when you set it back by hand.
+- [ ] **Go live.** Switch Stripe to live mode and repeat the first four
+      steps there: live prices, a live webhook, and the live keys in
+      Replit Secrets. Remove the test plans from Plans & billing and add
+      the live ones.
+
+A chair who has already paid on Authority Desk's own checkout does not
+pay twice. If the payment is in this Stripe account, attach their
+subscription on Plans & billing. If it is not, set their level by hand
+and include their add-ons there.
+
 ## After the day
 
 - [ ] Submit the page lists (`/sitemap.xml`) of chair-dashboard.com,

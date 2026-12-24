@@ -174,14 +174,14 @@ test("a request on the main site says which city and state the person is in, and
 
   // The super admin reaches the main site from the sidebar.
   await signIn(page, "owner@e2e.test");
-  expect(await sidebarLinks(page)).toEqual(["All chair sites", "Chair outreach", "Dashboards", "Main site", "Areas", "People"]);
+  expect(await sidebarLinks(page)).toEqual(["All chair sites", "Chair outreach", "Dashboards", "Main site", "Areas", "Plans & billing", "People"]);
   await page.getByRole("navigation", { name: "Dashboard" }).getByRole("link", { name: "Main site" }).click();
   await expect(page).toHaveURL(/\/dashboard\/main\/leads$/);
   await page.waitForLoadState("networkidle");
   await expect(page.getByRole("heading", { level: 1, name: "Guests & leads" })).toBeVisible();
   await expect(page.getByText(/Nothing here is sent to a chair: use the stages and notes to keep track of what you did\./)).toBeVisible();
   // The main site has its front page and its board, and none of a chair's other screens.
-  expect(await sidebarLinks(page)).toEqual(["Profile & integrations", "Front page", "Team & access", "Guests & leads", "Add-ons", "All chair sites", "Chair outreach", "Dashboards", "Main site", "Areas", "People"]);
+  expect(await sidebarLinks(page)).toEqual(["Profile & integrations", "Front page", "Team & access", "Guests & leads", "Add-ons", "All chair sites", "Chair outreach", "Dashboards", "Main site", "Areas", "Plans & billing", "People"]);
 
   // Its stages are the steps the super admin takes, not a chair's.
   await expect(page.locator(".gl-col-head h2")).toHaveText(["New request", "Contacted", "Introduced to a chair", "Submitted to Vistage", "Not a fit"]);

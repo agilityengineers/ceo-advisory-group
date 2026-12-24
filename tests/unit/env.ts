@@ -16,6 +16,8 @@ export function applyTestEnv() {
     // SendGrid and Cloudflare are stand-ins: no test ever calls a real service.
     SERVICES_MODE: "fake",
     CLOUDFLARE_CNAME_TARGET: "customers.platform.test",
+    // The stand-in Stripe signs its events with this.
+    STRIPE_WEBHOOK_SECRET: "whsec_for_tests",
     STORAGE_LOCAL_DIR: ".data/test-files",
   });
   delete process.env.SENDGRID_API_KEY;

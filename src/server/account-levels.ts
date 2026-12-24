@@ -41,7 +41,11 @@ export async function setAccountLevel(input: {
     if (site.accountLevel === input.level) return { from: site.accountLevel, to: input.level };
     // A payment never takes away what the super admin gave.
     if (input.how === "payment" && site.accountLevel === "complimentary") return { from: site.accountLevel, to: site.accountLevel };
-    await tx.update(schema.sites).set({ accountLevel: input.level, updatedAt: new Date() }).where(eq(schema.sites.id, site.id));
+    // Who set it is kept, so a payment that ends only takes away a level a payment gave.
+    await tx
+      .update(schema.sites)
+      .set({ accountLevel: input.level, accountLevelBy: input.how === "payment" ? "payment" : "hand", updatedAt: new Date() })
+      .where(eq(schema.sites.id, site.id));
     await recordAudit(
       { siteId: site.id, actorUserId: input.actorUserId, action: "site.level_changed", targetType: "site", targetId: site.id, metadata: { from: site.accountLevel, to: input.level, how: input.how } },
       tx,

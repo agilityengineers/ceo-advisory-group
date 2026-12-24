@@ -47,6 +47,11 @@ export const sites = pgTable(
      */
     accountLevel: text("account_level").$type<AccountLevel>().notNull().default("complimentary"),
     /**
+     * Who last set the level: the super admin by hand, or a payment. A
+     * payment that ends only ever takes away a level a payment gave.
+     */
+    accountLevelBy: text("account_level_by").$type<"hand" | "payment">().notNull().default("hand"),
+    /**
      * The home site: the one chair site whose board takes the requests
      * that belong to no chair (from the platform's own site), and a copy
      * of each request sent from a free chair's page. One at most, chosen
@@ -71,6 +76,7 @@ export const sites = pgTable(
     check("sites_kind_valid", sql`${t.kind} in ('chair','main')`),
     check("sites_slug_format", sql`${t.slug} ~ '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'`),
     check("sites_status_valid", sql`${t.status} in ('active','suspended')`),
+    check("sites_account_level_by_valid", sql`${t.accountLevelBy} in ('hand','payment')`),
     check("sites_account_level_valid", sql`${t.accountLevel} in ('free','paid','complimentary')`),
     check("sites_chairs_mode_valid", sql`${t.chairsMode} in ('single','co')`),
   ],

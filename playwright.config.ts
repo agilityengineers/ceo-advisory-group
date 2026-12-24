@@ -27,6 +27,8 @@ export const E2E_ENV = {
   CLOUDFLARE_API_TOKEN: "",
   CLOUDFLARE_ZONE_ID: "",
   CLOUDFLARE_CNAME_TARGET: "customers.localhost",
+  // The stand-in Stripe signs its events with this.
+  STRIPE_WEBHOOK_SECRET: "whsec_for_e2e",
   STORAGE_LOCAL_DIR: ".data/e2e-files",
   SENDGRID_API_KEY: "",
   STORAGE_BUCKET: "",

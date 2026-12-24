@@ -48,7 +48,7 @@ The build brief holds the rules the screens cannot show.
 | 35 | The home site's board: the chair site the super admin names takes what people ask on the general site, and a copy of each request sent from a free chair's page, on tabs of their own | Done. There is no drawing: the tabs and the "Requests with no chair" card are built from the shared parts. No home site is named until the owner chooses one |
 | 36 | Area pages: pages on the main site that list the chairs in one place, which only the super admin makes, fills and publishes; the Areas screen; and optional links to them from the main site's front page | Done. There is no drawing: the Areas screen and the area page are built from the shared parts. No area page exists until the owner makes one, and the front page links start off |
 | 37 | Go live, revised: Chair Dashboard's two domains, the general site on the main domain with the home site named, and the owner's own three addresses | Prepared, not done. The running order is [`docs/go-live.md`](docs/go-live.md). Each part needs the owner's go-ahead on the day, and no live address has been touched |
-| 38 | Taking payment with Stripe, so a free chair can move up by themselves | Not started. The last step, on the owner's word |
+| 38 | Taking payment with Stripe: plans and add-ons the super admin puts on offer, a chair paying on Stripe's own page, the account following what Stripe says, and the super admin's controls for any one chair | Built and tested against a stand-in for Stripe. Not yet tried with a real Stripe account: that needs the two keys in Replit Secrets and a webhook, in [`docs/go-live.md`](docs/go-live.md), part 7. There is no drawing: Plans & billing and the "Your account" card are built from the shared parts |
 
 ## How it is put together
 
@@ -709,8 +709,12 @@ cookies, and programs that read pages (by their user agent) are left out.
 
 Dashboard, Add-ons lists the products the super admin promotes to chairs
 (`src/features/add-ons/`): a picture, a logo, a name, a description, a
-link to the add-on's own site, and Ask about this. An add-on is sold
-outside the platform; nothing here has a price. The list is the
+link to the add-on's own site, and Ask about this. An add-on is listed
+only until the super admin gives it a price on Plans & billing; then a
+chair can add it to their account from this screen (see
+[Plans and billing](#plans-and-billing)). An add-on a chair has says so on
+its card, and is listed for that chair even when it is hidden from
+others. The list is the
 platform's own data (`add_ons`), not a site's: the super admin edits it
 on Chair outreach, and a chair's page reads it through the narrow
 functions in `src/server/add-ons.ts`. The five the platform starts with
@@ -948,6 +952,10 @@ not fit is out of sight, and it is all there again when they move back. So a
 feature shows when its switch is on **and** the level allows it, and Feature
 access says "Not in Free" where a free account cannot have something.
 
+A Free chair moves up in one of two ways: the super admin changes the level
+by hand, or the chair enrols in a plan and pays, which makes the account
+Paid by itself (see [Plans and billing](#plans-and-billing)).
+
 **A free chair's page** lives on the main domain, at an address made from
 where their group meets, what kind of group it is, and their name:
 
@@ -1038,6 +1046,86 @@ mixed with the rest. Its Guests & leads board gets three tabs:
 - Nobody is matched to a chair by the website. What happens to a person from
   the general site is still the owner's to decide.
 - People already on a board stay there when the home site changes.
+
+## Plans and billing
+
+A chair pays for two kinds of thing, and nothing else: a **plan**, which
+makes a free account a full one, and an **add-on**. Paying happens on
+Stripe's own page. No card number ever reaches this platform.
+
+Think of Stripe as the bank and this platform as the club that reads the
+bank statement. The club never holds the money or the card. It keeps a
+list of what is on offer, sends a member to the bank to pay, and then
+believes only what the bank itself says: who is paid up, until when, and
+who has stopped.
+
+**What is on offer** is the super admin's, on **Plans & billing**
+(`src/features/admin/billing/`):
+
+- **Plans.** Add one by pasting the id of a price made in Stripe (it
+  starts with `price_`). The platform asks Stripe what that price is
+  before keeping it, so the amount shown is always Stripe's own and is
+  never typed in here. Each plan has a name, a sentence, "Gives a full
+  account", "On offer to chairs", and a tick for each add-on it includes.
+  A price in Stripe never changes: to charge a different amount, make a
+  new price in Stripe and add it as a plan, then take the old one off
+  offer. Chairs already on the old one keep it.
+- **Add-on prices.** An add-on with a price can be bought by itself. One
+  with no price is listed only, with Ask about this, as before.
+- **Chair accounts.** For each chair site: its level and who set it, what
+  it pays for, and one choice per add-on, which comes before everything
+  else: *As they pay for it*, *Included, at no cost*, or *Held back*.
+
+**A chair's side** is the "Your account" card at the top of Add-ons
+(`src/features/add-ons/UpgradeCard.tsx`). A free chair sees the plans on
+offer with their prices and what each includes, and chooses one. A chair
+with a plan sees its name, when the next payment is, and **Manage
+billing**, which opens Stripe's own page for the card, the invoices and
+cancelling. Only a chair, a co-chair or an assistant with Full access can
+pay, signed in as themselves.
+
+**How the account follows the payment** (`src/server/billing.ts`):
+
+| What happens in Stripe | What the account does |
+| --- | --- |
+| A chair pays for a plan that gives a full account | A Free account becomes Paid, at once. The super admin is emailed |
+| A chair pays for an add-on | The add-on shows "Added to your account". The level does not change |
+| A payment fails, and Stripe is trying the card again | Nothing is taken away. The chair's screen says so |
+| The chair cancels | The plan runs to the end of the time already paid for, and the screen says when it ends |
+| The plan ends | The account becomes Free again. Everything the chair made is kept for the day they come back |
+
+Two things a payment never does. It never gives a Complimentary account,
+and it never takes away a level the super admin set by hand: only a level
+a payment gave goes back to Free when the payment ends
+(`sites.account_level_by`). And while a chair pays for a plan, their
+account is never left on Free: to take a paying chair's full account
+away, cancel the subscription in Stripe or detach it.
+
+**A chair who paid another way** (an invoice, Authority Desk's own
+checkout, a deal made by email) is tied to the platform by hand. On
+Plans & billing, open their account and paste their Stripe subscription
+id (`sub_...`) or customer id (`cus_...`) into **Attach**. The platform
+asks Stripe for it, and from then on the account follows it like any
+other. **Check with Stripe** asks again on the spot. **Detach** lets go
+of a subscription here and changes nothing in Stripe. With no Stripe
+record at all, set the level by hand on All chair sites and choose
+*Included, at no cost* for each add-on.
+
+Stripe tells the platform about changes at `/api/stripe/webhook`. Anyone
+can post there, so nothing is believed that Stripe did not sign: the
+request is checked against the endpoint's signing secret before anything
+else, a message older than five minutes is refused, and each message is
+acted on once. Even then the platform takes only the subscription's id
+from the message and asks Stripe itself how things stand, because
+messages can arrive late or out of order.
+
+What this does not do yet: having an add-on is recorded and shown, and
+the super admin is told, but nothing is switched on inside the add-on's
+own product. Each add-on is still its own website.
+
+Without the two Stripe keys nothing can be bought, and everything works
+as it did before: the card shows Ask about upgrading, and levels are set
+by hand.
 
 ## People and View as
 
@@ -1480,3 +1568,4 @@ to. Open it on any hostname that points at the app.
 | Files | Any S3-compatible store: AWS S3 or Cloudflare R2 |
 | AI landing pages | The chair's own Anthropic or OpenAI key, per site |
 | Slack alerts | An incoming webhook per site, through the platform's Slack app or pasted by the chair |
+| Payments | Stripe: Checkout for paying, the customer portal for cards and cancelling, one webhook. Prices are made in Stripe |

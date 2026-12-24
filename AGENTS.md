@@ -47,9 +47,12 @@ outline of every design file.
   nothing. The super admin's own table reads `features.switched`.
 - **Chairs are chairs.** Never call a chair a partner. "Partner" only means an
   event partner or sponsor.
-- No pricing, no billing, no paid events. Partners are listed only. A
-  free chair asks about upgrading by email; the super admin sets levels
-  by hand until the owner asks for the payment step.
+- No paid events. Partners are listed only. A chair pays for a plan or an
+  add-on, and for nothing else, on Stripe's own page (the billing rules
+  below). The platform never states a price of its own: every amount
+  shown is the one Stripe gave for a price id. A free chair can also ask
+  about upgrading by email, and the super admin can still set any level
+  by hand.
 - Keys and tokens: encrypt at rest (`src/server/crypto.ts`), test before
   saving, show only the last four characters, never log, record who connected
   or disconnected and when.
@@ -291,7 +294,44 @@ outline of every design file.
   `List-Unsubscribe` headers. The server skips unsubscribed chairs
   whatever the form says. The links in a message (`/outreach/...`, app
   host only) carry a random token kept only as a hash, for 60 days.
-- An add-on is listed only: no prices. A new one needs no screen change.
+- An add-on with no price is listed only. One the super admin gave a
+  price (`add_on_prices`) can be bought from the chair's Add-ons screen. A
+  new add-on needs no screen change.
+
+- Billing is the platform's own data (`plans`, `plan_add_ons`,
+  `add_on_prices`, `site_subscriptions`, `site_add_on_choices`,
+  `payment_events`): no `site_id` (a row names its chair site as
+  `owner_site_id`), granted to no role but the owner. The super admin's
+  side is `src/features/admin/billing/`, where every function checks for
+  the super admin itself; everything else asks `src/server/billing.ts`.
+- Stripe sits behind `payments()` (`src/server/services/payments.ts`) with
+  a stand-in, like every outside service. No card number ever reaches the
+  platform: a chair pays on Stripe's page (`startCheckout`) and changes
+  their card or cancels on Stripe's page (`billingPage`). Only a chair,
+  co-chair or assistant with Full access starts either, as themselves:
+  never while the super admin is viewing as them.
+- A price is never typed in. The super admin makes it in Stripe and pastes
+  its id; `checkedPrice` asks Stripe what it is before a plan or an add-on
+  keeps it. To charge a different amount, add a new price.
+- What Stripe says is believed only when Stripe signed it
+  (`signedByStripe`, on the request exactly as it arrived), and then only
+  for the id it names: `handleStripeEvent` asks Stripe for the
+  subscription as it is now, and acts on each event once
+  (`payment_events`). `site_subscriptions` is a copy of Stripe, written
+  only by `syncSubscription`.
+- What a chair site has is worked out as it is read (`holdingsOf`,
+  `src/features/billing/rules.ts`): the super admin's own word on an
+  add-on first (`site_add_on_choices`), then what is paid for, then what
+  the plan includes. Ask `holdingsFor` or `siteHasAddOn`; never store the
+  answer.
+- A payment changes a level only through `settleLevel`: a live plan that
+  gives a full account makes a Free account Paid, and when none is left
+  the account goes back to Free only if a payment made it Paid
+  (`sites.account_level_by`). A level the super admin set by hand, and
+  every Complimentary account, is never taken away by a payment. Moving
+  down deletes nothing, as ever.
+- An add-on a chair site has is always listed on its Add-ons screen, even
+  one hidden from other chairs (`addOnsForSite` with `has`).
 
 - Dashboards and their addresses are the platform's own data
   (`dashboards`, `dashboard_addresses`): no `site_id`, granted to no role
@@ -569,7 +609,8 @@ outline of every design file.
 | Dashboards | Asked for as the platform under names of its own, each with its own addresses. Chair Dashboard is the only one made; others are added with "Add a dashboard" when wanted. Each tab of the Dashboards screen is built with the step it controls. No live address changes hands until the go-live step (`docs/go-live.md`), on the owner's go-ahead |
 | A dashboard's landing page | The suite's descriptions are the ones on Add-ons, so they are written once. Smart Scheduler is on Add-ons and starts hidden from chairs. The page starts with the drawn wording. The "Trusted Advisors" card keeps its name. One picture switch per dark section. Terms and Privacy are the platform's own pages. The build's own until the owner says otherwise: the addresses the page names are ones a chair can really have (`your-domain.com` and `your-name.<root domain>`, not the drawn `app.your-domain.com`, which the platform does not give); the on switch sits under Name and addresses and needs a published page; the request form's questions are live on Save |
 | Requests for an invitation | Answered by hand, one at a time: nothing is sent until the super admin presses Send invitation. The build's own until the owner says otherwise: the invitation's wording thanks them for asking and does not name Vistage; an unsubscribed person who asks gets that one email; the Slack channel is the dashboard's own, connected by pasting a webhook address on the Requests tab |
-| Account levels | Free, Paid and Complimentary, chosen by the super admin for each chair site. Free is one page with its request form and a short dashboard: Get started, Profile & integrations, Chair page, Guests & leads, Add-ons and "Ask about upgrading". Paid and Complimentary have everything switched on, an address of their own and their own domains. A chair who joins by themselves starts Free; chairs already on the platform are Complimentary. Taking payment (Stripe) is the last step, after the rest of `docs/account-levels-plan.md` is built. Asked for by the owner; not in the drawings |
+| Account levels | Free, Paid and Complimentary, chosen by the super admin for each chair site. Free is one page with its request form and a short dashboard: Get started, Profile & integrations, Chair page, Guests & leads, Add-ons and "Ask about upgrading". Paid and Complimentary have everything switched on, an address of their own and their own domains. A chair who joins by themselves starts Free; chairs already on the platform are Complimentary. A Free chair becomes Paid by enrolling in a plan (the row below), or by the super admin's hand. Asked for by the owner; not in the drawings |
+| Plans and payment | Stripe checkout inside Chair Dashboard, chosen by the owner over paying on Authority Desk's own checkout. The dashboard and its add-ons belong with Authority Desk, and pricing is kept simple: the plans are Authority Desk's packages at the same prices (Growth Track and Authority Track when this was built). Both plans give a full account. Neither includes add-ons by itself: the super admin ticks which add-ons each plan includes (the larger one: Call Flow Tracker, Insta Newsletter and Smart Scheduler), and Premium Leads and later add-ons are paid for separately. For any one chair the super admin can include an add-on at no cost or hold one back, and can tie a chair who paid another way to their Stripe subscription or customer so the account follows it. The build's own until the owner says otherwise: prices are made in Stripe and added here by their id; a cancelled plan runs to the end of the time paid for, then the account is Free with everything kept; a failed payment takes nothing away while Stripe is still trying; a chair who pays is never left on Free; the super admin is emailed when a chair enrols; "has an add-on" is recorded and shown, and does not yet switch anything on inside the add-on's own product. Asked for by the owner; not in the drawings |
 | A free chair's page | On the main domain, at `/of/<state>/<city>/<group type>/<name>`: the state first, as area pages are usually written, and the name last, so nobody owns an area by themselves. The page is the chair's own page with its own request form, and requests land on that chair's board. The build's own until the owner says otherwise: the address follows the chair's name and the first group they lead that has a city and state; group types are named as on the Chair Dashboard form, never by Vistage's names; an address already shared leads on to the new one for good; the same name in the same place gets a number |
 | Domains per chair | Up to three, behind two switches that start off (More than one domain, Different pages per domain). There is no drawing. The build's own until the owner says otherwise: the main domain always shows the whole site; a chair's page has one address, so other pages on that domain lead to the main one and the CEO interview form stays; a switch that goes off keeps the domains answering with the whole site |
 | Names under the main domain | A paid or complimentary chair can have names in front of the main domain: up to three for a group or a city (such as `alpharetta.`), and one for each chair's own page (such as `laird-carmichael.`). A name belongs to the first site that takes it, and only the super admin moves it. A person's name is offered first; if another site holds it, the name with their city. Behind the switch "Group and chair addresses", which starts off. The owner's own site is meant to be `alpharetta.` for the group, with each chair's name for their own page. Asked for by the owner; not in the drawings |

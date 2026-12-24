@@ -687,3 +687,27 @@ export async function removeOutreachLinks(pool: Pool) {
   await pool.query(`delete from outreach_tokens where chair_id in (select id from outreach_chairs where email = 'olga@chairs.test')`);
   await pool.query(`delete from outreach_chairs where email = 'olga@chairs.test'`);
 }
+
+/**
+ * What chairs can pay for, for the walk alone: two plans, one add-on with
+ * a price of its own, and a subscription that zulu pays. Made before the
+ * walk and taken away after it, so no other file sees a plan on offer.
+ */
+export async function addBilling(pool: Pool) {
+  await removeBilling(pool);
+  const addOn = async (name: string) => ((await pool.query(`select id from add_ons where name = $1`, [name])).rows[0] as { id: string }).id;
+  const plan = async (name: string, price: string, amount: number, sort: number) =>
+    ((await pool.query(`insert into plans (name, note, stripe_price_id, amount, currency, every, sort) values ($1, 'For the walk.', $2, $3, 'usd', 'month', $4) returning id`, [name, price, amount, sort])).rows[0] as { id: string }).id;
+  await plan("Growth Track", "price_walkGrowth", 79500, 0);
+  const authority = await plan("Authority Track", "price_walkAuthority", 149700, 1);
+  await pool.query(`insert into plan_add_ons (plan_id, add_on_id) values ($1, $2)`, [authority, await addOn("Insta Newsletter")]);
+  await pool.query(`insert into add_on_prices (add_on_id, stripe_price_id, amount, currency, every) values ($1, 'price_walkLeads', 19700, 'usd', 'month')`, [await addOn("Premium Leads")]);
+  await pool.query(
+    `insert into site_subscriptions (stripe_subscription_id, owner_site_id, stripe_customer_id, status, price_ids, period_end)
+     select 'sub_walk_zulu', id, 'cus_walk_zulu', 'active', '["price_walkAuthority"]'::jsonb, now() + interval '20 days' from sites where slug = 'zulu'`,
+  );
+}
+
+export async function removeBilling(pool: Pool) {
+  await pool.query(`truncate table payment_events, site_add_on_choices, site_subscriptions, add_on_prices, plan_add_ons, plans`);
+}

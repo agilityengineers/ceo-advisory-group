@@ -114,6 +114,7 @@ describe("sidebar", () => {
       "Dashboards",
       "Main site",
       "Areas",
+      "Plans & billing",
       "People",
     ]);
   });

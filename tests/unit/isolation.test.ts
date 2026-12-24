@@ -193,6 +193,12 @@ describe("site isolation", () => {
     dashboard_requests: "people who asked for an invitation to a dashboard",
     dashboard_slack: "the Slack channel each dashboard's requests are posted in",
     hostname_claims: "one register of every connected address, kept by the database itself",
+    plans: "the packages a chair can enrol in, each with its Stripe price",
+    plan_add_ons: "the add-ons each plan includes",
+    add_on_prices: "what an add-on costs by itself",
+    site_subscriptions: "the platform's copy of each Stripe subscription a chair site pays",
+    site_add_on_choices: "the super admin's own word on an add-on for one chair site",
+    payment_events: "the events Stripe sent that were acted on, so none is acted on twice",
     area_pages: "pages on the platform's own site that list the chairs in one place, made by the super admin",
     area_page_chairs: "the chairs the super admin put on each area page, in order",
   };

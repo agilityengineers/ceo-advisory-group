@@ -67,8 +67,8 @@ test("the free chair has a short dashboard, and can ask about upgrading", async 
 
   const account = page.getByRole("region", { name: "Your account" });
   await expect(account).toContainText("You have a free account");
-  await expect(account.getByRole("listitem")).toHaveCount(4);
-  // No price is shown anywhere on the screen.
+  await expect(account.locator(".ao-adds li")).toHaveCount(4);
+  // With no plan on offer, no price is shown anywhere on the screen.
   await expect(page.locator("main")).not.toContainText(/\$|per month|pricing/i);
   await expectAccessible(page);
   await account.getByRole("button", { name: "Ask about upgrading" }).click();

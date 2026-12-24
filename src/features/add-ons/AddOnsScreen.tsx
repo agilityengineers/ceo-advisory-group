@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { AddOnCard } from "./rules";
 import { pictureAlt } from "./rules";
 import { AskButton } from "./AskButton";
-import { UpgradeCard } from "./UpgradeCard";
+import type { AccountView } from "@/server/billing";
+import { AccountCard, AddOnOfferLine } from "./UpgradeCard";
 import { EditIcon, ExternalIcon } from "./icons";
 import { PageHeader } from "@/ui/DashboardShell";
 import "./add-ons.css";
@@ -38,7 +39,7 @@ export function AddOnLogo({ card }: { card: Pick<AddOnCard, "logoUrl"> }) {
 }
 
 /** Dashboard, Add-ons. Design file: AddOns.dc.html. */
-export function AddOnsScreen(props: { site: string; address: string; cards: AddOnCard[]; superAdmin: boolean; freeAccount?: boolean }) {
+export function AddOnsScreen(props: { site: string; address: string; cards: AddOnCard[]; superAdmin: boolean; account: AccountView; said?: { ok: boolean; text: string } | null }) {
   return (
     <>
       <PageHeader
@@ -55,7 +56,7 @@ export function AddOnsScreen(props: { site: string; address: string; cards: AddO
           ) : undefined
         }
       />
-      {props.freeAccount ? <UpgradeCard site={props.site} /> : null}
+      <AccountCard site={props.site} account={props.account} said={props.said} />
       <p className="ao-lead">Other tools from our group that work alongside your site. Each one is a separate service with its own site.</p>
 
       {props.cards.length === 0 ? (
@@ -84,6 +85,7 @@ export function AddOnsScreen(props: { site: string; address: string; cards: AddO
                   </a>
                   <AskButton site={props.site} addOnId={card.id} describedBy={`ao-${card.id}`} />
                 </div>
+                <AddOnOfferLine site={props.site} addOnId={card.id} name={card.name} offer={props.account.addOns[card.id]} />
               </div>
             </article>
           ))}

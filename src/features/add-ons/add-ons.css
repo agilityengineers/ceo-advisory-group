@@ -154,3 +154,66 @@
   line-height: 1.6;
   color: var(--body);
 }
+
+/* Plans and what the site pays for. Not drawn. */
+.ao-plan-line {
+  margin: 8px 0 4px;
+  font-size: 16px;
+  color: var(--ink);
+}
+.ao-plans {
+  margin: 14px 0 10px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+.ao-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+.ao-plan-name {
+  margin: 0;
+  font-size: 17px;
+  color: var(--ink);
+}
+.ao-plan-price {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.ao-plan-note {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--body);
+}
+.ao-plan .btn {
+  margin-top: auto;
+  align-self: flex-start;
+}
+.ao-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.ao-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+.ao-offer-price {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
