@@ -294,6 +294,10 @@ test("the site's sitemap and robots file point search engines at the published p
   expect(robots.status()).toBe(200);
   expect(robots.headers()["content-type"]).toContain("text/plain");
   expect(await robots.text()).toBe("User-agent: *\nAllow: /\n\nSitemap: http://november.localhost/sitemap.xml\n");
+  // The Worker asks for it under another name, because the hosting service answers /robots.txt
+  // itself with a file that sends every search engine away. The answer is the same file.
+  const asWorker = (await guest.goto(at("november", "/robots-file")))!;
+  expect([asWorker.status(), await asWorker.text()]).toEqual([200, "User-agent: *\nAllow: /\n\nSitemap: http://november.localhost/sitemap.xml\n"]);
 
   const sitemap = (await guest.goto(at("november", "/sitemap.xml")))!;
   expect(sitemap.status()).toBe(200);

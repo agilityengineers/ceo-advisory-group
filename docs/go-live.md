@@ -181,6 +181,149 @@ pay twice. If the payment is in this Stripe account, attach their
 subscription on Plans & billing. If it is not, set their level by hand
 and include their add-ons there.
 
+## 8. Chair Dashboard becomes the platform's home
+
+Chair Dashboard is the platform: where a chair signs in, the name on the
+platform's email, and what a chair pays for. CEO Advisory Group stays the
+general site and the family of addresses chairs' public pages live under.
+Nothing a visitor sees moves.
+
+Do the four parts in this order. Only part C has a moment when sign-in
+does not work, and it lasts about as long as one publish.
+
+### A. Search engines (no outage)
+
+- [ ] Publish the app, then deploy the Worker again (`worker/README.md`).
+      Open `/robots.txt` on `alpharetta.ceo-advisory-group.com`: it names
+      that site's own sitemap. Before this it said `Disallow: /`, which
+      told every search engine to stay away from every chair's site.
+- [ ] On Dashboards, Search engines, upload a picture for shared links if
+      you want your own, then switch on "Let search engines list this
+      page". Open `https://chair-dashboard.com/sitemap.xml`: it lists the
+      page, `/terms` and `/privacy`.
+- [ ] On Dashboards, Name and addresses, add `www.chair-dashboard.com`,
+      choose Show records, and add the record it lists in Cloudflare.
+      Opening it then lands on chair-dashboard.com.
+- [ ] `www.ceo-advisory-group.com` shows an error page today (525). In
+      Cloudflare, Workers Routes, remove the route
+      `www.ceo-advisory-group.com/*` that is set to None, so `www` reaches
+      the app like every other name. It then shows the general site.
+- [ ] In Google Search Console, add chair-dashboard.com,
+      ceo-advisory-group.com and alpharetta.ceo-advisory-group.com, and
+      submit each one's `/sitemap.xml`.
+
+### B. Email from chair-dashboard.com (no outage)
+
+chair-dashboard.com has no mail records today, so mail sent from it would
+fail or land in spam. Do every step before changing the setting.
+
+- [ ] In SendGrid, Settings, Sender Authentication, choose **Authenticate
+      Your Domain** for `chair-dashboard.com`, with automated security on.
+      Add the records it lists (three CNAMEs and one TXT) to the
+      chair-dashboard.com zone in Cloudflare as **DNS only**, then press
+      Verify in SendGrid.
+- [ ] Give the domain somewhere to receive mail, so a reply reaches a
+      person: add chair-dashboard.com to Google Workspace as a domain
+      alias, or switch on Cloudflare Email Routing and forward
+      `support@chair-dashboard.com` to your own inbox.
+- [ ] In Replit Secrets, add `PLATFORM_EMAIL_DOMAIN` =
+      `chair-dashboard.com` and `PLATFORM_CONTACT_EMAIL` =
+      `support@chair-dashboard.com`. Publish.
+- [ ] On Chair outreach, send a test to yourself. It comes from
+      `chair-invite@chair-dashboard.com`. In Gmail, Show original: SPF,
+      DKIM and DMARC all say PASS.
+- [ ] Start small. A new domain has no history with Gmail or Outlook:
+      send invitations one at a time for the first weeks before any
+      larger outreach.
+
+To undo: remove `PLATFORM_EMAIL_DOMAIN` and publish. Mail comes from
+ceo-advisory-group.com again.
+
+### C. Sign-in at app.chair-dashboard.com (about one publish)
+
+Chair Dashboard has a Clerk application of its own, beside the one made
+for CEO Advisory Group, which is left exactly as it is. Think of a second
+front door built and fitted with its own lock before anybody is asked to
+use it: the switch is the moment the sign is moved, and the first door is
+still there if it has to be moved back.
+
+Already done, with nothing live changed:
+
+- The Clerk application **Chair Dashboard**, with its production side on
+  `chair-dashboard.com`. Its records are in the chair-dashboard.com zone
+  in Cloudflare, and Clerk has checked them.
+- Its settings match the first one: only invited people can sign in, the
+  same password rules, lock-out and session length, and its Terms and
+  Privacy links are `https://chair-dashboard.com/terms` and `/privacy`.
+- The five people who had accounts are in it, with no password. Each
+  signs in once with a code sent to their email, or with Google,
+  Microsoft or LinkedIn, and can set a password afterwards.
+- `app.chair-dashboard.com` reaches the app through Cloudflare and
+  answers "not found" until the switch.
+
+The app knows a person by their email address, so somebody who signs in
+through the new application finds their sites and their access as they
+left them. Nothing in the database is moved.
+
+Before the switch:
+
+- [ ] **Steps 39 to 41 are merged and published.** The switch needs the
+      code that sends the old sign-in address on to the new one.
+- [ ] **Sign-in with Google, Microsoft and LinkedIn.** In each of the
+      three consoles (Google Cloud, Microsoft Entra, LinkedIn Developers)
+      make a new sign-in app named Chair Dashboard. In Clerk, open the
+      Chair Dashboard application, SSO connections, add each provider
+      with "use custom credentials", and copy the redirect address Clerk
+      shows there into that provider's app. Type the client id and secret
+      into Clerk yourself, never into a chat or an email. Use
+      `https://chair-dashboard.com/terms` and `/privacy` wherever a
+      console asks for them. Until one is added, that button is not shown
+      and people sign in with their email.
+- [ ] **Check your Clerk plan.** If it is charged for each application,
+      this one needs its own until the first is removed.
+
+The switch, in one go:
+
+- [ ] In Replit Secrets, set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and
+      `CLERK_SECRET_KEY` to the Chair Dashboard application's production
+      keys (Clerk, API keys). Keep the two old values somewhere safe.
+- [ ] Set `APP_HOSTS` to
+      `app.chair-dashboard.com,app.ceo-advisory-group.com` (the new one
+      first). It is in `.replit`, under `[userenv.production]`.
+- [ ] Publish. Sign-in is unavailable only while the publish runs.
+- [ ] **Check.** `https://app.chair-dashboard.com/sign-in` shows Chair
+      Dashboard. Sign in with your email and a code: your sites are
+      there. `https://app.ceo-advisory-group.com/sign-in` lands on the
+      new address, and so does an invitation link from an email sent last
+      week.
+- [ ] Tell the other four people to sign in at the new address with
+      their email. An invitation to co-host an event sent to somebody new
+      before the switch has to be sent again; every other link works.
+- [ ] **In your Slack app**, add the redirect address
+      `https://app.chair-dashboard.com/integrations/slack/callback`.
+
+Keep `app.ceo-advisory-group.com` in `APP_HOSTS`, second, for at least a
+year. Invitation links last 30 days and outreach links 60, and people
+keep bookmarks far longer. Keep its DNS record and Worker route too.
+
+To undo: put the two earlier keys and the earlier `APP_HOSTS` back, and
+publish. The first Clerk application was never changed, so everybody's
+earlier password works again.
+
+Once you are sure, and not before: remove the first Clerk application,
+and its five records (`clerk`, `accounts`, `clkmail`, `clk._domainkey`,
+`clk2._domainkey`) from the ceo-advisory-group.com zone.
+
+### D. Stripe, last
+
+- [ ] Do part 7 with the webhook at
+      `https://app.chair-dashboard.com/api/stripe/webhook`.
+- [ ] In Stripe, Settings, set the public business name, the statement
+      descriptor, the support address and the website to Chair Dashboard
+      and chair-dashboard.com, with the Terms and Privacy links
+      `https://chair-dashboard.com/terms` and `/privacy`. This is what a
+      chair sees on the page where they pay and on their card statement.
+
 ## After the day
 
 - [ ] Submit the page lists (`/sitemap.xml`) of chair-dashboard.com,

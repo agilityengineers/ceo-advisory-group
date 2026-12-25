@@ -1,8 +1,9 @@
 import "server-only";
 import sendgrid from "@sendgrid/mail";
+import { PLATFORM } from "@/features/platform/identity";
 import { platformDb, schema } from "@/server/db/client";
 import { resolveSiteSender } from "@/server/email-settings";
-import { env, platformSenders } from "@/server/env";
+import { env, platformContactEmail, platformSenders } from "@/server/env";
 import { chairSendgrid } from "./chair-services";
 import { fakeWorld } from "./fake-world";
 import { logError, logInfo } from "@/server/log";
@@ -181,12 +182,17 @@ async function deliver(message: Omit<OutgoingEmail, "sender" | "fromName" | "rep
   return result;
 }
 
-/** Platform email: from one of the platform's own addresses, with the platform's key. */
+/**
+ * Platform email: from one of the platform's own addresses, with the
+ * platform's key. A message that names nobody as its sender carries the
+ * platform's name, so an inbox never shows a bare address.
+ */
 export async function sendEmail(message: OutgoingEmail): Promise<SendResult> {
   return deliver(message, {
     fromEmail: platformSenders()[message.sender],
-    fromName: message.fromName,
-    replyTo: message.replyTo,
+    fromName: message.fromName ?? PLATFORM.name,
+    // A reply goes to whoever the message names, or to the platform's team: never into an address nobody reads.
+    replyTo: message.replyTo ?? platformContactEmail() ?? undefined,
   });
 }
 

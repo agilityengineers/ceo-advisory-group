@@ -55,6 +55,32 @@ describe("the Cloudflare Worker", () => {
     expect(calls[0].init.body).toBeTruthy();
   });
 
+  it("asks for a site's robots file under the name the hosting service does not answer itself", async () => {
+    const calls = capture();
+    await worker.fetch(new Request("https://jane.ceo-advisory-group.com/robots.txt"), env);
+    await worker.fetch(new Request("https://chair-dashboard.com/robots.txt?x=1", { method: "HEAD" }), env);
+    expect(calls.map((call) => call.url)).toEqual(["https://the-app.replit.app/robots-file", "https://the-app.replit.app/robots-file?x=1"]);
+    expect((calls[0].init.headers as Headers).get("x-site-host")).toBe("jane.ceo-advisory-group.com");
+    // The two halves must agree on the name.
+    const { ROBOTS_ALIAS } = await import("@/server/tenancy/host");
+    const { ROBOTS_ALIAS: workerAlias } = await import("../../worker/src/index");
+    expect(workerAlias).toBe(ROBOTS_ALIAS);
+    // Only that one address, and only when it is being read.
+    await worker.fetch(new Request("https://jane.ceo-advisory-group.com/robots.txt.old"), env);
+    await worker.fetch(new Request("https://jane.ceo-advisory-group.com/robots.txt", { method: "POST", body: "x" }), env);
+    expect(calls.slice(2).map((call) => call.url)).toEqual(["https://the-app.replit.app/robots.txt.old", "https://the-app.replit.app/robots.txt"]);
+  });
+
+  it("sends a page asked for without https to the same page with it, for good", async () => {
+    const calls = capture();
+    const response = await worker.fetch(new Request("http://chair-dashboard.com/?from=ad#top"), env);
+    expect([response.status, response.headers.get("location")]).toEqual([301, "https://chair-dashboard.com/?from=ad"]);
+    expect(calls).toEqual([]);
+    // A form sent without https is passed on as it is: a redirect would lose what was sent.
+    await worker.fetch(new Request("http://app.ceo-advisory-group.com/api/edge-check", { method: "POST", body: "hello" }), env);
+    expect(calls).toHaveLength(1);
+  });
+
   it("fails loudly when it has not been set up", async () => {
     const response = await worker.fetch(new Request("https://app.ceo-advisory-group.com/"), {
       ORIGIN_URL: "",

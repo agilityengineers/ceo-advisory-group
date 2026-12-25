@@ -1,4 +1,5 @@
 import { ARRIVAL_HEADING, KINDS, type Kind } from "@/features/leads/rules";
+import { PLATFORM } from "@/features/platform/identity";
 
 /**
  * The rules of Slack alerts: which arrivals can be posted, and what a
@@ -91,12 +92,12 @@ const plain = (text: string): SlackMessage => ({ text: slackEscape(text), blocks
 
 /** Posted when a channel is connected: the test the connection must pass before it is kept. */
 export function slackHelloMessage(siteName: string): SlackMessage {
-  return plain(`CEO Advisory Group is connected to this channel. New people on ${siteName}'s Guests & leads board will be posted here.`);
+  return plain(`${PLATFORM.name} is connected to this channel. New people on ${siteName}'s Guests & leads board will be posted here.`);
 }
 
 /** "Send a test message". */
 export function slackTestMessage(siteName: string): SlackMessage {
-  return plain(`This is a test message from CEO Advisory Group. New people on ${siteName}'s Guests & leads board are posted here.`);
+  return plain(`This is a test message from ${PLATFORM.name}. New people on ${siteName}'s Guests & leads board are posted here.`);
 }
 
 /**

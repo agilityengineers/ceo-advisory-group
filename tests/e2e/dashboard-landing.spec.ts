@@ -18,10 +18,16 @@ const card = (page: Page, name: string) => page.getByRole("region", { name, exac
  * site is on their own domain, and the dashboard on the app's address.
  */
 const TRUE_ADDRESSES: [selector: string, drawn: string, shown: string][] = [
-  ["section:nth-of-type(1)", "app.your-domain.com", "app.ceo-advisory-group.com"],
+  // Where the dashboard is opened: the app's own address, read from the platform's settings.
+  ["section:nth-of-type(1)", "app.your-domain.com", `localhost:${E2E_PORT}`],
+  // A chair starts free, and plans are chosen inside the dashboard: the drawing's "No pricing page" is no longer true.
+  ["section:nth-of-type(1)", "No pricing page, no credit card.", "Free to start, no credit card."],
   ["#how", "app.your-domain.com", "your-domain.com"],
-  ["#domain", "app.ceo-advisory-group.com", "your-name.ceo-advisory-group.com"],
+  // The ready-made address a chair's site starts on, under the platform's root domain.
+  ["#domain", "app.ceo-advisory-group.com", "your-name.localhost"],
   ["#domain", "app.your-domain.com", "your-domain.com"],
+  // The platform's own name at the foot of its own page.
+  ["footer", "CEO Advisory Group | an Agility Engineers, LLC Platform", "Chair Dashboard | an Agility Engineers, LLC Platform"],
   ["#domain", "Your dashboard and your pages live on a subdomain of the domain you already own.", "Your site, your meeting pages and your events live on the domain you already own."],
 ];
 
@@ -116,7 +122,8 @@ test("every line of the page stands where it is drawn, in the size and color dra
   // What the page leads to, and that no search engine lists it until the super admin says so.
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["What you get", "How it works", "Your domain", "The suite"]);
   await expect(page.getByRole("link", { name: "Sign in" }).first()).toHaveAttribute("href", `http://localhost:${E2E_PORT}/sign-in`);
-  await expect(page.getByRole("link", { name: "Terms" })).toHaveAttribute("href", `http://localhost:${E2E_PORT}/terms`);
+  // Terms and Privacy are pages of this same address: nobody is sent to a site with another name to read them.
+  await expect(page.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
   await expect(page.getByRole("link", { name: "Learn more about Smart Scheduler" })).toHaveAttribute("href", "https://smart-scheduler.ai/");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
   expect((await page.content()).toLowerCase()).not.toContain("vistage");
@@ -268,6 +275,12 @@ test("search engines: the words wait for Publish, and the switch lists one addre
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /^http:\/\/chair-dashboard\.localhost\/files\//);
   const read = async (path: string) => (await request.get(`http://localhost:${E2E_PORT}${path}`, { headers: { host: "chair-dashboard.localhost" } })).text();
   expect(await read("/robots.txt")).toContain("Sitemap: http://chair-dashboard.localhost/sitemap.xml");
+  // Under the name the Worker asks for it by, too.
+  expect(await read("/robots-file")).toContain("Sitemap: http://chair-dashboard.localhost/sitemap.xml");
+  // The app's own address may be read: its pages say for themselves that they are not to be listed.
+  for (const path of ["/robots.txt", "/robots-file"]) {
+    expect(await (await request.get(`http://localhost:${E2E_PORT}${path}`)).text(), path).toBe("User-agent: *\nAllow: /\n");
+  }
   expect(await read("/sitemap.xml")).toContain("<loc>http://chair-dashboard.localhost/</loc>");
   await page.goto(`http://localhost:${E2E_PORT}/preview/dashboard/chair`);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");

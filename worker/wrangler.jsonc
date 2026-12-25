@@ -10,8 +10,13 @@
   // EDGE_SHARED_SECRET is a secret, never written here:
   //   npx wrangler secret put EDGE_SHARED_SECRET
   "routes": [
-    // Start with the app address only. The main domain and www still show
-    // the current live site, and must not be routed here until launch.
-    { "pattern": "app.ceo-advisory-group.com/*", "zone_name": "ceo-advisory-group.com" }
+    // The address sign-in and the dashboards live at.
+    { "pattern": "app.ceo-advisory-group.com/*", "zone_name": "ceo-advisory-group.com" },
+    // Every other name on the zone, and every domain connected through
+    // Cloudflare for SaaS (chairs' own domains, chair-dashboard.com).
+    // In Cloudflare, ceo-advisory-group.com/* and www.ceo-advisory-group.com/*
+    // are routes with the Worker set to None: the bare domain is linked to
+    // Replit directly. Those two are kept by hand, not here.
+    { "pattern": "*/*", "zone_name": "ceo-advisory-group.com" }
   ]
 }

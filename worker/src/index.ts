@@ -11,6 +11,15 @@
  * here, so a visitor who sends their own gets nowhere.
  */
 
+/**
+ * Replit answers /robots.txt itself on the app's replit.app address, with
+ * a file that tells every search engine to stay away. The app never sees
+ * that request, so each site's own robots file is asked for under this
+ * name, which the app reads as /robots.txt. Keep it the same as
+ * ROBOTS_ALIAS in src/server/tenancy/host.ts.
+ */
+export const ROBOTS_ALIAS = "/robots-file";
+
 export interface Env {
   /** Where the app lives, for example https://your-app.replit.app */
   ORIGIN_URL: string;
@@ -25,7 +34,13 @@ const worker = {
     }
 
     const incoming = new URL(request.url);
-    const target = new URL(incoming.pathname + incoming.search, env.ORIGIN_URL);
+    const reading = request.method === "GET" || request.method === "HEAD";
+    // A page asked for without https: the same page with it, for good.
+    if (incoming.protocol === "http:" && reading) {
+      return Response.redirect(`https://${incoming.host}${incoming.pathname}${incoming.search}`, 301);
+    }
+    const path = incoming.pathname === "/robots.txt" && reading ? ROBOTS_ALIAS : incoming.pathname;
+    const target = new URL(path + incoming.search, env.ORIGIN_URL);
 
     const headers = new Headers(request.headers);
     headers.set("x-site-host", incoming.host);

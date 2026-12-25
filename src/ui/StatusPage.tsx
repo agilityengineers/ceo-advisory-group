@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PLATFORM } from "@/features/platform/identity";
 
 /**
  * "Page not found" and "Something went wrong", in the platform's look:
@@ -22,7 +23,7 @@ export function StatusPage(props: {
     <Frame id={props.inside ? undefined : "main"} className={props.inside ? "status-page status-inside" : "status-page"}>
       {props.logo ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img className="status-logo" src="/brand/cag-logo.png" alt="" />
+        <img className="status-logo" src={PLATFORM.logo} alt="" />
       ) : null}
       <h1 className="status-title">{props.title}</h1>
       <p className="status-text">{props.text}</p>

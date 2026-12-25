@@ -14,7 +14,7 @@ export function LandingPage({ view, preview }: { view: LandingView; preview?: bo
   const parts: Record<LandingSection, () => ReactNode> = {
     features: () => <Features key="features" />,
     how: () => <HowItWorks key="how" />,
-    domain: () => <YourDomain key="domain" picture={view.backgrounds.domain} />,
+    domain: () => <YourDomain key="domain" picture={view.backgrounds.domain} starter={view.addresses.starter} />,
     suite: () => <Suite key="suite" view={view} />,
     invite: () => <Invitation key="invite" view={view} preview={preview} />,
   };
@@ -42,9 +42,9 @@ export function LandingPage({ view, preview }: { view: LandingView; preview?: bo
                     </a>
                   ) : null}
                 </div>
-                <p className="dl-small">By invitation. No pricing page, no credit card.</p>
+                <p className="dl-small">By invitation. Free to start, no credit card.</p>
               </div>
-              <Preview name={view.name} />
+              <Preview name={view.name} address={view.addresses.app} />
             </div>
           </div>
         </section>
@@ -102,13 +102,13 @@ const Person = ({ first, second, lifted }: { first: number; second: number; lift
   </div>
 );
 
-function Preview({ name }: { name: string }) {
+function Preview({ name, address }: { name: string; address: string }) {
   return (
     <div role="img" aria-label="A preview of the dashboard, open on Guests and leads" className="dl-mock">
       <div className="dl-mock-bar">
         <span>
           <span className="dl-mock-live" />
-          app.ceo-advisory-group.com
+          {address}
         </span>
       </div>
       <div className="dl-mock-cols">
@@ -318,7 +318,7 @@ const PROMISES = [
   "Your guests and leads stay yours. No other site can see them",
 ];
 
-function YourDomain({ picture }: { picture: string | null }) {
+function YourDomain({ picture, starter }: { picture: string | null; starter: string }) {
   return (
     <section id="domain" className="dl-domain" {...behind(picture)} aria-labelledby="dl-domain-h">
       <div className="dl-wrap dl-domain-cols">
@@ -340,7 +340,7 @@ function YourDomain({ picture }: { picture: string | null }) {
         <div className="dl-addresses">
           <div className="dl-address">
             <span className="dl-address-dot" />
-            <span>your-name.ceo-advisory-group.com</span>
+            <span>{starter}</span>
             <span className="dl-live">Live</span>
           </div>
           <div className="dl-address dl-address-next">
@@ -456,7 +456,7 @@ function Footer({ view }: { view: LandingView }) {
           <a href={view.links.privacy}>Privacy</a>
           <a href={view.links.signIn}>Sign in</a>
         </nav>
-        <p>© {view.year} CEO Advisory Group | an Agility Engineers, LLC Platform</p>
+        <p>{view.credit}</p>
       </div>
     </footer>
   );

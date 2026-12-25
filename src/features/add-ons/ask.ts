@@ -1,4 +1,5 @@
 import "server-only";
+import { PLATFORM } from "@/features/platform/identity";
 import { todayIn } from "@/features/time/zones";
 import { findShownAddOn, forgetAddOnAsk, recordAddOnAsk } from "@/server/add-ons";
 import { recordAudit } from "@/server/audit";
@@ -17,7 +18,7 @@ import { primaryAddress } from "@/server/tenancy/sites";
 
 export type AskResult = { ok: boolean; message: string };
 
-export const ASK_SENT = "Sent. The CEO Advisory Group team will be in touch by email.";
+export const ASK_SENT = `Sent. ${PLATFORM.team} will be in touch by email.`;
 export const ASK_ALREADY = "You already asked about this today. The team will be in touch by email.";
 export const ASK_UNAVAILABLE = "That add-on is not available right now.";
 export const ASK_FAILED = "Your question could not be sent. Try again in a few minutes.";

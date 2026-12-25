@@ -248,6 +248,16 @@ outline of every design file.
   own address (`src/features/front-page/sitemap.ts`). A page's
   description for search engines says only what the page shows
   (`structured-data.ts`), and its tag carries the request's nonce.
+- The hosting service answers `/robots.txt` itself on its own address and
+  tells every search engine to stay away. So the Worker asks the app for a
+  robots file as `ROBOTS_ALIAS` (`/robots-file`), and the proxy reads that
+  as `/robots.txt`: keep the name the same in `worker/src/index.ts` and
+  `src/server/tenancy/host.ts`. A robots file lets a page be read even
+  when it is not to be listed; the page says that for itself.
+- What an address answers with must not differ at one path from address
+  to address when the path ends like a picture or a file (`.png`, `.ico`,
+  `.txt`): Cloudflare may keep one address's copy and hand it to another.
+  Give each its own path.
 
 - Page addresses (meeting pages, events, landing pages) follow
   `src/features/addresses/rules.ts`. A suggestion is the group's public
@@ -355,6 +365,45 @@ outline of every design file.
   canonical address, page list and robots file name the main address only.
   A robots file never forbids reading an unlisted page: the page itself
   says not to list it.
+- The platform is Chair Dashboard: the product a chair signs in to. Its
+  name, team, company, logos and icons are said in one place,
+  `src/features/platform/identity.ts` (`PLATFORM`), and every screen of
+  the platform's own reads them from there: sign-in, the dashboards' page
+  titles, the join and outreach pages, error pages, the platform's emails
+  and its Terms and Privacy. Never type the name. CEO Advisory Group is
+  what a visitor sees (the general site and the chairs' sites): those
+  names come from `sites.name`. `tests/unit/platform-identity.test.ts`
+  reads the platform's own files and refuses the other name in them.
+- The platform's own screens, and the starting wording of its emails, do
+  not name Vistage: a chair meets them before they have a site. A chair's
+  public pages keep naming Vistage as they do, and so does a screen that
+  speaks for one chair's group (a Trusted Advisor sign-in link that names
+  the site). A field that holds a chair's Vistage link or group number
+  keeps its name.
+- The platform's Terms and Privacy answer at two addresses: the
+  dashboard's own (`/dashboard-pages/chair/terms`, reached as
+  chair-dashboard.com/terms) and the one sign-in lives at. `legalMetadata`
+  (`src/server/platform-pages.ts`) names the dashboard's as the real one
+  once its landing page is listed. `platformContact` says where to write.
+- The standard legal text is given to each new site as its own, so most
+  sites hold a copy. When it changes, add the mark of the text it
+  replaces to `EARLIER_STANDARD_LEGAL` (`legal-defaults.ts`), with a copy
+  in `tests/unit/fixtures/`, or those sites keep the old text. A chair's
+  own words are never replaced. The wording is the owner's to approve.
+- The app lives at the first address in `APP_HOSTS`. An address after
+  it is one it used to live at, and `earlierAppHostUrl`
+  (`src/server/tenancy/host.ts`) sends a page asked for there to the
+  first, for good, in production only. `/api/`, `/files/` and `/__clerk/`
+  stay. Never build a link to the app from anything but `appOrigin()`.
+- `PLATFORM_ROOT_DOMAIN` is the family of addresses chairs' sites live
+  under, and does not move with the platform's name. The platform's email
+  comes from `PLATFORM_EMAIL_DOMAIN` (`platformSenders`), and a platform
+  message that names nobody to answer is answered to
+  `platformContactEmail()`.
+- Platform email with no sender named carries the platform's name
+  (`sendEmail`). An example address a page prints (the landing page's
+  dashboard address and starter address) is read from the settings
+  (`LandingView.addresses`), never typed.
 - The landing page never names Vistage. A product's name, words and link in
   the suite are read from Add-ons as the page is read: never keep a copy
   with the page. A dashboard held for later has no landing page, and none
@@ -606,6 +655,7 @@ outline of every design file.
 | Send to a chair | Liked, but not ready: built, switched off by default, and not shown in the super admin's dashboard. Not every lead goes to a chair on the platform |
 | The owner's chair site | `clarence-williams.<root domain>` today, chaired by Clarence Williams and Laird Carmichael. Meant to become `alpharetta.<root domain>` for the group, with `clarence-williams.` and `laird-carmichael.` each showing that chair's own page (`docs/go-live.md`, part 5). It is the home site: the master dashboard for requests that belong to no chair. The owner is a Vistage chair there: his public email and the reply address are his Vistage address |
 | Many domains on one app | Cloudflare for SaaS plus the Worker in `worker/`. Sign-in and dashboards live on the app host only; chair domains are public only |
+| The platform's name | Chair Dashboard is the platform: where a chair signs in, the name on the platform's emails and on its Terms and Privacy, and what a chair pays for. CEO Advisory Group stays the name of the general site on the main domain and the family of addresses chairs' public pages live under: nothing a visitor sees was renamed. The platform's own screens and starting emails do not name Vistage; chairs' public sites still do. Sign-in is to live at `app.chair-dashboard.com` (`docs/go-live.md`, part 8). Asked for by the owner before setting up Stripe. The build's own until the owner says otherwise: the company line reads "an Agility Engineers, LLC Platform"; the landing page says "Free to start, no credit card" where the drawing said "No pricing page"; the payments wording in the Terms and the Stripe lines in the Privacy Policy are a draft for the owner to approve; a question about the platform goes to `PLATFORM_CONTACT_EMAIL` when set, and to the general site's Contact Us page until then |
 | Dashboards | Asked for as the platform under names of its own, each with its own addresses. Chair Dashboard is the only one made; others are added with "Add a dashboard" when wanted. Each tab of the Dashboards screen is built with the step it controls. No live address changes hands until the go-live step (`docs/go-live.md`), on the owner's go-ahead |
 | A dashboard's landing page | The suite's descriptions are the ones on Add-ons, so they are written once. Smart Scheduler is on Add-ons and starts hidden from chairs. The page starts with the drawn wording. The "Trusted Advisors" card keeps its name. One picture switch per dark section. Terms and Privacy are the platform's own pages. The build's own until the owner says otherwise: the addresses the page names are ones a chair can really have (`your-domain.com` and `your-name.<root domain>`, not the drawn `app.your-domain.com`, which the platform does not give); the on switch sits under Name and addresses and needs a published page; the request form's questions are live on Save |
 | Requests for an invitation | Answered by hand, one at a time: nothing is sent until the super admin presses Send invitation. The build's own until the owner says otherwise: the invitation's wording thanks them for asking and does not name Vistage; an unsubscribed person who asks gets that one email; the Slack channel is the dashboard's own, connected by pasting a webhook address on the Requests tab |
@@ -651,7 +701,7 @@ outline of every design file.
 | Guest forms by meeting type | Each meeting type has its own default guest form fields, kept by the super admin; the chair still switches fields per page. Trusted Advisor pages ask for firm, title or role, profession (the site's Trusted Advisor list, plus Other), industries served (the shared list, plus Other), ideal client and who referred them; employees and revenue start off and the chair can turn them on. Every other type keeps the drawn fields. Asked for by the owner; not in the drawings |
 | Industry list | One list for meeting forms, landing pages and Trusted Advisor profiles, editable by the super admin |
 | Slack alerts | A second, optional alert channel beside email, switched on per chair site by the super admin ("Connect Slack", off by default). One channel per site, chosen on Slack's own screen (the platform's Slack app, OAuth) or by pasting an incoming webhook address. "Also post to Slack" on Guests & leads ticks the kinds posted: guest requests, CEO interview requests, event sign-ups, introduction requests. The build's own until the owner says otherwise: all four start ticked; a post follows the email, so an introduction sent to the advisor alone is not posted; the boxes belong to whoever works the board |
-| Clerk | Make no changes in the owner's Clerk account until asked. Build against the existing sign-in layer; tests use `AUTH_PROVIDER=test` |
+| Clerk | Make no changes in the owner's Clerk account until asked. Build against the existing sign-in layer; tests use `AUTH_PROVIDER=test`. Chair Dashboard has a Clerk application of its own on `chair-dashboard.com`, made beside the first one (on `ceo-advisory-group.com`), which is left as it is until the owner removes it. The owner chose this over changing the first one's domain: nothing live is touched until the keys are swapped, and swapping them back undoes it. The app uses one application at a time, whichever its two keys name. People are matched by email address (`provision`), so nobody's record moves |
 
 ### How work is organised
 

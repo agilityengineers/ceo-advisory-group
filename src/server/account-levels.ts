@@ -1,4 +1,5 @@
 import "server-only";
+import { PLATFORM } from "@/features/platform/identity";
 import { and, eq, gte } from "drizzle-orm";
 import { isAccountLevel, LEVEL_LABEL, levelAllows, type AccountLevel, type Allowance } from "@/features/access/levels";
 import { recordAudit } from "@/server/audit";
@@ -68,7 +69,7 @@ export async function assertAccountAllows(siteId: string, allowance: Allowance, 
 
 export type UpgradeAsk = { ok: boolean; message: string };
 
-export const UPGRADE_SENT = "Sent. The CEO Advisory Group team will be in touch by email.";
+export const UPGRADE_SENT = `Sent. ${PLATFORM.team} will be in touch by email.`;
 export const UPGRADE_ALREADY = "You already asked today. The team will be in touch by email.";
 export const UPGRADE_FAILED = "Your question could not be sent. Try again in a few minutes.";
 export const UPGRADE_NOT_NEEDED = "Your account already has everything.";

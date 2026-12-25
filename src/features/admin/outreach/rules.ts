@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { linkHost } from "@/features/add-ons/rules";
+import { PLATFORM } from "@/features/platform/identity";
 import type { OutreachKind, OutreachStage } from "@/server/db/schema/outreach";
 
 /**
@@ -115,10 +116,10 @@ export type IntroducedAddOn = { seedKey: string | null; name: string; descriptio
 export function startingMessage(kind: OutreachKind, signature: string, addOn?: IntroducedAddOn | null): MessageDraft {
   if (kind === "invitation") {
     return {
-      subject: "A website platform built for Vistage chairs",
+      subject: "A website platform built for chairs",
       body: [
         "Hi [First name],",
-        "I'm a Vistage Chair in Alpharetta, and I have built a website platform for chairs like us. You get your own site on your own domain, a page for each upcoming meeting where a guest can ask for a seat, pages for your events, and landing pages written for the industries you want to reach in your area.",
+        `I'm a chair in Alpharetta, and I have built ${PLATFORM.name}, a website platform for chairs like us. You get your own site on your own domain, a page for each upcoming meeting where a guest can ask for a seat, pages for your events, and landing pages written for the industries you want to reach in your area.`,
         "It is there to make it easier for you to be seen as the market leader and industry expert where you work.",
         "I'd like you to try it and tell me what you think: [Join link]",
         signature,

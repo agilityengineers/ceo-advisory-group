@@ -31,6 +31,23 @@ gives that on Cloudflare's Free plan.
 5. Add one test starter address (a proxied DNS record and a route for it) and
    check that `/api/edge-check` on it names the right site.
 
+## What the Worker changes on the way
+
+Almost nothing: it passes each request on as it came. Two exceptions.
+
+- **A robots file.** Replit answers `/robots.txt` itself on the app's
+  `replit.app` address, with a file that tells every search engine to stay
+  away. The Worker asks the app for `/robots-file` instead, which the app
+  reads as `/robots.txt`, so each address gets its own.
+- **A page asked for without https** is sent to the same page with it, for
+  good (301). A form sent without https is passed on as it is.
+
+After a change to `worker/src/index.ts`, publish the app first, then deploy
+the Worker (`npx wrangler deploy` from `worker/`), then open `/robots.txt`
+on a chair's site: it should name that site's own sitemap, not say
+`Disallow: /`. A deploy from `wrangler.jsonc` declares only the routes
+written there, so check the routes in Cloudflare afterwards.
+
 ## Do not route these yet
 
 `ceo-advisory-group.com` and `www.ceo-advisory-group.com` still serve the

@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LandingPage } from "@/features/dashboard-landing/LandingPage";
-import { landingMetadata, publishedLanding } from "@/server/dashboard-landing";
+import { headers } from "next/headers";
+import { structuredDataText } from "@/features/landing-pages/structured-data";
+import { landingMetadata, landingStructuredData, publishedLanding } from "@/server/dashboard-landing";
+import { nonceOf } from "@/server/security-headers";
 
 type Props = { params: Promise<{ key: string }> };
 
@@ -15,7 +18,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * switched off there is nothing here.
  */
 export default async function DashboardLandingPage({ params }: Props) {
-  const view = await publishedLanding((await params).key);
+  const { key } = await params;
+  const [view, data] = await Promise.all([publishedLanding(key), landingStructuredData(key)]);
   if (!view) notFound();
-  return <LandingPage view={view} />;
+  const nonce = nonceOf((await headers()).get("content-security-policy"));
+  return (
+    <>
+      {data ? <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: structuredDataText(data) }} /> : null}
+      <LandingPage view={view} />
+    </>
+  );
 }

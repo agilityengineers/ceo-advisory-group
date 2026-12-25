@@ -141,7 +141,6 @@ body:has(> .view-as) > .dash {
   height: 56px;
   width: auto;
   margin-bottom: 20px;
-  filter: brightness(0);
 }
 .status-title {
   margin: 0;

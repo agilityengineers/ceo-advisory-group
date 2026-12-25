@@ -31,7 +31,7 @@ const PRODUCTS = [
   { seedKey: "call_flow_tracker", name: "Call Flow Tracker", description: "Calls.", link: "https://callflowtracker.com/" },
 ];
 const LINKS = { signIn: "https://app.test/sign-in", terms: "https://app.test/terms", privacy: "https://app.test/privacy" };
-const view = (settings = readLandingSettings({}), products = PRODUCTS) => landingView({ name: "Chair Dashboard", settings, products, form: { questions: [], thankYou: "Thank you." }, year: 2027, links: LINKS });
+const view = (settings = readLandingSettings({}), products = PRODUCTS) => landingView({ name: "Chair Dashboard", settings, products, form: { questions: [], thankYou: "Thank you." }, year: 2027, links: LINKS, addresses: { app: "app.test", starter: "your-name.platform.test" }, credit: "© 2027 Chair Dashboard | an Agility Engineers, LLC Platform" });
 const picture = (name = "hills.png") => new File([Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 1)])], name, { type: "image/png" });
 
 let owner: Viewer;
@@ -224,11 +224,12 @@ describe("search engines", () => {
       title: "Chair Dashboard: build your authority and grow your group",
       alternates: { canonical: "/" },
       robots: { index: true, follow: true },
-      openGraph: { url: "https://chair-dashboard.com", images: undefined },
+      // With no picture chosen, a shared link shows the platform's own.
+      openGraph: { url: "https://chair-dashboard.com", images: [{ url: "/brand/dashboard-share.png" }] },
     });
     expect(await (await ask(robots)).text()).toContain("Sitemap: https://chair-dashboard.com/sitemap.xml");
     const list = await (await ask(sitemap)).text();
-    expect(list.match(/<loc>[^<]*<\/loc>/g)).toEqual(["<loc>https://chair-dashboard.com/</loc>"]);
+    expect(list.match(/<loc>[^<]*<\/loc>/g)).toEqual(["<loc>https://chair-dashboard.com/</loc>", "<loc>https://chair-dashboard.com/terms</loc>", "<loc>https://chair-dashboard.com/privacy</loc>"]);
 
     // An address that stops answering, or a dashboard switched off, is offered to nobody.
     await platformDb().update(schema.dashboardAddresses).set({ status: "failed" });
@@ -302,5 +303,72 @@ describe("who may touch it", () => {
     }
     expect(await landing.loadLanding(owner, id)).toMatchObject({ published: false, draft: readLandingSettings({}) });
     expect(await platformDb().select().from(schema.files)).toEqual([]);
+  });
+});
+
+describe("the platform's own pages beside the landing page", () => {
+  const connectMain = () => platformDb().update(schema.dashboardAddresses).set({ status: "active" }).where(eq(schema.dashboardAddresses.isMain, true));
+
+  it("name the dashboard's address as the real one once it is listed, and are not listed before", async () => {
+    const { legalMetadata } = await import("@/server/platform-pages");
+    // Nothing published: neither copy is listed, and each names the address it is read on.
+    expect(await legalMetadata("terms", "app")).toMatchObject({ title: "Terms of Service", robots: { index: false, follow: true }, alternates: { canonical: "/terms" } });
+    expect(String((await legalMetadata("terms", "app")).metadataBase)).toBe("https://app.platform.test/");
+
+    await landing.publishLanding(owner, id);
+    await landing.switchDashboard(owner, id, true);
+    await connectMain();
+    expect((await legalMetadata("privacy", "dashboard")).robots).toEqual({ index: false, follow: true });
+    expect(await actions.switchListingAction(id, true)).toMatchObject({ ok: true });
+    for (const at of ["app", "dashboard"] as const) {
+      const told = await legalMetadata("privacy", at);
+      // One real address for both copies, so a search engine counts them as one page.
+      expect([String(told.metadataBase), told.alternates, told.robots], at).toEqual(["https://chair-dashboard.com/", { canonical: "/privacy" }, { index: true, follow: true }]);
+    }
+    expect((await legalMetadata("terms", "dashboard")).title).toBe("Terms of Service · Chair Dashboard");
+  });
+
+  it("say where to write: the platform's own address when one is set, otherwise the general site's Contact Us page", async () => {
+    const { platformContact } = await import("@/server/platform-pages");
+    const { resetEnvCache } = await import("@/server/env");
+    const { ensureMainSite } = await import("@/server/bootstrap");
+    expect(await platformContact()).toBeNull();
+    await ensureMainSite({ name: "CEO Advisory Group" });
+    expect(await platformContact()).toEqual({ href: "https://platform.test/contact", label: "platform.test/contact" });
+    process.env.PLATFORM_CONTACT_EMAIL = "support@chair-dashboard.test";
+    resetEnvCache();
+    try {
+      expect(await platformContact()).toEqual({ href: "mailto:support@chair-dashboard.test", label: "support@chair-dashboard.test" });
+    } finally {
+      delete process.env.PLATFORM_CONTACT_EMAIL;
+      resetEnvCache();
+    }
+  });
+
+  it("describe the page to search engines in words the page itself shows", async () => {
+    const { landingStructuredData } = await import("@/server/dashboard-landing");
+    expect(await landingStructuredData("chair")).toBeNull();
+    await landing.publishLanding(owner, id);
+    await landing.switchDashboard(owner, id, true);
+    const data = (await landingStructuredData("chair"))!;
+    const graph = data["@graph"] as Record<string, unknown>[];
+    expect(graph.map((one) => one["@type"])).toEqual(["Organization", "WebSite", "WebPage", "SoftwareApplication"]);
+    expect(graph[0]).toMatchObject({ name: "Chair Dashboard", url: "https://chair-dashboard.com", logo: "https://chair-dashboard.com/brand/dashboard-logo.png" });
+    expect(graph[2]).toMatchObject({ name: "Chair Dashboard: build your authority and grow your group" });
+    // Nothing about any chair, and never the word the page itself never uses.
+    expect(JSON.stringify(data)).not.toMatch(/Vistage|ceo-advisory-group/i);
+  });
+});
+
+describe("the platform's emails", () => {
+  it("carry the platform's name when nobody is named as the sender, so no inbox shows a bare address", async () => {
+    const { sendEmail } = await import("@/server/services/email");
+    const { fakeWorld } = await import("@/server/services/fake-world");
+    await sendEmail({ kind: "test_bare", to: "cal@chairs.test", sender: "noreply", subject: "One", text: "x" });
+    await sendEmail({ kind: "test_named", to: "cal@chairs.test", sender: "chairInvite", fromName: "Olive Owner", subject: "Two", text: "x" });
+    expect(fakeWorld().sent.slice(-2).map((mail) => [mail.from, mail.fromName])).toEqual([
+      ["noreply@platform.test", "Chair Dashboard"],
+      ["chair-invite@platform.test", "Olive Owner"],
+    ]);
   });
 });

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AuthFrame, type AuthPanel } from "@/features/auth/AuthFrame";
+import { PLATFORM } from "@/features/platform/identity";
 import "./public.css";
 
 /**
@@ -9,8 +10,8 @@ import "./public.css";
  * about any other chair.
  */
 export const OUTREACH_PANEL: AuthPanel = {
-  brandName: "CEO Advisory Group",
-  heading: "A website platform built for Vistage chairs",
+  brandName: PLATFORM.name,
+  heading: "A website platform built for chairs",
   lead: "Be seen as the market leader and industry expert where you work.",
   points: [
     "Your own site on your own domain.",

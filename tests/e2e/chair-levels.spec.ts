@@ -72,7 +72,7 @@ test("the free chair has a short dashboard, and can ask about upgrading", async 
   await expect(page.locator("main")).not.toContainText(/\$|per month|pricing/i);
   await expectAccessible(page);
   await account.getByRole("button", { name: "Ask about upgrading" }).click();
-  await expect(account.getByRole("status")).toHaveText("Sent. The CEO Advisory Group team will be in touch by email.");
+  await expect(account.getByRole("status")).toHaveText("Sent. The Chair Dashboard team will be in touch by email.");
   const { sent } = await fakeServices(page.request);
   expect(sent.find((mail) => mail.subject === "Nora Novak asked about upgrading")).toMatchObject({ to: "owner@e2e.test", replyTo: "nora@e2e.test" });
 });

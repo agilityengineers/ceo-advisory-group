@@ -66,7 +66,7 @@ test("a chair sees their Add-ons page and asks about an add-on", async ({ page, 
 
   const before = (await fakeServices(request)).sent.length;
   await desk.getByRole("button", { name: "Ask about this" }).click();
-  await expect(desk.getByRole("status")).toHaveText("Sent. The CEO Advisory Group team will be in touch by email.");
+  await expect(desk.getByRole("status")).toHaveText("Sent. The Chair Dashboard team will be in touch by email.");
   const sent = (await fakeServices(request)).sent.slice(before);
   expect(sent.map((mail) => [mail.to, mail.from, mail.replyTo, mail.subject])).toEqual([
     ["owner@e2e.test", "noreply@localhost", "alice@e2e.test", "alice@e2e.test asked about The Authority Desk"],
@@ -252,7 +252,7 @@ test("the super admin adds a chair, imports a list and sends an invitation, one 
   const sent = (await fakeServices(page.request)).sent.slice(before);
   expect(sent.map((mail) => mail.to).sort()).toEqual(["pat@prospect.test", "rae@prospect.test"]);
   for (const mail of sent) {
-    expect(mail).toMatchObject({ from: "chair-invite@localhost", replyTo: "owner@e2e.test", subject: "A website platform built for Vistage chairs" });
+    expect(mail).toMatchObject({ from: "chair-invite@localhost", replyTo: "owner@e2e.test", subject: "A website platform built for chairs" });
     expect(mail.text).toMatch(new RegExp(`To get no more of these emails, unsubscribe here: ${APP}/outreach/unsubscribe/[A-Za-z0-9_-]+$`));
     expect(mail.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
   }
@@ -270,14 +270,14 @@ test("the super admin adds a chair, imports a list and sends an invitation, one 
   // A test copy goes to the super admin alone.
   await page.getByRole("button", { name: "Send a test to myself" }).click();
   await expect(page.getByRole("status").filter({ hasText: "A test copy is on its way to owner@e2e.test." })).toBeVisible();
-  expect((await mailTo(page, "owner@e2e.test")).mail?.subject).toBe("Test: A website platform built for Vistage chairs");
+  expect((await mailTo(page, "owner@e2e.test")).mail?.subject).toBe("Test: A website platform built for chairs");
 });
 
 test("the chair joins through the join link, and gets a site of their own", async ({ page, browser }) => {
   const chair = await visitor(browser);
   await chair.goto(patJoin);
   await expect(chair.getByRole("heading", { name: "Thank you for trying it" })).toBeVisible();
-  await expect(chair.getByText("CEO Advisory Group").first()).toBeVisible();
+  await expect(chair.getByText("Chair Dashboard").first()).toBeVisible();
   await expectAccessible(chair);
   await chair.getByLabel("First name").fill("Pat");
   await chair.getByLabel("Last name").fill("Prospect");

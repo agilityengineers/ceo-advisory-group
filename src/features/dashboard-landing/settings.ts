@@ -215,9 +215,26 @@ export type LandingView = {
   form: PublicForm;
   year: number;
   links: { signIn: string; terms: string; privacy: string };
+  /**
+   * Addresses the page prints as examples: where the dashboard is opened,
+   * and the ready-made address a chair's site starts on. Read from the
+   * platform's settings, so the page never names an address that is not real.
+   */
+  addresses: { app: string; starter: string };
+  /** The line at the foot of the page: who keeps the platform. */
+  credit: string;
 };
 
-export function landingView(input: { name: string; settings: LandingSettings; products: SuiteProduct[]; form: PublicForm; year: number; links: LandingView["links"] }): LandingView {
+export function landingView(input: {
+  name: string;
+  settings: LandingSettings;
+  products: SuiteProduct[];
+  form: PublicForm;
+  year: number;
+  links: LandingView["links"];
+  addresses: LandingView["addresses"];
+  credit: string;
+}): LandingView {
   const { settings, products, name } = input;
   const steps = settings.suite.flatMap(({ id, on }): LandingStep[] => {
     if (!on) return [];
@@ -244,6 +261,8 @@ export function landingView(input: { name: string; settings: LandingSettings; pr
     form: input.form,
     year: input.year,
     links: input.links,
+    addresses: input.addresses,
+    credit: input.credit,
   };
 }
 

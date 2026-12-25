@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
 import { ViewingAsBar } from "@/features/admin/people/ViewingAsBar";
+import { PLATFORM, platformIcons } from "@/features/platform/identity";
 import { openSans } from "@/ui/fonts";
 import "@/ui/base.css";
 
@@ -8,16 +9,10 @@ import "@/ui/base.css";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: { default: "CEO Advisory Group", template: "%s · CEO Advisory Group" },
+  title: { default: PLATFORM.name, template: `%s · ${PLATFORM.name}` },
   // Sign-in and dashboards are not for search engines.
   robots: { index: false, follow: false },
-  icons: {
-    icon: [
-      { url: "/favicon.ico", sizes: "any" },
-      { url: "/icon.png", type: "image/png", sizes: "192x192" },
-    ],
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
-  },
+  icons: platformIcons(),
 };
 
 /** Root layout for the app hosts: sign-in and every dashboard. */

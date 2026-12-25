@@ -1,4 +1,5 @@
 import { requireSiteAccess, requireSuperAdmin } from "@/server/auth/guards";
+import { PLATFORM } from "@/features/platform/identity";
 import { DashboardShell } from "@/ui/DashboardShell";
 import { buildNav } from "@/ui/nav";
 import { shellForSite } from "@/ui/shell";
@@ -30,7 +31,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     isSuperAdmin: true,
   });
   return (
-    <DashboardShell viewer={viewer} roleLabel="Super admin" brandName="CEO Advisory Group" nav={nav}>
+    <DashboardShell viewer={viewer} roleLabel="Super admin" brandName={PLATFORM.name} nav={nav}>
       {children}
     </DashboardShell>
   );
