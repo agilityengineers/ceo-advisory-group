@@ -189,7 +189,7 @@ general site and the family of addresses chairs' public pages live under.
 Nothing a visitor sees moves.
 
 Do the four parts in this order. Only part C has a moment when sign-in
-does not work, so choose a quiet hour for it.
+does not work, and it lasts about as long as one publish.
 
 ### A. Search engines (no outage)
 
@@ -239,50 +239,66 @@ fail or land in spam. Do every step before changing the setting.
 To undo: remove `PLATFORM_EMAIL_DOMAIN` and publish. Mail comes from
 ceo-advisory-group.com again.
 
-### C. Sign-in at app.chair-dashboard.com (a short outage)
+### C. Sign-in at app.chair-dashboard.com (about one publish)
 
-`app.chair-dashboard.com` already reaches the app through Cloudflare and
-answers "not found" until this part is done. Clerk, the sign-in service,
-is tied to ceo-advisory-group.com, and a sign-in page only works on the
-domain Clerk is set to. Expect about half an hour without sign-in, and
-everybody signing in again once afterwards.
+Chair Dashboard has a Clerk application of its own, beside the one made
+for CEO Advisory Group, which is left exactly as it is. Think of a second
+front door built and fitted with its own lock before anybody is asked to
+use it: the switch is the moment the sign is moved, and the first door is
+still there if it has to be moved back.
 
-- [ ] **Before the hour.** In Clerk, open the application's Domains page
-      and read what Change domain will ask for. Sign-in with Google,
-      Microsoft and LinkedIn are all switched on with your own
-      credentials, so have those three consoles open too: Google Cloud,
-      Microsoft Entra (Azure) and LinkedIn Developers.
-- [ ] **Change the domain** in Clerk to `chair-dashboard.com` (Domains,
-      Configure, Danger zone, Change domain). Clerk gives a new
-      publishable key and a list of DNS records.
-- [ ] **Add Clerk's records** to the chair-dashboard.com zone in
-      Cloudflare, each **DNS only**: `clerk`, `accounts`, `clkmail`,
-      `clk._domainkey` and `clk2._domainkey`. Wait until Clerk shows every
-      record and its certificates as ready. Do not add these records
-      before the domain is changed in Clerk.
-- [ ] **In Replit**, set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` to the new
-      key and `APP_HOSTS` to
+Already done, with nothing live changed:
+
+- The Clerk application **Chair Dashboard**, with its production side on
+  `chair-dashboard.com`. Its records are in the chair-dashboard.com zone
+  in Cloudflare, and Clerk has checked them.
+- Its settings match the first one: only invited people can sign in, the
+  same password rules, lock-out and session length, and its Terms and
+  Privacy links are `https://chair-dashboard.com/terms` and `/privacy`.
+- The five people who had accounts are in it, with no password. Each
+  signs in once with a code sent to their email, or with Google,
+  Microsoft or LinkedIn, and can set a password afterwards.
+- `app.chair-dashboard.com` reaches the app through Cloudflare and
+  answers "not found" until the switch.
+
+The app knows a person by their email address, so somebody who signs in
+through the new application finds their sites and their access as they
+left them. Nothing in the database is moved.
+
+Before the switch:
+
+- [ ] **Steps 39 to 41 are merged and published.** The switch needs the
+      code that sends the old sign-in address on to the new one.
+- [ ] **Sign-in with Google, Microsoft and LinkedIn.** In each of the
+      three consoles (Google Cloud, Microsoft Entra, LinkedIn Developers)
+      make a new sign-in app named Chair Dashboard. In Clerk, open the
+      Chair Dashboard application, SSO connections, add each provider
+      with "use custom credentials", and copy the redirect address Clerk
+      shows there into that provider's app. Type the client id and secret
+      into Clerk yourself, never into a chat or an email. Use
+      `https://chair-dashboard.com/terms` and `/privacy` wherever a
+      console asks for them. Until one is added, that button is not shown
+      and people sign in with their email.
+- [ ] **Check your Clerk plan.** If it is charged for each application,
+      this one needs its own until the first is removed.
+
+The switch, in one go:
+
+- [ ] In Replit Secrets, set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and
+      `CLERK_SECRET_KEY` to the Chair Dashboard application's production
+      keys (Clerk, API keys). Keep the two old values somewhere safe.
+- [ ] Set `APP_HOSTS` to
       `app.chair-dashboard.com,app.ceo-advisory-group.com` (the new one
-      first). `APP_HOSTS` is in `.replit`, under `[userenv.production]`.
-      Publish.
+      first). It is in `.replit`, under `[userenv.production]`.
+- [ ] Publish. Sign-in is unavailable only while the publish runs.
 - [ ] **Check.** `https://app.chair-dashboard.com/sign-in` shows Chair
-      Dashboard and signs you in.
-      `https://app.ceo-advisory-group.com/sign-in` lands on the new
-      address. So does an invitation link from an email sent last week.
-- [ ] **Sign-in with Google, Microsoft and LinkedIn.** Each of the three
-      sends people back to Clerk at an address on the old domain, and
-      refuses any other. In Clerk, open each connection and copy the
-      redirect address it now shows (it starts
-      `https://clerk.chair-dashboard.com/`). Add it in that provider's
-      console, beside the old one. Then sign in once with each. In the
-      Google Cloud console, also change the consent screen's name and
-      links to Chair Dashboard, chair-dashboard.com/terms and /privacy.
-- [ ] **In Clerk**, rename the application to Chair Dashboard: its name is
-      on the sign-in box and on the emails Clerk sends (sign-in codes and
-      password resets). Under legal consent, change the two links to
-      `https://chair-dashboard.com/terms` and
-      `https://chair-dashboard.com/privacy`: they point at
-      ceo-advisory-group.com today.
+      Dashboard. Sign in with your email and a code: your sites are
+      there. `https://app.ceo-advisory-group.com/sign-in` lands on the
+      new address, and so does an invitation link from an email sent last
+      week.
+- [ ] Tell the other four people to sign in at the new address with
+      their email. An invitation to co-host an event sent to somebody new
+      before the switch has to be sent again; every other link works.
 - [ ] **In your Slack app**, add the redirect address
       `https://app.chair-dashboard.com/integrations/slack/callback`.
 
@@ -290,8 +306,13 @@ Keep `app.ceo-advisory-group.com` in `APP_HOSTS`, second, for at least a
 year. Invitation links last 30 days and outreach links 60, and people
 keep bookmarks far longer. Keep its DNS record and Worker route too.
 
-To undo: change the domain back in Clerk, put the earlier key and
-`APP_HOSTS` back, and publish.
+To undo: put the two earlier keys and the earlier `APP_HOSTS` back, and
+publish. The first Clerk application was never changed, so everybody's
+earlier password works again.
+
+Once you are sure, and not before: remove the first Clerk application,
+and its five records (`clerk`, `accounts`, `clkmail`, `clk._domainkey`,
+`clk2._domainkey`) from the ceo-advisory-group.com zone.
 
 ### D. Stripe, last
 
