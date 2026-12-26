@@ -82,6 +82,38 @@ outline of every design file.
 - Email a site sends in its chair's name (invitations, confirmations,
   notices) goes through `sendSiteEmail`, which decides the sender and the
   reply address. `sendEmail` is for the platform's own messages.
+- A message is written once, as plain text. Its HTML part is made from
+  those words by `src/server/services/email-layout.ts`, under the
+  platform's name for `sendEmail` and the site's name for `sendSiteEmail`:
+  never write a message's HTML by hand, and never put the platform's name
+  on a site's email. Name the main link's button with `button`; the link
+  is the first line of the text that is a web address and nothing else.
+  Outreach is `plain`: a note from one person to another.
+- No message is sent from an address somebody is expected to read. A
+  reply goes where the message names, else to the platform's team
+  (`sendEmail`); for a site, where its chair chose, else a chair's public
+  email address, else the platform's team (`replyAddressFor`).
+- A visitor who sends a public form is told it arrived through
+  `confirmRequest` (`src/features/leads/confirm.ts`), after `createLead`
+  and `notifyNewLead`. It says a meeting's date and never its place, names
+  only the chairs the form named, and sends back nothing the person typed
+  but their first name (`greetingName`). A new public form calls it.
+- A person whose invitation has become a way in is welcomed by
+  `sendWelcomes` (`src/server/welcome.ts`), after the membership is kept:
+  the platform's own message for a chair, co-chair or assistant, the
+  site's for a Trusted Advisor. Never while the super admin is viewing as
+  them.
+- A speaker's email address (`speakers.contact_email`) is the chair's
+  private note of how to reach them: shown on the chair's screen only,
+  never part of a page, never in the audit log. A speaker's access code
+  is never in an email (`src/features/speakers/notify.ts`).
+- What became of a message after SendGrid took it (`email_log.delivery`)
+  is written only by `recordDelivery` (`src/server/email-events.ts`), and
+  believed only when SendGrid signed it (`signedBySendgrid`, on the
+  request exactly as it arrived). The Email screen
+  (`src/features/admin/email/`) is the super admin's alone and checks for
+  the super admin itself. A new kind of message gets its plain name in
+  `KIND_LABEL` there.
 - Every outside service sits behind an interface with a stand-in. Tests run
   with `SERVICES_MODE=fake` and never call a real service.
 - What visitors see changes only on Publish. Front page settings are a draft
@@ -700,6 +732,7 @@ outline of every design file.
 | View as | The super admin can use the platform as any other person (asked for as "impersonate"): People in the sidebar, then View as. Full use, not look-only. Built in the app, with nothing done in Clerk. The limits are the build's own until the owner says otherwise: it ends after an hour, on Stop or on sign-out; nobody is viewed as a super admin; the person is not told; their waiting invitations and their sign-in email and password are left to them |
 | Guest forms by meeting type | Each meeting type has its own default guest form fields, kept by the super admin; the chair still switches fields per page. Trusted Advisor pages ask for firm, title or role, profession (the site's Trusted Advisor list, plus Other), industries served (the shared list, plus Other), ideal client and who referred them; employees and revenue start off and the chair can turn them on. Every other type keeps the drawn fields. Asked for by the owner; not in the drawings |
 | Industry list | One list for meeting forms, landing pages and Trusted Advisor profiles, editable by the super admin |
+| System email | Done in two stages, each on a branch of its own. Stage 1, built: the platform's own communication with a chair, co-chair, assistant, Trusted Advisor, speaker and visitor, and what the super admin needs to give out invitations. Stage 2, not built: chairs sending their own outreach, which usually means attaching their own domain. The owner's SendGrid addresses are `invitation@`, `noreply@` and `support@chair-dashboard.com`: invitations, notices, and where replies go. Email to a visitor, a speaker or an advisor is signed by the chair and carries the site's name; email about an account carries Chair Dashboard's. The build's own until the owner says otherwise: the wording of each new message; a speaker's link is emailed only when the chair presses "Email the link", and the code never is; a visitor's confirmation says the meeting's date and not its place; somebody who marks outreach as spam is unsubscribed; Chair outreach shares `invitation@` until `EMAIL_CHAIR_INVITE_FROM` names another address. Asked for by the owner; not in the drawings |
 | Slack alerts | A second, optional alert channel beside email, switched on per chair site by the super admin ("Connect Slack", off by default). One channel per site, chosen on Slack's own screen (the platform's Slack app, OAuth) or by pasting an incoming webhook address. "Also post to Slack" on Guests & leads ticks the kinds posted: guest requests, CEO interview requests, event sign-ups, introduction requests. The build's own until the owner says otherwise: all four start ticked; a post follows the email, so an introduction sent to the advisor alone is not posted; the boxes belong to whoever works the board |
 | Clerk | Make no changes in the owner's Clerk account until asked. Build against the existing sign-in layer; tests use `AUTH_PROVIDER=test`. Chair Dashboard has a Clerk application of its own on `chair-dashboard.com`, made beside the first one (on `ceo-advisory-group.com`), which is left as it is until the owner removes it. The owner chose this over changing the first one's domain: nothing live is touched until the keys are swapped, and swapping them back undoes it. The app uses one application at a time, whichever its two keys name. People are matched by email address (`provision`), so nobody's record moves |
 

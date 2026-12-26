@@ -136,6 +136,8 @@ export function buildNav(input: NavInput): NavGroup[] {
         { href: "/admin/billing", label: "Plans & billing" },
         // Everyone who has signed in, and View as.
         { href: "/admin/people", label: "People" },
+        // Every message the platform sent, and what became of it.
+        { href: "/admin/email", label: "Email" },
       ],
     });
   }

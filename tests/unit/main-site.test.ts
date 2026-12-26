@@ -369,7 +369,8 @@ describe("a request on the main site", () => {
     // Nothing reached a chair: not the board of the owner's own chair site, and no email but the super admin's.
     expect((await loadBoard(first.id)).cards).toEqual([]);
 
-    const mail = fakeWorld().sent;
+    // Everything sent since the owner signed in, which brought their own welcome.
+    const mail = fakeWorld().sent.filter((message) => !message.subject.startsWith("Welcome to "));
     expect(mail.map((message) => [message.to, message.subject])).toEqual([
       [OWNER, "New CEO interview request: Pat Prospect"],
       ["pat@prospect.test", "We have your request for a CEO interview"],

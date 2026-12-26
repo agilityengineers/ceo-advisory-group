@@ -131,9 +131,10 @@ export async function verifyTaGroup(
 }
 
 /**
- * The emails that went to the team, an advisor or the super admin: every
- * message but the one that tells a visitor their own request arrived.
+ * The emails that told somebody about a request: to the team, an advisor
+ * or the super admin. Every message but the two a person gets about
+ * themselves: word that their own request arrived, and their welcome.
  */
 export function teamMail() {
-  return fakeWorld().sent.filter((mail) => !mail.subject.startsWith("We have your "));
+  return fakeWorld().sent.filter((mail) => !mail.subject.startsWith("We have your ") && !mail.subject.startsWith("Welcome to "));
 }

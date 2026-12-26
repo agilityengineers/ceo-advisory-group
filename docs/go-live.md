@@ -235,6 +235,29 @@ fail or land in spam. Do every step before changing the setting.
 - [ ] Start small. A new domain has no history with Gmail or Outlook:
       send invitations one at a time for the first weeks before any
       larger outreach.
+- [ ] Let SendGrid report back, so the super admin's Email screen says
+      Delivered, Bounced and Marked as spam and not only Sent. In
+      SendGrid, Settings, Mail Settings, Event Webhooks, add a webhook
+      that posts to the address the Email screen shows
+      (`https://<app address>/api/sendgrid/events`). Tick Delivered,
+      Bounced, Dropped, Deferred and Spam Reports, switch on **Signed
+      Event Webhook**, and save. Copy the public key it then shows into
+      Replit Secrets as `SENDGRID_WEBHOOK_PUBLIC_KEY`, and publish. Send
+      yourself a test from Chair outreach: within a minute or two its
+      row on Email reads Delivered.
+- [ ] Add `PLATFORM_POSTAL_ADDRESS` to Replit Secrets: the company's
+      postal address on one line. It ends every Chair outreach message.
+- [ ] Ask for DMARC reports. In Cloudflare, the `_dmarc` record for
+      chair-dashboard.com is `v=DMARC1; p=none;` today, which sends no
+      reports to anybody. Switch on Cloudflare's DMARC Management for the
+      zone (as ceo-advisory-group.com has), or add an address of your own
+      to the record, such as `rua=mailto:dmarc@chair-dashboard.com`.
+      After a few weeks of clean reports, change `p=none` to
+      `p=quarantine`.
+- [ ] In the Chair Dashboard application in Clerk, Customization, add the
+      logo and the brand colour (`#003f5e`), and a support email. The
+      sign-in codes Clerk sends then look like the rest of the
+      platform's email. The app does not change these: they are Clerk's.
 
 To undo: remove `PLATFORM_EMAIL_DOMAIN` and publish. Mail comes from
 ceo-advisory-group.com again.

@@ -164,6 +164,17 @@ const VISITS: Visit[] = [
     await expect(page.getByText("Nobody matches that.")).toBeVisible();
   } },
   { route: "app:/admin/people", state: "a chair: not found", as: "zed", url: "/admin/people", status: 404 },
+  { route: "app:/admin/email", state: "the super admin, every message the platform sent", as: "owner", url: "/admin/email" },
+  { route: "app:/admin/email", state: "no message matches what was typed", as: "owner", url: "/admin/email", then: async (page) => {
+    await page.waitForLoadState("networkidle");
+    const find = page.getByLabel("Find a message");
+    // Before anything has been sent there is no list to search.
+    if (await find.count()) {
+      await find.fill("nobody at all");
+      await expect(page.getByText("No message matches that.")).toBeVisible();
+    }
+  } },
+  { route: "app:/admin/email", state: "a chair: not found", as: "zed", url: "/admin/email", status: 404 },
   { route: "app:/admin/areas", state: "area pages, one published and one not", as: "owner", url: "/admin/areas" },
   { route: "app:/admin/areas", state: "a chair: not found", as: "zed", url: "/admin/areas", status: 404 },
   { route: "app:/admin/billing", state: "plans, add-on prices, and one chair's account open", as: "owner", url: "/admin/billing", then: async (page) => {

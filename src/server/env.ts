@@ -53,6 +53,13 @@ const schema = z.object({
 
   SENDGRID_API_KEY: z.string().optional(),
   /**
+   * The public key SendGrid shows beside "Signed Event Webhook" (Settings,
+   * Mail Settings, Event Webhooks), for the endpoint
+   * https://<first APP_HOSTS>/api/sendgrid/events. With it the email log
+   * says what became of each message. Unset, it says only "Sent".
+   */
+  SENDGRID_WEBHOOK_PUBLIC_KEY: z.string().optional(),
+  /**
    * The domain the platform's own email is sent from, such as
    * chair-dashboard.com: invitation@ and noreply@ that domain.
    * It must be authenticated in the platform's SendGrid account first.

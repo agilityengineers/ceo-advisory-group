@@ -116,6 +116,7 @@ describe("sidebar", () => {
       "Areas",
       "Plans & billing",
       "People",
+      "Email",
     ]);
   });
 
