@@ -16,6 +16,7 @@ import {
   setAttachmentTalkAction,
   setSpeakerAccessAction,
   setSpeakerCodeAction,
+  emailSpeakerLinkAction,
   unpublishSpeakerAction,
   uploadSpeakerFileAction,
   type SpeakerState,
@@ -105,6 +106,7 @@ export function SpeakerEditor(props: Props) {
   const [notes, setNotes] = useState<Record<string, { ok: boolean; text: string } | null>>({});
   const [membersKey, setMembersKey] = useState(setup.membersKey);
   const [code, setCode] = useState("");
+  const [speakerEmail, setSpeakerEmail] = useState(setup.access.emailedTo);
   const fileInput = useRef<HTMLInputElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const recapInput = useRef<HTMLInputElement>(null);
@@ -964,6 +966,46 @@ export function SpeakerEditor(props: Props) {
                 </p>
                 {noteLine("code")}
                 <CopyField id="sa-link" label="Speaker link" value={speakerLink} button="Copy" />
+                <form
+                  noValidate
+                  className="ss-gap"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    immediate("emailLink", () => emailSpeakerLinkAction(slug, setup.id, speakerEmail));
+                  }}
+                >
+                  <label className="lbl" htmlFor="sa-email">
+                    Speaker&apos;s email address
+                  </label>
+                  <div className="ss-code-row">
+                    <input
+                      id="sa-email"
+                      className="field"
+                      type="email"
+                      autoComplete="off"
+                      autoCapitalize="off"
+                      spellCheck={false}
+                      maxLength={254}
+                      placeholder="speaker@theiremail.com"
+                      value={speakerEmail}
+                      onChange={(event) => setSpeakerEmail(event.target.value)}
+                      aria-describedby="sa-email-help"
+                    />
+                    <button type="submit" className="btn" disabled={busy || !speakerEmail.trim() || !setup.access.hasCode}>
+                      Email the link
+                    </button>
+                  </div>
+                </form>
+                <p className="help" id="sa-email-help">
+                  We email the speaker their link in your name. The code is never in the email: send it apart, by text or phone.
+                  {setup.access.hasCode ? "" : " Set a code first."}
+                </p>
+                {setup.access.emailedAt ? (
+                  <p className="help" data-testid="link-emailed">
+                    Link emailed to {setup.access.emailedTo} on {formatStamp(setup.access.emailedAt, props.timeZone)}.
+                  </p>
+                ) : null}
+                {noteLine("emailLink")}
                 <h3 className="ss-h3-small">What the speaker can add</h3>
                 <ul className="ss-bullets">
                   <li>More about each talk: the summary and what members take away.</li>

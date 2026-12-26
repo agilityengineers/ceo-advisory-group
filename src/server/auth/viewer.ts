@@ -7,6 +7,7 @@ import type { SiteRole } from "@/server/db/schema";
 import { superAdminEmails } from "@/server/env";
 import { ONBOARDING_META } from "@/server/invitations";
 import { logInvite } from "@/server/invite-links";
+import { logError } from "@/server/log";
 import { cleanGrants, isChairRole } from "./permissions";
 import { currentIdentity, type Identity } from "./identity";
 import { currentImpersonation } from "./impersonation";
@@ -54,8 +55,26 @@ function starterProfile(meta: Record<string, unknown>): Partial<Record<(typeof S
   return Object.keys(found).length > 0 ? found : null;
 }
 
+/** An invitation that has just become a membership, for the welcome email. */
+type Claimed = { siteId: string; role: SiteRole; email: string; name: string | null };
+
+/**
+ * Tells each person they are in, and where to sign in next time. After the
+ * memberships are kept, never before, and never in the way of signing in.
+ * Loaded only now: the email service reads settings that read the viewer.
+ */
+async function welcome(claimed: Claimed[]): Promise<void> {
+  if (claimed.length === 0) return;
+  try {
+    const { sendWelcomes } = await import("@/server/welcome");
+    await sendWelcomes(claimed);
+  } catch (error) {
+    logError("The welcome email could not be sent", error);
+  }
+}
+
 /** Turns invitations waiting for an email address into site memberships. */
-async function claimWaitingInvitations(tx: SiteTx, userId: string, email: string): Promise<number> {
+async function claimWaitingInvitations(tx: SiteTx, userId: string, email: string): Promise<Claimed[]> {
   const waiting = await tx
     .select()
     .from(schema.invitations)
@@ -128,7 +147,7 @@ async function claimWaitingInvitations(tx: SiteTx, userId: string, email: string
       tx,
     );
   }
-  return waiting.length;
+  return waiting.map((invitation) => ({ siteId: invitation.siteId, role: invitation.role, email: invitation.email, name: invitation.name }));
 }
 
 /**
@@ -138,7 +157,9 @@ async function claimWaitingInvitations(tx: SiteTx, userId: string, email: string
 export async function claimInvitations(viewer: Pick<Viewer, "userId" | "email" | "impersonatedBy">): Promise<number> {
   // Accepting an invitation is the person's own doing. The super admin viewing as them leaves it waiting.
   if (viewer.impersonatedBy) return 0;
-  return platformDb().transaction((tx) => claimWaitingInvitations(tx, viewer.userId, viewer.email));
+  const claimed = await platformDb().transaction((tx) => claimWaitingInvitations(tx, viewer.userId, viewer.email));
+  await welcome(claimed);
+  return claimed.length;
 }
 
 /**
@@ -151,7 +172,8 @@ async function provision(identity: Identity): Promise<UserRow | null> {
   const db = platformDb();
   const makeSuperAdmin = superAdminEmails().includes(profile.email);
 
-  return db.transaction(async (tx) => {
+  let claimed: Claimed[] = [];
+  const row = await db.transaction(async (tx) => {
     const inserted = await tx
       .insert(schema.users)
       .values({
@@ -173,9 +195,11 @@ async function provision(identity: Identity): Promise<UserRow | null> {
       .returning();
     const user = inserted[0];
 
-    await claimWaitingInvitations(tx, user.id, profile.email);
+    claimed = await claimWaitingInvitations(tx, user.id, profile.email);
     return user;
   });
+  await welcome(claimed);
+  return row;
 }
 
 async function loadMemberships(userId: string): Promise<Membership[]> {

@@ -7,6 +7,7 @@ import { assertSiteAccess, NotAllowedError, type SiteContext } from "@/server/au
 import { UploadError } from "@/server/files";
 import { hashCode } from "./access";
 import { codeProblem, speakerSchema, SUBMISSION_PARTS } from "./rules";
+import { emailSpeakerLink, tellSpeakerApproved } from "./notify";
 import {
   approveSubmission,
   attachEvent,
@@ -227,6 +228,18 @@ export async function setSpeakerCodeAction(slug: string, id: string, code: strin
   }
 }
 
+/** "Email the link": the speaker's link, in the chair's name. Never the code. */
+export async function emailSpeakerLinkAction(slug: string, id: string, email: string): Promise<SpeakerState> {
+  try {
+    const context = await editor(slug);
+    const { to } = await emailSpeakerLink({ site: context.site, id: uuid.parse(id), email: z.string().max(254).parse(email), actorUserId: context.viewer.userId });
+    refresh(context);
+    return { ok: true, message: `Link emailed to ${to}. Send the code apart from it, by text or phone.` };
+  } catch (error) {
+    return refused(error);
+  }
+}
+
 export async function newMembersKeyAction(slug: string, id: string): Promise<SpeakerState & { key?: string }> {
   try {
     const context = await editor(slug);
@@ -255,6 +268,7 @@ export async function approveSubmissionAction(slug: string, id: string, chosen: 
   try {
     const context = await editor(slug);
     await approveSubmission({ siteId: context.site.id, id: uuid.parse(id), parts: parts.parse(chosen), actorUserId: context.viewer.userId });
+    await tellSpeakerApproved(context.site, uuid.parse(id));
     refresh(context);
     return { ok: true, message: "Added to your draft. Publish the page to show it to visitors." };
   } catch (error) {

@@ -48,6 +48,13 @@ export const speakers = pgTable(
     /** Wrong codes since the last right one or the last lock. */
     accessFailures: integer("access_failures").notNull().default(0),
     accessLockedUntil: timestamp("access_locked_until", { withTimezone: true }),
+    /**
+     * Where the chair emailed the speaker their link, and when. Private:
+     * it is the chair's note of how to reach the speaker, never part of
+     * the page, and never sent to a visitor.
+     */
+    contactEmail: text("contact_email"),
+    linkEmailedAt: timestamp("link_emailed_at", { withTimezone: true }),
 
     submission: jsonb("submission").$type<Record<string, unknown>>(),
     /** "saved": the speaker is still working on it. "sent": the speaker sent it to the chair. */

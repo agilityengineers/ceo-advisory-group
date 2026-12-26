@@ -246,7 +246,15 @@ export type SpeakerSetup = {
   liveSlug: string;
   hasChanges: boolean;
   membersKey: string;
-  access: { on: boolean; hasCode: boolean; codeSetAt: string | null; lockedUntil: string | null };
+  access: {
+    on: boolean;
+    hasCode: boolean;
+    codeSetAt: string | null;
+    lockedUntil: string | null;
+    /** Where the chair last emailed the speaker's link, and when. For the chair's screen only. */
+    emailedTo: string;
+    emailedAt: string | null;
+  };
   attachments: AttachmentRow[];
   /** "Used at" for each talk, by talk id. */
   usedAt: Record<string, string>;
@@ -281,6 +289,8 @@ export async function loadSpeaker(site: Site, id: string, now: Date = new Date()
         hasCode: Boolean(row.accessCodeHash),
         codeSetAt: row.accessCodeSetAt?.toISOString() ?? null,
         lockedUntil: row.accessLockedUntil && row.accessLockedUntil > now ? row.accessLockedUntil.toISOString() : null,
+        emailedTo: row.contactEmail ?? "",
+        emailedAt: row.linkEmailedAt?.toISOString() ?? null,
       },
       attachments: attachments.map((attachment) => ({
         id: attachment.id,

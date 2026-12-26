@@ -249,11 +249,23 @@ export const emailLog = pgTable(
     status: text("status").$type<"sent" | "failed" | "logged">().notNull(),
     providerMessageId: text("provider_message_id"),
     error: text("error"),
+    /**
+     * What became of a message after SendGrid took it, as SendGrid said
+     * (src/server/email-events.ts). Null until it says: "sent" alone means
+     * only that SendGrid accepted the message.
+     */
+    delivery: text("delivery").$type<"deferred" | "delivered" | "bounced" | "dropped" | "spam">(),
+    deliveryAt: timestamp("delivery_at", { withTimezone: true }),
+    /** SendGrid's reason for a bounce or a drop, shortened. */
+    deliveryDetail: text("delivery_detail"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index("email_log_site_idx").on(t.siteId, t.createdAt),
+    index("email_log_created_idx").on(t.createdAt),
+    index("email_log_provider_message_idx").on(t.providerMessageId),
     check("email_log_status_valid", sql`${t.status} in ('sent','failed','logged')`),
+    check("email_log_delivery_valid", sql`${t.delivery} is null or ${t.delivery} in ('deferred','delivered','bounced','dropped','spam')`),
   ],
 );
 

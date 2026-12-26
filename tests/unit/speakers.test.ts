@@ -67,6 +67,7 @@ import { platformDb, schema, siteDb } from "@/server/db/client";
 import { getSiteFeatures } from "@/server/features";
 import { fakeWorld, resetFakeWorld } from "@/server/services/fake-world";
 import { findSiteBySlug, forgetSiteCache } from "@/server/tenancy/sites";
+import { emailSpeakerLink, tellSpeakerApproved } from "@/features/speakers/notify";
 import { makeMember, makeSite, resetDatabase, switchOn, teamMail } from "./helpers";
 
 const CE = ((): Program => {
@@ -619,6 +620,52 @@ describe("speaker pages", () => {
       expect((await enterSpeakerCode(host, "10.0.0.9", "dana-lee", "dana-code", now)).cookie).toBeUndefined();
       // Another address is not held up by it.
       expect((await enterSpeakerCode(host, "10.0.0.10", "dana-lee", "dana-code", now)).cookie).toBeDefined();
+    });
+
+    it("emails the speaker their link in the chair's name, never the code, and only once a code is set", async () => {
+      const { site, userId, speaker, giveAccess, publish } = await world();
+      const sam = await speaker();
+      const send = (email: string) => emailSpeakerLink({ site, id: sam, email, actorUserId: userId });
+
+      // Nothing to open yet: access is off, then no code.
+      await expect(send("sam@speaker.test")).rejects.toThrow("Switch on Speaker access first.");
+      await setSpeakerAccess({ siteId: site.id, id: sam, on: true, actorUserId: userId });
+      await expect(send("sam@speaker.test")).rejects.toThrow("Set a code first.");
+      await giveAccess(sam, "river-42");
+      await expect(send("not an address")).rejects.toThrow("Enter the speaker's email address.");
+      expect(fakeWorld().sent).toEqual([]);
+
+      expect(await send(" Sam@Speaker.test ")).toEqual({ to: "sam@speaker.test" });
+      const mail = fakeWorld().sent.at(-1)!;
+      expect(mail).toMatchObject({ to: "sam@speaker.test", from: "invitation@platform.test", subject: `Your speaker page with ${site.name}` });
+      expect(mail.text).toContain("Hello Sam,");
+      expect(mail.text).toContain(`https://${site.slug}.platform.test/speakers/sam-rivera/edit`);
+      expect(mail.text).toContain("It comes to you separately, by text or phone.");
+      // The code is never in the email.
+      expect(`${mail.text}${mail.html}`).not.toContain("river-42");
+      expect(mail.html).toContain(">Open my speaker page</a>");
+
+      // The chair's screen remembers where it went. The page, and the speaker's own screen, never hold it.
+      const setup = await loadSpeaker(site, sam);
+      expect(setup?.access.emailedTo).toBe("sam@speaker.test");
+      expect(setup?.access.emailedAt).not.toBeNull();
+      await publish(sam);
+      expect(JSON.stringify(await loadPublicSpeaker(site, "sam-rivera"))).not.toContain("sam@speaker.test");
+      const [audit] = await platformDb().select().from(schema.auditLog).where(eq(schema.auditLog.action, "speaker.link_emailed"));
+      expect(JSON.stringify(audit.metadata ?? {})).not.toContain("sam@speaker.test");
+
+      // Approved details: the speaker hears, at the address the chair used.
+      await tellSpeakerApproved(site, sam);
+      const approved = fakeWorld().sent.at(-1)!;
+      expect(approved).toMatchObject({ to: "sam@speaker.test", from: "noreply@platform.test", subject: "Your speaker page details are approved" });
+      expect(approved.text).toContain(`https://${site.slug}.platform.test/speakers/sam-rivera`);
+    });
+
+    it("tells no speaker anything when the chair never emailed them", async () => {
+      const { site, speaker } = await world();
+      const sam = await speaker();
+      await tellSpeakerApproved(site, sam);
+      expect(fakeWorld().sent).toEqual([]);
     });
 
     it("stops a code 30 days after the last meeting, when the chair changes it, and when access is off", async () => {

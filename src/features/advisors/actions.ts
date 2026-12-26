@@ -10,6 +10,7 @@ import { assertSiteAccess, assertSiteContext, NotAllowedError, type SiteContext 
 import { UploadError } from "@/server/files";
 import { revokeSignUpTicket } from "@/server/invitations";
 import type { SwitchResult } from "@/ui/Switch";
+import { tellAdvisorDecision } from "./decisions";
 import { inviteAdvisor } from "./invite";
 import { pageChangeSchema, profileSchema, type PageDoc } from "./rules";
 import {
@@ -223,6 +224,7 @@ export async function approveChangesAction(slug: string, id: string): Promise<Ad
   try {
     const context = await manager(slug);
     await approveChanges({ siteId: context.site.id, id: ID.parse(id), actorUserId: context.viewer.userId });
+    await tellAdvisorDecision(context.site, ID.parse(id), "approved");
     refresh(context);
     return { ok: true, message: "Approved. Their page shows the changes now." };
   } catch (error) {
@@ -234,6 +236,7 @@ export async function discardChangesAction(slug: string, id: string): Promise<Ad
   try {
     const context = await manager(slug);
     await discardChanges({ siteId: context.site.id, id: ID.parse(id), actorUserId: context.viewer.userId });
+    await tellAdvisorDecision(context.site, ID.parse(id), "discarded");
     refresh(context);
     return { ok: true, message: "Discarded. Their page stays as it was." };
   } catch (error) {

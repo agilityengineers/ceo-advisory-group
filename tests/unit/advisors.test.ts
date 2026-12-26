@@ -43,6 +43,7 @@ import { loadTargets } from "@/features/chair-page/targets";
 import { loadBoard } from "@/features/leads/store";
 import { resolveAdvisorAccess } from "@/server/auth/advisor-access";
 import { makeSiteContext } from "@/server/auth/guards";
+import { tellAdvisorDecision } from "@/features/advisors/decisions";
 import { claimInvitations, type Viewer } from "@/server/auth/viewer";
 import { advisorDb, platformDb, schema, siteDb } from "@/server/db/client";
 import { getSiteFeatures, setSiteFeature } from "@/server/features";
@@ -437,6 +438,18 @@ describe("Trusted Advisors", () => {
       await discardChanges({ siteId: w.site.id, id: ann.id, actorUserId: w.actor.userId });
       expect((await loadAdvisorForChair(w.site.id, ann.id))?.pending).toBeNull();
       expect((await loadPublicAdvisor(w.site, "ann-adams"))?.advisor.line).toBe("");
+
+      // The advisor hears what became of their changes, in the chair's name.
+      await tellAdvisorDecision(w.site, ann.id, "discarded");
+      expect(fakeWorld().sent.at(-1)).toMatchObject({ to: "ann@firm.example", fromName: "Cara Chair", from: "noreply@platform.test", subject: "About the changes to your profile" });
+      expect(fakeWorld().sent.at(-1)?.text).toContain(`The changes you sent to your profile on ${w.site.name} were not added. Your page stays as it was.`);
+      await tellAdvisorDecision(w.site, ann.id, "approved");
+      const approved = fakeWorld().sent.at(-1)!;
+      expect(approved).toMatchObject({ to: "ann@firm.example", subject: "Your changes are on the page" });
+      expect(approved.text).toBe(
+        ["Hello Ann,", "", `The changes you sent to your profile on ${w.site.name} were approved. The page shows them now.`, "", "See or change your profile here:", `https://app.platform.test/advisor/${w.site.slug}`].join("\n"),
+      );
+      expect(approved.html).toContain(">Open my profile</a>");
 
       await saveSelf(access, profileValues({ line: "Second version" }));
       await approveChanges({ siteId: w.site.id, id: ann.id, actorUserId: w.actor.userId });

@@ -22,7 +22,8 @@ import {
 import { capabilitiesFor } from "@/server/auth/permissions";
 import { claimInvitations } from "@/server/auth/viewer";
 import { platformDb, schema } from "@/server/db/client";
-import { resetFakeWorld } from "@/server/services/fake-world";
+import { PLATFORM } from "@/features/platform/identity";
+import { fakeWorld, resetFakeWorld } from "@/server/services/fake-world";
 import { makeGroup, makeMember, makeSite, makeUser, resetDatabase } from "./helpers";
 
 const superAdmin: TeamActor = { isSuperAdmin: true, isChair: true, memberId: null };
@@ -180,6 +181,35 @@ describe("Team & access on the server", () => {
       ["amy@platform.test", "assistant", "active"],
       ["zoe@example.com", "assistant", "invited"],
     ]);
+  });
+
+  it("welcomes a person once their invitation has become a way in, and says where to sign in next time", async () => {
+    const w = await world();
+    await invitePerson(w.asChair(), { email: "zoe@example.com", role: "assistant" });
+    const zoe = await makeUser("zoe@example.com");
+
+    expect(await claimInvitations({ userId: zoe.id, email: "zoe@example.com" })).toBe(1);
+    const mail = fakeWorld().sent.at(-1)!;
+    // Their account is the platform's to speak about: its name, its address, and nothing in a chair's name.
+    expect(mail).toMatchObject({ to: "zoe@example.com", from: "noreply@platform.test", fromName: PLATFORM.name, subject: `Welcome to ${PLATFORM.name}` });
+    expect(mail.text).toBe(
+      ["Hello,", "", `You now have access to ${w.site.name} on ${PLATFORM.name}.`, "", "Sign in any time here:", "https://app.platform.test/sign-in", "", "Keep this email, so you can find your way back."].join("\n"),
+    );
+    expect(mail.html).toContain(">Sign in</a>");
+
+    // Once only: nothing is waiting the second time.
+    const before = fakeWorld().sent.length;
+    expect(await claimInvitations({ userId: zoe.id, email: "zoe@example.com" })).toBe(0);
+    expect(fakeWorld().sent).toHaveLength(before);
+  });
+
+  it("leaves an invitation waiting, and welcomes nobody, while the super admin is viewing as the person", async () => {
+    const w = await world();
+    await invitePerson(w.asChair(), { email: "zoe@example.com", role: "assistant" });
+    const zoe = await makeUser("zoe@example.com");
+    const before = fakeWorld().sent.length;
+    expect(await claimInvitations({ userId: zoe.id, email: "zoe@example.com", impersonatedBy: { userId: w.jane.user.id, name: "Owner" } as never })).toBe(0);
+    expect(fakeWorld().sent).toHaveLength(before);
   });
 
   it("offers Co-chair only when the feature is on, and never to an assistant", async () => {
