@@ -67,7 +67,7 @@ import { platformDb, schema, siteDb } from "@/server/db/client";
 import { getSiteFeatures } from "@/server/features";
 import { fakeWorld, resetFakeWorld } from "@/server/services/fake-world";
 import { findSiteBySlug, forgetSiteCache } from "@/server/tenancy/sites";
-import { makeMember, makeSite, resetDatabase, switchOn } from "./helpers";
+import { makeMember, makeSite, resetDatabase, switchOn, teamMail } from "./helpers";
 
 const CE = ((): Program => {
   const seed = PROGRAMS.find((candidate) => candidate.id === "ce")!;
@@ -752,7 +752,8 @@ describe("speaker pages", () => {
       expect(person?.kind).toBe("guest");
       const lead = await platformDb().select().from(schema.leads).where(eq(schema.leads.id, card.id));
       expect(lead[0].meetingPageId).toBe(soon);
-      expect(fakeWorld().sent.map((mail) => mail.to)).toEqual(["chair@alpha.test"]);
+      expect(teamMail().map((mail) => mail.to)).toEqual(["chair@alpha.test"]);
+      expect(fakeWorld().sent.filter((mail) => mail.subject === "We have your request for a guest seat")).toHaveLength(1);
     });
 
     it("asks for every field, protects the form, and after the meeting takes a CEO interview and hands off to the booking link", async () => {

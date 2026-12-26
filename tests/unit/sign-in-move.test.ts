@@ -60,17 +60,17 @@ describe("an address the app used to live at", () => {
 
 describe("the platform's own email", () => {
   it("comes from the platform's root domain until another is named", () => {
-    expect(platformSenders()).toEqual({ chairInvite: "chair-invite@platform.test", invite: "invite@platform.test", noreply: "noreply@platform.test" });
+    expect(platformSenders()).toEqual({ chairInvite: "invitation@platform.test", invite: "invitation@platform.test", noreply: "noreply@platform.test" });
   });
 
   it("comes from the domain named for it, and one address can still be named outright", () => {
     set({ PLATFORM_EMAIL_DOMAIN: " Chair-Dashboard.com " });
-    expect(platformSenders()).toEqual({ chairInvite: "chair-invite@chair-dashboard.com", invite: "invite@chair-dashboard.com", noreply: "noreply@chair-dashboard.com" });
+    expect(platformSenders()).toEqual({ chairInvite: "invitation@chair-dashboard.com", invite: "invitation@chair-dashboard.com", noreply: "noreply@chair-dashboard.com" });
     set({ EMAIL_NOREPLY_FROM: "hello@chair-dashboard.com" });
     expect(platformSenders().noreply).toBe("hello@chair-dashboard.com");
     // A secret left blank is no setting: it must never become an empty sender.
     set({ EMAIL_NOREPLY_FROM: "", EMAIL_INVITE_FROM: "  ", PLATFORM_EMAIL_DOMAIN: "" });
-    expect(platformSenders()).toEqual({ chairInvite: "chair-invite@platform.test", invite: "invite@platform.test", noreply: "noreply@platform.test" });
+    expect(platformSenders()).toEqual({ chairInvite: "invitation@platform.test", invite: "invitation@platform.test", noreply: "noreply@platform.test" });
   });
 
   it("is answered to the platform's team when a message names nobody to answer", async () => {

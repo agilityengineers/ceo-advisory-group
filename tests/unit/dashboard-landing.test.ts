@@ -368,7 +368,7 @@ describe("the platform's emails", () => {
     await sendEmail({ kind: "test_named", to: "cal@chairs.test", sender: "chairInvite", fromName: "Olive Owner", subject: "Two", text: "x" });
     expect(fakeWorld().sent.slice(-2).map((mail) => [mail.from, mail.fromName])).toEqual([
       ["noreply@platform.test", "Chair Dashboard"],
-      ["chair-invite@platform.test", "Olive Owner"],
+      ["invitation@platform.test", "Olive Owner"],
     ]);
   });
 });

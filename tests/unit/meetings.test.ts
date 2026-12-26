@@ -487,8 +487,17 @@ describe("group meeting pages", () => {
       const logged = await platformDb().select().from(schema.emailLog);
       expect(logged.map((row) => [row.kind, row.toEmail, row.fromEmail, row.replyTo, row.subject])).toEqual([
         ["lead.new", "chair@alpha.test", "noreply@platform.test", "gia@example.com", "New guest request: Gia Guest"],
+        ["request.confirmation_seat", "gia@example.com", "noreply@platform.test", null, "We have your request for a guest seat"],
       ]);
-      expect(fakeWorld().sent).toHaveLength(1);
+      expect(fakeWorld().sent).toHaveLength(2);
+      // The guest hears from the chair the form named. The date is said; the place is not.
+      const thanks = fakeWorld().sent[1];
+      expect(thanks.text).toContain("Hello Gia,");
+      expect(thanks.text).toMatch(/Thank you for asking for a guest seat at .+, \w+day, \w+ \d{1,2}, \d{4}\./);
+      expect(thanks.text).toContain(" will be in touch to confirm your seat.");
+      expect(thanks.text).toContain(`https://${host}/meetings/`);
+      expect(thanks.html).toContain(">See the meeting</a>");
+      expect(thanks.text).not.toMatch(/Location|Where/);
     });
 
     it("is checked on the server against the fields the page asks for, and keeps what was typed", async () => {
@@ -577,7 +586,7 @@ describe("group meeting pages", () => {
       await switchOn(site.id, "leads", false);
       expect((await submitGuestRequest(host, "203.0.113.9", guestForm("guest-day"))).status).toBe("sent");
       expect(await platformDb().select().from(schema.leads)).toHaveLength(1);
-      expect((await platformDb().select().from(schema.emailLog)).map((row) => row.toEmail).sort()).toEqual(["chair@alpha.test", "co@alpha.test"]);
+      expect((await platformDb().select().from(schema.emailLog)).map((row) => row.toEmail).sort()).toEqual(["chair@alpha.test", "co@alpha.test", "gia@example.com"]);
     });
   });
 
@@ -815,10 +824,16 @@ describe("the CEO interview form", () => {
 
     // With co-chairs, the request goes to both.
     const logged = await platformDb().select().from(schema.emailLog);
-    expect(logged.map((row) => [row.kind, row.toEmail, row.subject]).sort()).toEqual([
+    expect(logged.filter((row) => row.kind === "lead.new").map((row) => [row.kind, row.toEmail, row.subject]).sort()).toEqual([
       ["lead.new", "chair@alpha.test", "New CEO interview request: Lena Lead"],
       ["lead.new", "co@alpha.test", "New CEO interview request: Lena Lead"],
     ]);
+    // Lena hears too, with the chair's booking page in case she closed it.
+    const thanks = fakeWorld().sent.find((mail) => mail.subject === "We have your request for a CEO interview")!;
+    expect(logged.filter((row) => row.kind !== "lead.new").map((row) => [row.kind, row.toEmail])).toEqual([["request.confirmation_call", thanks.to]]);
+    expect(thanks.text).toContain("Hello Lena,");
+    expect(thanks.text).toContain(" will be in touch to set up a 15-minute call.");
+    expect(thanks.text).not.toContain("How do members use the group?");
   });
 
   it("names the page the visitor came from", async () => {

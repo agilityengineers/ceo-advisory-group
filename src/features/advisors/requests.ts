@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import { groupChairsOf, type PublicGroup } from "@/features/groups/public";
+import { confirmRequest } from "@/features/leads/confirm";
 import { notifyNewLead } from "@/features/leads/notify";
 import { allowPublicForm, honeypotTripped, TOO_MANY } from "@/features/leads/protect";
 import { fieldErrors } from "@/features/leads/rules";
@@ -117,6 +118,8 @@ export async function submitIntroduction(
         })
       : [];
     const advisorEmailedTo = to.advisor && advisor ? await tellAdvisor(site, advisor, request, to.chairs, found.group) : null;
+    // The person who asked hears too, as the form promised: "You will hear back by email."
+    await confirmRequest({ site, to: request.email, name: request.name, what: "introduction", advisorName: advisor?.name ?? null });
     return { state: { status: "sent", sentAt: Date.now() }, sent: { leadId: lead.id, advisorEmailedTo, teamEmailedTo } };
   } catch (error) {
     logError("An introduction request failed", error);

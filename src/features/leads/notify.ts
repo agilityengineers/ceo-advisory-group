@@ -154,6 +154,7 @@ async function emailTeam(notice: NewLeadNotice): Promise<string[]> {
         fromName: notice.site.name,
         replyTo: notice.email || undefined,
         subject: `${ARRIVAL_HEADING[notice.kind]}: ${notice.name}`,
+        button: "Open Guests & leads",
         text: lines.join("\n"),
       });
     }

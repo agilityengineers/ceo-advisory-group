@@ -83,7 +83,7 @@ test("a chair invites an assistant, who shows as Invite sent and is emailed in t
   // Sent from the invite address, with the chair's name as the sender.
   const mail = (await fakeServices(request)).sent.filter((m) => m.to === "zoe@e2e.test");
   expect(mail).toHaveLength(1);
-  expect(mail[0]).toMatchObject({ from: "invite@localhost", fromName: "Alice Example", via: "platform" });
+  expect(mail[0]).toMatchObject({ from: "invitation@localhost", fromName: "Alice Example", via: "platform" });
 
   // The same address cannot be invited twice.
   await page.getByLabel("Email address").fill("zoe@e2e.test");

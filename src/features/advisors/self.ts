@@ -244,6 +244,7 @@ async function tellChairs(access: AdvisorAccess, advisorName: string) {
         to: chair.email,
         sender: "noreply",
         subject: `${advisorName || "A Trusted Advisor"} sent changes to their profile`,
+        button: "Review the changes",
         text: [
           `${advisorName || "One of your Trusted Advisors"} changed their profile on ${access.site.name}.`,
           "",

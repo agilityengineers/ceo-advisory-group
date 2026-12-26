@@ -15,7 +15,7 @@ day.
 - [ ] A fresh copy of the database is kept outside Replit (`pg_dump`), with
       `SECRETS_ENCRYPTION_KEY` beside it.
 - [ ] `SENDGRID_API_KEY` is set, and mail from `noreply@` and
-      `chair-invite@` reaches an inbox, not the spam folder.
+      `invitation@` reaches an inbox, not the spam folder.
 - [ ] `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ZONE_ID` and
       `CLOUDFLARE_CNAME_TARGET` are set, and the Worker has its `*/*` route
       with the main domain and `www` left out (`worker/README.md`).
@@ -230,7 +230,7 @@ fail or land in spam. Do every step before changing the setting.
       `chair-dashboard.com` and `PLATFORM_CONTACT_EMAIL` =
       `support@chair-dashboard.com`. Publish.
 - [ ] On Chair outreach, send a test to yourself. It comes from
-      `chair-invite@chair-dashboard.com`. In Gmail, Show original: SPF,
+      `invitation@chair-dashboard.com`. In Gmail, Show original: SPF,
       DKIM and DMARC all say PASS.
 - [ ] Start small. A new domain has no history with Gmail or Outlook:
       send invitations one at a time for the first weeks before any

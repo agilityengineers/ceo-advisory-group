@@ -7,6 +7,7 @@ import { NotAllowedError } from "@/server/auth/guards";
 import type { Viewer } from "@/server/auth/viewer";
 import { platformDb, schema, type Db, type SiteTx } from "@/server/db/client";
 import { freshChairInviteLink, waitingChairInvitation } from "@/server/chair-sites";
+import { platformPostalAddress } from "@/server/env";
 import { appOrigin } from "@/server/invitations";
 import { logInvite } from "@/server/invite-links";
 import { sendEmail } from "@/server/services/email";
@@ -435,7 +436,7 @@ export async function previewSend(actor: Viewer, input: SendInput): Promise<Send
     example: {
       to: first.name ? `${first.name} <${first.email}>` : first.email,
       subject: fillPlaceholders(input.subject, fill),
-      text: withUnsubscribe(fillPlaceholders(input.body, fill), sample("unsubscribe")),
+      text: withUnsubscribe(fillPlaceholders(input.body, fill), sample("unsubscribe"), platformPostalAddress()),
     },
   };
 }
@@ -489,10 +490,12 @@ async function deliver(actor: Viewer, chair: Recipient, message: Pick<SendInput,
     kind: EMAIL_KIND[message.kind],
     to: chair.email,
     sender: "chairInvite",
+    // A note from one chair to another, not a notice from a system.
+    plain: true,
     fromName: actor.name,
     replyTo: actor.email,
     subject,
-    text: withUnsubscribe(fillPlaceholders(message.body, fill), linkAddress("unsubscribe", unsubscribe)),
+    text: withUnsubscribe(fillPlaceholders(message.body, fill), linkAddress("unsubscribe", unsubscribe), platformPostalAddress()),
     headers: unsubscribeHeaders(oneClickAddress(unsubscribe)),
     // Outreach is the one kind of mail that counts opens. Its links are
     // never rewritten: the join link is a chair's invitation.
@@ -595,10 +598,12 @@ export async function sendTestToSelf(actor: Viewer, input: SendInput) {
     kind: `${EMAIL_KIND[input.kind]}_test`,
     to: actor.email,
     sender: "chairInvite",
+    // A note from one chair to another, not a notice from a system.
+    plain: true,
     fromName: actor.name,
     replyTo: actor.email,
     subject: `Test: ${fillPlaceholders(input.subject, fill)}`,
-    text: withUnsubscribe(fillPlaceholders(input.body, fill), sample("unsubscribe")),
+    text: withUnsubscribe(fillPlaceholders(input.body, fill), sample("unsubscribe"), platformPostalAddress()),
   });
   return result;
 }

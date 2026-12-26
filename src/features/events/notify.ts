@@ -65,6 +65,7 @@ export async function emailAttendee(input: { site: Site; to: string; name: strin
       to: input.to,
       sender: "noreply",
       subject: `${input.decided && input.status === "confirmed" ? "Your seat is confirmed" : SUBJECT[input.status]}: ${eventName}`,
+      button: "See the event",
       text: lines.join("\n"),
     });
   } catch (error) {
@@ -109,6 +110,7 @@ export async function notifyCoHosts(input: {
         fromName: input.site.name,
         replyTo: person.email,
         subject: `New event sign-up: ${person.name}`,
+        button: "See the sign-ups",
         text,
       });
     }
@@ -127,6 +129,7 @@ export async function emailCoHostInvitation(input: { site: Site; to: string; inv
     to: input.to,
     sender: "invite",
     subject: `${input.inviter} invited you to co-host ${input.eventName}`,
+    button: "Accept the invitation",
     text: [
       "Hello,",
       "",

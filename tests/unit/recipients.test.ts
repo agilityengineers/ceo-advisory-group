@@ -17,7 +17,7 @@ import { ensureReferenceData } from "@/server/bootstrap";
 import { platformDb, schema } from "@/server/db/client";
 import { fakeWorld, resetFakeWorld } from "@/server/services/fake-world";
 import { findSiteBySlug, forgetSiteCache } from "@/server/tenancy/sites";
-import { makeGroup, makeMember, makeSite, makeUser, resetDatabase, switchOn } from "./helpers";
+import { makeGroup, makeMember, makeSite, makeUser, resetDatabase, switchOn, teamMail } from "./helpers";
 
 /**
  * Who gets a meeting page's or an event's requests: the page's own list.
@@ -202,7 +202,9 @@ describe("who gets a page's requests", () => {
     // A co-chair who is on the site but not ticked is not named, which is what went wrong before.
     const request = await submitGuestRequest(w.host, "203.0.113.5", guestForm("january-guest-day"));
     expect(request.status).toBe("sent");
-    expect(fakeWorld().sent.map((mail) => mail.to)).toEqual(["clarence@alpharetta.test"]);
+    expect(teamMail().map((mail) => mail.to)).toEqual(["clarence@alpharetta.test"]);
+    // The guest is told who will be in touch: the chair the form named, and nobody else.
+    expect(fakeWorld().sent.find((mail) => mail.subject === "We have your request for a guest seat")?.text).toContain("Clarence Williams will be in touch to confirm your seat.");
   });
 
   it("lets an assistant be ticked: they are emailed each request and never named on the page", async () => {
@@ -225,7 +227,11 @@ describe("who gets a page's requests", () => {
     expect(live?.requestsGoTo).toEqual(["Clarence Williams"]);
 
     await submitGuestRequest(w.host, "203.0.113.6", guestForm("january-guest-day"));
-    expect(fakeWorld().sent.map((mail) => mail.to).sort()).toEqual(["abeera@alpharetta.test", "clarence@alpharetta.test"]);
+    expect(teamMail().map((mail) => mail.to).sort()).toEqual(["abeera@alpharetta.test", "clarence@alpharetta.test"]);
+    // An assistant is never named to the guest either.
+    const thanks = fakeWorld().sent.find((mail) => mail.subject === "We have your request for a guest seat")!;
+    expect(thanks.text).toContain("Clarence Williams will be in touch");
+    expect(thanks.text).not.toContain("Abeera");
   });
 
   it("lets a page's list decide for assistants too: one left off the page is not emailed its requests", async () => {

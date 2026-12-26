@@ -1,6 +1,7 @@
 import "server-only";
 import { bookingLink, loadFrontPageView, PUBLIC_LINKS } from "@/features/front-page/view";
 import { bookingHandOff } from "@/features/interview/rules";
+import { confirmRequest } from "@/features/leads/confirm";
 import { notifyNewLead } from "@/features/leads/notify";
 import { allowPublicForm, honeypotTripped, TOO_MANY } from "@/features/leads/protect";
 import { fieldErrors } from "@/features/leads/rules";
@@ -103,6 +104,9 @@ export async function submitSpeakerRequest(
       const { view } = await loadFrontPageView(site, "published", PUBLIC_LINKS, { articles: false });
       const booking = bookingLink(view);
       if (booking) handOff = bookingHandOff(booking, request);
+      await confirmRequest({ site, to: request.email, name: request.name, what: "call", bookingUrl: booking });
+    } else {
+      await confirmRequest({ site, to: request.email, name: request.name, what: "seat", meeting: meeting ? [meeting.title, page.date].filter(Boolean).join(", ") : null });
     }
     return { state: { status: "sent", sentAt: Date.now() }, handOff };
   } catch (error) {

@@ -45,7 +45,7 @@ const { isChairSitePath } = await import("@/server/tenancy/host");
 const { movedChairSiteLink } = await import("@/server/tenancy/moved-links");
 const { findFirstChairSite, findMainSite, findSiteByHost, forgetSiteCache, primaryAddress } = await import("@/server/tenancy/sites");
 const { checkSlug, MAIN_SITE_SLUGS } = await import("@/server/tenancy/slugs");
-const { makeMember, makeSite, makeUser, resetDatabase, switchOn } = await import("./helpers");
+const { makeMember, makeSite, makeUser, resetDatabase, switchOn, teamMail } = await import("./helpers");
 
 const ROOT = "platform.test";
 const OWNER = "owner@platform.test";
@@ -370,7 +370,15 @@ describe("a request on the main site", () => {
     expect((await loadBoard(first.id)).cards).toEqual([]);
 
     const mail = fakeWorld().sent;
-    expect(mail.map((message) => [message.to, message.subject])).toEqual([[OWNER, "New CEO interview request: Pat Prospect"]]);
+    expect(mail.map((message) => [message.to, message.subject])).toEqual([
+      [OWNER, "New CEO interview request: Pat Prospect"],
+      ["pat@prospect.test", "We have your request for a CEO interview"],
+    ]);
+    // The main site names no chair, in its email as on its pages, and offers nobody's booking link.
+    expect(mail[1].text).toBe(
+      ["Hello Pat,", "", "Thank you for asking about a CEO interview.", "", `Someone from ${main.name} will be in touch to set up a 15-minute call.`, "", "If you have a question in the meantime, reply to this email."].join("\n"),
+    );
+    expect(mail[1].fromName).toBe(main.name);
     expect(mail[0].replyTo).toBe("pat@prospect.test");
     expect(mail[0].text).toContain("City and state: Atlanta, GA");
     expect(mail[0].text).toContain("Nobody is their chair: get in touch, and introduce them to a chair in their area.");
@@ -440,7 +448,7 @@ describe("a request on the main site", () => {
       ["Pat Prospect", "Front page", ""],
       ["Sent Anyway", "Front page", ""],
     ]);
-    expect(fakeWorld().sent.map((message) => message.to)).toEqual([OWNER, OWNER]);
+    expect(teamMail().map((message) => message.to)).toEqual([OWNER, OWNER]);
     expect(fakeWorld().sent[0].text).not.toContain("City and state");
   });
 

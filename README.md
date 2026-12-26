@@ -226,10 +226,18 @@ a payment or Slack message cannot follow a redirect. So moving sign-in to
 after the sign-in service has been moved to the new domain.
 
 **Where the platform's email comes from** is a setting too,
-`PLATFORM_EMAIL_DOMAIN`: `chair-invite@`, `invite@` and `noreply@` that
-domain, once it is authenticated in SendGrid. A message that names nobody
-to answer is answered to `PLATFORM_CONTACT_EMAIL`, so a reply never goes
-to an address nobody reads. `PLATFORM_ROOT_DOMAIN` does not change: it is
+`PLATFORM_EMAIL_DOMAIN`: `invitation@` for every invitation and
+`noreply@` for notices, once the domain is authenticated in SendGrid.
+(`EMAIL_CHAIR_INVITE_FROM` gives the super admin's invitations to chairs
+an address of their own, so outreach can be kept apart from the rest.) A
+message that names nobody to answer is answered to
+`PLATFORM_CONTACT_EMAIL`, such as `support@`, and a site's email with no
+reply address of its own is answered to its chair's public email address,
+so a reply never goes to an address nobody reads. Every system message
+has the same look (`src/server/services/email-layout.ts`): the platform's
+own under the platform's name, a site's under the site's name. Chair
+outreach stays a plain note, and ends with the platform's postal address
+once `PLATFORM_POSTAL_ADDRESS` is set. `PLATFORM_ROOT_DOMAIN` does not change: it is
 the family of addresses chairs' sites live under, and moving it would
 take every chair's address away.
 
@@ -1579,7 +1587,7 @@ Work through this list once, before the first publish, in this order.
    production.
 3. **SendGrid.** In SendGrid, Settings, Sender Authentication, authenticate
    your main domain and add the records it lists in Cloudflare, so mail from
-   `noreply@`, `invite@` and `chair-invite@` your domain is delivered. In
+   `noreply@` and `invitation@` your domain is delivered. In
    Settings, Tracking, leave **Subscription Tracking off**: Chair outreach
    puts its own unsubscribe link and header in every message, and a second
    link from SendGrid would confuse chairs.

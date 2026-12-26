@@ -1,4 +1,6 @@
 import "server-only";
+import { siteOrigin } from "@/features/front-page/metadata";
+import { confirmRequest } from "@/features/leads/confirm";
 import { notifyNewLead } from "@/features/leads/notify";
 import { allowPublicForm, honeypotTripped, TOO_MANY } from "@/features/leads/protect";
 import { fieldErrors } from "@/features/leads/rules";
@@ -6,7 +8,7 @@ import { createLead } from "@/features/leads/store";
 import { formatDay } from "@/features/time/zones";
 import { getSiteFeatures } from "@/server/features";
 import { findSiteByHost } from "@/server/tenancy/sites";
-import { guestRequestSchema } from "./rules";
+import { guestRequestSchema, meetingPath } from "./rules";
 import { loadPublicMeeting } from "./store";
 import { logError } from "@/server/log";
 
@@ -123,6 +125,16 @@ export async function submitGuestRequest(host: string, address: string, formData
       askedFor: "a guest seat",
       meeting: [doc.headline, formatDay(doc.date)].filter(Boolean).join(", "),
       sendTo: doc.sendTo,
+    });
+    // The guest hears too, from the chairs the form named. The date is said; the place is the page's to show.
+    await confirmRequest({
+      site,
+      to: request.email,
+      name: request.name,
+      what: "seat",
+      chairs: meeting.requestsGoTo,
+      meeting: [doc.headline, formatDay(doc.date)].filter(Boolean).join(", "),
+      pageUrl: `${siteOrigin(host)}${meetingPath(meeting.slug)}`,
     });
     return { status: "sent", sentAt: Date.now() };
   } catch (error) {

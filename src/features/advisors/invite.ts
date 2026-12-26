@@ -93,6 +93,7 @@ export async function inviteAdvisor(input: {
     to: email,
     sender: "invite",
     subject: `You are invited to ${group}`,
+    button: "Set your password",
     text: [
       `Hello ${name},`,
       "",

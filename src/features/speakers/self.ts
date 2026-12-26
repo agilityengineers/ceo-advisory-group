@@ -305,6 +305,7 @@ async function tellChairs(site: SiteRecord, record: SpeakerRecord, sendTo: strin
         to,
         sender: "noreply",
         subject: `${name} sent details for their speaker page`,
+        button: "Review the details",
         text: [
           `${name} added details for their speaker page on ${site.name}.`,
           "",

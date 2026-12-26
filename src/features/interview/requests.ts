@@ -1,5 +1,6 @@
 import "server-only";
 import { bookingLink, loadFrontPageView, PUBLIC_LINKS } from "@/features/front-page/view";
+import { confirmRequest } from "@/features/leads/confirm";
 import { notifyNewLead } from "@/features/leads/notify";
 import { allowPublicForm, honeypotTripped, TOO_MANY } from "@/features/leads/protect";
 import { fieldErrors, US_STATES } from "@/features/leads/rules";
@@ -202,6 +203,10 @@ export async function submitInterviewRequest(
     const { view } = await loadFrontPageView(site, "published", PUBLIC_LINKS, { articles: false });
     const booking = group ? (bookingLink({ chairs: groupChairsOf(view.everyChair, group) }) ?? bookingLink(view)) : bookingLink(view);
     if (booking) handOff = bookingHandOff(booking, request);
+
+    // The person hears too: from the chairs who got the request, or, on the platform's own site, from nobody by name.
+    const answering = isMainSite(site) ? [] : group ? groupChairsOf(view.everyChair, group) : view.chairs;
+    await confirmRequest({ site, to: request.email, name: request.name, what: "call", chairs: answering.map((chair) => chair.name), bookingUrl: isMainSite(site) ? null : booking });
   } catch (error) {
     logError("A CEO interview request failed", error);
     return refused(SOMETHING_WRONG);

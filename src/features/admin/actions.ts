@@ -266,6 +266,7 @@ export async function createChairSiteAction(_prev: FormState, formData: FormData
       fromName: viewer.name,
       replyTo: viewer.email,
       subject: "Your chair site is ready to set up",
+      button: "Set your password",
       text: [
         `Hi ${firstName},`,
         "",

@@ -49,6 +49,8 @@ export type FakeSentEmail = {
   subject: string;
   /** The plain text, so a test can follow the links in it. */
   text?: string;
+  /** The HTML part, when the message had one. */
+  html?: string;
   headers?: Record<string, string>;
   /** SendGrid's tracking settings as they were sent. */
   tracking?: { clickTracking: { enable: boolean; enableText: boolean }; openTracking: { enable: boolean } };

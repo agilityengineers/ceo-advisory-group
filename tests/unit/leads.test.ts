@@ -621,3 +621,46 @@ describe("Guests & leads", () => {
     });
   });
 });
+
+describe("the email that tells a visitor their request arrived", () => {
+  it("greets by first name only when the first word reads as a name", async () => {
+    const { greetingName } = await import("@/features/leads/confirm");
+    expect(greetingName("Gia Guest")).toBe("Gia");
+    expect(greetingName("  José-María O'Neil ")).toBe("José-María");
+    expect(greetingName("D'Arcy")).toBe("D'Arcy");
+    // An address, a number or a sentence is not a name, and is never sent to the address typed beside it.
+    expect(greetingName("http://spam.test wins")).toBe("");
+    expect(greetingName("www.spam.test")).toBe("");
+    expect(greetingName("Win $500 now")).toBe("Win");
+    expect(greetingName("x".repeat(60))).toBe("");
+    expect(greetingName("")).toBe("");
+  });
+
+  it("says what was asked and who will be in touch, and sends back nothing the person typed", async () => {
+    const { confirmationText } = await import("@/features/leads/confirm");
+    const site = { id: "s", name: "Alpha CEO Group" };
+    expect(confirmationText({ site, to: "g@example.com", name: "Gia Guest", what: "seat", chairs: ["Cara Chair", "Cole Co"], meeting: "Guest day, Thursday, March 12, 2026", pageUrl: "https://alpha.test/meetings/guest-day" })).toEqual({
+      subject: "We have your request for a guest seat",
+      button: "See the meeting",
+      text: [
+        "Hello Gia,",
+        "",
+        "Thank you for asking for a guest seat at Guest day, Thursday, March 12, 2026.",
+        "",
+        "Cara Chair and Cole Co will be in touch to confirm your seat.",
+        "",
+        "The meeting's page:",
+        "https://alpha.test/meetings/guest-day",
+        "",
+        "If you have a question in the meantime, reply to this email.",
+      ].join("\n"),
+    });
+    const call = confirmationText({ site, to: "g@example.com", name: "http://spam.test", what: "call", chairs: ["Cara Chair"], bookingUrl: "https://cal.test/cara" });
+    expect(call.text.startsWith("Hello,\n")).toBe(true);
+    expect(call.text).not.toContain("spam");
+    expect(call.text).toContain("Cara Chair will be in touch to set up a 15-minute call.");
+    expect(call).toMatchObject({ subject: "We have your request for a CEO interview", button: "Choose a time" });
+    // With no chair to name, the site answers.
+    expect(confirmationText({ site, to: "g@example.com", name: "Gia", what: "call" }).text).toContain("Someone from Alpha CEO Group will be in touch");
+  });
+});

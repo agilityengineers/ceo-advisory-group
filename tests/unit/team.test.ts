@@ -169,7 +169,7 @@ describe("Team & access on the server", () => {
       siteId: w.site.id,
       kind: "team_invitation",
       toEmail: "zoe@example.com",
-      fromEmail: "invite@platform.test",
+      fromEmail: "invitation@platform.test",
       fromName: "Jane Doe",
     });
 

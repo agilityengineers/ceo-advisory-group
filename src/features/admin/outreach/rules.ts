@@ -190,9 +190,15 @@ export function linksNeeded(draft: MessageDraft): { join: boolean; feedback: boo
   return { join: all.includes(PLACEHOLDERS.joinLink), feedback: all.includes(PLACEHOLDERS.feedbackLink) };
 }
 
-/** Every message ends with this, as the screen promises. */
-export function withUnsubscribe(body: string, unsubscribeLink: string): string {
-  return `${body.trimEnd()}\n\n--\nTo get no more of these emails, unsubscribe here: ${unsubscribeLink}`;
+/**
+ * Every message ends with this, as the screen promises. Once the
+ * platform's postal address is set it is named here too: a message sent
+ * to somebody who did not ask for it must say who sent it and where they
+ * are.
+ */
+export function withUnsubscribe(body: string, unsubscribeLink: string, postalAddress?: string | null): string {
+  const sender = postalAddress?.trim() ? `${PLATFORM.name}, ${PLATFORM.company}, ${postalAddress.trim()}\n` : "";
+  return `${body.trimEnd()}\n\n--\n${sender}To get no more of these emails, unsubscribe here: ${unsubscribeLink}`;
 }
 
 /** The headers that let a mail program offer its own Unsubscribe button (RFC 8058). */

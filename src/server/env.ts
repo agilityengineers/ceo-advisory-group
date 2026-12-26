@@ -43,10 +43,18 @@ const schema = z.object({
    */
   PLATFORM_CONTACT_EMAIL: z.string().optional(),
 
+  /**
+   * The platform's postal address, on one line, such as
+   * "123 Main Street, Alpharetta, GA 30009". It ends every outreach
+   * message, which the law asks of email nobody asked for. Unset, outreach
+   * names no address.
+   */
+  PLATFORM_POSTAL_ADDRESS: z.string().optional(),
+
   SENDGRID_API_KEY: z.string().optional(),
   /**
    * The domain the platform's own email is sent from, such as
-   * chair-dashboard.com: chair-invite@, invite@ and noreply@ that domain.
+   * chair-dashboard.com: invitation@ and noreply@ that domain.
    * It must be authenticated in the platform's SendGrid account first.
    * Unset, the platform's root domain. The three settings below name one
    * address outright and come first.
@@ -147,16 +155,28 @@ export function superAdminEmails(): string[] {
     .filter(Boolean);
 }
 
-/** Platform sender addresses, as set out in the brief. */
+/**
+ * The addresses the platform's own email comes from: invitation@ for every
+ * invitation, noreply@ for notices. The super admin's invitations to
+ * chairs have a setting of their own (`EMAIL_CHAIR_INVITE_FROM`), so
+ * outreach can be given an address apart from the rest; unset, they share
+ * invitation@. A reply never goes to any of these: every message names
+ * where to answer (`sendEmail`, `resolveSiteSender`).
+ */
 export function platformSenders() {
   const settings = env();
   const domain = settings.PLATFORM_EMAIL_DOMAIN?.trim().toLowerCase() || settings.PLATFORM_ROOT_DOMAIN;
   // An empty setting is no setting: a secret left blank must not become an empty sender.
   return {
-    chairInvite: settings.EMAIL_CHAIR_INVITE_FROM?.trim() || `chair-invite@${domain}`,
-    invite: settings.EMAIL_INVITE_FROM?.trim() || `invite@${domain}`,
+    chairInvite: settings.EMAIL_CHAIR_INVITE_FROM?.trim() || `invitation@${domain}`,
+    invite: settings.EMAIL_INVITE_FROM?.trim() || `invitation@${domain}`,
     noreply: settings.EMAIL_NOREPLY_FROM?.trim() || `noreply@${domain}`,
   };
+}
+
+/** The platform's postal address, on one line, or null while none is set. */
+export function platformPostalAddress(): string | null {
+  return env().PLATFORM_POSTAL_ADDRESS?.replace(/\s+/g, " ").trim() || null;
 }
 
 /** Where a chair writes to the platform's team, or null while no address is set. */

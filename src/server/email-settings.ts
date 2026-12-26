@@ -4,7 +4,7 @@ import { integrationFeatureKey } from "@/features/access/registry";
 import { recordAudit } from "@/server/audit";
 import { schema, siteDb } from "@/server/db/client";
 import type { DnsRecord } from "@/server/db/schema";
-import { platformSenders } from "@/server/env";
+import { platformContactEmail, platformSenders } from "@/server/env";
 import { getSiteFeatures } from "@/server/features";
 import { getIntegrationSecret } from "@/server/integrations";
 import { chairDns, chairSendgrid, ChairServiceError, type SendingDomain } from "@/server/services/chair-services";
@@ -34,6 +34,8 @@ export type EmailSettingsView = {
   fromName: string;
   fromAddress: string;
   replyTo: string;
+  /** Where a reply goes while "Send replies to" is empty: a chair's public email address, else the platform's team, else nowhere. */
+  replyFallback: string | null;
   sendingDomain: string | null;
   sendingDomainStatus: "none" | "waiting" | "verified";
   records: DnsRecord[];
@@ -101,11 +103,31 @@ export type SiteSender = {
   chairKey: string | null;
 };
 
+/**
+ * Where a reply to a site's email goes when its chair has not chosen an
+ * address: the public email address of the first chair who gave one, and
+ * failing that the platform's own team. Never nowhere: the address a
+ * message comes from is not read by anybody.
+ */
+export async function replyAddressFor(siteId: string, chosen: string | null | undefined): Promise<string | undefined> {
+  if (chosen) return chosen;
+  const chairs = await siteDb(siteId, (tx) =>
+    tx
+      .select({ publicEmail: schema.chairProfiles.publicEmail })
+      .from(schema.siteMembers)
+      .innerJoin(schema.chairProfiles, eq(schema.chairProfiles.memberId, schema.siteMembers.id))
+      .where(and(eq(schema.siteMembers.status, "active"), inArray(schema.siteMembers.role, ["chair", "co_chair"])))
+      .orderBy(asc(schema.siteMembers.role), asc(schema.siteMembers.createdAt)),
+  );
+  const theirs = chairs.map((chair) => chair.publicEmail?.trim()).find(Boolean);
+  return theirs || platformContactEmail() || undefined;
+}
+
 /** Who a site's email is from, right now. This is the one place that decides. */
 export async function resolveSiteSender(siteId: string, sender: "invite" | "noreply"): Promise<SiteSender> {
   const settings = await loadRow(siteId);
   const chairName = await siteChairName(siteId);
-  const replyTo = settings.replyTo || undefined;
+  const replyTo = await replyAddressFor(siteId, settings.replyTo);
 
   if (settings.mode === "own_domain" && settings.sendingDomainStatus === "verified" && settings.fromAddress) {
     // Null when the switch is off or the key is gone.
@@ -118,11 +140,12 @@ export async function resolveSiteSender(siteId: string, sender: "invite" | "nore
 }
 
 export async function loadEmailSettings(siteId: string): Promise<EmailSettingsView> {
-  const [settings, features, sender, chairName] = await Promise.all([
+  const [settings, features, sender, chairName, replyFallback] = await Promise.all([
     loadRow(siteId),
     getSiteFeatures(siteId),
     resolveSiteSender(siteId, "invite"),
     siteChairName(siteId),
+    replyAddressFor(siteId, null),
   ]);
   const sendgridOn = features.isOn(integrationFeatureKey("sendgrid"));
   const connected = sendgridOn
@@ -142,6 +165,7 @@ export async function loadEmailSettings(siteId: string): Promise<EmailSettingsVi
     fromName: settings.fromName ?? "",
     fromAddress: settings.fromAddress ?? "",
     replyTo: settings.replyTo ?? "",
+    replyFallback: replyFallback ?? null,
     sendingDomain: settings.sendingDomain,
     sendingDomainStatus: settings.sendingDomainStatus,
     records: settings.records,

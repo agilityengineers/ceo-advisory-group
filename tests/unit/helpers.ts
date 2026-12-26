@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { PROGRAMS } from "@/features/programs/programs.data";
 import { platformDb, schema } from "@/server/db/client";
 import type { SiteRole } from "@/server/db/schema";
+import { fakeWorld } from "@/server/services/fake-world";
 
 /** Empties every table, so each test starts from nothing. */
 export async function resetDatabase() {
@@ -127,4 +128,12 @@ export async function verifyTaGroup(
     .insert(schema.groupVerifications)
     .values({ groupId: group.id, siteId, status: input.status ?? "verified", requestedAt: new Date(), verifiedAt: input.status === "verified" || !input.status ? new Date() : null });
   return group;
+}
+
+/**
+ * The emails that went to the team, an advisor or the super admin: every
+ * message but the one that tells a visitor their own request arrived.
+ */
+export function teamMail() {
+  return fakeWorld().sent.filter((mail) => !mail.subject.startsWith("We have your "));
 }

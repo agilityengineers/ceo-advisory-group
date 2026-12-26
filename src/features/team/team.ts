@@ -160,6 +160,7 @@ export async function invitePerson(
     to: email,
     sender: "invite",
     subject: `You are invited to ${site.name}`,
+    button: "Set your password",
     text: [
       "Hello,",
       "",

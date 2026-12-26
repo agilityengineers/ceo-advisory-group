@@ -50,7 +50,7 @@ import { fakeWorld, resetFakeWorld } from "@/server/services/fake-world";
 import { hostingAddressSite, isAppPath } from "@/server/tenancy/host";
 import { findSiteBySlug, forgetSiteCache } from "@/server/tenancy/sites";
 import { buildNav } from "@/ui/nav";
-import { makeMember, makeSite, makeUser, resetDatabase, seedProgram, switchOn, verifyTaGroup } from "./helpers";
+import { makeMember, makeSite, makeUser, resetDatabase, seedProgram, switchOn, teamMail, verifyTaGroup } from "./helpers";
 
 const pdf = (name = "guide.pdf") => new File([Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(64, 1)])], name, { type: "application/pdf" });
 const png = (name = "me.png") =>
@@ -602,7 +602,13 @@ describe("Trusted Advisors", () => {
       const result = await submitIntroduction(w.host, "10.0.1.1", introForm({ advisor: "ann-adams" }));
       expect(result.sent).toMatchObject({ advisorEmailedTo: "ann@firm.example", teamEmailedTo: ["chair@alpha.test"] });
       const to = fakeWorld().sent.map((mail) => mail.to).sort();
-      expect(to).toEqual(["ann@firm.example", "chair@alpha.test"]);
+      // The advisor, the chair, and the person who asked, who was promised "You will hear back by email."
+      expect(to).toEqual(["ann@firm.example", "chair@alpha.test", "gia@example.com"]);
+      const thanks = fakeWorld().sent.find((mail) => mail.to === "gia@example.com")!;
+      expect(thanks).toMatchObject({ subject: "We have your introduction request", fromName: "Cara Chair", from: "noreply@platform.test" });
+      expect(thanks.text).toBe(["Hello Gia,", "", "Thank you for asking for an introduction to Ann Adams.", "", "You will hear back by email.", "", "If you have a question in the meantime, reply to this email."].join("\n"));
+      // Nothing they typed is sent back to them.
+      expect(thanks.text).not.toContain("Guest Co");
       expect(fakeWorld().sent.find((mail) => mail.to === "ann@firm.example")).toMatchObject({ subject: "Introduction request from Gia Guest", fromName: "Cara Chair" });
       const board = await loadBoard(w.site.id);
       const person = board.cards.find((p) => p.name === "Gia Guest");
@@ -612,13 +618,13 @@ describe("Trusted Advisors", () => {
     it("go to the chair only, or the advisor only, as the chair chose", async () => {
       const chairOnly = await ready("chair");
       await submitIntroduction(chairOnly.w.host, "10.0.1.2", introForm({ advisor: "ann-adams" }));
-      expect(fakeWorld().sent.map((mail) => mail.to)).toEqual(["chair@alpha.test"]);
+      expect(teamMail().map((mail) => mail.to)).toEqual(["chair@alpha.test"]);
 
       await resetDatabase();
       forgetSiteCache();
       const advisorOnly = await ready("advisor");
       await submitIntroduction(advisorOnly.w.host, "10.0.1.3", introForm({ advisor: "ann-adams" }));
-      expect(fakeWorld().sent.map((mail) => mail.to)).toEqual(["ann@firm.example"]);
+      expect(teamMail().map((mail) => mail.to)).toEqual(["ann@firm.example"]);
       // Still on the board.
       expect((await loadBoard(advisorOnly.w.site.id)).cards.map((p) => p.name)).toEqual(["Gia Guest"]);
     });
@@ -626,7 +632,8 @@ describe("Trusted Advisors", () => {
     it("with no advisor chosen, go to the chair whatever the setting", async () => {
       const { w } = await ready("advisor");
       await submitIntroduction(w.host, "10.0.1.4", introForm({ advisor: "" }));
-      expect(fakeWorld().sent.map((mail) => mail.to)).toEqual(["chair@alpha.test"]);
+      expect(teamMail().map((mail) => mail.to)).toEqual(["chair@alpha.test"]);
+      expect(fakeWorld().sent.find((mail) => mail.subject === "We have your introduction request")?.text).toContain("Thank you for asking for an introduction to a Trusted Advisor.");
       const person = (await loadBoard(w.site.id)).cards[0];
       expect(person.sourceLabel).toBe("Trusted Advisors page");
     });

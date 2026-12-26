@@ -144,7 +144,7 @@ describe("Resend invite, on All chair sites", () => {
     const answer = await resendChairInviteAction({ ok: true }, formWith(invitationId));
     expect(answer).toMatchObject({ ok: true });
     const mail = fakeWorld().sent.at(-1);
-    expect(mail).toMatchObject({ to: "cal@vistage.test", subject: "Your chair site is ready to set up", from: "chair-invite@platform.test" });
+    expect(mail).toMatchObject({ to: "cal@vistage.test", subject: "Your chair site is ready to set up", from: "invitation@platform.test" });
     const fresh = linkIn(mail?.text);
     expect(fresh).toBeTruthy();
     expect((await readInvite(fresh!)).state).toBe("open");

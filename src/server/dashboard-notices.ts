@@ -26,7 +26,7 @@ export async function announceRequest(dashboardId: string, request: NewRequest):
       const message = requestEmail(request, dashboard.name, link);
       // A reply goes to the person who asked.
       await Promise.all(
-        [...new Set(superAdminEmails())].map((to) => sendEmail({ kind: "dashboard_request", to, sender: "noreply", fromName: dashboard.name, replyTo: request.email, ...message })),
+        [...new Set(superAdminEmails())].map((to) => sendEmail({ kind: "dashboard_request", to, sender: "noreply", fromName: dashboard.name, replyTo: request.email, button: "Open Requests", ...message })),
       );
     }
     if (dashboard.slack) await postToDashboardSlack(dashboardId, requestSlackMessage(request, dashboard.name, link));

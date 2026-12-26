@@ -246,7 +246,7 @@ describe("sending a message", () => {
     const sent = fakeWorld().sent;
     expect(sent.map((m) => m.to).sort()).toEqual(["ann@chairs.test", "ben@chairs.test"]);
     for (const mail of sent) {
-      expect(mail).toMatchObject({ from: "chair-invite@platform.test", fromName: "Olive Owner", replyTo: "owner@platform.test" });
+      expect(mail).toMatchObject({ from: "invitation@platform.test", fromName: "Olive Owner", replyTo: "owner@platform.test" });
       expect(mail.text).not.toContain("[Join link]");
       expect(mail.text).toContain("To get no more of these emails, unsubscribe here:");
       expect(mail.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
@@ -399,7 +399,7 @@ describe("the links in a message", () => {
     expect(invitation).toMatchObject({ email: "pat@prospect.test", role: "chair", status: "pending", name: "Pat Prospect" });
     // Their name, and the mark that starts them on Get started when they first sign in.
     expect(invitation.meta).toEqual({ onboarding: true, profile: { firstName: "Pat", lastName: "Prospect" } });
-    expect(fakeWorld().sent.at(-1)).toMatchObject({ to: "pat@prospect.test", subject: "Your chair site is ready to set up", from: "chair-invite@platform.test" });
+    expect(fakeWorld().sent.at(-1)).toMatchObject({ to: "pat@prospect.test", subject: "Your chair site is ready to set up", from: "invitation@platform.test" });
     const audit = await platformDb().select().from(schema.auditLog).where(and(eq(schema.auditLog.action, "site.created"), eq(schema.auditLog.siteId, site.id)));
     expect(audit[0].metadata).toMatchObject({ slug: "patgroup", through: "chair_outreach" });
 

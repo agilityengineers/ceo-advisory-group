@@ -201,6 +201,7 @@ class FakeSendgrid implements ChairSendgrid {
       to: mail.to,
       subject: mail.subject,
       text: mail.text,
+      html: mail.html,
       headers: mail.headers ?? {},
       tracking: mail.trackingSettings,
     });

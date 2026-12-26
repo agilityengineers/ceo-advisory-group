@@ -234,6 +234,13 @@ export function EmailCard(props: {
       <p className="help" id="em-reply-help">
         When someone replies to one of your emails, the reply comes here.
       </p>
+      {replyTo.trim() ? null : (
+        <p className="help" data-testid="reply-fallback">
+          {props.email.replyFallback
+            ? `While this is empty, replies go to ${props.email.replyFallback}.`
+            : "While this is empty, a reply reaches nobody. Add an address here, or a public email address on your profile."}
+        </p>
+      )}
     </section>
   );
 }

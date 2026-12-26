@@ -204,7 +204,7 @@ test("a chair fills in and saves their profile, and from then on lands on Front 
   expect(served.headers()["content-type"]).toBe("image/png");
 
   // The email preview uses the chair's real name and the platform's real address.
-  await expect(page.locator("#email")).toContainText("Your guests see: Alice Example <invite@localhost>");
+  await expect(page.locator("#email")).toContainText("Your guests see: Alice Example <invitation@localhost>");
   await expect(page.getByText("Signed in as")).toBeVisible();
 
   // With a first and last name saved, signing in goes to Front page.
@@ -318,7 +318,7 @@ test("the sending domain stays Waiting until SendGrid confirms it, and email kee
   await expect(email.locator(".sending-line")).toContainText("Sending domain alicemail.test");
   await expect(email.locator(".sending-line .pill")).toHaveText("Waiting");
   await expect(email).toContainText(
-    "Until SendGrid has verified alicemail.test, your guests see: Alice Example <invite@localhost>",
+    "Until SendGrid has verified alicemail.test, your guests see: Alice Example <invitation@localhost>",
   );
 
   // Checking before the records exist changes nothing.
@@ -349,7 +349,7 @@ test("switching SendGrid off for the site returns email to our address at once",
   await expect(integration(page, "sendgrid")).not.toContainText("Key ending in");
   await expect(page.getByRole("radio", { name: /Send from our address/ })).toBeChecked();
   await expect(page.getByRole("radio", { name: /Send from my own domain/ })).toBeDisabled();
-  await expect(page.locator("#email")).toContainText("Your guests see: Alice Example <invite@localhost>");
+  await expect(page.locator("#email")).toContainText("Your guests see: Alice Example <invitation@localhost>");
 
   // Switched back on for the tests that follow: the choice stays "our address" until the chair picks again.
   await switchForAlpha(page, ["Connect SendGrid"], true);

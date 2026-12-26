@@ -2,6 +2,7 @@ import { desc, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { integrationFeatureKey } from "@/features/access/registry";
 import { profileSchema, saveProfile } from "@/features/settings/profile";
+import { PLATFORM, platformCredit } from "@/features/platform/identity";
 import { ensureReferenceData } from "@/server/bootstrap";
 import { platformDb, schema } from "@/server/db/client";
 import {
@@ -11,6 +12,7 @@ import {
   resolveSiteSender,
   saveEmailSettings,
 } from "@/server/email-settings";
+import { resetEnvCache } from "@/server/env";
 import { setSiteFeature } from "@/server/features";
 import { connectIntegration, disconnectIntegration } from "@/server/integrations";
 import { sendEmail, sendSiteEmail } from "@/server/services/email";
@@ -62,7 +64,7 @@ describe("a site's email", () => {
     await saveEmailSettings({ siteId: site.id, mode: "platform", fromName: "", fromAddress: "", replyTo: "Jane@Her-Mail.com", actorUserId: user.id });
 
     expect(await resolveSiteSender(site.id, "invite")).toEqual({
-      fromEmail: "invite@platform.test",
+      fromEmail: "invitation@platform.test",
       fromName: "Jane Doe",
       replyTo: "jane@her-mail.com",
       chairKey: null,
@@ -70,7 +72,7 @@ describe("a site's email", () => {
     await guestMail(site.id);
     expect(await lastLogged()).toMatchObject({
       siteId: site.id,
-      fromEmail: "invite@platform.test",
+      fromEmail: "invitation@platform.test",
       fromName: "Jane Doe",
       replyTo: "jane@her-mail.com",
       toEmail: "guest@example.com",
@@ -80,7 +82,7 @@ describe("a site's email", () => {
     // The preview on the screen is the same truth.
     expect(await loadEmailSettings(site.id)).toMatchObject({
       mode: "platform",
-      sender: { name: "Jane Doe", address: "invite@platform.test" },
+      sender: { name: "Jane Doe", address: "invitation@platform.test" },
       chairName: "Jane Doe",
       sendgridOn: false,
     });
@@ -124,14 +126,14 @@ describe("a site's email", () => {
       fromAddress: "hello@janedoe.test",
       sendingDomain: "janedoe.test",
       sendingDomainStatus: "waiting",
-      sender: { name: "Jane Doe", address: "invite@platform.test" },
+      sender: { name: "Jane Doe", address: "invitation@platform.test" },
     });
     expect(saved.records).toHaveLength(3);
     expect(saved.records.every((r) => r.type === "CNAME" && r.status === "waiting")).toBe(true);
 
     // Chosen, connected, but not confirmed: still the platform address and the platform's key.
     await guestMail(site.id);
-    expect(await lastLogged()).toMatchObject({ fromEmail: "invite@platform.test", fromName: "Jane Doe" });
+    expect(await lastLogged()).toMatchObject({ fromEmail: "invitation@platform.test", fromName: "Jane Doe" });
     expect(fakeWorld().sent.at(-1)).toMatchObject({ via: "platform" });
 
     // Checking again without the records changes nothing.
@@ -163,7 +165,7 @@ describe("a site's email", () => {
     await setSiteFeature({ siteId: site.id, featureKey: SENDGRID, enabled: false, actorUserId: admin.id });
     const callsBefore = fakeWorld().calls.length;
     await guestMail(site.id);
-    expect(await lastLogged()).toMatchObject({ fromEmail: "invite@platform.test", fromName: "Jane Doe" });
+    expect(await lastLogged()).toMatchObject({ fromEmail: "invitation@platform.test", fromName: "Jane Doe" });
     expect(fakeWorld().sent.at(-1)).toMatchObject({ via: "platform", keyLast4: null });
     // The chair's SendGrid account was not touched at all.
     expect(fakeWorld().calls.slice(callsBefore)).toEqual([]);
@@ -184,7 +186,7 @@ describe("a site's email", () => {
     await checkSendingDomain({ siteId: site.id, actorUserId: user.id });
 
     await disconnectIntegration({ siteId: site.id, integrationKey: "sendgrid", actorUserId: user.id });
-    expect(await resolveSiteSender(site.id, "invite")).toMatchObject({ fromEmail: "invite@platform.test", chairKey: null });
+    expect(await resolveSiteSender(site.id, "invite")).toMatchObject({ fromEmail: "invitation@platform.test", chairKey: null });
     expect(await loadEmailSettings(site.id)).toMatchObject({ mode: "platform", sendingDomainStatus: "none", sendgridConnected: false });
   });
 
@@ -214,9 +216,72 @@ describe("a site's email", () => {
     ).rejects.toMatchObject({ field: "fromAddress" });
   });
 
+  it("sends a reply to the chair's public address when no reply address was chosen, and to the platform's team when there is none", async () => {
+    const site = await makeSite();
+    const { user, member } = await makeMember(site.id, "chair", "jane@platform.test");
+    const profile = { title: "", company: "", phone: "", cityState: "", linkedinUrl: "", bookingUrl: "", shortBio: "", firstName: "Jane", lastName: "Doe" };
+
+    // Nobody to answer, and no team address: the header is left out rather than made up.
+    await saveProfile({ siteId: site.id, memberId: member.id, values: profileSchema.parse({ ...profile, publicEmail: "" }), actorUserId: user.id });
+    expect((await resolveSiteSender(site.id, "noreply")).replyTo).toBeUndefined();
+
+    process.env.PLATFORM_CONTACT_EMAIL = "support@platform.test";
+    resetEnvCache();
+    try {
+      expect((await resolveSiteSender(site.id, "noreply")).replyTo).toBe("support@platform.test");
+
+      await saveProfile({ siteId: site.id, memberId: member.id, values: profileSchema.parse({ ...profile, publicEmail: "jane@her-firm.com" }), actorUserId: user.id });
+      expect((await resolveSiteSender(site.id, "invite")).replyTo).toBe("jane@her-firm.com");
+      await guestMail(site.id);
+      expect(await lastLogged()).toMatchObject({ fromEmail: "invitation@platform.test", replyTo: "jane@her-firm.com" });
+
+      // What the chair chose always comes first.
+      await saveEmailSettings({ siteId: site.id, mode: "platform", fromName: "", fromAddress: "", replyTo: "office@her-firm.com", actorUserId: user.id });
+      expect((await resolveSiteSender(site.id, "invite")).replyTo).toBe("office@her-firm.com");
+    } finally {
+      delete process.env.PLATFORM_CONTACT_EMAIL;
+      resetEnvCache();
+    }
+  });
+
+  it("gives a site's email the site's name and address, and never the platform's", async () => {
+    const { site } = await chairSite();
+    await sendSiteEmail({
+      siteId: site.id,
+      kind: "team_invitation",
+      to: "guest@example.com",
+      sender: "invite",
+      subject: "You are invited",
+      text: ["Hello <b>Ann</b>,", "", "Use this link to set your own password and sign in:", "https://app.platform.test/invite/abc", "", "The link works for 30 days."].join("\n"),
+      button: "Set your password",
+    });
+    const html = fakeWorld().sent.at(-1)?.html ?? "";
+    expect(html).toContain(site.name);
+    expect(html).toContain(`${site.slug}.platform.test`);
+    expect(html).not.toContain(PLATFORM.name);
+    // What somebody typed is printed, never read as HTML.
+    expect(html).toContain("Hello &lt;b&gt;Ann&lt;/b&gt;,");
+    expect(html).toContain('<a href="https://app.platform.test/invite/abc" style="display:inline-block');
+    expect(html).toContain(">Set your password</a>");
+  });
+
+  it("gives platform email the platform's name, mark and credit, and a plain note no HTML part at all", async () => {
+    await sendEmail({ kind: "domain_live", to: "chair@example.com", sender: "noreply", subject: "Your domain is live", text: "Your domain is live.\n\nhttps://example.com" });
+    const html = fakeWorld().sent.at(-1)?.html ?? "";
+    expect(html).toContain(PLATFORM.name);
+    expect(html).toContain(`https://app.platform.test${PLATFORM.logo}`);
+    expect(html).toContain(platformCredit(new Date().getFullYear()));
+    // With no button named, an address is a plain link.
+    expect(html).toContain('<a href="https://example.com" style="color:');
+    expect(html).not.toContain("display:inline-block");
+
+    await sendEmail({ kind: "outreach_invitation", to: "chair@example.com", sender: "chairInvite", fromName: "Olive Owner", subject: "A note", text: "Hi Cal", plain: true });
+    expect(fakeWorld().sent.at(-1)).toMatchObject({ text: "Hi Cal", html: undefined });
+  });
+
   it("leaves platform email, such as a chair's invitation, on the platform's own address", async () => {
     const { site } = await chairSite();
     await sendEmail({ siteId: site.id, kind: "chair_invitation", to: "new@example.com", sender: "chairInvite", fromName: "Owner", subject: "Hello", text: "Hi" });
-    expect(await lastLogged()).toMatchObject({ fromEmail: "chair-invite@platform.test", fromName: "Owner" });
+    expect(await lastLogged()).toMatchObject({ fromEmail: "invitation@platform.test", fromName: "Owner" });
   });
 });

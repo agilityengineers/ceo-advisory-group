@@ -173,6 +173,7 @@ export async function sendChairInviteEmail(input: {
     fromName: input.senderName || undefined,
     replyTo: input.replyTo,
     subject: "Your chair site is ready to set up",
+    button: "Set your password",
     text: [
       `Hi ${input.firstName || "there"},`,
       "",

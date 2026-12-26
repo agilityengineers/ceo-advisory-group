@@ -159,7 +159,8 @@ describe("the owner's acceptance check", () => {
     for (const [name, value] of Object.entries(fields)) form.set(name, value);
     const result = await submitIntroduction("alpharetta.platform.test", "10.9.0.1", form);
     expect(result.sent).toMatchObject({ advisorEmailedTo: "ann@firm.example", teamEmailedTo: ["clarence@alpharetta.test"] });
-    expect(fakeWorld().sent.map((mail) => mail.to).sort()).toEqual(["ann@firm.example", "clarence@alpharetta.test"]);
+    // The advisor and Clarence get the request; Gia gets word that it arrived.
+    expect(fakeWorld().sent.map((mail) => mail.to).sort()).toEqual(["ann@firm.example", "clarence@alpharetta.test", "gia@example.com"]);
     const advisorMail = fakeWorld().sent.find((mail) => mail.to === "ann@firm.example")!;
     expect(advisorMail.text).toContain("Clarence Williams has a copy of this request.");
     expect(advisorMail.text).not.toContain("Laird");

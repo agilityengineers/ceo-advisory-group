@@ -53,8 +53,8 @@ export async function requestNewLink(token: string, address: string, formData: F
     // A chair's own invitation comes from the platform; everyone else's in the chair's name.
     const sent =
       invite.role === "chair"
-        ? await sendEmail({ siteId: invite.siteId, kind: "invitation_new_link", to: invite.email, sender: "invite", subject, text })
-        : await sendSiteEmail({ siteId: invite.siteId, kind: "invitation_new_link", to: invite.email, sender: "invite", subject, text });
+        ? await sendEmail({ siteId: invite.siteId, kind: "invitation_new_link", to: invite.email, sender: "invite", subject, text, button: "Set your password" })
+        : await sendSiteEmail({ siteId: invite.siteId, kind: "invitation_new_link", to: invite.email, sender: "invite", subject, text, button: "Set your password" });
     if (sent.status === "failed") {
       logInvite("failed", invite.id, "new link email not sent");
       return { status: "error", message: SOMETHING_WRONG };
