@@ -406,6 +406,19 @@ test("a speaker opens their page with the right code, adds to it, and the chair 
   await page.waitForLoadState("networkidle");
   await expect(page.locator('[aria-labelledby="ys-h"] tbody tr', { hasText: "Sam Rivera" }).locator(".pill")).toHaveText("Published");
 
+  // The chair emails the speaker their link, in the chair's name. The code is never in it.
+  const linkBefore = (await fakeServices(request)).sent.length;
+  await page.getByLabel("Speaker's email address").fill("sam@rivera.example");
+  await page.getByRole("button", { name: "Email the link" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Link emailed to sam@rivera.example." })).toBeVisible();
+  await expect(page.getByTestId("link-emailed")).toContainText("Link emailed to sam@rivera.example on ");
+  const [linkMail] = (await fakeServices(request)).sent.slice(linkBefore);
+  expect(linkMail).toMatchObject({ to: "sam@rivera.example", from: "invitation@localhost", fromName: "Ivy Chair" });
+  expect(linkMail.subject).toMatch(/^Your speaker page with /);
+  expect(linkMail.text).toContain("india.localhost");
+  expect(linkMail.text).toContain("/speakers/sam-rivera/edit");
+  expect(linkMail.text).not.toContain("river-42");
+
   await speaker.reload();
   await expect(speaker.locator(".sa-for")).toHaveText("Speaker page for Sam Rivera");
   await expect(speaker.getByText("Ivy Chair sent you a code separately from this link.")).toBeVisible();
@@ -466,8 +479,11 @@ test("a speaker opens their page with the right code, adds to it, and the chair 
   await expect(review).toContainText("Scaling without chaos (changed)");
   await expect(review).toContainText("Growth checklist (Link)");
   await expect(review).toContainText("Please use my new title: Managing Partner.");
+  const approvedBefore = (await fakeServices(request)).sent.length;
   await review.getByRole("button", { name: "Approve all" }).click();
   await expect(page.getByRole("heading", { name: "From the speaker", exact: true })).toHaveCount(0);
+  // The speaker hears that what they sent was approved, at the address the chair used.
+  expect((await fakeServices(request)).sent.slice(approvedBefore).map((mail) => [mail.to, mail.subject])).toEqual([["sam@rivera.example", "Your speaker page details are approved"]]);
   await expect(page.locator('[aria-labelledby="rs-h"] tbody tr', { hasText: "Growth checklist" })).toContainText("Speaker");
   // Approved into the draft: visitors see it once the chair publishes.
   await guest.reload();

@@ -830,7 +830,12 @@ test("a visitor asks for a seat: the request lands on the board and the chairs n
   expect(sent.map((mail) => [mail.to, mail.from, mail.subject]).sort()).toEqual([
     ["fay@e2e.test", "noreply@localhost", "New guest request: Greta Guest"],
     ["flo@e2e.test", "noreply@localhost", "New guest request: Greta Guest"],
+    // Greta is told her request arrived, by the chair the form named. An assistant is never named to her.
+    ["greta@example.com", "noreply@localhost", "We have your request for a guest seat"],
   ]);
+  const thanks = sent.find((mail) => mail.to === "greta@example.com")!;
+  expect(thanks.text).toContain("Fay Chair will be in touch to confirm your seat.");
+  expect(thanks.text).not.toContain("Flo");
 
   // On the board: a guest, in the first stage, from this kind of page.
   await signIn(page, "fay@e2e.test");

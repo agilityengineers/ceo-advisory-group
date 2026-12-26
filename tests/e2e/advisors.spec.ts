@@ -384,10 +384,15 @@ test("an introduction lands on the board and the right people are emailed", asyn
   await guest.getByRole("button", { name: "Request an introduction" }).last().click();
   await expect(guest.getByRole("heading", { name: "Request received" })).toBeVisible();
   let sent = (await fakeServices(request)).sent.slice(before);
+  // The advisor and the chair get the request; Gia is told it arrived, in the chair's name.
   expect(sent.map((mail) => [mail.to, mail.subject]).sort()).toEqual([
     ["ann@adamscpa.example", "Introduction request from Gia Guest"],
+    ["gia@guest.example", "We have your introduction request"],
     ["mia@e2e.test", "New introduction request: Gia Guest"],
   ]);
+  const thanks = sent.find((mail) => mail.to === "gia@guest.example")!;
+  expect(thanks.fromName).toBe("Mia Chair");
+  expect(thanks.text).toContain("Thank you for asking for an introduction to Ann Adams.");
 
   await signIn(page, "mia@e2e.test");
   await open(page, "/dashboard/mike/leads");
@@ -409,7 +414,7 @@ test("an introduction lands on the board and the right people are emailed", asyn
   await guest.getByRole("button", { name: "Request an introduction" }).last().click();
   await expect(guest.getByRole("heading", { name: "Request received" })).toBeVisible();
   sent = (await fakeServices(request)).sent.slice(before);
-  expect(sent.map((mail) => mail.to)).toEqual(["mia@e2e.test"]);
+  expect(sent.map((mail) => mail.to)).toEqual(["mia@e2e.test", "hal@helper.example"]);
 
   // "The advisor only": the chair is not emailed, and the person is still on the board.
   await page.getByLabel("Requests go to").selectOption({ label: "The advisor only" });
@@ -422,7 +427,9 @@ test("an introduction lands on the board and the right people are emailed", asyn
   await guest.getByRole("button", { name: "Request an introduction" }).last().click();
   await expect(guest.getByRole("heading", { name: "Request received" })).toBeVisible();
   sent = (await fakeServices(request)).sent.slice(before);
-  expect(sent.map((mail) => mail.to)).toEqual(["ben.secret@brookslaw.example"]);
+  expect(sent.map((mail) => mail.to)).toEqual(["ben.secret@brookslaw.example", "ivy@ask.example"]);
+  // The advisor's private address is in nobody's email but their own.
+  expect(sent.find((mail) => mail.to === "ivy@ask.example")?.text).not.toContain("ben.secret");
   await open(page, "/dashboard/mike/leads");
   await expect(page.locator(".gl-card").filter({ hasText: "Ivy Ask" }).locator(".gl-source")).toHaveText("Trusted Advisors page · Ben Brooks");
 
@@ -441,7 +448,7 @@ test("the introduction form works without scripts", async ({ browser, request })
   await guest.getByLabel("What do you need help with?").fill("Someone for our benefits plan.");
   await guest.getByRole("button", { name: "Request an introduction" }).last().click();
   await expect(guest.getByRole("heading", { name: "Request received" })).toBeVisible();
-  expect((await fakeServices(request)).sent.slice(before).map((mail) => mail.to)).toEqual(["mia@e2e.test"]);
+  expect((await fakeServices(request)).sent.slice(before).map((mail) => mail.to)).toEqual(["mia@e2e.test", "nia@noscript.example"]);
   await guest.context().close();
 });
 

@@ -123,7 +123,13 @@ test("with no booking link, a good request is received and the chair will be in 
   await expectAccessible(guest);
 
   const sent = (await fakeServices(request)).sent.slice(before);
-  expect(sent.map((mail) => [mail.to, mail.from, mail.subject])).toEqual([["hal@e2e.test", "noreply@localhost", "New CEO interview request: Lena Lead"]]);
+  expect(sent.map((mail) => [mail.to, mail.from, mail.subject])).toEqual([
+    ["hal@e2e.test", "noreply@localhost", "New CEO interview request: Lena Lead"],
+    // Lena is told too, in the chair's name, and nothing she typed is sent back to her.
+    ["lena@example.com", "noreply@localhost", "We have your request for a CEO interview"],
+  ]);
+  expect(sent[1].text).toContain("Hello Lena,");
+  expect(sent[1].text).toContain("will be in touch to set up a 15-minute call.");
 
   // On the board: a lead, in the first stage, from the chair page.
   await signIn(page, "hal@e2e.test");
@@ -158,7 +164,10 @@ test("with a Calendly booking link, the visitor goes on to pick a time with thei
 
   // The lead was on the board, and the chair told, before the visitor left for the booking page.
   const sent = (await fakeServices(request)).sent.slice(before);
-  expect(sent.map((mail) => [mail.to, mail.subject])).toEqual([["gus@e2e.test", "New CEO interview request: Carl O'Lead"]]);
+  expect(sent.filter((mail) => mail.to === "gus@e2e.test").map((mail) => [mail.to, mail.subject])).toEqual([["gus@e2e.test", "New CEO interview request: Carl O'Lead"]]);
+  // His confirmation carries the chair's booking page, in case he closed it.
+  const thanks = sent.find((mail) => mail.subject === "We have your request for a CEO interview");
+  expect(thanks?.text).toContain("If you have not chosen a time yet, you can choose one here:");
   await signIn(page, "gus@e2e.test");
   await open(page, "/dashboard/golf/leads");
   const card = page.locator(".gl-col").first().locator(".gl-card").filter({ hasText: "Carl O'Lead" });

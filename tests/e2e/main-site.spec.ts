@@ -168,7 +168,12 @@ test("a request on the main site says which city and state the person is in, and
 
   // The super admin is told where the person is. Nobody else is told anything.
   const told = (await fakeServices(request)).sent.slice(before);
-  expect(told.map((mail) => [mail.to, mail.subject])).toEqual([["owner@e2e.test", "New CEO interview request: Mona Main"]]);
+  expect(told.map((mail) => [mail.to, mail.subject])).toEqual([
+    ["owner@e2e.test", "New CEO interview request: Mona Main"],
+    // Mona is told her request arrived. The general site names no chair, in its email as on its pages.
+    ["mona@example.com", "We have your request for a CEO interview"],
+  ]);
+  expect(told[1].text).toMatch(/Someone from .+ will be in touch to set up a 15-minute call\./);
   expect(told[0].text).toContain("City and state: Savannah, GA");
   expect(told[0].text).toContain("Nobody is their chair: get in touch, and introduce them to a chair in their area.");
 
@@ -214,7 +219,7 @@ test("a request on the main site says which city and state the person is in, and
   await expect(page.locator(".gl-col").nth(3).locator(".gl-card", { hasText: "Mona Main" })).toBeVisible();
 
   // Pam heard nothing and sees nothing: no email, nobody on her board, and no way into the main site's.
-  expect((await fakeServices(request)).sent.slice(before).map((mail) => mail.to)).toEqual(["owner@e2e.test"]);
+  expect((await fakeServices(request)).sent.slice(before).map((mail) => mail.to)).toEqual(["owner@e2e.test", "mona@example.com"]);
   await signIn(page, "pam@e2e.test");
   await open(page, "/dashboard/papa/leads");
   await expect(page.locator(".gl-card")).toHaveCount(0);
@@ -232,8 +237,8 @@ test("once Send to a chair is switched on for the main site, the super admin can
   await guest.getByRole("button", { name: "Send my request" }).click();
   await expect(guest.getByRole("heading", { name: "Request received" })).toBeVisible();
   await guest.context().close();
-  // Arriving still tells only the super admin: nothing moves until they choose.
-  expect((await fakeServices(request)).sent.slice(before).map((mail) => mail.to)).toEqual(["owner@e2e.test"]);
+  // Arriving still tells only the super admin, and Nia herself: nothing moves until they choose.
+  expect((await fakeServices(request)).sent.slice(before).map((mail) => mail.to)).toEqual(["owner@e2e.test", "nia@example.com"]);
 
   await signIn(page, "owner@e2e.test");
   await open(page, "/dashboard/main/leads");
@@ -265,7 +270,7 @@ test("once Send to a chair is switched on for the main site, the super admin can
   await expectAccessible(page);
 
   // The chair's team is told, as about anyone new.
-  const after = (await fakeServices(request)).sent.slice(before + 1);
+  const after = (await fakeServices(request)).sent.slice(before + 2);
   expect(after.map((mail) => [mail.to, mail.subject])).toEqual([["pam@e2e.test", "New CEO interview request: Nia Next"]]);
   expect(after[0].text).toContain("Came from: Front page · main.localhost");
   expect(after[0].text).toContain("City and state: Macon, GA");

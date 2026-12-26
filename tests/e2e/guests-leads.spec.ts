@@ -222,7 +222,13 @@ test("people arrive from a meeting page, from the interview form, and by hand", 
   // The new-person email goes to everyone ticked on the board: both chairs and the assistant.
   await expect
     .poll(async () => (await fakeServices(request)).sent.slice(before).map((mail) => `${mail.to} | ${mail.subject}`).sort())
-    .toEqual(["dana@e2e.test | New CEO interview request: Leo Lead", "dev@e2e.test | New CEO interview request: Leo Lead", "drew@e2e.test | New CEO interview request: Leo Lead"]);
+    .toEqual([
+      "dana@e2e.test | New CEO interview request: Leo Lead",
+      "dev@e2e.test | New CEO interview request: Leo Lead",
+      "drew@e2e.test | New CEO interview request: Leo Lead",
+      // And Leo is told his request arrived.
+      "leo@example.com | We have your request for a CEO interview",
+    ]);
   await guest.context().close();
 
   await open(page, BOARD);
@@ -721,7 +727,7 @@ test("the new-person email goes to the people ticked, and an assistant can work 
   await guest.getByLabel("Annual revenue").selectOption("Over $20M");
   await guest.getByLabel("I agree to be contacted about this call.").check();
   await guest.getByRole("button", { name: "Continue to pick a time" }).click();
-  await expect.poll(async () => (await fakeServices(request)).sent.slice(before).map((mail) => mail.to)).toEqual(["dana@e2e.test"]);
+  await expect.poll(async () => (await fakeServices(request)).sent.slice(before).map((mail) => mail.to)).toEqual(["dana@e2e.test", "lars@example.com"]);
   await guest.context().close();
   await told.getByLabel(/Dev Cochair/).check();
   await expect(notice(page, "They will get an email when someone new arrives.")).toBeVisible();

@@ -482,7 +482,8 @@ test("a chair from another group is invited, accepts, works on the event, and re
   await page.getByRole("button", { name: "Send invite" }).click();
   await expect(page.getByText("Invite sent to kim@e2e.test. They can work on this event once they accept.")).toBeVisible();
   await expect(page.getByRole("checkbox", { name: /^kim@e2e.test · Chair of another group, invite sent/ })).toBeChecked();
-  const invitation = (await fakeServices(page.request)).sent.find((mail) => mail.to === "kim@e2e.test");
+  // Kim has other mail too, such as the welcome from when she first signed in.
+  const invitation = (await fakeServices(page.request)).sent.find((mail) => mail.to === "kim@e2e.test" && /co-host/.test(mail.subject));
   expect(invitation?.subject).toMatch(/invited you to co-host Leadership Summit$/);
 
   // kim signs in and finds the invitation waiting.
